@@ -12,12 +12,13 @@
 
 The Eclipse S-CORE project (Mercedes-Benz, BMW, Bosch, and others) defines an **AI Platform** feature for safe, deadline-aware ML inference on vehicles. The spec is written but [no implementation exists](https://eclipse-score.github.io/score/main/features/ai_platform/). QNX is listed as "Priority 1" target.
 
-This project is the **first working implementation**, built as a QNX 8.0 resource manager that maps every spec requirement to a QNX kernel primitive:
+This project is the **first working implementation**, built as a QNX 8.0 resource manager that maps the core requirements to QNX kernel primitives:
 
 | S-CORE Spec Requirement | QNX 8.0 Primitive |
 |---|---|
 | Priority-aware scheduling | Priority inheritance on `MsgReceive()` (default) |
 | Deadline-bound `Invoke()` | `TimerTimeout()` + `_NTO_CHF_UNBLOCK` pulse, also checked in the service |
+| Concurrent multi-client | `thread_pool_create()` (2–8 workers) |
 | Zero-copy buffers | `shm_create_handle()` / `shm_open_handle_pid()` on `SHMCTL_SEAL`ed objects |
 | Caller identity verification | `_msg_info`, filled in by the kernel |
 | Access control | `secpol_check_permission()` with a custom `scoreai` class; root only when no policy is loaded |
@@ -29,28 +30,42 @@ This project is the **first working implementation**, built as a QNX 8.0 resourc
 ┌──────────────┐    ┌──────────────┐
 │ perception   │    │ llm-planner  │    ← Client processes
 │ (deadline:   │    │ (deadline:   │      (each at its own priority)
-│  50ms)       │    │  2000ms)     │
+│  200ms)      │    │  200ms)      │
 └──────┬───────┘    └──────┬───────┘
-       │  MsgSend()        │  MsgSend()
+       │  devctl()         │  devctl()
        │  (priority        │  (priority
        │   inherited)      │   inherited)
        ▼                   ▼
 ┌─────────────────────────────────────┐
 │         /dev/score/aip              │  ← Resource manager
 │                                     │
-│  ┌─────────┐  ┌──────────────────┐  │
-│  │ secpol  │  │  Model Manager   │  │
-│  │ check   │  │                  │  │
-│  │ type_id │  │  ┌────────────┐  │  │
-│  └────┬────┘  │  │ Backend    │  │  │
-│       │       │  │ (stub/ORT) │  │  │
-│       ▼       │  └────────────┘  │  │
-│  ┌─────────┐  │                  │  │
-│  │deadline │  │  TimerTimeout    │  │
-│  │enforce  │◄─│  _NTO_CHF_UNBLOCK│  │
-│  └─────────┘  └──────────────────┘  │
+│  ┌──────────────────────────────┐   │
+│  │  Thread Pool (2–8 workers)   │   │
+│  │  dispatch_block → handler    │   │
+│  ├──────────────────────────────┤   │
+│  │ devctl     │ unblock handler │   │
+│  │ handler    │ (cancel by      │   │
+│  │ (LOAD,     │  rcvid when     │   │
+│  │  INVOKE,   │  TimerTimeout   │   │
+│  │  UNLOAD,   │  fires)         │   │
+│  │  STATUS)   │                 │   │
+│  ├────────────┴─────────────────┤   │
+│  │  secpol    │ Model Manager   │   │
+│  │  check     │ (16 slots,      │   │
+│  │            │  per-PID owner) │   │
+│  ├────────────┴─────────────────┤   │
+│  │  Backend (pluggable)         │   │
+│  │  stub (configurable delay)   │   │
+│  │  ONNX Runtime (future)       │   │
+│  └──────────────────────────────┘   │
+│  Zero-copy buffers │ Atomic stats   │
 └─────────────────────────────────────┘
 ```
+
+## Demo Output
+
+Output captured from an earlier version has been removed because it no longer
+matches the code. It will be re-captured from QNX 8.0 in QEMU.
 
 ## Quick Start
 
@@ -121,27 +136,50 @@ input, to show the data arrived. An ONNX Runtime backend is planned (#9).
 
 ```
 score-aip-qnx/
-├── include/      scoreai.h (client API), aip_proto.h (wire protocol), internals
-├── src/          service: main.c, aip_model.c, aip_buf.c, aip_secpol.c
-├── backend/      backend_stub.c
-├── client/       scoreai.c (libscoreai.a)
-├── demo/         five demos (table above)
-├── tests/host/   tests for the portable core
-├── scripts/      qemu_test.sh, run_qemu.sh
-└── Makefile
+├── include/
+│   ├── scoreai.h          # Public client API (error codes, types, functions)
+│   ├── aip_proto.h        # Wire protocol (devctl commands, message structs)
+│   ├── aip_resmgr.h       # Service context struct
+│   ├── aip_model.h        # Model manager + backend interface
+│   ├── aip_secpol.h       # Security policy checker
+│   └── aip_buf.h          # Service side of the zero-copy buffers
+├── src/
+│   ├── main.c             # Resource manager, devctl, unblock handler, thread pool
+│   ├── aip_model.c        # Model lifecycle with per-PID ownership
+│   ├── aip_secpol.c       # Permission checks (libsecpol)
+│   └── aip_buf.c          # Maps client buffers from shared memory handles
+├── backend/
+│   └── backend_stub.c     # Stub backend (configurable delay, cancel support)
+├── client/
+│   └── scoreai.c          # Client library (libscoreai.a)
+├── demo/
+│   ├── demo_deadline.c    # Deadline enforcement (pass/cancel/no-deadline)
+│   ├── demo_secpol.c      # Security policy demo
+│   ├── demo_priority.c    # Priority inheritance with two threads
+│   ├── demo_fuzz.c        # Red-team fuzz regression (2000 random + ownership)
+│   └── demo_shm.c         # Zero-copy data path and handle attacks
+├── tests/host/            # Tests for the portable core (make test-host)
+├── scripts/
+│   ├── qemu_test.sh       # Automated QEMU test runner
+│   └── run_qemu.sh        # Manual QEMU boot script
+├── docs/
+│   └── ARCHITECTURE.md    # Architecture overview
+├── Makefile               # Cross-compile with qcc (x86_64 / aarch64le)
+├── LICENSE                # Apache-2.0
+└── README.md
 ```
 
 ## Hackathon Category
 
 **Open-Source Contribution & Ports** — This is a new repository implementing an unimplemented Eclipse S-CORE feature request on QNX 8.0.
 
-Also competing for: **Best use of QNX-specific Technologies**
+Also competing for: **Best use of QNX-specific Technologies** ($3,500)
 
 ## Target & Toolchain
 
 - **QNX Version:** QNX SDP 8.0 (QNX OS 8.0)
-- **Target:** x86_64 (QEMU), aarch64le
-- **Toolchain:** qcc (GCC variant for QNX)
+- **Target:** x86_64 (QEMU), aarch64le (cross-compiled)
+- **Toolchain:** qcc -Vgcc_ntox86_64 / -Vgcc_ntoaarch64le
 - **Host:** Ubuntu 22.04/24.04
 
 ## License
