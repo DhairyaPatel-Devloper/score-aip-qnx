@@ -32,6 +32,7 @@ int scoreai_open(scoreai_t *conn, const char *devpath) {
 
     struct scoreai_conn *c = calloc(1, sizeof(*c));
     if (!c) return SCOREAI_EINTERNAL;
+    if (!c) return SCOREAI_EINTERNAL;
 
     c->fd = open(devpath, O_RDWR);
     if (c->fd < 0) {

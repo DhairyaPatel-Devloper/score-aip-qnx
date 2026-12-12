@@ -1,3 +1,5 @@
+#include <limits.h>
+#include <stdint.h>
 /*
  * aip_model.c — Model manager: load, unload, invoke, cancel
  *
@@ -44,8 +46,10 @@ aip_model_mgr_t *aip_model_mgr_create(const char *backend_name,
 
     aip_model_mgr_t *mgr = calloc(1, sizeof(*mgr));
     if (!mgr) return NULL;
+    if (!mgr) return NULL;
 
     mgr->slots = calloc(max_models, sizeof(aip_model_slot_t));
+    if (!mgr->slots) { free(mgr); return NULL; }
     if (!mgr->slots) { free(mgr); return NULL; }
 
     mgr->max_models = max_models;
@@ -128,7 +132,8 @@ int aip_model_load(aip_model_mgr_t *mgr, const char *path,
         return SCOREAI_EBACKEND;
     }
 
-    slot->id = mgr->next_id++;
+    slot->id = mgr->next_id;
+    if (mgr->next_id == UINT32_MAX) mgr->next_id = 1; else mgr->next_id++;
     snprintf(slot->name, sizeof(slot->name), "%s", name);
     snprintf(slot->path, sizeof(slot->path), "%s", path);
     slot->backend_priv = model_priv;
