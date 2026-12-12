@@ -17,6 +17,7 @@
 #include <string.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <errno.h>
 #include <unistd.h>
 #include <devctl.h>
 #include <sys/mman.h>
