@@ -155,7 +155,12 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
     case AIP_CMD_STATUS: {
         aip_msg_status_t *m = data;
         m->loaded_models  = g_ctx.models->count;
-        m->active_invokes = 0;
+        /* Count currently busy model slots */
+        uint32_t active = 0;
+        for (int i = 0; i < g_ctx.models->max_models; i++)
+            if (g_ctx.models->slots[i].loaded && g_ctx.models->slots[i].busy)
+                active++;
+        m->active_invokes = active;
         m->total_invokes  = __atomic_load_n(&g_ctx.total_invokes,  __ATOMIC_RELAXED);
         m->total_timeouts = __atomic_load_n(&g_ctx.total_timeouts, __ATOMIC_RELAXED);
         m->total_denials  = __atomic_load_n(&g_ctx.total_denials,  __ATOMIC_RELAXED);
@@ -205,7 +210,7 @@ static int aip_close_ocb(resmgr_context_t *ctp, void *reserved,
 
 /* ── usage ───────────────────────────────────────────────────── */
 static void usage(const char *p) {
-    fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v] [-s]\n  -s  strict: deny all requests if no security policy is loaded\n", p);
+    fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v] [-s] [-V]\n  -s  strict: deny all requests if no security policy is loaded\n", p);
 }
 
 int main(int argc, char **argv) {
@@ -219,11 +224,12 @@ int main(int argc, char **argv) {
 
     memset(&g_ctx, 0, sizeof(g_ctx));
 
-    while ((opt = getopt(argc, argv, "b:vsh")) != -1) {
+    while ((opt = getopt(argc, argv, "b:vshV")) != -1) {
         switch (opt) {
         case 'b': backend = optarg; break;
         case 'v': g_ctx.verbose = 1; break;
         case 's': g_ctx.strict  = 1; break;
+        case 'V': fprintf(stderr, "score-aip v1.0.0 (score-aip-qnx)\n"); return 0;
         default:  usage(argv[0]); return 1;
         }
     }
