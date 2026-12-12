@@ -45,7 +45,11 @@ grep -q "Startup complete" "$LOG" || { echo "boot failed"; kill $QPID; exit 1; }
   for d in "${DEMOS[@]}"; do
       # The quoted "" keeps the echoed command line from matching the markers.
       echo "/data/bin/$d && echo ==OK\"\"== $d || echo ==FAIL\"\"== $d"
-      sleep "${DEMO_WAIT:-20}"
+      # wait for its verdict (DEMO_WAIT seconds at most; TCG is slow)
+      for _ in $(seq 1 "${DEMO_WAIT:-90}"); do
+          tr -d '\r' < "$LOG" | grep -qE "^==(OK|FAIL)== $d\$" && break
+          sleep 1
+      done
   done
   echo "echo ===TESTS_DONE==="; sleep 3
 } > "$FIFO"
