@@ -1,0 +1,220 @@
+/*
+ * aip_model.c — Model manager: load, unload, invoke, cancel
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <pthread.h>
+
+#include "aip_model.h"
+#include "scoreai.h"
+
+/* ── Backend registry ────────────────────────────────────────── */
+extern const aip_backend_ops_t aip_backend_stub;
+/* extern const aip_backend_ops_t aip_backend_ort; */  /* Uncomment when ORT is linked */
+
+static const struct {
+    const char              *name;
+    const aip_backend_ops_t *ops;
+} backends[] = {
+    { "stub",        &aip_backend_stub },
+    /* { "onnxruntime", &aip_backend_ort }, */
+    { NULL, NULL }
+};
+
+const aip_backend_ops_t *aip_backend_find(const char *name) {
+    for (int i = 0; backends[i].name; i++) {
+        if (strcmp(backends[i].name, name) == 0)
+            return backends[i].ops;
+    }
+    return NULL;
+}
+
+/* ── Model manager create/destroy ────────────────────────────── */
+aip_model_mgr_t *aip_model_mgr_create(const char *backend_name,
+                                        int max_models) {
+    const aip_backend_ops_t *ops = aip_backend_find(backend_name);
+    if (!ops) {
+        fprintf(stderr, "score-aip: unknown backend '%s'\n", backend_name);
+        return NULL;
+    }
+
+    aip_model_mgr_t *mgr = calloc(1, sizeof(*mgr));
+    if (!mgr) return NULL;
+
+    mgr->slots = calloc(max_models, sizeof(aip_model_slot_t));
+    if (!mgr->slots) { free(mgr); return NULL; }
+
+    mgr->max_models = max_models;
+    mgr->count      = 0;
+    mgr->next_id    = 1;
+    mgr->ops        = ops;
+
+    pthread_mutex_init(&mgr->lock, NULL);
+
+    /* Initialize backend */
+    if (ops->init(&mgr->backend_priv) != 0) {
+        fprintf(stderr, "score-aip: backend init failed\n");
+        free(mgr->slots);
+        free(mgr);
+        return NULL;
+    }
+
+    return mgr;
+}
+
+void aip_model_mgr_destroy(aip_model_mgr_t *mgr) {
+    if (!mgr) return;
+
+    /* Unload all models */
+    for (int i = 0; i < mgr->max_models; i++) {
+        if (mgr->slots[i].loaded && mgr->ops->unload) {
+            mgr->ops->unload(mgr->backend_priv,
+                             mgr->slots[i].backend_priv);
+        }
+    }
+
+    if (mgr->ops->fini)
+        mgr->ops->fini(mgr->backend_priv);
+
+    pthread_mutex_destroy(&mgr->lock);
+    free(mgr->slots);
+    free(mgr);
+}
+
+/* ── Find slot by ID ─────────────────────────────────────────── */
+static aip_model_slot_t *find_slot(aip_model_mgr_t *mgr, uint32_t id) {
+    for (int i = 0; i < mgr->max_models; i++) {
+        if (mgr->slots[i].loaded && mgr->slots[i].id == id)
+            return &mgr->slots[i];
+    }
+    return NULL;
+}
+
+/* ── Load ────────────────────────────────────────────────────── */
+int aip_model_load(aip_model_mgr_t *mgr, const char *path,
+                   const char *name, uint32_t max_batch,
+                   uint32_t *out_id) {
+    pthread_mutex_lock(&mgr->lock);
+
+    if (mgr->count >= mgr->max_models) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_EBUSY;
+    }
+
+    /* Find empty slot */
+    aip_model_slot_t *slot = NULL;
+    for (int i = 0; i < mgr->max_models; i++) {
+        if (!mgr->slots[i].loaded) {
+            slot = &mgr->slots[i];
+            break;
+        }
+    }
+
+    if (!slot) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_EBUSY;
+    }
+
+    /* Call backend load */
+    void *model_priv = NULL;
+    int rc = mgr->ops->load(mgr->backend_priv, path, name,
+                            max_batch, &model_priv);
+    if (rc != 0) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_EBACKEND;
+    }
+
+    slot->id = mgr->next_id++;
+    strncpy(slot->name, name, sizeof(slot->name) - 1);
+    strncpy(slot->path, path, sizeof(slot->path) - 1);
+    slot->backend_priv = model_priv;
+    slot->loaded = 1;
+    slot->busy   = 0;
+    mgr->count++;
+
+    *out_id = slot->id;
+
+    pthread_mutex_unlock(&mgr->lock);
+    return SCOREAI_EOK;
+}
+
+/* ── Unload ──────────────────────────────────────────────────── */
+int aip_model_unload(aip_model_mgr_t *mgr, uint32_t id) {
+    pthread_mutex_lock(&mgr->lock);
+
+    aip_model_slot_t *slot = find_slot(mgr, id);
+    if (!slot) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_ENOMODEL;
+    }
+
+    if (slot->busy) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_EBUSY;
+    }
+
+    if (mgr->ops->unload)
+        mgr->ops->unload(mgr->backend_priv, slot->backend_priv);
+
+    memset(slot, 0, sizeof(*slot));
+    mgr->count--;
+
+    pthread_mutex_unlock(&mgr->lock);
+    return SCOREAI_EOK;
+}
+
+/* ── Invoke ──────────────────────────────────────────────────── */
+int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id,
+                     const void *input, size_t in_size,
+                     void *output, size_t out_cap, size_t *out_size) {
+    pthread_mutex_lock(&mgr->lock);
+
+    aip_model_slot_t *slot = find_slot(mgr, id);
+    if (!slot) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_ENOMODEL;
+    }
+
+    if (slot->busy) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_EBUSY;
+    }
+
+    slot->busy = 1;
+    slot->invoke_tid = pthread_self();
+    pthread_mutex_unlock(&mgr->lock);
+
+    /* Run inference — this is the blocking call */
+    int rc = mgr->ops->invoke(mgr->backend_priv, slot->backend_priv,
+                              input, in_size,
+                              output, out_cap, out_size);
+
+    pthread_mutex_lock(&mgr->lock);
+    slot->busy = 0;
+    pthread_mutex_unlock(&mgr->lock);
+
+    return (rc == 0) ? SCOREAI_EOK : SCOREAI_EBACKEND;
+}
+
+/* ── Cancel ──────────────────────────────────────────────────── */
+int aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id) {
+    pthread_mutex_lock(&mgr->lock);
+
+    aip_model_slot_t *slot = find_slot(mgr, id);
+    if (!slot || !slot->busy) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_ENOMODEL;
+    }
+
+    pthread_mutex_unlock(&mgr->lock);
+
+    /* Ask the backend to cancel */
+    if (mgr->ops->cancel)
+        return mgr->ops->cancel(mgr->backend_priv, slot->backend_priv);
+
+    return SCOREAI_EOK;
+}
