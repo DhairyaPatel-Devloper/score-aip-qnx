@@ -13,8 +13,9 @@ thread pool with priority inheritance.
    No user-space reimplementation of what the kernel already provides.
 
 2. **The service is a process, not a library.**
-   Crash isolation: if the inference backend crashes, the service
-   restarts (via QPLMS) without affecting clients.
+   Crash isolation: a backend crash takes down only the service, not
+   its clients. Automatic restart by a process monitor is not yet
+   integrated.
 
 3. **Zero trust in callers.**
    The caller's identity comes from `_msg_info`, which the kernel
@@ -54,15 +55,15 @@ Client                    Kernel              Server (worker 1)    Server (worke
 
 | Component | File | Responsibility |
 |---|---|---|
-| Entry point | `src/main.c` | CLI args, thread pool, devctl dispatch, unblock handler |
-| Model manager | `src/aip_model.c` | Load/unload/invoke with per-PID ownership, cancel by rcvid |
-| Security | `src/aip_secpol.c` | secpol integration via dlopen (optional, fail-open/closed) |
-| Sealed SHM | `src/aip_shm.c` | Zero-copy buffers with mprotect seal and handle revocation |
-| QPLMS | `src/aip_qplms.c` | Crash recovery registration via dlopen (optional) |
-| Stub backend | `backend/backend_stub.c` | Configurable-delay mock, 10 ms cancel polling |
-| Client library | `client/scoreai.c` | devctl wrappers, TimerTimeout arming, deadline helpers |
-| API header | `include/scoreai.h` | Public interface (error codes, types, functions) |
-| Wire protocol | `include/aip_proto.h` | 8 devctl commands and message structs |
+| Entry point | `src/main.c` | CLI args, thread pool, signal handling |
+| Resource manager | `src/main.c` | devctl dispatch, unblock and close handling |
+| Buffers | `src/aip_buf.c` | Maps client buffers passed as shared memory handles |
+| Model manager | `src/aip_model.c` | Load/unload/invoke with locking, backend dispatch |
+| Security | `src/aip_secpol.c` | Permission checks through libsecpol |
+| Stub backend | `backend/backend_stub.c` | Configurable-delay mock for testing |
+| Client library | `client/scoreai.c` | devctl wrappers, TimerTimeout arming |
+| API header | `include/scoreai.h` | Public interface |
+| Wire protocol | `include/aip_proto.h` | devctl command codes and message structs |
 
 ## Thread Pool
 
@@ -74,9 +75,9 @@ thread_pool_attr_t:
   maximum   = 8    (hard cap)
 ```
 
-While one worker is blocked inside a slow inference, another worker
-handles the unblock pulse or new client requests. Priority inheritance
-applies per worker thread (QNX default on message receive).
+The device attribute lock is released around inference, so other workers can
+serve new requests and unblock pulses. At most six invokes run at once, which
+keeps two threads free. Priority inheritance applies per worker thread.
 
 ## Backend Plugin Interface
 
@@ -87,82 +88,37 @@ typedef struct aip_backend_ops {
     const char *name;
     int   (*init)(void **priv);
     void  (*fini)(void *priv);
-    int   (*load)(void *priv, const char *path, const char *name,
-                  uint32_t max_batch, void **model_priv);
-    void  (*unload)(void *priv, void *model_priv);
-    int   (*invoke)(void *priv, void *model_priv,
-                    const void *input, size_t in_size,
-                    void *output, size_t out_cap, size_t *out_size);
-    int   (*cancel)(void *priv, void *model_priv);
+    int   (*load)(...);
+    void  (*unload)(...);
+    int   (*invoke)(..., aip_job_t *job, ...);  /* polls aip_job_should_stop() */
+    int   (*cancel)(...);                       /* optional */
 } aip_backend_ops_t;
 ```
 
-The stub backend simulates inference with `nanosleep()` in 10 ms chunks,
-checking a `volatile int cancelled` flag each iteration. The delay is
-configurable via the path ("stub:500" = 500 ms) and clamped to 0-10000 ms.
+The stub backend simulates inference with `nanosleep()`, checking every
+10 ms whether the job was cancelled or passed its deadline.
 
 ## Security Model
 
-### Layer 1: secpol (type-based access control)
+The service asks `secpol_check_permission()` about every request, using the
+sender's `_msg_info` as filled in by the kernel. Loading and unloading need
+`scoreai/load`; invoke, cancel and status need `scoreai/invoke`. On top of
+that, a process can only use, cancel or unload models it loaded itself.
+
+Without a security policy, `libsecpol` grants these permissions to root only
+(or to the group in the service's `SECPOL_scoreai_GID` variable). With `-s`
+the service refuses to start unless a policy defines them.
+
+Example policy fragment (not yet exercised on a policy-enabled image; the
+service has to run with type `score_aip_t`):
 
 ```
-secpol.conf:
-  class scoreai {
-    permission invoke;
-    permission load;
-  }
+type score_aip_t;
+type perception_t;
 
-  type perception_t {
-    allow scoreai invoke;
-    allow scoreai load;
-  }
+class scoreai { load invoke };
 
-  type untrusted_t {
-    # no scoreai permissions → EACCES
-  }
+allow perception_t score_aip_t:scoreai {
+    load invoke
+};
 ```
-
-Uses `secpol_check_permission(type_id, "scoreai", "invoke")` where
-`type_id` is from `_msg_info` (unforgeable by the kernel). Loaded via
-`dlopen("libsecpol.so")`. Fail-open by default; `-s` for fail-closed.
-
-### Layer 2: Per-process ownership
-
-- `_msg_info.pid` recorded at model load
-- Unload/invoke/cancel check `owner_pid == caller_pid`
-- Cross-process access returns `EPERM`
-
-### Layer 3: Input validation
-
-- `msg->i.nbytes` validated against expected struct size → EINVAL
-- Empty name/path rejected
-- Stub delay clamped 0-10000 ms
-
-## Sealed Shared Memory
-
-Zero-copy data transfer between client and service:
-
-| Step | API | Purpose |
-|------|-----|---------|
-| Allocate | `shm_open` + `ftruncate` + `mmap` | Create buffer |
-| Write | `memcpy(buf.ptr, data, size)` | Fill with input data |
-| Seal | `mprotect(ptr, size, PROT_READ)` | Prevent producer tampering |
-| Transfer | Pass `handle` via devctl `input_shm` | Zero-copy to service |
-| Revoke | `shm_revoke(handle)` | Invalidate after use |
-| Free | `munmap` + `close` | Release resources |
-
-QNX 8.0 extensions (`shm_create_handle`, `SHMCTL_SEAL`, `shm_revoke`) are
-used when available; falls back to POSIX shm + mprotect for QEMU/dev.
-
-## Threat Model
-
-| Attack Vector | Defence | Verified |
-|--------------|---------|----------|
-| Truncated devctl payload | nbytes validation → EINVAL | ✅ demo_fuzz |
-| Random garbage payloads | Service survives 2000 random requests | ✅ demo_fuzz |
-| Cross-process model theft | owner_pid check → EPERM | ✅ demo_fuzz |
-| Priority inversion | Thread pool + QNX priority inheritance | ✅ demo_priority |
-| Deadline evasion by slow backend | 10 ms cancel check loop | ✅ demo_deadline |
-| Resource exhaustion (delay) | Stub delay clamped 0-10000 ms | ✅ Code review |
-| No secpol in production | -s flag for fail-closed | ✅ Code review |
-| Sealed buffer tampering | mprotect(PROT_READ) after write | ✅ demo_shm |

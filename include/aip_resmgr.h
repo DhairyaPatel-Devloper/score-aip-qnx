@@ -7,7 +7,7 @@
 typedef struct aip_context {
     aip_model_mgr_t *models;
     int              verbose;
-    int              strict;    /* fail closed when secpol is unavailable */
+    int              strict;    /* require a security policy (-s)       */
     uint32_t         total_invokes;
     uint32_t         total_timeouts;
     uint32_t         total_denials;

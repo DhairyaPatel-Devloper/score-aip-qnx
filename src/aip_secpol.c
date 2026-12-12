@@ -3,62 +3,36 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Uses QNX 8.0's secpol_check_permission() when a security policy
- * is configured. Falls back to allow-all when secpol is absent
- * (typical in development/QEMU).
+ * Every request is checked with secpol_check_permission() against the
+ * sender's _msg_info, which the kernel fills in; nothing the caller says
+ * about itself is trusted.
  *
- * The caller's identity comes from _msg_info, which the kernel
- * fills with the sender's pid, tid, priority and security type_id.
- * No trust is placed in the caller's self-report.
+ * When the system runs without a security policy, libsecpol grants these
+ * custom permissions to root only (or to the group named in the service's
+ * SECPOL_scoreai_GID environment variable). There is no allow-all path.
  */
 
-#include <stdio.h>
-#include <string.h>
-#include <dlfcn.h>
+#include <stddef.h>
+#include <secpol/secpol.h>
 
 #include "aip_secpol.h"
 
-/*
- * secpol is optional — we dlopen it so the binary runs even
- * on images without a security policy configured.
- */
-typedef int (*secpol_check_fn)(unsigned type_id, const char *perm_class,
-                                const char *perm_name);
+static secpol_permission_t *perms[AIP_PERM_COUNT];
 
-static int           secpol_tried = 0;
-static secpol_check_fn secpol_check = NULL;
+int aip_secpol_init(int strict) {
+    static const char *const names[AIP_PERM_COUNT] = { "load", "invoke" };
+    unsigned flags = strict ? SECPOL_PERM_STRICT : 0;
 
-static void secpol_init(void) {
-    if (secpol_tried) return;
-    secpol_tried = 1;
-
-    void *lib = dlopen("libsecpol.so", RTLD_LAZY | RTLD_LOCAL);
-    if (!lib) return;  /* No secpol — allow all */
-
-    secpol_check = (secpol_check_fn)dlsym(lib, "secpol_check_permission");
-    /* Don't dlclose — keep it mapped */
+    for (int i = 0; i < AIP_PERM_COUNT; i++) {
+        perms[i] = secpol_get_permission(NULL, "scoreai", names[i], flags);
+        if (!perms[i])
+            return -1;
+    }
+    return 0;
 }
 
-int aip_secpol_check(const struct _msg_info *info, const char *action, int strict) {
-    secpol_init();
-
-    if (!secpol_check) {
-        if (strict) return -1;   /* fail closed (-s) */
-        /* No security policy loaded — allow everything.
-         * This is the expected case in development and QEMU demos.
-         * In a production image, secpol would be configured and
-         * this path would not be taken.
-         */
-        return 0;
-    }
-
-    /*
-     * Check: does the caller's security type have the
-     * "scoreai/<action>" permission?
-     *
-     * The type_id comes from the kernel via _msg_info —
-     * it cannot be forged by the caller.
-     */
-    int rc = secpol_check(info->type_id, "scoreai", action);
-    return (rc == 0) ? 0 : -1;
+int aip_secpol_check(const struct _msg_info *info, aip_perm_t perm) {
+    /* Permission by operation: the object type is the service's own type. */
+    return secpol_check_permission(info, secpol_type_id(), perms[perm]) == 0
+           ? 0 : -1;
 }

@@ -19,14 +19,15 @@
 #include "aip_resmgr.h"
 #include "aip_model.h"
 #include "aip_secpol.h"
+#include "aip_buf.h"
 #include "aip_proto.h"
 #include "scoreai.h"
-#include "aip_qplms.h"
 
 #define AIP_DEVICE_PATH  "/dev/score/aip"
 #define AIP_MAX_MODELS   16
 
 static aip_context_t g_ctx;
+static iofunc_attr_t g_attr;   /* attributes of /dev/score/aip */
 
 static void sig_handler(int sig) {
     (void)sig;
@@ -40,6 +41,12 @@ static uint64_t now_ns(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ULL + ts.tv_nsec;
+}
+
+/* Has the client behind rcvid asked to unblock? */
+static int unblock_pending(int rcvid) {
+    struct _msg_info info;
+    return MsgInfo(rcvid, &info) != -1 && (info.flags & _NTO_MI_UNBLOCK_REQ);
 }
 
 /* ── devctl handler ──────────────────────────────────────────── */
@@ -63,12 +70,21 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
     case AIP_CMD_STATUS: need = sizeof(aip_msg_status_t); break;
     default:             return ENOSYS;
     }
-    if (msg->i.nbytes < need || need > 2048) {
+    /* msg->i.nbytes is whatever the client claims; ctp->size is what was
+     * actually received. Check both, or a short message would make us read
+     * (and echo back) bytes left in the buffer by an earlier request.
+     * STATUS is receive-only: the client sends just the header. */
+    size_t sent = (msg->i.dcmd == AIP_CMD_STATUS) ? 0 : need;
+    if (msg->i.nbytes < (int)need ||
+        (size_t)ctp->size < sizeof(msg->i) + sent) {
         __atomic_fetch_add(&g_ctx.total_denials, 1, __ATOMIC_RELAXED);
         return EINVAL;
     }
 
-    if (aip_secpol_check(&ctp->info, "invoke", g_ctx.strict) != 0) {
+    aip_perm_t perm = (msg->i.dcmd == AIP_CMD_LOAD ||
+                       msg->i.dcmd == AIP_CMD_UNLOAD) ? AIP_PERM_LOAD
+                                                      : AIP_PERM_INVOKE;
+    if (aip_secpol_check(&ctp->info, perm) != 0) {
         __atomic_fetch_add(&g_ctx.total_denials, 1, __ATOMIC_RELAXED);
         return EACCES;
     }
@@ -85,7 +101,8 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
             break;
         }
         m->result = aip_model_load(g_ctx.models, m->path, m->name,
-                                   m->max_batch, ctp->info.pid, &m->model_id);
+                                   m->max_batch, ctp->info.pid, ocb,
+                                   &m->model_id);
         if (g_ctx.verbose)
             fprintf(stderr, "score-aip: load '%s' -> id=%u rc=%d\n",
                     m->name, m->model_id, m->result);
@@ -115,10 +132,32 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
             break;
         }
 
+        /* The framework holds the device attribute lock while this handler
+         * runs, which would serialise every client. Drop it for the
+         * inference and take it back so the framework's unlock balances.
+         * Nothing below may touch ocb or attr in between. */
+        iofunc_attr_unlock(&g_attr);
+
+        int has_in  = (m->flags & AIP_INVOKE_HAS_INPUT) != 0;
+        int has_out = (m->flags & AIP_INVOKE_HAS_OUTPUT) != 0;
+        size_t in_sz  = has_in  ? m->input_size : 0;
+        size_t out_cap = has_out ? m->output_capacity : 0;
+        void *in  = has_in  ? aip_buf_map(m->input_handle, ctp->info.pid,
+                                          in_sz, 0) : NULL;
+        void *out = has_out ? aip_buf_map(m->output_handle, ctp->info.pid,
+                                          out_cap, 1) : NULL;
+
         size_t out_sz = 0;
-        int rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid, ctp->info.pid,
-                                  NULL, m->input_size,
-                                  NULL, m->output_capacity, &out_sz);
+        int rc = SCOREAI_EINVAL;
+        if ((!has_in || in) && (!has_out || out))
+            rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid,
+                                  ctp->info.pid, m->deadline_ns,
+                                  unblock_pending, in, in_sz,
+                                  out, out_cap, &out_sz);
+        if (in)  munmap(in, in_sz);
+        if (out) munmap(out, out_cap);
+
+        iofunc_attr_lock(&g_attr);
         uint64_t elapsed = now_ns() - t0;
 
         if (m->deadline_ns > 0 && now_ns() > m->deadline_ns) {
@@ -148,13 +187,7 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
 
     case AIP_CMD_STATUS: {
         aip_msg_status_t *m = data;
-        m->loaded_models  = g_ctx.models->count;
-        /* Count currently busy model slots */
-        uint32_t active = 0;
-        for (int i = 0; i < g_ctx.models->max_models; i++)
-            if (g_ctx.models->slots[i].loaded && g_ctx.models->slots[i].busy)
-                active++;
-        m->active_invokes = active;
+        aip_model_counts(g_ctx.models, &m->loaded_models, &m->active_invokes);
         m->total_invokes  = __atomic_load_n(&g_ctx.total_invokes,  __ATOMIC_RELAXED);
         m->total_timeouts = __atomic_load_n(&g_ctx.total_timeouts, __ATOMIC_RELAXED);
         m->total_denials  = __atomic_load_n(&g_ctx.total_denials,  __ATOMIC_RELAXED);
@@ -173,27 +206,42 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
 }
 
 /* ── Unblock handler ─────────────────────────────────────────
- * The kernel sends this when a client's TimerTimeout fires (or the
- * client is signalled/killed) while it is reply-blocked on us.
- * Because our channel has _NTO_CHF_UNBLOCK, the client stays blocked
- * until we reply. We cancel the running backend job so the worker
- * thread returns within milliseconds and replies with ETIMEOUT.
- * This is the "cancel cleanly" half of the deadline guarantee.
+ * The kernel sends this when a client's TimerTimeout fires (or the client
+ * is signalled or killed) while it is reply-blocked on us. Because our
+ * channel has _NTO_CHF_UNBLOCK, the client stays blocked until we reply.
+ * Every request here is answered by the thread working on it, so this
+ * handler only stops the job and never replies itself.
  */
 static int aip_unblock(resmgr_context_t *ctp, io_pulse_t *msg,
                        RESMGR_OCB_T *ocb) {
-    if (aip_model_cancel_by_rcvid(g_ctx.models, ctp->rcvid)) {
-        if (g_ctx.verbose)
-            fprintf(stderr, "score-aip: unblock rcvid=%ld -> job cancelled\n",
-                    (long)ctp->rcvid);
-        return _RESMGR_NOREPLY;   /* worker thread replies when done */
-    }
-    return iofunc_unblock_default(ctp, msg, ocb);
+    int status = iofunc_unblock_default(ctp, msg, ocb);
+    if (status != _RESMGR_DEFAULT)
+        return status;
+
+    /* Check the request is still pending: the pulse may be stale. */
+    if (unblock_pending(ctp->rcvid) &&
+        aip_model_cancel_by_rcvid(g_ctx.models, ctp->rcvid) && g_ctx.verbose)
+        fprintf(stderr, "score-aip: unblock rcvid=%ld -> job cancelled\n",
+                (long)ctp->rcvid);
+    return _RESMGR_NOREPLY;
+}
+
+/* ── Close handler ───────────────────────────────────────────
+ * Runs when the last descriptor for a connection is closed, including
+ * when the client dies. Its models are released so slots cannot leak and a
+ * later process that reuses the PID cannot inherit them.
+ */
+static int aip_close_ocb(resmgr_context_t *ctp, void *reserved,
+                         RESMGR_OCB_T *ocb) {
+    aip_model_release_conn(g_ctx.models, ocb);
+    return iofunc_close_ocb_default(ctp, reserved, ocb);
 }
 
 /* ── usage ───────────────────────────────────────────────────── */
 static void usage(const char *p) {
-    fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v] [-s] [-V]\n  -s  strict: deny all requests if no security policy is loaded\n", p);
+    fprintf(stderr, "Usage: %s [-b stub] [-v] [-s] [-V]\n"
+            "  -s  strict: refuse to start unless a security policy defines "
+            "the scoreai permissions\n", p);
 }
 
 int main(int argc, char **argv) {
@@ -201,7 +249,6 @@ int main(int argc, char **argv) {
     resmgr_connect_funcs_t c_funcs;
     resmgr_io_funcs_t      io_funcs;
     resmgr_attr_t          rattr;
-    iofunc_attr_t          ioattr;
     int                    opt, id;
     const char            *backend = "stub";
 
@@ -223,13 +270,17 @@ int main(int argc, char **argv) {
     if (g_ctx.verbose)
         fprintf(stderr, "score-aip: starting with backend=%s\n", backend);
 
+    if (aip_secpol_init(g_ctx.strict) != 0) {
+        fprintf(stderr, "score-aip: cannot set up permission checks: %s\n",
+                strerror(errno));
+        return 1;
+    }
+
     g_ctx.models = aip_model_mgr_create(backend, AIP_MAX_MODELS);
     if (!g_ctx.models) {
         fprintf(stderr, "score-aip: backend init failed\n");
         return 1;
     }
-
-    aip_qplms_register("score-aip", g_ctx.verbose);
 
     dpp = dispatch_create();
     if (!dpp) { perror("dispatch_create"); return 1; }
@@ -242,14 +293,15 @@ int main(int argc, char **argv) {
                      _RESMGR_IO_NFUNCS, &io_funcs);
     io_funcs.devctl  = aip_devctl;
     io_funcs.unblock = aip_unblock;
+    io_funcs.close_ocb = aip_close_ocb;
 
-    iofunc_attr_init(&ioattr, S_IFCHR | 0666, NULL, NULL);
+    iofunc_attr_init(&g_attr, S_IFCHR | 0666, NULL, NULL);
 
     mkdir("/dev/score", 0755);
 
     id = resmgr_attach(dpp, &rattr, AIP_DEVICE_PATH,
                        _FTYPE_ANY, 0,
-                       &c_funcs, &io_funcs, &ioattr);
+                       &c_funcs, &io_funcs, &g_attr);
     if (id == -1) {
         fprintf(stderr, "score-aip: resmgr_attach failed: %s\n",
                 strerror(errno));
@@ -273,14 +325,13 @@ int main(int argc, char **argv) {
     pattr.lo_water      = 2;
     pattr.hi_water      = 4;
     pattr.increment     = 1;
-    pattr.maximum       = 8;
+    pattr.maximum       = AIP_POOL_MAX_THREADS;
 
     thread_pool_t *tpp = thread_pool_create(&pattr, POOL_FLAG_EXIT_SELF);
     if (!tpp) { perror("thread_pool_create"); return 1; }
     thread_pool_start(tpp);   /* returns when a worker calls pthread_exit/exit */
 
     fprintf(stderr, "score-aip: shutting down\n");
-    aip_qplms_unregister();
     aip_model_mgr_destroy(g_ctx.models);
     return 0;
 }

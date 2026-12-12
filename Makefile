@@ -17,8 +17,8 @@ BUILDDIR    = build/$(ARCH)
 
 # Sources
 SRV_SRCS    = src/main.c src/aip_model.c \
-              src/aip_secpol.c backend/backend_stub.c
-CLI_SRCS    = client/scoreai.c src/aip_shm.c
+              src/aip_secpol.c src/aip_buf.c backend/backend_stub.c
+CLI_SRCS    = client/scoreai.c
 DEMO_SRCS   = demo/demo_deadline.c demo/demo_secpol.c demo/demo_priority.c demo/demo_fuzz.c demo/demo_shm.c
 
 # Objects
@@ -36,7 +36,7 @@ all: $(SRV_BIN) $(LIB) $(DEMO_BINS)
 
 $(SRV_BIN): $(SRV_OBJS)
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) -lsecpol
 	@echo "  LINK  $@"
 
 $(LIB): $(CLI_OBJS)
@@ -73,3 +73,16 @@ $(BUILDDIR)/demo_fuzz: $(BUILDDIR)/demo/demo_fuzz.o $(LIB)
 $(BUILDDIR)/demo_shm: $(BUILDDIR)/demo/demo_shm.o $(LIB)
 	@echo "  LINK  $@"
 	$(Q)$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS)
+
+# Portable core, tested on the build machine (no QNX SDP needed).
+HOSTCC      ?= gcc
+HOST_SRCS    = tests/host/test_model.c src/aip_model.c backend/backend_stub.c
+HOST_CFLAGS  = -Wall -Wextra -Werror -std=gnu11 -g -O1 -Iinclude -pthread
+
+.PHONY: test-host
+test-host:
+	@mkdir -p build/host
+	$(HOSTCC) $(HOST_CFLAGS) -fsanitize=address,undefined -o build/host/test_asan $(HOST_SRCS)
+	$(HOSTCC) $(HOST_CFLAGS) -fsanitize=thread -o build/host/test_tsan $(HOST_SRCS)
+	build/host/test_asan
+	build/host/test_tsan

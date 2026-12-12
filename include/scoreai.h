@@ -45,10 +45,12 @@ typedef struct {
 typedef uint32_t scoreai_model_id;
 
 /* ── Buffer (zero-copy via sealed shared memory) ─────────────── */
+#define SCOREAI_BUF_MAX  (64u * 1024u * 1024u)
+
 typedef struct {
     void       *base;           /* Mapped address (client side)  */
     size_t      size;           /* Size in bytes                 */
-    uint64_t    _handle;        /* Internal: shm handle          */
+    int         _fd;            /* Internal: shared memory object */
 } scoreai_buf_t;
 
 /* ── Invoke request ──────────────────────────────────────────── */
@@ -79,6 +81,9 @@ int  scoreai_load(scoreai_t conn, const scoreai_model_desc_t *desc,
 int  scoreai_unload(scoreai_t conn, scoreai_model_id id);
 
 /* ── Buffer management (sealed shared memory) ────────────────── */
+/* Anonymous shared memory, sealed so that it cannot be resized. The service
+ * maps it directly; nothing is copied. A buffer left zeroed in a request
+ * means "none". */
 int  scoreai_buf_alloc(scoreai_t conn, size_t size, scoreai_buf_t *buf);
 void scoreai_buf_free(scoreai_t conn, scoreai_buf_t *buf);
 
@@ -93,9 +98,6 @@ void scoreai_buf_free(scoreai_t conn, scoreai_buf_t *buf);
 int  scoreai_invoke(scoreai_t conn, scoreai_invoke_t *req,
                     scoreai_result_t *res);
 
-/* Asynchronous invoke — returns immediately; poll or block. */
-int  scoreai_invoke_async(scoreai_t conn, scoreai_invoke_t *req,
-                          scoreai_result_t *res);
 int  scoreai_cancel(scoreai_t conn, scoreai_model_id model);
 
 /* ── Utility ─────────────────────────────────────────────────── */

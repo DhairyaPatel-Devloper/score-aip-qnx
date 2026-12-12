@@ -10,6 +10,7 @@
  *   4. The urgent model ALWAYS meets its deadline, regardless of load
  *
  * This is the demo for the hackathon video.
+ * Exit code 0 = every call ended the way described above.
  */
 
 #include <stdio.h>
@@ -24,6 +25,15 @@ static void print_result(const char *label, scoreai_result_t *res) {
            scoreai_strerror(res->status),
            (unsigned long long)(res->latency_ns / 1000),
            res->output_size);
+}
+
+static int fails;
+
+static void expect(scoreai_result_t *res, int want) {
+    if (res->status != want) {
+        printf("  FAIL: expected %s\n", scoreai_strerror(want));
+        fails++;
+    }
 }
 
 int main(void) {
@@ -67,37 +77,58 @@ int main(void) {
     scoreai_invoke_t  req;
     scoreai_result_t  res;
 
+    /* Zero-copy buffers, shared with the service and reused per call. */
+    scoreai_buf_t in, out;
+    if (scoreai_buf_alloc(conn, 4096, &in) != SCOREAI_EOK ||
+        scoreai_buf_alloc(conn, 4096, &out) != SCOREAI_EOK) {
+        fprintf(stderr, "Failed to allocate buffers\n");
+        return 1;
+    }
+    memset(in.base, 0x5a, in.size);
+
     /* Fast model — well within deadline */
     memset(&req, 0, sizeof(req));
+    req.input = in;
+    req.output = out;
     memset(&res, 0, sizeof(res));
     req.model       = fast_id;
     req.deadline_ns = scoreai_deadline_from_ms(200);
     scoreai_invoke(conn, &req, &res);
     print_result("perception:", &res);
+    expect(&res, SCOREAI_EOK);
 
     /* Slow model — exceeds deadline */
     memset(&req, 0, sizeof(req));
+    req.input = in;
+    req.output = out;
     memset(&res, 0, sizeof(res));
     req.model       = slow_id;
     req.deadline_ns = scoreai_deadline_from_ms(200);
     scoreai_invoke(conn, &req, &res);
     print_result("llm-planner:", &res);
+    expect(&res, SCOREAI_ETIMEOUT);
 
     /* ── Test 2: No deadline — both complete ─────────────────── */
     printf("\n--- Test 2: Same models, NO deadline ---\n");
     printf("  Both should complete (LLM takes ~2s).\n\n");
 
     memset(&req, 0, sizeof(req));
+    req.input = in;
+    req.output = out;
     memset(&res, 0, sizeof(res));
     req.model = fast_id;
     scoreai_invoke(conn, &req, &res);
     print_result("perception:", &res);
+    expect(&res, SCOREAI_EOK);
 
     memset(&req, 0, sizeof(req));
+    req.input = in;
+    req.output = out;
     memset(&res, 0, sizeof(res));
     req.model = slow_id;
     scoreai_invoke(conn, &req, &res);
     print_result("llm-planner:", &res);
+    expect(&res, SCOREAI_EOK);
 
     /* ── Test 3: Show priority inheritance ────────────────────── */
     printf("\n--- Test 3: Priority inheritance ---\n");
@@ -108,8 +139,10 @@ int main(void) {
     /* Cleanup */
     scoreai_unload(conn, fast_id);
     scoreai_unload(conn, slow_id);
+    scoreai_buf_free(conn, &in);
+    scoreai_buf_free(conn, &out);
     scoreai_close(conn);
 
-    printf("=== Demo complete ===\n");
-    return 0;
+    printf("=== Demo complete: %s ===\n", fails ? "FAIL" : "PASS");
+    return fails ? 1 : 0;
 }

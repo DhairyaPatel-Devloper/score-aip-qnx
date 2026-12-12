@@ -40,7 +40,9 @@ mkdir -p /tmp/score-aip-mnt
 # Copy binaries using mtools (no mount needed)
 mcopy -i "$EXTRA_IMG" "$BUILD_DIR/score-aip" ::/score-aip
 mcopy -i "$EXTRA_IMG" "$BUILD_DIR/demo_deadline" ::/demo_deadline
-mcopy -i "$EXTRA_IMG" "$BUILD_DIR/demo_secpol" ::/demo_secpol
+for d in demo_priority demo_fuzz demo_shm demo_secpol; do
+    mcopy -i "$EXTRA_IMG" "$BUILD_DIR/$d" "::/$d"
+done
 mcopy -i "$EXTRA_IMG" "$BUILD_DIR/libscoreai.a" ::/libscoreai.a
 
 echo "Binaries packed into $EXTRA_IMG"

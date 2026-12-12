@@ -12,17 +12,22 @@
 
 #include <devctl.h>
 #include <stdint.h>
+#include <sys/mman.h>
 
-/* ── devctl command codes ────────────────────────────────────── */
-#define AIP_DEVCTL_BASE       __DIOF(_DCMD_MISC, 0x80, int)
+#define AIP_MAX_BUF_SIZE      (64u * 1024u * 1024u)   /* per buffer */
 
+/* aip_msg_invoke_t.flags: which buffer handles are present */
+#define AIP_INVOKE_HAS_INPUT   0x1u
+#define AIP_INVOKE_HAS_OUTPUT  0x2u
+
+/* ── devctl command codes ──────────────────────────────────────
+ * Any command whose reply carries a result must move data both ways
+ * (__DIOTF): devctl() does not copy a reply back for __DIOT.
+ */
 #define AIP_CMD_LOAD          __DIOTF(_DCMD_MISC, 0x81, aip_msg_load_t)
-#define AIP_CMD_UNLOAD        __DIOT(_DCMD_MISC,  0x82, aip_msg_unload_t)
+#define AIP_CMD_UNLOAD        __DIOTF(_DCMD_MISC, 0x82, aip_msg_unload_t)
 #define AIP_CMD_INVOKE        __DIOTF(_DCMD_MISC, 0x83, aip_msg_invoke_t)
-#define AIP_CMD_INVOKE_ASYNC  __DIOTF(_DCMD_MISC, 0x84, aip_msg_invoke_t)
-#define AIP_CMD_CANCEL        __DIOT(_DCMD_MISC,  0x85, aip_msg_cancel_t)
-#define AIP_CMD_BUF_ALLOC     __DIOTF(_DCMD_MISC, 0x86, aip_msg_buf_t)
-#define AIP_CMD_BUF_FREE      __DIOT(_DCMD_MISC,  0x87, aip_msg_buf_t)
+#define AIP_CMD_CANCEL        __DIOTF(_DCMD_MISC, 0x85, aip_msg_cancel_t)
 #define AIP_CMD_STATUS        __DIOF(_DCMD_MISC,  0x88, aip_msg_status_t)
 
 /* ── Message structures ─────────────────────────────────────── */
@@ -47,12 +52,12 @@ typedef struct {
 /* Invoke inference */
 typedef struct {
     uint32_t model_id;
-    uint64_t input_shm;         /* shm handle for input          */
+    uint32_t flags;             /* AIP_INVOKE_*                  */
+    shm_handle_t input_handle;  /* single-use, made for the service */
     size_t   input_size;
-    uint64_t output_shm;        /* shm handle for output         */
+    shm_handle_t output_handle;
     size_t   output_capacity;
     uint64_t deadline_ns;       /* 0 = no deadline               */
-    uint32_t flags;
     /* Reply fields */
     int      result;            /* Out: SCOREAI_E* code          */
     size_t   output_size;       /* Out: bytes written            */
@@ -64,13 +69,6 @@ typedef struct {
     uint32_t model_id;
     int      result;
 } aip_msg_cancel_t;
-
-/* Buffer alloc/free */
-typedef struct {
-    size_t   size;              /* In: requested / Out: actual   */
-    uint64_t shm_handle;        /* Out: sealed shm handle        */
-    int      result;
-} aip_msg_buf_t;
 
 /* Service status query */
 typedef struct {
