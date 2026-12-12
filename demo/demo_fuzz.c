@@ -21,6 +21,8 @@
 #include <unistd.h>
 #include <sys/wait.h>
 #include <devctl.h>
+#include <sys/iomsg.h>
+#include <sys/neutrino.h>
 #include "scoreai.h"
 #include "aip_proto.h"
 
@@ -51,6 +53,23 @@ int main(void) {
     for (unsigned i = 0; i < sizeof(cmds)/sizeof(cmds[0]); i++)
         if (dc(fd, cmds[i], tiny, sizeof(tiny)) != EINVAL) ok = 0;
     CHECK(ok, "every command rejects a 4-byte payload with EINVAL");
+
+    /* Header claims a full payload, but only the header is sent. STATUS
+     * (the last entry) is skipped: it never carries one. */
+    ok = 1;
+    for (unsigned i = 0; i + 1 < sizeof(cmds)/sizeof(cmds[0]); i++) {
+        io_devctl_t hdr;
+        unsigned char reply[2048];
+        memset(&hdr, 0, sizeof(hdr));
+        hdr.i.type        = _IO_DEVCTL;
+        hdr.i.combine_len = sizeof(hdr.i);
+        hdr.i.dcmd        = cmds[i];
+        hdr.i.nbytes      = sizeof(aip_msg_load_t);
+        if (MsgSend(fd, &hdr, sizeof(hdr.i), reply, sizeof(reply)) != -1 ||
+            errno != EINVAL)
+            ok = 0;
+    }
+    CHECK(ok, "a header that overstates nbytes is rejected with EINVAL");
 
     printf("-- 2. Unknown command\n");
     CHECK(dc(fd, __DIOTF(_DCMD_MISC, 0xFE, int), tiny, sizeof(tiny)) != EOK,

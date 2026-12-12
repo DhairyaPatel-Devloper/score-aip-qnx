@@ -62,7 +62,13 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
     case AIP_CMD_STATUS: need = sizeof(aip_msg_status_t); break;
     default:             return ENOSYS;
     }
-    if (msg->i.nbytes < need || need > 2048) {
+    /* msg->i.nbytes is whatever the client claims; ctp->size is what was
+     * actually received. Check both, or a short message would make us read
+     * (and echo back) bytes left in the buffer by an earlier request.
+     * STATUS is receive-only: the client sends just the header. */
+    size_t sent = (msg->i.dcmd == AIP_CMD_STATUS) ? 0 : need;
+    if (msg->i.nbytes < (int)need ||
+        (size_t)ctp->size < sizeof(msg->i) + sent) {
         __atomic_fetch_add(&g_ctx.total_denials, 1, __ATOMIC_RELAXED);
         return EINVAL;
     }
