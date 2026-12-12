@@ -29,6 +29,8 @@ typedef struct {
     int         busy;           /* Currently running inference   */
     pthread_t   invoke_tid;     /* Thread running current invoke */
     int         owner_pid;      /* process that loaded the model */
+    const void *owner_conn;     /* open connection it was loaded on */
+    int         orphaned;       /* owner closed while busy: unload after */
     int         invoke_rcvid;   /* client currently being served */
 } aip_model_slot_t;
 
@@ -47,8 +49,14 @@ typedef struct aip_model_mgr {
 aip_model_mgr_t *aip_model_mgr_create(const char *backend_name, int max_models);
 void              aip_model_mgr_destroy(aip_model_mgr_t *mgr);
 
+/* Most models one process may hold, so one client cannot take every slot. */
+#define AIP_MAX_MODELS_PER_PID  8
+
 int  aip_model_load(aip_model_mgr_t *mgr, const char *path,
-                    const char *name, uint32_t max_batch, int owner_pid, uint32_t *out_id);
+                    const char *name, uint32_t max_batch, int owner_pid,
+                    const void *owner_conn, uint32_t *out_id);
+/* Release every model loaded on a connection that is being closed. */
+void aip_model_release_conn(aip_model_mgr_t *mgr, const void *owner_conn);
 int  aip_model_unload(aip_model_mgr_t *mgr, uint32_t id, int pid);
 int  aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
                       const void *input, size_t in_size,

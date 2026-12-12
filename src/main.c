@@ -90,7 +90,8 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
             break;
         }
         m->result = aip_model_load(g_ctx.models, m->path, m->name,
-                                   m->max_batch, ctp->info.pid, &m->model_id);
+                                   m->max_batch, ctp->info.pid, ocb,
+                                   &m->model_id);
         if (g_ctx.verbose)
             fprintf(stderr, "score-aip: load '%s' -> id=%u rc=%d\n",
                     m->name, m->model_id, m->result);
@@ -191,6 +192,17 @@ static int aip_unblock(resmgr_context_t *ctp, io_pulse_t *msg,
     return iofunc_unblock_default(ctp, msg, ocb);
 }
 
+/* ── Close handler ───────────────────────────────────────────
+ * Runs when the last descriptor for a connection is closed, including
+ * when the client dies. Its models are released so slots cannot leak and a
+ * later process that reuses the PID cannot inherit them.
+ */
+static int aip_close_ocb(resmgr_context_t *ctp, void *reserved,
+                         RESMGR_OCB_T *ocb) {
+    aip_model_release_conn(g_ctx.models, ocb);
+    return iofunc_close_ocb_default(ctp, reserved, ocb);
+}
+
 /* ── usage ───────────────────────────────────────────────────── */
 static void usage(const char *p) {
     fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v] [-s]\n  -s  strict: deny all requests if no security policy is loaded\n", p);
@@ -239,6 +251,7 @@ int main(int argc, char **argv) {
                      _RESMGR_IO_NFUNCS, &io_funcs);
     io_funcs.devctl  = aip_devctl;
     io_funcs.unblock = aip_unblock;
+    io_funcs.close_ocb = aip_close_ocb;
 
     iofunc_attr_init(&ioattr, S_IFCHR | 0666, NULL, NULL);
 

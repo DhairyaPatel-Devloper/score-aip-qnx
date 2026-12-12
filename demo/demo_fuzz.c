@@ -113,6 +113,29 @@ int main(void) {
           "other process cannot unload someone else's model (EDENIED)");
     CHECK(scoreai_unload(c, id) == SCOREAI_EOK, "owner can still unload it");
 
+    printf("-- 5. Models are released when their owner dies\n");
+    aip_msg_status_t before, after;
+    memset(&before, 0, sizeof(before));
+    dc(fd, AIP_CMD_STATUS, &before, sizeof(before));
+    for (int i = 0; i < 20; i++) {          /* more than there are slots */
+        pid = fork();
+        if (pid == 0) {
+            scoreai_t cc = NULL;
+            scoreai_model_id cid = 0;
+            if (scoreai_open(&cc, "/dev/score/aip") != SCOREAI_EOK) _exit(2);
+            _exit(scoreai_load(cc, &d, &cid) == SCOREAI_EOK ? 0 : 1);
+        }
+        st = 0; waitpid(pid, &st, 0);
+        if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) break;
+    }
+    CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0,
+          "20 clients that exit without unloading can all load");
+    sleep(1);                                /* close handling is async */
+    memset(&after, 0, sizeof(after));
+    dc(fd, AIP_CMD_STATUS, &after, sizeof(after));
+    CHECK(after.loaded_models == before.loaded_models,
+          "their models were released");
+
     CHECK(alive(fd), "service alive at end");
     printf("\n%s (%d failure%s)\n", fails ? "RESULT: FAIL" : "RESULT: PASS",
            fails, fails == 1 ? "" : "s");

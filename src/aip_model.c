@@ -94,13 +94,26 @@ static aip_model_slot_t *find_slot(aip_model_mgr_t *mgr, uint32_t id) {
     return NULL;
 }
 
+/* ── Free a slot (lock held, model idle) ─────────────────────── */
+static void free_slot(aip_model_mgr_t *mgr, aip_model_slot_t *slot) {
+    if (mgr->ops->unload)
+        mgr->ops->unload(mgr->backend_priv, slot->backend_priv);
+    memset(slot, 0, sizeof(*slot));
+    mgr->count--;
+}
+
 /* ── Load ────────────────────────────────────────────────────── */
 int aip_model_load(aip_model_mgr_t *mgr, const char *path,
                    const char *name, uint32_t max_batch,
-                   int owner_pid, uint32_t *out_id) {
+                   int owner_pid, const void *owner_conn, uint32_t *out_id) {
     pthread_mutex_lock(&mgr->lock);
 
-    if (mgr->count >= mgr->max_models) {
+    int held = 0;
+    for (int i = 0; i < mgr->max_models; i++)
+        if (mgr->slots[i].loaded && mgr->slots[i].owner_pid == owner_pid)
+            held++;
+
+    if (mgr->count >= mgr->max_models || held >= AIP_MAX_MODELS_PER_PID) {
         pthread_mutex_unlock(&mgr->lock);
         return SCOREAI_EBUSY;
     }
@@ -133,6 +146,8 @@ int aip_model_load(aip_model_mgr_t *mgr, const char *path,
     snprintf(slot->path, sizeof(slot->path), "%s", path);
     slot->backend_priv = model_priv;
     slot->owner_pid = owner_pid;
+    slot->owner_conn = owner_conn;
+    slot->orphaned = 0;
     slot->loaded = 1;
     slot->busy   = 0;
     mgr->count++;
@@ -163,11 +178,7 @@ int aip_model_unload(aip_model_mgr_t *mgr, uint32_t id, int pid) {
         return SCOREAI_EBUSY;
     }
 
-    if (mgr->ops->unload)
-        mgr->ops->unload(mgr->backend_priv, slot->backend_priv);
-
-    memset(slot, 0, sizeof(*slot));
-    mgr->count--;
+    free_slot(mgr, slot);
 
     pthread_mutex_unlock(&mgr->lock);
     return SCOREAI_EOK;
@@ -208,6 +219,8 @@ int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
     pthread_mutex_lock(&mgr->lock);
     slot->busy = 0;
     slot->invoke_rcvid = 0;
+    if (slot->orphaned)
+        free_slot(mgr, slot);
     pthread_mutex_unlock(&mgr->lock);
 
     return (rc == 0) ? SCOREAI_EOK : SCOREAI_ECANCEL;
@@ -247,4 +260,25 @@ int aip_model_cancel_by_rcvid(aip_model_mgr_t *mgr, int rcvid) {
     }
     pthread_mutex_unlock(&mgr->lock);
     return found;
+}
+
+/* ── Release on close ────────────────────────────────────────── */
+void aip_model_release_conn(aip_model_mgr_t *mgr, const void *owner_conn) {
+    pthread_mutex_lock(&mgr->lock);
+    for (int i = 0; i < mgr->max_models; i++) {
+        aip_model_slot_t *s = &mgr->slots[i];
+        if (!s->loaded || s->owner_conn != owner_conn)
+            continue;
+        if (s->busy) {
+            /* The invoke thread still uses the backend handle. */
+            s->orphaned = 1;
+            s->owner_pid = 0;
+            s->owner_conn = NULL;
+            if (mgr->ops->cancel)
+                mgr->ops->cancel(mgr->backend_priv, s->backend_priv);
+        } else {
+            free_slot(mgr, s);
+        }
+    }
+    pthread_mutex_unlock(&mgr->lock);
 }
