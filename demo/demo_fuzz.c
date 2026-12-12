@@ -8,8 +8,8 @@
  *   1. truncated payloads for every command
  *   2. unknown commands
  *   3. random garbage payloads (deterministic seed)
- *   4. a second process trying to unload / invoke / cancel a model it
- *      does not own
+ *   4. a second process trying to unload a model it does not own
+ *   5. clients that die without unloading
  * Exit code 0 = all checks passed.
  */
 
@@ -112,6 +112,8 @@ int main(void) {
     CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0,
           "other process cannot unload someone else's model (EDENIED)");
     CHECK(scoreai_unload(c, id) == SCOREAI_EOK, "owner can still unload it");
+    CHECK(scoreai_unload(c, id) == SCOREAI_ENOMODEL,
+          "unloading it again reports that it is gone");
 
     printf("-- 5. Models are released when their owner dies\n");
     aip_msg_status_t before, after;

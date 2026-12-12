@@ -20,13 +20,14 @@
 #define AIP_INVOKE_HAS_INPUT   0x1u
 #define AIP_INVOKE_HAS_OUTPUT  0x2u
 
-/* ── devctl command codes ────────────────────────────────────── */
-#define AIP_DEVCTL_BASE       __DIOF(_DCMD_MISC, 0x80, int)
-
+/* ── devctl command codes ──────────────────────────────────────
+ * Any command whose reply carries a result must move data both ways
+ * (__DIOTF): devctl() does not copy a reply back for __DIOT.
+ */
 #define AIP_CMD_LOAD          __DIOTF(_DCMD_MISC, 0x81, aip_msg_load_t)
-#define AIP_CMD_UNLOAD        __DIOT(_DCMD_MISC,  0x82, aip_msg_unload_t)
+#define AIP_CMD_UNLOAD        __DIOTF(_DCMD_MISC, 0x82, aip_msg_unload_t)
 #define AIP_CMD_INVOKE        __DIOTF(_DCMD_MISC, 0x83, aip_msg_invoke_t)
-#define AIP_CMD_CANCEL        __DIOT(_DCMD_MISC,  0x85, aip_msg_cancel_t)
+#define AIP_CMD_CANCEL        __DIOTF(_DCMD_MISC, 0x85, aip_msg_cancel_t)
 #define AIP_CMD_STATUS        __DIOF(_DCMD_MISC,  0x88, aip_msg_status_t)
 
 /* ── Message structures ─────────────────────────────────────── */
