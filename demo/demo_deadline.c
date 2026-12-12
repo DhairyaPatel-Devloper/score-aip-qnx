@@ -26,7 +26,7 @@ static void print_result(const char *label, scoreai_result_t *res) {
            res->output_size);
 }
 
-int main(int argc, char **argv) {
+int main(void) {
     scoreai_t conn;
     int rc;
 
