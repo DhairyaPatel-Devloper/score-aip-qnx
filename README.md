@@ -21,7 +21,7 @@ This project is the **first working implementation**, built as a QNX 8.0 resourc
 | Zero-copy buffers | `shm_create_handle()` / `SHMCTL_SEAL` |
 | Caller identity verification | `_msg_info` → `type_id` from kernel |
 | Access control | `secpol_check_permission()` custom class |
-| Crash isolation | Separate process, restartable by QPLMS |
+| Crash isolation | Separate process (restart supervision not yet integrated) |
 
 ## Architecture
 

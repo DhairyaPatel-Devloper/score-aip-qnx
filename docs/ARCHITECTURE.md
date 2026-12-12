@@ -12,8 +12,9 @@ at `/dev/score/aip` and serves multiple client processes.
    No user-space reimplementation of what the kernel already provides.
 
 2. **The service is a process, not a library.**
-   Crash isolation: if the inference backend crashes, the service
-   restarts (via QPLMS) without affecting clients.
+   Crash isolation: a backend crash takes down only the service, not
+   its clients. Automatic restart by a process monitor is not yet
+   integrated.
 
 3. **Zero trust in callers.**
    The caller's identity comes from `_msg_info`, which the kernel

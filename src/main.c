@@ -21,7 +21,6 @@
 #include "aip_secpol.h"
 #include "aip_proto.h"
 #include "scoreai.h"
-#include "aip_qplms.h"
 
 #define AIP_DEVICE_PATH  "/dev/score/aip"
 #define AIP_MAX_MODELS   16
@@ -223,8 +222,6 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    aip_qplms_register("score-aip", g_ctx.verbose);
-
     dpp = dispatch_create();
     if (!dpp) { perror("dispatch_create"); return 1; }
 
@@ -274,7 +271,6 @@ int main(int argc, char **argv) {
     thread_pool_start(tpp);   /* returns when a worker calls pthread_exit/exit */
 
     fprintf(stderr, "score-aip: shutting down\n");
-    aip_qplms_unregister();
     aip_model_mgr_destroy(g_ctx.models);
     return 0;
 }
