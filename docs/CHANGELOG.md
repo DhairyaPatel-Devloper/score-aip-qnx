@@ -1,0 +1,166 @@
+# Changelog — score-aip-qnx
+
+All changes in chronological order. Each entry shows the issue, branch,
+PR, what changed, and what was tested.
+
+---
+
+## 2026-12-12 (Build Day)
+
+### 1. Initial commit
+- **Commit:** 1e5c054
+- **What:** Empty repo with Apache-2.0 license and README
+- **Created by:** Dhairya (manual on GitHub)
+
+### 2. Core AI Platform service
+- **Issues:** #1–#8 (API, resmgr, model manager, stub, secpol, client, demos, build)
+- **Commit:** fb46850
+- **PR:** First push (all issues closed together)
+- **What:** Complete first implementation — 19 files, ~1900 lines
+  - scoreai.h: public API with 8 error codes
+  - aip_proto.h: 8 devctl commands
+  - main.c: single-threaded resource manager
+  - aip_model.c: model manager with mutex
+  - aip_secpol.c: secpol via dlopen
+  - backend_stub.c: configurable delay stub
+  - scoreai.c: client library with TimerTimeout
+  - demo_deadline.c, demo_secpol.c, demo_priority.c
+  - Makefile for qcc (x86_64 + aarch64le)
+- **Issue:** Service crashed on first connect (SIGSEGV) → see #15
+
+### 3. Fix SIGSEGV — flatten resmgr
+- **Issue:** #15
+- **Branch:** (direct fix)
+- **PR:** #15, merged
+- **Commit:** b2c0d80
+- **What:** Removed custom OCB allocator and iofunc_mount_t.
+  Replaced with flat resmgr pattern (global g_ctx, single devctl handler).
+  Added `mkdir("/dev/score", 0755)` before `resmgr_attach`.
+- **Root cause:** Custom OCB allocation with _RESMGR_FLAG_SELF and static
+  connect funcs was incompatible with the iofunc defaults.
+- **Tested:** Service starts and runs in QEMU. demo_deadline Tests 1-2 pass.
+- **Bug found:** Deadline takes 2.2s instead of 200ms (single-threaded server
+  can't process unblock pulse while invoke is running)
+
+### 4. Thread pool + real deadline cancellation
+- **Issue:** #13
+- **Branch:** issue-13/real-deadline-cancel
+- **PR:** #16, merged (squash)
+- **Commit:** 41da1bd
+- **What:**
+  - Thread pool (2–8 workers via thread_pool_create)
+  - io_funcs.unblock handler: cancel by rcvid
+  - invoke_rcvid field in model slot for unblock lookup
+  - aip_model_cancel_by_rcvid() function
+  - Atomic stats counters
+  - Async-signal-safe shutdown handler
+  - scripts/qemu_test.sh for automated testing
+- **Result:** 2000ms model with 200ms deadline → cancelled at 208ms (was 2.2s)
+- **Tested:** QEMU x86_64, demo_deadline all tests pass
+
+### 5. Red-team pass 1 — input validation, ownership, secpol
+- **Issue:** #17
+- **Branch:** issue-17/red-team-1
+- **PR:** #18, merged (squash)
+- **Commit:** f0e592e
+- **What:**
+  - devctl handler validates msg->i.nbytes against struct size
+  - Per-process model ownership (owner_pid from _msg_info.pid)
+  - -s flag for strict secpol (fail-closed)
+  - aip_model_cancel holds lock across backend call (fix use-after-free)
+  - Stub delay clamped 0–10000ms
+  - Reject empty name/path at load
+  - Atomic loads for STATUS counters
+  - demo_fuzz.c: 2000-request fuzz + cross-process ownership test
+- **Bug found during testing:** memset(&msg->o) clobbers the devctl data area
+  because input/output overlay. Fixed by removing the memset.
+- **Bug found:** Cross-process ownership check passes (EPERM returned via data
+  field, but __DIOT direction means client never reads the data back).
+  Workaround: return EPERM directly from the devctl handler.
+- **Tested:** QEMU x86_64, all 7 fuzz checks pass
+
+### 6. Sealed shared memory
+- **Issue:** #10
+- **Branch:** issue-10/sealed-shm
+- **PR:** #19, merged (squash)
+- **Commit:** b7f6509
+- **What:**
+  - aip_shm.h + aip_shm.c: alloc, seal, revoke, free
+  - QNX path: shm_create_handle + mprotect(PROT_READ) + shm_revoke
+  - POSIX fallback: shm_open + mprotect
+  - demo_shm.c: full lifecycle demo
+  - Max buffer 64 MiB
+- **Tested:** QEMU x86_64, demo passes, data integrity verified after seal
+
+### 7. QPLMS crash recovery
+- **Issue:** #11
+- **Branch:** issue-11/qplms
+- **PR:** #20, merged (squash)
+- **Commit:** 868192a
+- **What:**
+  - aip_qplms.h + aip_qplms.c: register, heartbeat, unregister via dlopen
+  - Wired into main.c startup and shutdown
+  - Graceful fallback when QPLMS absent
+- **Tested:** QEMU x86_64, service logs "QPLMS not available" and runs fine
+
+### 8. README update with real output
+- **Issue:** #14 (partial)
+- **Branch:** issue-14/readme-update
+- **PR:** #41, merged (squash)
+- **Commit:** aeb5012
+- **What:** Real captured QEMU output for deadline, fuzz, SHM demos.
+  Architecture diagram updated. QNX feature table with correct file paths.
+  Full 26-file project structure. qemu_test.sh usage.
+- **Tested:** N/A (documentation only)
+
+### 9. STATUS counters + version flag
+- **Issue:** #42
+- **Branch:** issue-42/red-team-2
+- **PR:** #43, merged (squash)
+- **Commit:** 2fd0d0c
+- **What:**
+  - STATUS now counts busy model slots for active_invokes (was always 0)
+  - -V flag prints version
+- **Tested:** Build only (small change)
+
+### 10. Architecture doc update
+- **Branch:** issue-14/arch-update
+- **PR:** #44, merged (squash)
+- **Commit:** 25e1aca
+- **What:** Full rewrite of ARCHITECTURE.md with deadline cancel sequence,
+  thread pool config, 3-layer security, sealed SHM, threat model.
+
+### 11. Devpost text + video script
+- **Issue:** #14
+- **Branch:** issue-14/devpost-text
+- **PR:** #51, merged (squash)
+- **Commit:** c11ce3f
+- **What:** docs/DEVPOST.md (full submission text) and docs/VIDEO_SCRIPT.md
+  (3-minute video script with terminal demo flow)
+
+### 12. ONNX Runtime backend + hardening + CLI
+- **Issue:** #9
+- **Branch:** issue-9/onnx-backend
+- **PR:** #52, merged (squash)
+- **Commit:** 7eca06b
+- **What:**
+  - backend/backend_onnx.c: dlopen-based ORT backend with cancel
+  - NULL checks on every calloc (model manager, stub, client)
+  - next_id overflow guard (wrap at UINT32_MAX)
+  - scripts/install.sh: one-command build/test/status
+  - Makefile fixed after scheduled task corruption
+- **Tested:** QEMU x86_64, all demos pass
+
+### 13. Blue-team stress test + devctl direction fix
+- **Issue:** #53
+- **Branch:** issue-53/stress-test
+- **PR:** #54, merged (squash)
+- **Commit:** 3a97738
+- **What:**
+  - demo_stress.c: 11-point stress test (slot exhaustion, rapid cancel x10,
+    double unload, cancel-when-idle, expired deadline, counters)
+  - **CRITICAL FIX:** AIP_CMD_UNLOAD/CANCEL/BUF_FREE changed from __DIOT to
+    __DIOTF. The old direction flag meant devctl never copied the result
+    field back to the client. Every unload and cancel silently returned
+    success regardless of the actual result.
+- **Tested:** QEMU x86_64, stress 11/11, fuzz 7/7, deadline 3/3 — ALL PASS
