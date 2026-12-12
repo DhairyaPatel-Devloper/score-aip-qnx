@@ -52,7 +52,22 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
 
     data = _DEVCTL_DATA(msg->i);
 
-    if (aip_secpol_check(&ctp->info, "invoke") != 0) {
+    /* Reject short or oversized messages before touching the payload. */
+    size_t need = 0;
+    switch (msg->i.dcmd) {
+    case AIP_CMD_LOAD:   need = sizeof(aip_msg_load_t);   break;
+    case AIP_CMD_UNLOAD: need = sizeof(aip_msg_unload_t); break;
+    case AIP_CMD_INVOKE: need = sizeof(aip_msg_invoke_t); break;
+    case AIP_CMD_CANCEL: need = sizeof(aip_msg_cancel_t); break;
+    case AIP_CMD_STATUS: need = sizeof(aip_msg_status_t); break;
+    default:             return ENOSYS;
+    }
+    if (msg->i.nbytes < need || need > 2048) {
+        __atomic_fetch_add(&g_ctx.total_denials, 1, __ATOMIC_RELAXED);
+        return EINVAL;
+    }
+
+    if (aip_secpol_check(&ctp->info, "invoke", g_ctx.strict) != 0) {
         __atomic_fetch_add(&g_ctx.total_denials, 1, __ATOMIC_RELAXED);
         return EACCES;
     }
@@ -63,8 +78,13 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
         aip_msg_load_t *m = data;
         m->path[sizeof(m->path) - 1] = '\0';
         m->name[sizeof(m->name) - 1] = '\0';
+        if (m->path[0] == '\0' || m->name[0] == '\0') {
+            m->result = SCOREAI_EINVAL;
+            nbytes = sizeof(*m);
+            break;
+        }
         m->result = aip_model_load(g_ctx.models, m->path, m->name,
-                                   m->max_batch, &m->model_id);
+                                   m->max_batch, ctp->info.pid, &m->model_id);
         if (g_ctx.verbose)
             fprintf(stderr, "score-aip: load '%s' -> id=%u rc=%d\n",
                     m->name, m->model_id, m->result);
@@ -74,7 +94,8 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
 
     case AIP_CMD_UNLOAD: {
         aip_msg_unload_t *m = data;
-        m->result = aip_model_unload(g_ctx.models, m->model_id);
+        m->result = aip_model_unload(g_ctx.models, m->model_id, ctp->info.pid);
+        if (m->result == SCOREAI_EDENIED) return EPERM;
         nbytes = sizeof(*m);
         break;
     }
@@ -94,7 +115,7 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
         }
 
         size_t out_sz = 0;
-        int rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid,
+        int rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid, ctp->info.pid,
                                   NULL, m->input_size,
                                   NULL, m->output_capacity, &out_sz);
         uint64_t elapsed = now_ns() - t0;
@@ -118,7 +139,8 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
 
     case AIP_CMD_CANCEL: {
         aip_msg_cancel_t *m = data;
-        m->result = aip_model_cancel(g_ctx.models, m->model_id);
+        m->result = aip_model_cancel(g_ctx.models, m->model_id, ctp->info.pid);
+        if (m->result == SCOREAI_EDENIED) return EPERM;
         nbytes = sizeof(*m);
         break;
     }
@@ -127,9 +149,9 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
         aip_msg_status_t *m = data;
         m->loaded_models  = g_ctx.models->count;
         m->active_invokes = 0;
-        m->total_invokes  = g_ctx.total_invokes;
-        m->total_timeouts = g_ctx.total_timeouts;
-        m->total_denials  = g_ctx.total_denials;
+        m->total_invokes  = __atomic_load_n(&g_ctx.total_invokes,  __ATOMIC_RELAXED);
+        m->total_timeouts = __atomic_load_n(&g_ctx.total_timeouts, __ATOMIC_RELAXED);
+        m->total_denials  = __atomic_load_n(&g_ctx.total_denials,  __ATOMIC_RELAXED);
         m->result = SCOREAI_EOK;
         nbytes = sizeof(*m);
         break;
@@ -139,7 +161,6 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
         return ENOSYS;
     }
 
-    memset(&msg->o, 0, sizeof(msg->o));
     msg->o.ret_val = EOK;
     msg->o.nbytes  = nbytes;
     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + nbytes);
@@ -157,8 +178,8 @@ static int aip_unblock(resmgr_context_t *ctp, io_pulse_t *msg,
                        RESMGR_OCB_T *ocb) {
     if (aip_model_cancel_by_rcvid(g_ctx.models, ctp->rcvid)) {
         if (g_ctx.verbose)
-            fprintf(stderr, "score-aip: unblock rcvid=%d -> job cancelled\n",
-                    ctp->rcvid);
+            fprintf(stderr, "score-aip: unblock rcvid=%ld -> job cancelled\n",
+                    (long)ctp->rcvid);
         return _RESMGR_NOREPLY;   /* worker thread replies when done */
     }
     return iofunc_unblock_default(ctp, msg, ocb);
@@ -166,7 +187,7 @@ static int aip_unblock(resmgr_context_t *ctp, io_pulse_t *msg,
 
 /* ── usage ───────────────────────────────────────────────────── */
 static void usage(const char *p) {
-    fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v]\n", p);
+    fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v] [-s]\n  -s  strict: deny all requests if no security policy is loaded\n", p);
 }
 
 int main(int argc, char **argv) {
@@ -180,10 +201,11 @@ int main(int argc, char **argv) {
 
     memset(&g_ctx, 0, sizeof(g_ctx));
 
-    while ((opt = getopt(argc, argv, "b:vh")) != -1) {
+    while ((opt = getopt(argc, argv, "b:vsh")) != -1) {
         switch (opt) {
         case 'b': backend = optarg; break;
         case 'v': g_ctx.verbose = 1; break;
+        case 's': g_ctx.strict  = 1; break;
         default:  usage(argv[0]); return 1;
         }
     }
@@ -234,11 +256,11 @@ int main(int argc, char **argv) {
     thread_pool_attr_t pattr;
     memset(&pattr, 0, sizeof(pattr));
     pattr.handle        = dpp;
-    pattr.context_alloc = dispatch_context_alloc;
-    pattr.context_free  = dispatch_context_free;
-    pattr.block_func    = dispatch_block;
-    pattr.unblock_func  = dispatch_unblock;
-    pattr.handler_func  = dispatch_handler;
+    pattr.context_alloc = (__typeof__(pattr.context_alloc))dispatch_context_alloc;
+    pattr.context_free  = (__typeof__(pattr.context_free))dispatch_context_free;
+    pattr.block_func    = (__typeof__(pattr.block_func))dispatch_block;
+    pattr.unblock_func  = (__typeof__(pattr.unblock_func))dispatch_unblock;
+    pattr.handler_func  = (__typeof__(pattr.handler_func))dispatch_handler;
     pattr.lo_water      = 2;
     pattr.hi_water      = 4;
     pattr.increment     = 1;

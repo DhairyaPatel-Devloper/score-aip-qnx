@@ -52,7 +52,10 @@ static int stub_load(void *priv, const char *path, const char *name,
      * Default: 100ms
      */
     const char *colon = strchr(path, ':');
-    m->delay_ms = colon ? (uint32_t)atoi(colon + 1) : 100;
+    long d = colon ? strtol(colon + 1, NULL, 10) : 100;
+    if (d < 0) d = 0;
+    if (d > 10000) d = 10000;   /* clamp: a model must not hold a worker for minutes */
+    m->delay_ms = (uint32_t)d;
 
     m->cancelled = 0;
     *model_priv = m;

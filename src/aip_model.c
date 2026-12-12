@@ -97,7 +97,7 @@ static aip_model_slot_t *find_slot(aip_model_mgr_t *mgr, uint32_t id) {
 /* ── Load ────────────────────────────────────────────────────── */
 int aip_model_load(aip_model_mgr_t *mgr, const char *path,
                    const char *name, uint32_t max_batch,
-                   uint32_t *out_id) {
+                   int owner_pid, uint32_t *out_id) {
     pthread_mutex_lock(&mgr->lock);
 
     if (mgr->count >= mgr->max_models) {
@@ -129,9 +129,10 @@ int aip_model_load(aip_model_mgr_t *mgr, const char *path,
     }
 
     slot->id = mgr->next_id++;
-    strncpy(slot->name, name, sizeof(slot->name) - 1);
-    strncpy(slot->path, path, sizeof(slot->path) - 1);
+    snprintf(slot->name, sizeof(slot->name), "%s", name);
+    snprintf(slot->path, sizeof(slot->path), "%s", path);
     slot->backend_priv = model_priv;
+    slot->owner_pid = owner_pid;
     slot->loaded = 1;
     slot->busy   = 0;
     mgr->count++;
@@ -143,13 +144,18 @@ int aip_model_load(aip_model_mgr_t *mgr, const char *path,
 }
 
 /* ── Unload ──────────────────────────────────────────────────── */
-int aip_model_unload(aip_model_mgr_t *mgr, uint32_t id) {
+int aip_model_unload(aip_model_mgr_t *mgr, uint32_t id, int pid) {
     pthread_mutex_lock(&mgr->lock);
 
     aip_model_slot_t *slot = find_slot(mgr, id);
     if (!slot) {
         pthread_mutex_unlock(&mgr->lock);
         return SCOREAI_ENOMODEL;
+    }
+
+    if (slot->owner_pid != pid) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_EDENIED;
     }
 
     if (slot->busy) {
@@ -168,7 +174,7 @@ int aip_model_unload(aip_model_mgr_t *mgr, uint32_t id) {
 }
 
 /* ── Invoke ──────────────────────────────────────────────────── */
-int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid,
+int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
                      const void *input, size_t in_size,
                      void *output, size_t out_cap, size_t *out_size) {
     pthread_mutex_lock(&mgr->lock);
@@ -177,6 +183,11 @@ int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid,
     if (!slot) {
         pthread_mutex_unlock(&mgr->lock);
         return SCOREAI_ENOMODEL;
+    }
+
+    if (slot->owner_pid != pid) {
+        pthread_mutex_unlock(&mgr->lock);
+        return SCOREAI_EDENIED;
     }
 
     if (slot->busy) {
@@ -203,22 +214,22 @@ int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid,
 }
 
 /* ── Cancel ──────────────────────────────────────────────────── */
-int aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id) {
+int aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id, int pid) {
+    int rc = SCOREAI_EOK;
     pthread_mutex_lock(&mgr->lock);
 
     aip_model_slot_t *slot = find_slot(mgr, id);
-    if (!slot || !slot->busy) {
-        pthread_mutex_unlock(&mgr->lock);
-        return SCOREAI_ENOMODEL;
-    }
+    if (!slot || !slot->busy)
+        rc = SCOREAI_ENOMODEL;
+    else if (slot->owner_pid != pid)
+        rc = SCOREAI_EDENIED;
+    else if (mgr->ops->cancel)
+        rc = mgr->ops->cancel(mgr->backend_priv, slot->backend_priv);
 
+    /* Lock held across the backend call: the slot cannot be unloaded
+     * underneath us (no use-after-free). Backend cancel must not block. */
     pthread_mutex_unlock(&mgr->lock);
-
-    /* Ask the backend to cancel */
-    if (mgr->ops->cancel)
-        return mgr->ops->cancel(mgr->backend_priv, slot->backend_priv);
-
-    return SCOREAI_EOK;
+    return rc;
 }
 
 /* ── Cancel by client (used by the unblock handler) ──────────── */

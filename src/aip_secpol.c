@@ -39,10 +39,11 @@ static void secpol_init(void) {
     /* Don't dlclose — keep it mapped */
 }
 
-int aip_secpol_check(const struct _msg_info *info, const char *action) {
+int aip_secpol_check(const struct _msg_info *info, const char *action, int strict) {
     secpol_init();
 
     if (!secpol_check) {
+        if (strict) return -1;   /* fail closed (-s) */
         /* No security policy loaded — allow everything.
          * This is the expected case in development and QEMU demos.
          * In a production image, secpol would be configured and
