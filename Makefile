@@ -16,7 +16,7 @@ LDFLAGS     =
 BUILDDIR    = build/$(ARCH)
 
 # Sources
-SRV_SRCS    = src/main.c src/aip_resmgr.c src/aip_model.c \
+SRV_SRCS    = src/main.c src/aip_model.c \
               src/aip_secpol.c backend/backend_stub.c
 CLI_SRCS    = client/scoreai.c
 DEMO_SRCS   = demo/demo_deadline.c demo/demo_secpol.c demo/demo_priority.c

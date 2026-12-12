@@ -2,13 +2,6 @@
  * main.c — score-aip-qnx resource manager entry point
  *
  * SPDX-License-Identifier: Apache-2.0
- *
- * Registers /dev/score/aip and dispatches client requests.
- * QNX features used:
- *   - Resource manager framework (dispatch, resmgr)
- *   - Priority inheritance on message receipt (default)
- *   - _NTO_CHF_UNBLOCK for deadline cancellation
- *   - secpol_check_permission() for access control
  */
 
 #include <stdio.h>
@@ -16,98 +9,204 @@
 #include <string.h>
 #include <errno.h>
 #include <unistd.h>
+#include <signal.h>
+#include <sys/stat.h>
 #include <sys/dispatch.h>
 #include <sys/iofunc.h>
 #include <sys/resmgr.h>
 #include <sys/neutrino.h>
-#include <signal.h>
 
 #include "aip_resmgr.h"
 #include "aip_model.h"
 #include "aip_secpol.h"
+#include "aip_proto.h"
+#include "scoreai.h"
 
 #define AIP_DEVICE_PATH  "/dev/score/aip"
 #define AIP_MAX_MODELS   16
 
-static volatile int g_running = 1;
+static aip_context_t g_ctx;
+static volatile int  g_running = 1;
 
-static void sig_handler(int sig) {
-    (void)sig;
-    g_running = 0;
+static void sig_handler(int sig) { (void)sig; g_running = 0; }
+
+/* ── Helper: monotonic ns ────────────────────────────────────── */
+static uint64_t now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ULL + ts.tv_nsec;
 }
 
-static void usage(const char *prog) {
-    fprintf(stderr,
-        "Usage: %s [options]\n"
-        "  -b <backend>  Backend: stub|onnxruntime (default: stub)\n"
-        "  -v            Verbose logging\n"
-        "  -h            This help\n",
-        prog);
+/* ── devctl handler ──────────────────────────────────────────── */
+static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
+                      RESMGR_OCB_T *ocb) {
+    int    status, nbytes = 0;
+    void  *data;
+
+    if ((status = iofunc_devctl_default(ctp, msg, ocb)) != _RESMGR_DEFAULT)
+        return status;
+
+    data = _DEVCTL_DATA(msg->i);
+
+    if (aip_secpol_check(&ctp->info, "invoke") != 0) {
+        g_ctx.total_denials++;
+        return EACCES;
+    }
+
+    switch (msg->i.dcmd) {
+
+    case AIP_CMD_LOAD: {
+        aip_msg_load_t *m = data;
+        m->path[sizeof(m->path) - 1] = '\0';
+        m->name[sizeof(m->name) - 1] = '\0';
+        m->result = aip_model_load(g_ctx.models, m->path, m->name,
+                                   m->max_batch, &m->model_id);
+        if (g_ctx.verbose)
+            fprintf(stderr, "score-aip: load '%s' -> id=%u rc=%d\n",
+                    m->name, m->model_id, m->result);
+        nbytes = sizeof(*m);
+        break;
+    }
+
+    case AIP_CMD_UNLOAD: {
+        aip_msg_unload_t *m = data;
+        m->result = aip_model_unload(g_ctx.models, m->model_id);
+        nbytes = sizeof(*m);
+        break;
+    }
+
+    case AIP_CMD_INVOKE: {
+        aip_msg_invoke_t *m = data;
+        uint64_t t0 = now_ns();
+        g_ctx.total_invokes++;
+
+        if (m->deadline_ns > 0 && now_ns() >= m->deadline_ns) {
+            m->result = SCOREAI_ETIMEOUT;
+            m->latency_ns = 0;
+            m->output_size = 0;
+            g_ctx.total_timeouts++;
+            nbytes = sizeof(*m);
+            break;
+        }
+
+        size_t out_sz = 0;
+        int rc = aip_model_invoke(g_ctx.models, m->model_id,
+                                  NULL, m->input_size,
+                                  NULL, m->output_capacity, &out_sz);
+        uint64_t elapsed = now_ns() - t0;
+
+        if (m->deadline_ns > 0 && now_ns() > m->deadline_ns) {
+            m->result = SCOREAI_ETIMEOUT;
+            g_ctx.total_timeouts++;
+        } else {
+            m->result = rc;
+        }
+
+        m->output_size = out_sz;
+        m->latency_ns = elapsed;
+
+        if (g_ctx.verbose)
+            fprintf(stderr, "score-aip: invoke model=%u lat=%llu us rc=%d\n",
+                    m->model_id, (unsigned long long)(elapsed / 1000), m->result);
+        nbytes = sizeof(*m);
+        break;
+    }
+
+    case AIP_CMD_CANCEL: {
+        aip_msg_cancel_t *m = data;
+        m->result = aip_model_cancel(g_ctx.models, m->model_id);
+        nbytes = sizeof(*m);
+        break;
+    }
+
+    case AIP_CMD_STATUS: {
+        aip_msg_status_t *m = data;
+        m->loaded_models  = g_ctx.models->count;
+        m->active_invokes = 0;
+        m->total_invokes  = g_ctx.total_invokes;
+        m->total_timeouts = g_ctx.total_timeouts;
+        m->total_denials  = g_ctx.total_denials;
+        m->result = SCOREAI_EOK;
+        nbytes = sizeof(*m);
+        break;
+    }
+
+    default:
+        return ENOSYS;
+    }
+
+    memset(&msg->o, 0, sizeof(msg->o));
+    msg->o.ret_val = EOK;
+    msg->o.nbytes  = nbytes;
+    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + nbytes);
+}
+
+/* ── usage ───────────────────────────────────────────────────── */
+static void usage(const char *p) {
+    fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v]\n", p);
 }
 
 int main(int argc, char **argv) {
     dispatch_t          *dpp;
-    resmgr_attr_t        rattr;
-    dispatch_context_t  *ctp;
-    int                  opt;
-    const char          *backend_name = "stub";
-    int                  verbose = 0;
+    resmgr_connect_funcs_t c_funcs;
+    resmgr_io_funcs_t      io_funcs;
+    resmgr_attr_t          rattr;
+    dispatch_context_t    *ctp;
+    iofunc_attr_t          ioattr;
+    int                    opt, id;
+    const char            *backend = "stub";
+
+    memset(&g_ctx, 0, sizeof(g_ctx));
 
     while ((opt = getopt(argc, argv, "b:vh")) != -1) {
         switch (opt) {
-        case 'b': backend_name = optarg; break;
-        case 'v': verbose = 1; break;
-        default:  usage(argv[0]); return EXIT_FAILURE;
+        case 'b': backend = optarg; break;
+        case 'v': g_ctx.verbose = 1; break;
+        default:  usage(argv[0]); return 1;
         }
     }
 
-    /* Handle SIGTERM/SIGINT for clean shutdown */
     signal(SIGTERM, sig_handler);
     signal(SIGINT,  sig_handler);
 
-    if (verbose)
-        fprintf(stderr, "score-aip: starting with backend=%s\n", backend_name);
+    if (g_ctx.verbose)
+        fprintf(stderr, "score-aip: starting with backend=%s\n", backend);
 
-    /* Allocate dispatch handle */
-    dpp = dispatch_create();
-    if (!dpp) {
-        perror("dispatch_create");
-        return EXIT_FAILURE;
+    g_ctx.models = aip_model_mgr_create(backend, AIP_MAX_MODELS);
+    if (!g_ctx.models) {
+        fprintf(stderr, "score-aip: backend init failed\n");
+        return 1;
     }
 
-    /* Initialize the resource manager attributes */
+    dpp = dispatch_create();
+    if (!dpp) { perror("dispatch_create"); return 1; }
+
     memset(&rattr, 0, sizeof(rattr));
     rattr.nparts_max   = 4;
     rattr.msg_max_size = 4096;
 
-    /* Initialize the AIP context (models, backend, secpol) */
-    aip_context_t *ctx = aip_context_create(backend_name, AIP_MAX_MODELS, verbose);
-    if (!ctx) {
-        fprintf(stderr, "score-aip: failed to create context\n");
-        return EXIT_FAILURE;
-    }
+    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &c_funcs,
+                     _RESMGR_IO_NFUNCS, &io_funcs);
+    io_funcs.devctl = aip_devctl;
 
-    /* Register the resource manager at /dev/score/aip
-     * Channel flags:
-     *   _NTO_CHF_UNBLOCK — allows TimerTimeout-based deadline cancellation
-     *   Priority inheritance is ON by default (no _NTO_CHF_FIXED_PRIORITY)
-     */
-    if (aip_resmgr_attach(dpp, &rattr, AIP_DEVICE_PATH, ctx) != 0) {
-        fprintf(stderr, "score-aip: failed to attach %s\n", AIP_DEVICE_PATH);
-        aip_context_destroy(ctx);
-        return EXIT_FAILURE;
+    iofunc_attr_init(&ioattr, S_IFCHR | 0666, NULL, NULL);
+
+    mkdir("/dev/score", 0755);
+
+    id = resmgr_attach(dpp, &rattr, AIP_DEVICE_PATH,
+                       _FTYPE_ANY, 0,
+                       &c_funcs, &io_funcs, &ioattr);
+    if (id == -1) {
+        fprintf(stderr, "score-aip: resmgr_attach failed: %s\n",
+                strerror(errno));
+        return 1;
     }
 
     fprintf(stderr, "score-aip: listening on %s (backend=%s)\n",
-            AIP_DEVICE_PATH, backend_name);
+            AIP_DEVICE_PATH, backend);
 
-    /* Dispatch loop — blocks on MsgReceive, inherits caller's priority */
     ctp = dispatch_context_alloc(dpp);
-    if (!ctp) {
-        perror("dispatch_context_alloc");
-        aip_context_destroy(ctx);
-        return EXIT_FAILURE;
-    }
+    if (!ctp) { perror("dispatch_context_alloc"); return 1; }
 
     while (g_running) {
         ctp = dispatch_block(ctp);
@@ -120,7 +219,6 @@ int main(int argc, char **argv) {
     }
 
     fprintf(stderr, "score-aip: shutting down\n");
-    aip_context_destroy(ctx);
-
-    return EXIT_SUCCESS;
+    aip_model_mgr_destroy(g_ctx.models);
+    return 0;
 }
