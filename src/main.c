@@ -220,7 +220,7 @@ static int aip_close_ocb(resmgr_context_t *ctp, void *reserved,
 
 /* ── usage ───────────────────────────────────────────────────── */
 static void usage(const char *p) {
-    fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v] [-s]\n  -s  strict: deny all requests if no security policy is loaded\n", p);
+    fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v] [-s] [-V]\n  -s  strict: deny all requests if no security policy is loaded\n", p);
 }
 
 int main(int argc, char **argv) {
@@ -233,11 +233,12 @@ int main(int argc, char **argv) {
 
     memset(&g_ctx, 0, sizeof(g_ctx));
 
-    while ((opt = getopt(argc, argv, "b:vsh")) != -1) {
+    while ((opt = getopt(argc, argv, "b:vshV")) != -1) {
         switch (opt) {
         case 'b': backend = optarg; break;
         case 'v': g_ctx.verbose = 1; break;
         case 's': g_ctx.strict  = 1; break;
+        case 'V': fprintf(stderr, "score-aip v1.0.0 (score-aip-qnx)\n"); return 0;
         default:  usage(argv[0]); return 1;
         }
     }
