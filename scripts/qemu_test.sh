@@ -11,13 +11,13 @@ set -u
 IMAGE_DIR="${IMAGE_DIR:-/tmp/qimg/output}"
 BUILD="${BUILD:-build/x86_64}"
 LOG="${LOG:-/tmp/qnx_test.log}"
-DEMOS=("${@:-demo_deadline}")
+DEMOS=("${@:-demo_deadline demo_fuzz}")
 EXTRA=/tmp/score-aip-extra.img
 
 rm -f "$EXTRA"; dd if=/dev/zero of="$EXTRA" bs=1M count=16 2>/dev/null
 /usr/sbin/mkfs.fat -F 16 "$EXTRA" >/dev/null
 export MTOOLS_SKIP_CHECK=1
-for f in score-aip demo_deadline demo_secpol demo_priority; do
+for f in score-aip demo_deadline demo_secpol demo_priority demo_fuzz; do
     mcopy -i "$EXTRA" "$BUILD/$f" ::/
 done
 

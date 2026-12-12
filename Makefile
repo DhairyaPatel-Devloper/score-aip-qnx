@@ -19,7 +19,7 @@ BUILDDIR    = build/$(ARCH)
 SRV_SRCS    = src/main.c src/aip_model.c \
               src/aip_secpol.c backend/backend_stub.c
 CLI_SRCS    = client/scoreai.c
-DEMO_SRCS   = demo/demo_deadline.c demo/demo_secpol.c demo/demo_priority.c
+DEMO_SRCS   = demo/demo_deadline.c demo/demo_secpol.c demo/demo_priority.c demo/demo_fuzz.c
 
 # Objects
 SRV_OBJS    = $(patsubst %.c,$(BUILDDIR)/%.o,$(SRV_SRCS))
@@ -27,7 +27,7 @@ CLI_OBJS    = $(patsubst %.c,$(BUILDDIR)/%.o,$(CLI_SRCS))
 
 # Targets
 SRV_BIN     = $(BUILDDIR)/score-aip
-DEMO_BINS   = $(BUILDDIR)/demo_deadline $(BUILDDIR)/demo_secpol $(BUILDDIR)/demo_priority
+DEMO_BINS   = $(BUILDDIR)/demo_deadline $(BUILDDIR)/demo_secpol $(BUILDDIR)/demo_priority $(BUILDDIR)/demo_fuzz
 LIB         = $(BUILDDIR)/libscoreai.a
 
 .PHONY: all clean
@@ -65,3 +65,7 @@ $(BUILDDIR)/demo_priority: $(BUILDDIR)/demo/demo_priority.o $(LIB)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -o $@ $< -L$(BUILDDIR) -lscoreai $(LDFLAGS)
 	@echo "  LINK  $@"
+
+$(BUILDDIR)/demo_fuzz: $(BUILDDIR)/demo/demo_fuzz.o $(LIB)
+	@echo "  LINK  $@"
+	$(Q)$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS)

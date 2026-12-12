@@ -28,6 +28,7 @@ typedef struct {
     int         loaded;
     int         busy;           /* Currently running inference   */
     pthread_t   invoke_tid;     /* Thread running current invoke */
+    int         owner_pid;      /* process that loaded the model */
     int         invoke_rcvid;   /* client currently being served */
 } aip_model_slot_t;
 
@@ -47,15 +48,15 @@ aip_model_mgr_t *aip_model_mgr_create(const char *backend_name, int max_models);
 void              aip_model_mgr_destroy(aip_model_mgr_t *mgr);
 
 int  aip_model_load(aip_model_mgr_t *mgr, const char *path,
-                    const char *name, uint32_t max_batch, uint32_t *out_id);
-int  aip_model_unload(aip_model_mgr_t *mgr, uint32_t id);
-int  aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid,
+                    const char *name, uint32_t max_batch, int owner_pid, uint32_t *out_id);
+int  aip_model_unload(aip_model_mgr_t *mgr, uint32_t id, int pid);
+int  aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
                       const void *input, size_t in_size,
                       void *output, size_t out_cap, size_t *out_size);
 /* Cancel the job that is serving the client identified by rcvid.
  * Returns 1 if a running job was found and cancelled, else 0. */
 int  aip_model_cancel_by_rcvid(aip_model_mgr_t *mgr, int rcvid);
-int  aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id);
+int  aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id, int pid);
 
 /* Backend registry */
 const aip_backend_ops_t *aip_backend_find(const char *name);

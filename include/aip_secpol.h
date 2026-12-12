@@ -10,6 +10,6 @@
  *
  * Returns 0 if allowed, -1 if denied.
  */
-int aip_secpol_check(const struct _msg_info *info, const char *action);
+int aip_secpol_check(const struct _msg_info *info, const char *action, int strict);
 
 #endif
