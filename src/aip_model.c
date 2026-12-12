@@ -201,12 +201,13 @@ int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
         return SCOREAI_EDENIED;
     }
 
-    if (slot->busy) {
+    if (slot->busy || mgr->active >= AIP_MAX_ACTIVE_INVOKES) {
         pthread_mutex_unlock(&mgr->lock);
         return SCOREAI_EBUSY;
     }
 
     slot->busy = 1;
+    mgr->active++;
     slot->invoke_rcvid = rcvid;
     slot->invoke_tid = pthread_self();
     pthread_mutex_unlock(&mgr->lock);
@@ -219,6 +220,7 @@ int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
     pthread_mutex_lock(&mgr->lock);
     slot->busy = 0;
     slot->invoke_rcvid = 0;
+    mgr->active--;
     if (slot->orphaned)
         free_slot(mgr, slot);
     pthread_mutex_unlock(&mgr->lock);
@@ -280,5 +282,13 @@ void aip_model_release_conn(aip_model_mgr_t *mgr, const void *owner_conn) {
             free_slot(mgr, s);
         }
     }
+    pthread_mutex_unlock(&mgr->lock);
+}
+
+/* ── Counters for STATUS ─────────────────────────────────────── */
+void aip_model_counts(aip_model_mgr_t *mgr, uint32_t *loaded, uint32_t *active) {
+    pthread_mutex_lock(&mgr->lock);
+    *loaded = (uint32_t)mgr->count;
+    *active = (uint32_t)mgr->active;
     pthread_mutex_unlock(&mgr->lock);
 }

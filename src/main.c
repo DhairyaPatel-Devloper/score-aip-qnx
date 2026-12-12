@@ -26,6 +26,7 @@
 #define AIP_MAX_MODELS   16
 
 static aip_context_t g_ctx;
+static iofunc_attr_t g_attr;   /* attributes of /dev/score/aip */
 
 static void sig_handler(int sig) {
     (void)sig;
@@ -122,9 +123,15 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
         }
 
         size_t out_sz = 0;
+        /* The framework holds the device attribute lock while this handler
+         * runs, which would serialise every client. Drop it for the
+         * inference and take it back so the framework's unlock balances.
+         * Nothing below may touch ocb or attr in between. */
+        iofunc_attr_unlock(&g_attr);
         int rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid, ctp->info.pid,
                                   NULL, m->input_size,
                                   NULL, m->output_capacity, &out_sz);
+        iofunc_attr_lock(&g_attr);
         uint64_t elapsed = now_ns() - t0;
 
         if (m->deadline_ns > 0 && now_ns() > m->deadline_ns) {
@@ -154,8 +161,7 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
 
     case AIP_CMD_STATUS: {
         aip_msg_status_t *m = data;
-        m->loaded_models  = g_ctx.models->count;
-        m->active_invokes = 0;
+        aip_model_counts(g_ctx.models, &m->loaded_models, &m->active_invokes);
         m->total_invokes  = __atomic_load_n(&g_ctx.total_invokes,  __ATOMIC_RELAXED);
         m->total_timeouts = __atomic_load_n(&g_ctx.total_timeouts, __ATOMIC_RELAXED);
         m->total_denials  = __atomic_load_n(&g_ctx.total_denials,  __ATOMIC_RELAXED);
@@ -213,7 +219,6 @@ int main(int argc, char **argv) {
     resmgr_connect_funcs_t c_funcs;
     resmgr_io_funcs_t      io_funcs;
     resmgr_attr_t          rattr;
-    iofunc_attr_t          ioattr;
     int                    opt, id;
     const char            *backend = "stub";
 
@@ -253,13 +258,13 @@ int main(int argc, char **argv) {
     io_funcs.unblock = aip_unblock;
     io_funcs.close_ocb = aip_close_ocb;
 
-    iofunc_attr_init(&ioattr, S_IFCHR | 0666, NULL, NULL);
+    iofunc_attr_init(&g_attr, S_IFCHR | 0666, NULL, NULL);
 
     mkdir("/dev/score", 0755);
 
     id = resmgr_attach(dpp, &rattr, AIP_DEVICE_PATH,
                        _FTYPE_ANY, 0,
-                       &c_funcs, &io_funcs, &ioattr);
+                       &c_funcs, &io_funcs, &g_attr);
     if (id == -1) {
         fprintf(stderr, "score-aip: resmgr_attach failed: %s\n",
                 strerror(errno));
@@ -283,7 +288,7 @@ int main(int argc, char **argv) {
     pattr.lo_water      = 2;
     pattr.hi_water      = 4;
     pattr.increment     = 1;
-    pattr.maximum       = 8;
+    pattr.maximum       = AIP_POOL_MAX_THREADS;
 
     thread_pool_t *tpp = thread_pool_create(&pattr, POOL_FLAG_EXIT_SELF);
     if (!tpp) { perror("thread_pool_create"); return 1; }

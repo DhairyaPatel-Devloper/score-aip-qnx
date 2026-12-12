@@ -39,6 +39,7 @@ typedef struct aip_model_mgr {
     aip_model_slot_t  *slots;
     int                max_models;
     int                count;
+    int                active;      /* invokes currently running */
     uint32_t           next_id;
     pthread_mutex_t    lock;
     /* Backend */
@@ -48,6 +49,11 @@ typedef struct aip_model_mgr {
 
 aip_model_mgr_t *aip_model_mgr_create(const char *backend_name, int max_models);
 void              aip_model_mgr_destroy(aip_model_mgr_t *mgr);
+
+/* Server pool size. Invokes are capped below it so that threads always
+ * remain to receive unblock pulses and short requests. */
+#define AIP_POOL_MAX_THREADS    8
+#define AIP_MAX_ACTIVE_INVOKES  (AIP_POOL_MAX_THREADS - 2)
 
 /* Most models one process may hold, so one client cannot take every slot. */
 #define AIP_MAX_MODELS_PER_PID  8
@@ -65,6 +71,8 @@ int  aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
  * Returns 1 if a running job was found and cancelled, else 0. */
 int  aip_model_cancel_by_rcvid(aip_model_mgr_t *mgr, int rcvid);
 int  aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id, int pid);
+
+void aip_model_counts(aip_model_mgr_t *mgr, uint32_t *loaded, uint32_t *active);
 
 /* Backend registry */
 const aip_backend_ops_t *aip_backend_find(const char *name);
