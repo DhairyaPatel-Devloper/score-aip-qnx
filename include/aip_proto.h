@@ -17,12 +17,12 @@
 #define AIP_DEVCTL_BASE       __DIOF(_DCMD_MISC, 0x80, int)
 
 #define AIP_CMD_LOAD          __DIOTF(_DCMD_MISC, 0x81, aip_msg_load_t)
-#define AIP_CMD_UNLOAD        __DIOT(_DCMD_MISC,  0x82, aip_msg_unload_t)
+#define AIP_CMD_UNLOAD        __DIOTF(_DCMD_MISC, 0x82, aip_msg_unload_t)
 #define AIP_CMD_INVOKE        __DIOTF(_DCMD_MISC, 0x83, aip_msg_invoke_t)
 #define AIP_CMD_INVOKE_ASYNC  __DIOTF(_DCMD_MISC, 0x84, aip_msg_invoke_t)
-#define AIP_CMD_CANCEL        __DIOT(_DCMD_MISC,  0x85, aip_msg_cancel_t)
+#define AIP_CMD_CANCEL        __DIOTF(_DCMD_MISC, 0x85, aip_msg_cancel_t)
 #define AIP_CMD_BUF_ALLOC     __DIOTF(_DCMD_MISC, 0x86, aip_msg_buf_t)
-#define AIP_CMD_BUF_FREE      __DIOT(_DCMD_MISC,  0x87, aip_msg_buf_t)
+#define AIP_CMD_BUF_FREE      __DIOTF(_DCMD_MISC, 0x87, aip_msg_buf_t)
 #define AIP_CMD_STATUS        __DIOF(_DCMD_MISC,  0x88, aip_msg_status_t)
 
 /* ── Message structures ─────────────────────────────────────── */

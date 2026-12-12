@@ -17,7 +17,7 @@ EXTRA=/tmp/score-aip-extra.img
 rm -f "$EXTRA"; dd if=/dev/zero of="$EXTRA" bs=1M count=16 2>/dev/null
 /usr/sbin/mkfs.fat -F 16 "$EXTRA" >/dev/null
 export MTOOLS_SKIP_CHECK=1
-for f in score-aip demo_deadline demo_secpol demo_priority demo_fuzz demo_shm; do
+for f in score-aip demo_deadline demo_secpol demo_priority demo_fuzz demo_shm demo_stress; do
     mcopy -i "$EXTRA" "$BUILD/$f" ::/
 done
 
