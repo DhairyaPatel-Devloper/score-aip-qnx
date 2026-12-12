@@ -94,6 +94,13 @@ static aip_model_slot_t *find_slot(aip_model_mgr_t *mgr, uint32_t id) {
     return NULL;
 }
 
+/* ── Stop a running job (lock held) ──────────────────────────── */
+static void stop_job(aip_model_mgr_t *mgr, aip_model_slot_t *slot) {
+    atomic_store(&slot->job.cancel, 1);
+    if (mgr->ops->cancel)
+        mgr->ops->cancel(mgr->backend_priv, slot->backend_priv);
+}
+
 /* ── Free a slot (lock held, model idle) ─────────────────────── */
 static void free_slot(aip_model_mgr_t *mgr, aip_model_slot_t *slot) {
     if (mgr->ops->unload)
@@ -186,6 +193,7 @@ int aip_model_unload(aip_model_mgr_t *mgr, uint32_t id, int pid) {
 
 /* ── Invoke ──────────────────────────────────────────────────── */
 int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
+                     uint64_t deadline_ns, aip_aborted_fn aborted,
                      const void *input, size_t in_size,
                      void *output, size_t out_cap, size_t *out_size) {
     pthread_mutex_lock(&mgr->lock);
@@ -209,13 +217,25 @@ int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
     slot->busy = 1;
     mgr->active++;
     slot->invoke_rcvid = rcvid;
-    slot->invoke_tid = pthread_self();
+    atomic_store(&slot->job.cancel, 0);
+    slot->job.deadline_ns = deadline_ns;
     pthread_mutex_unlock(&mgr->lock);
+
+    /* An unblock that arrived before the line above found no job. */
+    if (aborted && aborted(rcvid))
+        atomic_store(&slot->job.cancel, 1);
 
     /* Run inference — this is the blocking call */
     int rc = mgr->ops->invoke(mgr->backend_priv, slot->backend_priv,
-                              input, in_size,
+                              &slot->job, input, in_size,
                               output, out_cap, out_size);
+    int result = SCOREAI_EOK;
+    if (atomic_load(&slot->job.cancel))
+        result = SCOREAI_ECANCEL;
+    else if (aip_job_should_stop(&slot->job))
+        result = SCOREAI_ETIMEOUT;
+    else if (rc != 0)
+        result = SCOREAI_EBACKEND;
 
     pthread_mutex_lock(&mgr->lock);
     slot->busy = 0;
@@ -225,7 +245,7 @@ int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
         free_slot(mgr, slot);
     pthread_mutex_unlock(&mgr->lock);
 
-    return (rc == 0) ? SCOREAI_EOK : SCOREAI_ECANCEL;
+    return result;
 }
 
 /* ── Cancel ──────────────────────────────────────────────────── */
@@ -238,8 +258,8 @@ int aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id, int pid) {
         rc = SCOREAI_ENOMODEL;
     else if (slot->owner_pid != pid)
         rc = SCOREAI_EDENIED;
-    else if (mgr->ops->cancel)
-        rc = mgr->ops->cancel(mgr->backend_priv, slot->backend_priv);
+    else
+        stop_job(mgr, slot);
 
     /* Lock held across the backend call: the slot cannot be unloaded
      * underneath us (no use-after-free). Backend cancel must not block. */
@@ -254,8 +274,7 @@ int aip_model_cancel_by_rcvid(aip_model_mgr_t *mgr, int rcvid) {
     for (int i = 0; i < mgr->max_models; i++) {
         aip_model_slot_t *s = &mgr->slots[i];
         if (s->loaded && s->busy && s->invoke_rcvid == rcvid) {
-            if (mgr->ops->cancel)
-                mgr->ops->cancel(mgr->backend_priv, s->backend_priv);
+            stop_job(mgr, s);
             found = 1;
             break;
         }
@@ -276,8 +295,7 @@ void aip_model_release_conn(aip_model_mgr_t *mgr, const void *owner_conn) {
             s->orphaned = 1;
             s->owner_pid = 0;
             s->owner_conn = NULL;
-            if (mgr->ops->cancel)
-                mgr->ops->cancel(mgr->backend_priv, s->backend_priv);
+            stop_job(mgr, s);
         } else {
             free_slot(mgr, s);
         }

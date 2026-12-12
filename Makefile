@@ -73,3 +73,16 @@ $(BUILDDIR)/demo_fuzz: $(BUILDDIR)/demo/demo_fuzz.o $(LIB)
 $(BUILDDIR)/demo_shm: $(BUILDDIR)/demo/demo_shm.o $(LIB)
 	@echo "  LINK  $@"
 	$(Q)$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS)
+
+# Portable core, tested on the build machine (no QNX SDP needed).
+HOSTCC      ?= gcc
+HOST_SRCS    = tests/host/test_model.c src/aip_model.c backend/backend_stub.c
+HOST_CFLAGS  = -Wall -Wextra -Werror -std=gnu11 -g -O1 -Iinclude -pthread
+
+.PHONY: test-host
+test-host:
+	@mkdir -p build/host
+	$(HOSTCC) $(HOST_CFLAGS) -fsanitize=address,undefined -o build/host/test_asan $(HOST_SRCS)
+	$(HOSTCC) $(HOST_CFLAGS) -fsanitize=thread -o build/host/test_tsan $(HOST_SRCS)
+	build/host/test_asan
+	build/host/test_tsan

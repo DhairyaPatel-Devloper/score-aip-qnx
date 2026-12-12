@@ -42,6 +42,12 @@ static uint64_t now_ns(void) {
     return (uint64_t)ts.tv_sec * 1000000000ULL + ts.tv_nsec;
 }
 
+/* Has the client behind rcvid asked to unblock? */
+static int unblock_pending(int rcvid) {
+    struct _msg_info info;
+    return MsgInfo(rcvid, &info) != -1 && (info.flags & _NTO_MI_UNBLOCK_REQ);
+}
+
 /* ── devctl handler ──────────────────────────────────────────── */
 static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
                       RESMGR_OCB_T *ocb) {
@@ -128,8 +134,9 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
          * inference and take it back so the framework's unlock balances.
          * Nothing below may touch ocb or attr in between. */
         iofunc_attr_unlock(&g_attr);
-        int rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid, ctp->info.pid,
-                                  NULL, m->input_size,
+        int rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid,
+                                  ctp->info.pid, m->deadline_ns,
+                                  unblock_pending, NULL, m->input_size,
                                   NULL, m->output_capacity, &out_sz);
         iofunc_attr_lock(&g_attr);
         uint64_t elapsed = now_ns() - t0;
@@ -180,22 +187,24 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
 }
 
 /* ── Unblock handler ─────────────────────────────────────────
- * The kernel sends this when a client's TimerTimeout fires (or the
- * client is signalled/killed) while it is reply-blocked on us.
- * Because our channel has _NTO_CHF_UNBLOCK, the client stays blocked
- * until we reply. We cancel the running backend job so the worker
- * thread returns within milliseconds and replies with ETIMEOUT.
- * This is the "cancel cleanly" half of the deadline guarantee.
+ * The kernel sends this when a client's TimerTimeout fires (or the client
+ * is signalled or killed) while it is reply-blocked on us. Because our
+ * channel has _NTO_CHF_UNBLOCK, the client stays blocked until we reply.
+ * Every request here is answered by the thread working on it, so this
+ * handler only stops the job and never replies itself.
  */
 static int aip_unblock(resmgr_context_t *ctp, io_pulse_t *msg,
                        RESMGR_OCB_T *ocb) {
-    if (aip_model_cancel_by_rcvid(g_ctx.models, ctp->rcvid)) {
-        if (g_ctx.verbose)
-            fprintf(stderr, "score-aip: unblock rcvid=%ld -> job cancelled\n",
-                    (long)ctp->rcvid);
-        return _RESMGR_NOREPLY;   /* worker thread replies when done */
-    }
-    return iofunc_unblock_default(ctp, msg, ocb);
+    int status = iofunc_unblock_default(ctp, msg, ocb);
+    if (status != _RESMGR_DEFAULT)
+        return status;
+
+    /* Check the request is still pending: the pulse may be stale. */
+    if (unblock_pending(ctp->rcvid) &&
+        aip_model_cancel_by_rcvid(g_ctx.models, ctp->rcvid) && g_ctx.verbose)
+        fprintf(stderr, "score-aip: unblock rcvid=%ld -> job cancelled\n",
+                (long)ctp->rcvid);
+    return _RESMGR_NOREPLY;
 }
 
 /* ── Close handler ───────────────────────────────────────────

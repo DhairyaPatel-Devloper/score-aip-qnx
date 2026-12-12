@@ -12,7 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <pthread.h>
 #include <errno.h>
 
 #include "aip_model.h"
@@ -24,7 +23,6 @@ typedef struct {
 typedef struct {
     char     name[64];
     uint32_t delay_ms;     /* Simulated inference time */
-    volatile int cancelled;
 } stub_model_t;
 
 static int stub_init(void **priv) {
@@ -57,7 +55,6 @@ static int stub_load(void *priv, const char *path, const char *name,
     if (d > 10000) d = 10000;   /* clamp: a model must not hold a worker for minutes */
     m->delay_ms = (uint32_t)d;
 
-    m->cancelled = 0;
     *model_priv = m;
     return 0;
 }
@@ -67,18 +64,16 @@ static void stub_unload(void *priv, void *model_priv) {
     free(model_priv);
 }
 
-static int stub_invoke(void *priv, void *model_priv,
+static int stub_invoke(void *priv, void *model_priv, aip_job_t *job,
                        const void *input, size_t input_size,
                        void *output, size_t output_cap,
                        size_t *output_size) {
     (void)priv; (void)input; (void)input_size;
     stub_model_t *m = (stub_model_t *)model_priv;
 
-    m->cancelled = 0;
-
-    /* Simulate inference with nanosleep, checking for cancel */
+    /* Simulate inference with nanosleep, checking for cancel and deadline */
     uint32_t remaining_ms = m->delay_ms;
-    while (remaining_ms > 0 && !m->cancelled) {
+    while (remaining_ms > 0 && !aip_job_should_stop(job)) {
         uint32_t chunk = (remaining_ms > 10) ? 10 : remaining_ms;
         struct timespec ts = {
             .tv_sec  = chunk / 1000,
@@ -88,9 +83,9 @@ static int stub_invoke(void *priv, void *model_priv,
         remaining_ms -= chunk;
     }
 
-    if (m->cancelled) {
+    if (aip_job_should_stop(job)) {
         *output_size = 0;
-        return -1;  /* Cancelled */
+        return -1;  /* Cancelled or past the deadline */
     }
 
     /* Write a mock result */
@@ -106,13 +101,6 @@ static int stub_invoke(void *priv, void *model_priv,
     return 0;
 }
 
-static int stub_cancel(void *priv, void *model_priv) {
-    (void)priv;
-    stub_model_t *m = (stub_model_t *)model_priv;
-    m->cancelled = 1;
-    return 0;
-}
-
 const aip_backend_ops_t aip_backend_stub = {
     .name    = "stub",
     .init    = stub_init,
@@ -120,5 +108,5 @@ const aip_backend_ops_t aip_backend_stub = {
     .load    = stub_load,
     .unload  = stub_unload,
     .invoke  = stub_invoke,
-    .cancel  = stub_cancel,
+    .cancel  = NULL,      /* polls aip_job_should_stop() */
 };
