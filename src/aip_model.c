@@ -168,7 +168,7 @@ int aip_model_unload(aip_model_mgr_t *mgr, uint32_t id) {
 }
 
 /* ── Invoke ──────────────────────────────────────────────────── */
-int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id,
+int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid,
                      const void *input, size_t in_size,
                      void *output, size_t out_cap, size_t *out_size) {
     pthread_mutex_lock(&mgr->lock);
@@ -185,6 +185,7 @@ int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id,
     }
 
     slot->busy = 1;
+    slot->invoke_rcvid = rcvid;
     slot->invoke_tid = pthread_self();
     pthread_mutex_unlock(&mgr->lock);
 
@@ -195,9 +196,10 @@ int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id,
 
     pthread_mutex_lock(&mgr->lock);
     slot->busy = 0;
+    slot->invoke_rcvid = 0;
     pthread_mutex_unlock(&mgr->lock);
 
-    return (rc == 0) ? SCOREAI_EOK : SCOREAI_EBACKEND;
+    return (rc == 0) ? SCOREAI_EOK : SCOREAI_ECANCEL;
 }
 
 /* ── Cancel ──────────────────────────────────────────────────── */
@@ -217,4 +219,21 @@ int aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id) {
         return mgr->ops->cancel(mgr->backend_priv, slot->backend_priv);
 
     return SCOREAI_EOK;
+}
+
+/* ── Cancel by client (used by the unblock handler) ──────────── */
+int aip_model_cancel_by_rcvid(aip_model_mgr_t *mgr, int rcvid) {
+    int found = 0;
+    pthread_mutex_lock(&mgr->lock);
+    for (int i = 0; i < mgr->max_models; i++) {
+        aip_model_slot_t *s = &mgr->slots[i];
+        if (s->loaded && s->busy && s->invoke_rcvid == rcvid) {
+            if (mgr->ops->cancel)
+                mgr->ops->cancel(mgr->backend_priv, s->backend_priv);
+            found = 1;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mgr->lock);
+    return found;
 }

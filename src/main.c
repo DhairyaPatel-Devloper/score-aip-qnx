@@ -26,9 +26,13 @@
 #define AIP_MAX_MODELS   16
 
 static aip_context_t g_ctx;
-static volatile int  g_running = 1;
 
-static void sig_handler(int sig) { (void)sig; g_running = 0; }
+static void sig_handler(int sig) {
+    (void)sig;
+    static const char m[] = "score-aip: shutting down\n";
+    (void)write(2, m, sizeof(m) - 1);
+    _exit(0);
+}
 
 /* ── Helper: monotonic ns ────────────────────────────────────── */
 static uint64_t now_ns(void) {
@@ -49,7 +53,7 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
     data = _DEVCTL_DATA(msg->i);
 
     if (aip_secpol_check(&ctp->info, "invoke") != 0) {
-        g_ctx.total_denials++;
+        __atomic_fetch_add(&g_ctx.total_denials, 1, __ATOMIC_RELAXED);
         return EACCES;
     }
 
@@ -78,26 +82,26 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
     case AIP_CMD_INVOKE: {
         aip_msg_invoke_t *m = data;
         uint64_t t0 = now_ns();
-        g_ctx.total_invokes++;
+        __atomic_fetch_add(&g_ctx.total_invokes, 1, __ATOMIC_RELAXED);
 
         if (m->deadline_ns > 0 && now_ns() >= m->deadline_ns) {
             m->result = SCOREAI_ETIMEOUT;
             m->latency_ns = 0;
             m->output_size = 0;
-            g_ctx.total_timeouts++;
+            __atomic_fetch_add(&g_ctx.total_timeouts, 1, __ATOMIC_RELAXED);
             nbytes = sizeof(*m);
             break;
         }
 
         size_t out_sz = 0;
-        int rc = aip_model_invoke(g_ctx.models, m->model_id,
+        int rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid,
                                   NULL, m->input_size,
                                   NULL, m->output_capacity, &out_sz);
         uint64_t elapsed = now_ns() - t0;
 
         if (m->deadline_ns > 0 && now_ns() > m->deadline_ns) {
             m->result = SCOREAI_ETIMEOUT;
-            g_ctx.total_timeouts++;
+            __atomic_fetch_add(&g_ctx.total_timeouts, 1, __ATOMIC_RELAXED);
         } else {
             m->result = rc;
         }
@@ -141,6 +145,25 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + nbytes);
 }
 
+/* ── Unblock handler ─────────────────────────────────────────
+ * The kernel sends this when a client's TimerTimeout fires (or the
+ * client is signalled/killed) while it is reply-blocked on us.
+ * Because our channel has _NTO_CHF_UNBLOCK, the client stays blocked
+ * until we reply. We cancel the running backend job so the worker
+ * thread returns within milliseconds and replies with ETIMEOUT.
+ * This is the "cancel cleanly" half of the deadline guarantee.
+ */
+static int aip_unblock(resmgr_context_t *ctp, io_pulse_t *msg,
+                       RESMGR_OCB_T *ocb) {
+    if (aip_model_cancel_by_rcvid(g_ctx.models, ctp->rcvid)) {
+        if (g_ctx.verbose)
+            fprintf(stderr, "score-aip: unblock rcvid=%d -> job cancelled\n",
+                    ctp->rcvid);
+        return _RESMGR_NOREPLY;   /* worker thread replies when done */
+    }
+    return iofunc_unblock_default(ctp, msg, ocb);
+}
+
 /* ── usage ───────────────────────────────────────────────────── */
 static void usage(const char *p) {
     fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v]\n", p);
@@ -151,7 +174,6 @@ int main(int argc, char **argv) {
     resmgr_connect_funcs_t c_funcs;
     resmgr_io_funcs_t      io_funcs;
     resmgr_attr_t          rattr;
-    dispatch_context_t    *ctp;
     iofunc_attr_t          ioattr;
     int                    opt, id;
     const char            *backend = "stub";
@@ -187,7 +209,8 @@ int main(int argc, char **argv) {
 
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &c_funcs,
                      _RESMGR_IO_NFUNCS, &io_funcs);
-    io_funcs.devctl = aip_devctl;
+    io_funcs.devctl  = aip_devctl;
+    io_funcs.unblock = aip_unblock;
 
     iofunc_attr_init(&ioattr, S_IFCHR | 0666, NULL, NULL);
 
@@ -205,18 +228,25 @@ int main(int argc, char **argv) {
     fprintf(stderr, "score-aip: listening on %s (backend=%s)\n",
             AIP_DEVICE_PATH, backend);
 
-    ctp = dispatch_context_alloc(dpp);
-    if (!ctp) { perror("dispatch_context_alloc"); return 1; }
+    /* Thread pool: while one worker is busy inside a slow inference,
+     * another can receive the unblock pulse and new clients' requests.
+     * Priority inheritance still applies per worker. */
+    thread_pool_attr_t pattr;
+    memset(&pattr, 0, sizeof(pattr));
+    pattr.handle        = dpp;
+    pattr.context_alloc = dispatch_context_alloc;
+    pattr.context_free  = dispatch_context_free;
+    pattr.block_func    = dispatch_block;
+    pattr.unblock_func  = dispatch_unblock;
+    pattr.handler_func  = dispatch_handler;
+    pattr.lo_water      = 2;
+    pattr.hi_water      = 4;
+    pattr.increment     = 1;
+    pattr.maximum       = 8;
 
-    while (g_running) {
-        ctp = dispatch_block(ctp);
-        if (!ctp) {
-            if (errno == EINTR) continue;
-            perror("dispatch_block");
-            break;
-        }
-        dispatch_handler(ctp);
-    }
+    thread_pool_t *tpp = thread_pool_create(&pattr, POOL_FLAG_EXIT_SELF);
+    if (!tpp) { perror("thread_pool_create"); return 1; }
+    thread_pool_start(tpp);   /* returns when a worker calls pthread_exit/exit */
 
     fprintf(stderr, "score-aip: shutting down\n");
     aip_model_mgr_destroy(g_ctx.models);
