@@ -4,14 +4,17 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 #
-# Usage: scripts/qemu_test.sh [demo ...]     (default: demo_deadline)
+# Usage: scripts/qemu_test.sh [demo ...]
+#        (default: demo_deadline demo_priority demo_fuzz)
+# Exit status is 0 only if every demo ran and exited 0.
 # Needs: qemu-system-x86_64, dosfstools, mtools, a QNX image from
 #        `mkqnximage --type=qemu --arch=x86_64 --build` in $IMAGE_DIR.
 set -u
 IMAGE_DIR="${IMAGE_DIR:-/tmp/qimg/output}"
 BUILD="${BUILD:-build/x86_64}"
 LOG="${LOG:-/tmp/qnx_test.log}"
-DEMOS=("${@:-demo_deadline demo_fuzz}")
+[ $# -gt 0 ] || set -- demo_deadline demo_priority demo_fuzz
+DEMOS=("$@")
 EXTRA=/tmp/score-aip-extra.img
 
 rm -f "$EXTRA"; dd if=/dev/zero of="$EXTRA" bs=1M count=16 2>/dev/null
@@ -34,15 +37,29 @@ QPID=$!
 for i in $(seq 1 60); do grep -q "Startup complete" "$LOG" && break; sleep 3; done
 grep -q "Startup complete" "$LOG" || { echo "boot failed"; kill $QPID; exit 1; }
 
-send() { echo "$1" > "$FIFO.cmd"; }
 {
   sleep 2
   echo "mount -t dos /dev/hd1t6 /mnt 2>/dev/null || mount -t dos /dev/hd1 /mnt"; sleep 3
   echo "mkdir -p /data/bin && cp /mnt/score-aip /mnt/demo_* /data/bin/ && chmod 755 /data/bin/*"; sleep 3
   echo "/data/bin/score-aip -b stub -v &"; sleep 5
-  for d in "${DEMOS[@]}"; do echo "/data/bin/$d"; sleep "${DEMO_WAIT:-20}"; done
+  for d in "${DEMOS[@]}"; do
+      # The quoted "" keeps the echoed command line from matching the markers.
+      echo "/data/bin/$d && echo ==OK\"\"== $d || echo ==FAIL\"\"== $d"
+      sleep "${DEMO_WAIT:-20}"
+  done
   echo "echo ===TESTS_DONE==="; sleep 3
 } > "$FIFO"
 
 sed -n '/score-aip: starting/,$p' <(tr -d '\r' < "$LOG")
-kill $QPID 2>/dev/null; pkill -f qemu-system-x86_64 2>/dev/null; exit 0
+kill $QPID 2>/dev/null
+
+status=0
+for d in "${DEMOS[@]}"; do
+    if tr -d '\r' < "$LOG" | grep -q "^==OK== $d\$"; then
+        echo "[qemu_test] $d: ok"
+    else
+        echo "[qemu_test] $d: FAILED or did not finish"
+        status=1
+    fi
+done
+exit $status
