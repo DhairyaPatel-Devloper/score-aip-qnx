@@ -81,6 +81,17 @@ int main(void) {
     CHECK(aip_model_unload(m, fast, 200) == SCOREAI_EDENIED,
           "another process cannot unload");
 
+    char out[256];
+    size_t n = 0;
+    int rc = aip_model_invoke(m, fast, 1, 100, 0, NULL, "\x01\x02\x03", 3,
+                              out, sizeof(out), &n);
+    CHECK(rc == SCOREAI_EOK && n == strlen(out) + 1 &&
+          strstr(out, "\"input_bytes\": 3, \"input_sum\": 6"),
+          "the backend reads the input and writes the output");
+    rc = aip_model_invoke(m, fast, 1, 100, 0, NULL, "x", 1, out, 8, &n);
+    CHECK(rc == SCOREAI_EBACKEND && n == 0,
+          "a too-small output buffer is an error, not a truncated result");
+
     uint64_t t0 = now_ms();
     CHECK(run(m, slow, 2, 100, 0, gave_up) == SCOREAI_ECANCEL &&
           now_ms() - t0 < 1000,

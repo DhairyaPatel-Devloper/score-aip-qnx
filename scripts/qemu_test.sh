@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Usage: scripts/qemu_test.sh [demo ...]
-#        (default: demo_deadline demo_priority demo_fuzz)
+#        (default: every demo)
 # Exit status is 0 only if every demo ran and exited 0.
 # Needs: qemu-system-x86_64, dosfstools, mtools, a QNX image from
 #        `mkqnximage --type=qemu --arch=x86_64 --build` in $IMAGE_DIR.
@@ -13,7 +13,7 @@ set -u
 IMAGE_DIR="${IMAGE_DIR:-/tmp/qimg/output}"
 BUILD="${BUILD:-build/x86_64}"
 LOG="${LOG:-/tmp/qnx_test.log}"
-[ $# -gt 0 ] || set -- demo_deadline demo_priority demo_fuzz
+[ $# -gt 0 ] || set -- demo_deadline demo_priority demo_fuzz demo_shm demo_secpol
 DEMOS=("$@")
 EXTRA=/tmp/score-aip-extra.img
 

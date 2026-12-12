@@ -17,9 +17,9 @@ This project is the **first working implementation**, built as a QNX 8.0 resourc
 | S-CORE Spec Requirement | QNX 8.0 Primitive |
 |---|---|
 | Priority-aware scheduling | Priority inheritance on `MsgReceive()` (default) |
-| Deadline-bound `Invoke()` | `TimerTimeout()` + `_NTO_CHF_UNBLOCK` pulse |
-| Zero-copy buffers | `shm_create_handle()` / `SHMCTL_SEAL` |
-| Caller identity verification | `_msg_info` → `type_id` from kernel |
+| Deadline-bound `Invoke()` | `TimerTimeout()` + `_NTO_CHF_UNBLOCK` pulse, also checked in the service |
+| Zero-copy buffers | `shm_create_handle()` / `shm_open_handle_pid()` on `SHMCTL_SEAL`ed objects |
+| Caller identity verification | `_msg_info`, filled in by the kernel |
 | Access control | `secpol_check_permission()` with a custom `scoreai` class; root only when no policy is loaded |
 | Crash isolation | Separate process (restart supervision not yet integrated) |
 
@@ -72,83 +72,63 @@ make
 make ARCH=aarch64le
 ```
 
-### Run in QEMU
+### Test
 
 ```bash
-# 1. Build a QNX image with score-aip included
-mkqnximage --type=qemu --arch=x86_64 --build
+# Portable core (model manager + stub backend), no QNX SDP needed
+make test-host
 
-# 2. Copy binaries to the image
-#    (see scripts/run_qemu.sh for the full command)
-
-# 3. Start the service
-score-aip -b stub -v
-
-# 4. Run the demo (in another terminal on the guest)
-demo_deadline
+# On QNX 8.0 in QEMU: build the image once, then run every demo
+mkqnximage --type=qemu --arch=x86_64 --build      # in $IMAGE_DIR/..
+make && IMAGE_DIR=/path/to/output scripts/qemu_test.sh
 ```
 
-### Expected Demo Output
+`qemu_test.sh` exits non-zero if any demo fails or does not finish.
 
-```
-=== score-aip-qnx: Deadline Enforcement Demo ===
+| Demo | What it checks |
+|---|---|
+| `demo_deadline` | a 50 ms model meets a 200 ms deadline, a 2 s model is cancelled |
+| `demo_priority` | an urgent request completes while a slow inference is running |
+| `demo_fuzz` | malformed requests, cross-process access, cleanup of dead clients |
+| `demo_shm` | zero-copy data path, sealing, stolen and forged handles |
+| `demo_secpol` | root is allowed, an unprivileged user is refused |
 
-Loaded perception     -> model_id=1 (success)
-Loaded llm-planner    -> model_id=2 (success)
+The stub backend stands in for a real inference engine: it waits for the
+configured time and returns a fixed result plus the size and byte sum of the
+input, to show the data arrived. An ONNX Runtime backend is planned (#9).
 
---- Test 1: Both models, 200ms deadline ---
-  Perception (50ms) should PASS.
-  LLM (2000ms) should be CANCELLED at deadline.
+## Limitations
 
-  perception:   status=success             latency=  50123 us  output=47 bytes
-  llm-planner:  status=deadline expired    latency= 200045 us  output=0 bytes
-
---- Test 2: Same models, NO deadline ---
-  Both should complete (LLM takes ~2s).
-
-  perception:   status=success             latency=  50089 us  output=47 bytes
-  llm-planner:  status=success             latency=2000112 us  output=47 bytes
-
-=== Demo complete ===
-```
+- Sealing fixes a buffer's size, not its contents: a client can still modify
+  its input while inference is running.
+- One inference per model at a time, six in total.
+- Automatic restart by a process monitor is not integrated.
 
 ## QNX-Specific Files and Functions
 
-For hackathon judges — here's where QNX features are used:
-
-| File | QNX Feature | Line |
+| File | Function | QNX feature |
 |---|---|---|
-| `src/main.c` | `dispatch_create()`, `resmgr_attach()` with `_NTO_CHF_UNBLOCK` | 89–98 |
-| `src/aip_resmgr.c` | `_msg_info` for caller identity, `iofunc_devctl_default()` | 86–90 |
-| `src/aip_resmgr.c` | Deadline check via `clock_gettime(CLOCK_MONOTONIC)` | 123–130 |
-| `src/aip_secpol.c` | `secpol_check_permission()` via dlopen | 42–55 |
-| `client/scoreai.c` | `TimerTimeout()` with `_NTO_TIMEOUT_SEND`, `SIGEV_UNBLOCK_INIT` | 95–104 |
-| `include/scoreai.h` | `scoreai_clock_ns()` → `CLOCK_MONOTONIC` | 97 |
+| `src/main.c` | `main()` | `resmgr_attach()`, `thread_pool_create()`, priority inheritance through message passing |
+| `src/main.c` | `aip_devctl()` | `_msg_info` caller identity, `iofunc_attr_unlock()` around inference |
+| `src/main.c` | `aip_unblock()`, `unblock_pending()` | `_NTO_CHF_UNBLOCK`, `_NTO_MI_UNBLOCK_REQ` |
+| `src/main.c` | `aip_close_ocb()` | releases a dead client's models |
+| `src/aip_secpol.c` | `aip_secpol_check()` | `secpol_check_permission()` |
+| `src/aip_buf.c` | `aip_buf_map()` | `shm_open_handle_pid()`, `SHMCTL_GET_FLAGS` |
+| `client/scoreai.c` | `scoreai_buf_alloc()` | `SHM_ANON`, `shm_ctl(SHMCTL_ANON \| SHMCTL_SEAL)` |
+| `client/scoreai.c` | `scoreai_invoke()` | `shm_create_handle()`, `TimerTimeout()`, `ConnectServerInfo()` |
 
 ## Project Structure
 
 ```
 score-aip-qnx/
-├── include/
-│   ├── scoreai.h          # Public client API
-│   ├── aip_proto.h        # Wire protocol (devctl messages)
-│   ├── aip_resmgr.h       # Resource manager internals
-│   ├── aip_model.h        # Model manager + backend interface
-│   └── aip_secpol.h       # Security policy checker
-├── src/
-│   ├── main.c             # Entry point, dispatch loop
-│   ├── aip_resmgr.c       # devctl handlers (load/invoke/cancel)
-│   ├── aip_model.c        # Model lifecycle management
-│   └── aip_secpol.c       # secpol integration
-├── backend/
-│   └── backend_stub.c     # Mock backend (configurable delay)
-├── client/
-│   └── scoreai.c          # Client library (libscoreai.a)
-├── demo/
-│   ├── demo_deadline.c    # Deadline enforcement demo
-│   └── demo_secpol.c      # Security policy demo
-├── Makefile               # Cross-compile with qcc
-└── README.md
+├── include/      scoreai.h (client API), aip_proto.h (wire protocol), internals
+├── src/          service: main.c, aip_model.c, aip_buf.c, aip_secpol.c
+├── backend/      backend_stub.c
+├── client/       scoreai.c (libscoreai.a)
+├── demo/         five demos (table above)
+├── tests/host/   tests for the portable core
+├── scripts/      qemu_test.sh, run_qemu.sh
+└── Makefile
 ```
 
 ## Hackathon Category

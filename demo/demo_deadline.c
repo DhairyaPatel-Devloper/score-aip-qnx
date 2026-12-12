@@ -77,8 +77,19 @@ int main(void) {
     scoreai_invoke_t  req;
     scoreai_result_t  res;
 
+    /* Zero-copy buffers, shared with the service and reused per call. */
+    scoreai_buf_t in, out;
+    if (scoreai_buf_alloc(conn, 4096, &in) != SCOREAI_EOK ||
+        scoreai_buf_alloc(conn, 4096, &out) != SCOREAI_EOK) {
+        fprintf(stderr, "Failed to allocate buffers\n");
+        return 1;
+    }
+    memset(in.base, 0x5a, in.size);
+
     /* Fast model — well within deadline */
     memset(&req, 0, sizeof(req));
+    req.input = in;
+    req.output = out;
     memset(&res, 0, sizeof(res));
     req.model       = fast_id;
     req.deadline_ns = scoreai_deadline_from_ms(200);
@@ -88,6 +99,8 @@ int main(void) {
 
     /* Slow model — exceeds deadline */
     memset(&req, 0, sizeof(req));
+    req.input = in;
+    req.output = out;
     memset(&res, 0, sizeof(res));
     req.model       = slow_id;
     req.deadline_ns = scoreai_deadline_from_ms(200);
@@ -100,6 +113,8 @@ int main(void) {
     printf("  Both should complete (LLM takes ~2s).\n\n");
 
     memset(&req, 0, sizeof(req));
+    req.input = in;
+    req.output = out;
     memset(&res, 0, sizeof(res));
     req.model = fast_id;
     scoreai_invoke(conn, &req, &res);
@@ -107,6 +122,8 @@ int main(void) {
     expect(&res, SCOREAI_EOK);
 
     memset(&req, 0, sizeof(req));
+    req.input = in;
+    req.output = out;
     memset(&res, 0, sizeof(res));
     req.model = slow_id;
     scoreai_invoke(conn, &req, &res);
@@ -122,6 +139,8 @@ int main(void) {
     /* Cleanup */
     scoreai_unload(conn, fast_id);
     scoreai_unload(conn, slow_id);
+    scoreai_buf_free(conn, &in);
+    scoreai_buf_free(conn, &out);
     scoreai_close(conn);
 
     printf("=== Demo complete: %s ===\n", fails ? "FAIL" : "PASS");

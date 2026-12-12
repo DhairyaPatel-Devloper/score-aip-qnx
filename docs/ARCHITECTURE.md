@@ -49,8 +49,9 @@ Client                    Kernel                   score-aip
 
 | Component | File | Responsibility |
 |---|---|---|
-| Entry point | `src/main.c` | CLI args, dispatch loop, signal handling |
-| Resource manager | `src/aip_resmgr.c` | devctl dispatch, OCB management, deadline check |
+| Entry point | `src/main.c` | CLI args, thread pool, signal handling |
+| Resource manager | `src/main.c` | devctl dispatch, unblock and close handling |
+| Buffers | `src/aip_buf.c` | Maps client buffers passed as shared memory handles |
 | Model manager | `src/aip_model.c` | Load/unload/invoke with locking, backend dispatch |
 | Security | `src/aip_secpol.c` | secpol integration via dlopen (optional) |
 | Stub backend | `backend/backend_stub.c` | Configurable-delay mock for testing |
@@ -69,13 +70,13 @@ typedef struct aip_backend_ops {
     void  (*fini)(void *priv);
     int   (*load)(...);
     void  (*unload)(...);
-    int   (*invoke)(...);
-    int   (*cancel)(...);
+    int   (*invoke)(..., aip_job_t *job, ...);  /* polls aip_job_should_stop() */
+    int   (*cancel)(...);                       /* optional */
 } aip_backend_ops_t;
 ```
 
-The stub backend simulates inference with `nanosleep()` and supports
-cancel via a volatile flag checked every 10ms.
+The stub backend simulates inference with `nanosleep()`, checking every
+10 ms whether the job was cancelled or passed its deadline.
 
 ## Security Model
 

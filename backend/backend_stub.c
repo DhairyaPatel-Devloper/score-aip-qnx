@@ -68,7 +68,7 @@ static int stub_invoke(void *priv, void *model_priv, aip_job_t *job,
                        const void *input, size_t input_size,
                        void *output, size_t output_cap,
                        size_t *output_size) {
-    (void)priv; (void)input; (void)input_size;
+    (void)priv;
     stub_model_t *m = (stub_model_t *)model_priv;
 
     /* Simulate inference with nanosleep, checking for cancel and deadline */
@@ -88,16 +88,27 @@ static int stub_invoke(void *priv, void *model_priv, aip_job_t *job,
         return -1;  /* Cancelled or past the deadline */
     }
 
-    /* Write a mock result */
-    const char *result = "{ \"class\": \"pedestrian\", \"confidence\": 0.97 }";
-    size_t rlen = strlen(result) + 1;
-    if (output && output_cap >= rlen) {
-        memcpy(output, result, rlen);
-        *output_size = rlen;
-    } else {
-        *output_size = rlen;
+    /* Write a mock result. The byte count and sum come from the input, so a
+     * caller can check that its data really reached the backend. */
+    if (!output) {
+        *output_size = 0;
+        return 0;
     }
+    uint32_t sum = 0;
+    for (size_t i = 0; i < input_size; i++)
+        sum += ((const uint8_t *)input)[i];
 
+    char result[160];
+    int len = snprintf(result, sizeof(result),
+                       "{ \"class\": \"pedestrian\", \"confidence\": 0.97, "
+                       "\"input_bytes\": %zu, \"input_sum\": %u }",
+                       input_size, sum);
+    if (len < 0 || (size_t)len >= output_cap) {
+        *output_size = 0;
+        return -1;          /* output buffer too small */
+    }
+    memcpy(output, result, (size_t)len + 1);
+    *output_size = (size_t)len + 1;
     return 0;
 }
 

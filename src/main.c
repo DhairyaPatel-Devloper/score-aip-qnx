@@ -19,6 +19,7 @@
 #include "aip_resmgr.h"
 #include "aip_model.h"
 #include "aip_secpol.h"
+#include "aip_buf.h"
 #include "aip_proto.h"
 #include "scoreai.h"
 
@@ -131,16 +132,31 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
             break;
         }
 
-        size_t out_sz = 0;
         /* The framework holds the device attribute lock while this handler
          * runs, which would serialise every client. Drop it for the
          * inference and take it back so the framework's unlock balances.
          * Nothing below may touch ocb or attr in between. */
         iofunc_attr_unlock(&g_attr);
-        int rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid,
+
+        int has_in  = (m->flags & AIP_INVOKE_HAS_INPUT) != 0;
+        int has_out = (m->flags & AIP_INVOKE_HAS_OUTPUT) != 0;
+        size_t in_sz  = has_in  ? m->input_size : 0;
+        size_t out_cap = has_out ? m->output_capacity : 0;
+        void *in  = has_in  ? aip_buf_map(m->input_handle, ctp->info.pid,
+                                          in_sz, 0) : NULL;
+        void *out = has_out ? aip_buf_map(m->output_handle, ctp->info.pid,
+                                          out_cap, 1) : NULL;
+
+        size_t out_sz = 0;
+        int rc = SCOREAI_EINVAL;
+        if ((!has_in || in) && (!has_out || out))
+            rc = aip_model_invoke(g_ctx.models, m->model_id, ctp->rcvid,
                                   ctp->info.pid, m->deadline_ns,
-                                  unblock_pending, NULL, m->input_size,
-                                  NULL, m->output_capacity, &out_sz);
+                                  unblock_pending, in, in_sz,
+                                  out, out_cap, &out_sz);
+        if (in)  munmap(in, in_sz);
+        if (out) munmap(out, out_cap);
+
         iofunc_attr_lock(&g_attr);
         uint64_t elapsed = now_ns() - t0;
 
