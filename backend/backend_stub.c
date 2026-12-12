@@ -30,6 +30,7 @@ typedef struct {
 static int stub_init(void **priv) {
     stub_ctx_t *ctx = calloc(1, sizeof(*ctx));
     if (!ctx) return -1;
+    if (!ctx) return -1;
     *priv = ctx;
     return 0;
 }
@@ -43,6 +44,7 @@ static int stub_load(void *priv, const char *path, const char *name,
     (void)priv; (void)max_batch;
 
     stub_model_t *m = calloc(1, sizeof(*m));
+    if (!m) return -1;
     if (!m) return -1;
 
     strncpy(m->name, name, sizeof(m->name) - 1);
