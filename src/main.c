@@ -80,7 +80,10 @@ static int aip_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
         return EINVAL;
     }
 
-    if (aip_secpol_check(&ctp->info, "invoke", g_ctx.strict) != 0) {
+    aip_perm_t perm = (msg->i.dcmd == AIP_CMD_LOAD ||
+                       msg->i.dcmd == AIP_CMD_UNLOAD) ? AIP_PERM_LOAD
+                                                      : AIP_PERM_INVOKE;
+    if (aip_secpol_check(&ctp->info, perm) != 0) {
         __atomic_fetch_add(&g_ctx.total_denials, 1, __ATOMIC_RELAXED);
         return EACCES;
     }
@@ -220,7 +223,9 @@ static int aip_close_ocb(resmgr_context_t *ctp, void *reserved,
 
 /* ── usage ───────────────────────────────────────────────────── */
 static void usage(const char *p) {
-    fprintf(stderr, "Usage: %s [-b stub|onnxruntime] [-v] [-s]\n  -s  strict: deny all requests if no security policy is loaded\n", p);
+    fprintf(stderr, "Usage: %s [-b stub] [-v] [-s]\n"
+            "  -s  strict: refuse to start unless a security policy defines "
+            "the scoreai permissions\n", p);
 }
 
 int main(int argc, char **argv) {
@@ -247,6 +252,12 @@ int main(int argc, char **argv) {
 
     if (g_ctx.verbose)
         fprintf(stderr, "score-aip: starting with backend=%s\n", backend);
+
+    if (aip_secpol_init(g_ctx.strict) != 0) {
+        fprintf(stderr, "score-aip: cannot set up permission checks: %s\n",
+                strerror(errno));
+        return 1;
+    }
 
     g_ctx.models = aip_model_mgr_create(backend, AIP_MAX_MODELS);
     if (!g_ctx.models) {

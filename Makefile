@@ -36,7 +36,7 @@ all: $(SRV_BIN) $(LIB) $(DEMO_BINS)
 
 $(SRV_BIN): $(SRV_OBJS)
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) -lsecpol
 	@echo "  LINK  $@"
 
 $(LIB): $(CLI_OBJS)

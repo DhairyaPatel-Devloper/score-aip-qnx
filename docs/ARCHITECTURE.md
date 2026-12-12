@@ -79,23 +79,25 @@ cancel via a volatile flag checked every 10ms.
 
 ## Security Model
 
+The service asks `secpol_check_permission()` about every request, using the
+sender's `_msg_info` as filled in by the kernel. Loading and unloading need
+`scoreai/load`; invoke, cancel and status need `scoreai/invoke`. On top of
+that, a process can only use, cancel or unload models it loaded itself.
+
+Without a security policy, `libsecpol` grants these permissions to root only
+(or to the group in the service's `SECPOL_scoreai_GID` variable). With `-s`
+the service refuses to start unless a policy defines them.
+
+Example policy fragment (not yet exercised on a policy-enabled image; the
+service has to run with type `score_aip_t`):
+
 ```
-secpol.conf:
-  class scoreai {
-    permission invoke;
-    permission load;
-  }
+type score_aip_t;
+type perception_t;
 
-  type perception_t {
-    allow scoreai invoke;
-    allow scoreai load;
-  }
+class scoreai { load invoke };
 
-  type untrusted_t {
-    # no scoreai permissions
-  }
+allow perception_t score_aip_t:scoreai {
+    load invoke
+};
 ```
-
-The service calls `secpol_check_permission(type_id, "scoreai", "invoke")`
-using the caller's `type_id` from `_msg_info`. When no security policy
-is configured (development/QEMU), all callers are allowed.

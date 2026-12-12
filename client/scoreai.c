@@ -25,6 +25,11 @@ struct scoreai_conn {
     int fd;
 };
 
+/* devctl() itself failed: was it a refusal or something else? */
+static int devctl_error(int rc) {
+    return (rc == EACCES || rc == EPERM) ? SCOREAI_EDENIED : SCOREAI_EINTERNAL;
+}
+
 /* ── Connection ──────────────────────────────────────────────── */
 int scoreai_open(scoreai_t *conn, const char *devpath) {
     if (!conn) return SCOREAI_EINVAL;
@@ -61,7 +66,7 @@ int scoreai_load(scoreai_t conn, const scoreai_model_desc_t *desc,
     msg.max_batch = desc->max_batch;
 
     int rc = devctl(conn->fd, AIP_CMD_LOAD, &msg, sizeof(msg), NULL);
-    if (rc != EOK) return SCOREAI_EINTERNAL;
+    if (rc != EOK) return devctl_error(rc);
 
     *out_id = msg.model_id;
     return msg.result;
@@ -72,7 +77,7 @@ int scoreai_unload(scoreai_t conn, scoreai_model_id id) {
 
     aip_msg_unload_t msg = { .model_id = id };
     int rc = devctl(conn->fd, AIP_CMD_UNLOAD, &msg, sizeof(msg), NULL);
-    if (rc != EOK) return SCOREAI_EINTERNAL;
+    if (rc != EOK) return devctl_error(rc);
     return msg.result;
 }
 
@@ -116,7 +121,7 @@ int scoreai_invoke(scoreai_t conn, scoreai_invoke_t *req,
         res->latency_ns = 0;
         return SCOREAI_ETIMEOUT;
     }
-    if (rc != EOK) return SCOREAI_EINTERNAL;
+    if (rc != EOK) return devctl_error(rc);
 
     res->status      = msg.result;
     res->output_size = msg.output_size;
@@ -129,7 +134,7 @@ int scoreai_cancel(scoreai_t conn, scoreai_model_id model) {
 
     aip_msg_cancel_t msg = { .model_id = model };
     int rc = devctl(conn->fd, AIP_CMD_CANCEL, &msg, sizeof(msg), NULL);
-    if (rc != EOK) return SCOREAI_EINTERNAL;
+    if (rc != EOK) return devctl_error(rc);
     return msg.result;
 }
 

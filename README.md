@@ -20,7 +20,7 @@ This project is the **first working implementation**, built as a QNX 8.0 resourc
 | Deadline-bound `Invoke()` | `TimerTimeout()` + `_NTO_CHF_UNBLOCK` pulse |
 | Zero-copy buffers | `shm_create_handle()` / `SHMCTL_SEAL` |
 | Caller identity verification | `_msg_info` → `type_id` from kernel |
-| Access control | `secpol_check_permission()` custom class |
+| Access control | `secpol_check_permission()` with a custom `scoreai` class; root only when no policy is loaded |
 | Crash isolation | Separate process (restart supervision not yet integrated) |
 
 ## Architecture
