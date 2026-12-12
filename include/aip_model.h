@@ -7,6 +7,11 @@
 #include <stdatomic.h>
 #include <time.h>
 
+/* A QNX receive ID. QNX 8.0 uses rcvid_t, which is 64 bits; keeping it in an
+ * int would let two clients look alike. Fixed width so the portable core
+ * builds on the host too. */
+typedef int64_t aip_rcvid_t;
+
 /* State of one inference, owned by the model manager. It is initialised
  * before the job becomes visible to cancel requests, so none can be lost. */
 typedef struct {
@@ -53,7 +58,7 @@ typedef struct {
     int         owner_pid;      /* process that loaded the model */
     const void *owner_conn;     /* open connection it was loaded on */
     int         orphaned;       /* owner closed while busy: unload after */
-    int         invoke_rcvid;   /* client currently being served */
+    aip_rcvid_t invoke_rcvid;   /* client currently being served */
 } aip_model_slot_t;
 
 /* Model manager */
@@ -88,15 +93,15 @@ void aip_model_release_conn(aip_model_mgr_t *mgr, const void *owner_conn);
 int  aip_model_unload(aip_model_mgr_t *mgr, uint32_t id, int pid);
 /* aborted (may be NULL) is asked, after the job is visible to cancel
  * requests, whether the client has already given up. */
-typedef int (*aip_aborted_fn)(int rcvid);
+typedef int (*aip_aborted_fn)(aip_rcvid_t rcvid);
 
-int  aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
+int  aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, aip_rcvid_t rcvid, int pid,
                       uint64_t deadline_ns, aip_aborted_fn aborted,
                       const void *input, size_t in_size,
                       void *output, size_t out_cap, size_t *out_size);
 /* Cancel the job that is serving the client identified by rcvid.
  * Returns 1 if a running job was found and cancelled, else 0. */
-int  aip_model_cancel_by_rcvid(aip_model_mgr_t *mgr, int rcvid);
+int  aip_model_cancel_by_rcvid(aip_model_mgr_t *mgr, aip_rcvid_t rcvid);
 int  aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id, int pid);
 
 void aip_model_counts(aip_model_mgr_t *mgr, uint32_t *loaded, uint32_t *active);

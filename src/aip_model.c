@@ -192,7 +192,7 @@ int aip_model_unload(aip_model_mgr_t *mgr, uint32_t id, int pid) {
 }
 
 /* ── Invoke ──────────────────────────────────────────────────── */
-int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, int rcvid, int pid,
+int aip_model_invoke(aip_model_mgr_t *mgr, uint32_t id, aip_rcvid_t rcvid, int pid,
                      uint64_t deadline_ns, aip_aborted_fn aborted,
                      const void *input, size_t in_size,
                      void *output, size_t out_cap, size_t *out_size) {
@@ -268,7 +268,7 @@ int aip_model_cancel(aip_model_mgr_t *mgr, uint32_t id, int pid) {
 }
 
 /* ── Cancel by client (used by the unblock handler) ──────────── */
-int aip_model_cancel_by_rcvid(aip_model_mgr_t *mgr, int rcvid) {
+int aip_model_cancel_by_rcvid(aip_model_mgr_t *mgr, aip_rcvid_t rcvid) {
     int found = 0;
     pthread_mutex_lock(&mgr->lock);
     for (int i = 0; i < mgr->max_models; i++) {

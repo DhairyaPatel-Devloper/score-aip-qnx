@@ -26,6 +26,10 @@
 #define AIP_DEVICE_PATH  "/dev/score/aip"
 #define AIP_MAX_MODELS   16
 
+#ifdef __RCVID_T_SIZE
+_Static_assert(sizeof(aip_rcvid_t) >= sizeof(rcvid_t), "receive ID truncated");
+#endif
+
 static aip_context_t g_ctx;
 static iofunc_attr_t g_attr;   /* attributes of /dev/score/aip */
 
@@ -44,7 +48,7 @@ static uint64_t now_ns(void) {
 }
 
 /* Has the client behind rcvid asked to unblock? */
-static int unblock_pending(int rcvid) {
+static int unblock_pending(aip_rcvid_t rcvid) {
     struct _msg_info info;
     return MsgInfo(rcvid, &info) != -1 && (info.flags & _NTO_MI_UNBLOCK_REQ);
 }

@@ -32,7 +32,7 @@ static uint32_t load(aip_model_mgr_t *m, const char *path, int pid,
     return id;
 }
 
-static int run(aip_model_mgr_t *m, uint32_t id, int rcvid, int pid,
+static int run(aip_model_mgr_t *m, uint32_t id, aip_rcvid_t rcvid, int pid,
                uint64_t deadline_ms, aip_aborted_fn aborted) {
     char out[256];
     size_t n = 0;
@@ -44,7 +44,8 @@ static int run(aip_model_mgr_t *m, uint32_t id, int rcvid, int pid,
 typedef struct {
     aip_model_mgr_t *m;
     uint32_t id;
-    int rcvid, pid, rc;
+    aip_rcvid_t rcvid;
+    int pid, rc;
     pthread_t tid;
 } job_t;
 
@@ -64,7 +65,7 @@ static void start(job_t *j) {
     } while (active == before);
 }
 
-static int gave_up(int rcvid) { (void)rcvid; return 1; }
+static int gave_up(aip_rcvid_t rcvid) { (void)rcvid; return 1; }
 
 int main(void) {
     aip_model_mgr_t *m = aip_model_mgr_create("stub", 16);
@@ -111,6 +112,13 @@ int main(void) {
     CHECK(aip_model_cancel_by_rcvid(m, 4) == 1, "cancel by rcvid");
     pthread_join(j.tid, NULL);
     CHECK(j.rc == SCOREAI_ECANCEL, "cancelled job reports ECANCEL");
+
+    j.rcvid = ((int64_t)1 << 32) | 4;
+    start(&j);
+    CHECK(aip_model_cancel_by_rcvid(m, 4) == 0,
+          "receive IDs that differ only above bit 31 are not confused");
+    CHECK(aip_model_cancel_by_rcvid(m, j.rcvid) == 1, "cancel by 64-bit rcvid");
+    pthread_join(j.tid, NULL);
 
     start(&j);
     aip_model_release_conn(m, &ca);
