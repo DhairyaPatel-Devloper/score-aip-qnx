@@ -1,0 +1,86 @@
+# CI: build, unit + end-to-end tests, sanitizers and the QNX compile check
+# on every push and pull request. The QNX build itself needs the licensed
+# SDP (qcc) and runs on the team's machines: scripts/qnx_run.sh.
+# SPDX-License-Identifier: Apache-2.0
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: build and test (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
+      - name: build
+        run: make -j"$(nproc)"
+      - name: test (271+ unit checks, end-to-end, drive scenario)
+        run: make test
+      - name: drive scenario trace
+        if: always()
+        run: |
+          W=$(mktemp -d); mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
+          build/linux/score-aip -L "$W/sock" -S "$W/store" -K "$W/trust" -c models/deploy.conf &
+          sleep 0.5
+          SCOREAI_SOCKET="$W/sock" build/linux/demo_drive -P models/packages -t 40 -n 2 -q -j -T ci \
+            > drive_trace.jsonl || true
+          grep RESULT drive_trace.jsonl || true
+          python3 tests/check_drive.py drive_trace.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drive-trace-linux
+          path: drive_trace.jsonl
+
+  sanitizers:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "ASan + UBSan", target: sanitize }
+          - { name: "TSan", target: tsan }
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
+      - name: allow TSan's memory layout (newer kernels randomise too much)
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - name: ${{ matrix.name }}
+        run: make ${{ matrix.target }}
+
+  qnx-check:
+    name: QNX compile check (stub sysroot)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: compile every QNX source against the stub QNX 8.0 sysroot
+        run: make qnx-check
+      - name: embedded dashboard is up to date
+        run: |
+          python3 tools/embed_html.py demo/drive_ui.html /tmp/drive_ui.h
+          diff -u demo/drive_ui.h /tmp/drive_ui.h
+
+  packages:
+    name: model packages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
+      - name: schema and signatures of every shipped package
+        run: |
+          python3 tests/test_manifest_schema.py
+          for p in models/packages/perception-* models/packages/planner-* models/packages/stub-*; do
+            python3 tools/aipkg.py verify "$p" --pub models/trust/dev.pub
+          done

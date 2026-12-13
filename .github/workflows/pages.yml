@@ -1,0 +1,44 @@
+# CD: publish the dashboard replay of the newest recorded drive run (a QNX
+# run when one is committed under results/qnx-*, else the Linux reference)
+# to GitHub Pages. Enable once: Settings > Pages > Source: GitHub Actions.
+# SPDX-License-Identifier: Apache-2.0
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ["results/**", "demo/drive_ui.html", "tools/make_replay.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: build the replay site
+        run: |
+          mkdir -p _site
+          T=$(ls -d results/qnx-*/drive_trace.jsonl 2>/dev/null | sort | tail -1)
+          [ -n "$T" ] || T=results/linux-20261213/drive_trace.jsonl
+          D=$(basename "$(dirname "$T")")
+          python3 tools/make_replay.py "$T" _site/index.html \
+            --label "Replay of a recorded run ($D, commit ${GITHUB_SHA::7})"
+          cp "$T" _site/trace.jsonl
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
