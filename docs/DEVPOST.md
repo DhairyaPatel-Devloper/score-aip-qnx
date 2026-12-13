@@ -51,6 +51,12 @@ model on the machine. Applications call it through `libscoreai`.
 - **Least privilege per operation:** `load`, `invoke`, `lifecycle` and
   `admin` are permissions of a custom secpol class, checked against the
   kernel's `_msg_info` for every message.
+- **Crash recovery:** kill the AI service with SIGKILL mid-drive and the car
+  keeps braking safely. A supervisor (`score-aip -W`) restarts it, the
+  client library reconnects and reloads the verified models on the next
+  call, and calls fail fast in the gap so the safety loop runs its
+  fail-safe. QNX cleans up a dead resource manager at once, which is what
+  makes the gap short.
 
 The demo drives a simulated car at 50 Hz: perception drives the brakes, the
 LLM advises, two assistant clients hammer the same LLM, and a timeline pushes
@@ -147,6 +153,7 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 | `TimerTimeout()` deadlines, `devctlv()`, `shm_open(SHM_ANON)` + `shm_create_handle()` | `os/qnx/scoreai_transport_qnx.c` (`aipc_call`, `aipc_buf_alloc`, `aipc_buf_handoff`) |
 | `SCHED_SPORADIC` QM workers, `trace_logi()` user events, `sched_curpriority` | `os/qnx/aip_platform_qnx.c` (`aip_platform_start_qm_worker`, `aip_platform_trace`, `aip_platform_cur_prio`) |
 | Per-thread CPU time per request and per model | `core/aip_core.c` (`run_job`) |
+| Crash recovery: supervisor, kernel clean-up of a dead resource manager (`ESRCH`/`EBADF`), client reconnect | `core/aip_supervise.c`, `client/scoreai.c`, `demo/demo_restart.c`; `results/qnx-*/restart.txt`, the drive's crash test |
 | The LLM's budget under priority-5 hogs on every CPU | `demo/demo_budget.c`; `results/qnx-*/budget.txt` |
 | `/dev/score/status` read handler (`iofunc_read_verify`, `MsgReply`), slog2 logging | `os/qnx/aip_server_qnx.c` (`status_read`, `render_status`, `slog_init`) |
 | libsecpol permissions on `_msg_info` | `os/qnx/aip_access_qnx.c`, `policy/scoreai.policy` |

@@ -155,17 +155,24 @@ replays it (`?trace=`, or baked in with `tools/make_replay.py`).
 {"t": 12.3, "os": "qnx", "v": 18.3, "obst": 42.0, "kind": "pedestrian", "road": "wet",
  "cls": "BRAKE", "raw": "CAUTION", "mode": "AEB BRAKE", "fault": 0, "collisions": 0,
  "perc": {"n": 615, "last_us": 52.1, "p50_us": 48.0, "p99_us": 95.2, "max_us": 310.4,
-          "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1, "served_prio": 30},
+          "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1, "served_prio": 30,
+          "model_p50_us": 14.3, "ipc_p50_us": 58.1, "unavail": 1},
  "plan": {"text": "PLAN ...", "status": "partial", "ver": "1.1.0", "ms": 401.2,
           "queue_ms": 120.5, "cpu_ms": 22.4, "served_prio": 10, "tokens": 23, "n": 12, "full": 9, "partial": 3,
           "timeout": 0, "deadline_ms": 400},
  "load": {"clients": 2, "reqs": 310, "tokens": 15000, "qm_cpu_pct": 96.0},
- "svc": {"qm_sched": "SCHED_SPORADIC ...", "access": "secpol ..."},
+ "svc": {"restarts": 1, "outage_ms": 30.3, "qm_sched": "SCHED_SPORADIC ...", "access": "secpol ..."},
  "models": {"perception": "1.0.0", "planner": "1.1.0", "lkg": "1.0.0"},
  "lat": [48, 51, 47],
  "events": [{"t": 8.0, "kind": "reject", "text": "refused planner 1.0.0 at register: ..."}]}
 ```
 
+`perc.model_p50_us` and `perc.ipc_p50_us` split a median answer into the
+time in the model and the trip through the service around it (message
+passing, checks, copies). `perc.unavail` counts frames that found the
+service away (they run the fail-safe and are not deadline misses);
+`svc.restarts` and `svc.outage_ms` say how often the perception client came
+back from a service restart and how long the last gap was, from the kill.
 `cls` is the decision the car acts on and `raw` the classifier's output in
 that frame (`MISS` when it gave no answer). The decision follows a more
 severe class at once and a milder one only after 25 frames (500 ms) that all

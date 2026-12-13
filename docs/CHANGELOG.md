@@ -5,6 +5,42 @@ PR, what changed, and what was tested.
 
 ---
 
+## 2026-12-13: v0.3.0, crash recovery (branch `harsh/v0.3-automotive`)
+
+v0.2 was merged into `main` (PR #57), and our review of the S-CORE package
+draft was posted on eclipse-score/ai_platform PR #19.
+
+### Added
+- **Supervisor** (`score-aip -W`, `core/aip_supervise.c`): runs the service
+  as a child and restarts it when it dies; status, the CLI and
+  `/dev/score/status` report supervision and restarts.
+- **Reconnect in the client library**: a call that finds the service gone
+  returns the new `SCOREAI_EUNAVAIL` at once; the next call reopens it and
+  replays every session's load, so handles stay valid.
+  `scoreai_reconnects()` counts it.
+- **`demo_restart`**: SIGKILL the service while perception runs at 200 Hz
+  and measure the gap (Linux: 6 ms).
+- **Crash test in the drive scenario** (`demo_drive -K t`): the dashboard
+  shows the kill, the recovery time and the fail-safe frames (Linux: back in
+  30 ms, one frame, no miss, no collision). `scoreai crash` does the same on
+  demand in the live demo.
+- **Where the time goes**: each answer split into time in the model and the
+  trip through the service (Linux: 14 us and 58 us at the median).
+- **Priority-inheritance mutexes** for the core and the metrics (QNX's
+  default, now asked for explicitly so Linux does it too).
+
+### Changed
+- e2e, the QNX run, the Linux demo and the QNX live demo start the service
+  supervised. The QNX run saves the live status file mid-drive, crashes the
+  service at 38 s and runs `demo_restart` last.
+- The Pages workflow skips its deploy until Pages is enabled.
+
+### Tested
+- `make test`, `make sanitize`, `make tsan`, `make qnx-check` locally and in
+  GitHub Actions, each including both crash tests.
+
+---
+
 ## 2026-12-13: v0.2.0, Automotive & Mobility (branch `harsh/v0.2-automotive`, PR #57)
 
 A rewrite around the Eclipse S-CORE AI Platform: real models, the package

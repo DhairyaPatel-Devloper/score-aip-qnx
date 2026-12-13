@@ -37,6 +37,14 @@ QNX message passing:
 - **Least privilege per operation.** `load`, `invoke`, `lifecycle` and
   `admin` are permissions of a custom secpol class, checked for every message
   against what the kernel reports about the sender.
+- **If the AI service crashes, the car keeps braking safely.** Kill it with
+  SIGKILL mid-drive: its supervisor (`score-aip -W`) starts a new one, and
+  each app's client library reconnects and reloads its verified models on
+  its next call. Calls fail fast in the gap, so the safety loop runs its
+  fail-safe instead of waiting. On QNX a dead resource manager's pathname
+  and pending messages are cleaned up by the kernel at once, which is what
+  makes this quick. Linux reference: perception answers again 30 ms after
+  the kill, with one fail-safe frame.
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -60,6 +68,7 @@ served by the target itself (`scripts/qnx_run.sh live`).*
 | 17 s | Signed planner 1.1.0 is installed | Verified, activated; clients reload |
 | 27 s | Its health check fails (injected) | Rolled back to the approved last-known-good 1.0.0 |
 | 33 s | The sensor is blinded for 1.5 s | Perception says `SENSOR_FAULT`; minimal-risk stop |
+| 38 s | The AI service is killed with SIGKILL (`-K 38`) | Supervisor restarts it; clients reconnect and reload; the gap runs the fail-safe |
 
 On the Linux development build (2 vCPU) every run so far had **0 deadline
 misses and 0 collisions**, but the latency tail moves from run to run: p99
@@ -68,6 +77,11 @@ That is the problem QNX solves: a Linux socket cannot pass the client's
 priority to the service thread, so it competes with the LLM workers. QNX
 results come from `scripts/qnx_run.sh test` into [`results/`](results/) and
 [docs/RESULTS.md](docs/RESULTS.md).
+
+![The same dashboard just after the crash test: the service was killed with SIGKILL at 38 s and perception answered again 30 ms later](docs/img/dashboard-linux-crash.png)
+
+*Crash test at 38 s: the decisions list shows the kill and the recovery, and
+"Crash recovery" sums it up.*
 
 ## Quick start
 
@@ -99,7 +113,8 @@ safety and QM models on score-aip in about 45 minutes.
 2. **Check the QNX evidence** in `results/qnx-*/`: `build.log` (the `qcc`
    build), `status_file.txt` (the live service read with `cat`, perception at
    `PRIO 30` from a priority-30 client), `priority.txt`, `budget.txt`,
-   `check_drive.txt` and `results.txt`.
+   `check_drive.txt`, `restart.txt` (the service SIGKILLed mid-use and back)
+   and `results.txt`.
 3. **Read the QNX core:** [os/qnx/aip_server_qnx.c](os/qnx/aip_server_qnx.c),
    starting with the two rules at the top, then `qnx_devctl()`,
    `qnx_unblock()` and `qm_complete()`.
@@ -140,6 +155,8 @@ answered later from a budgeted worker. Models come only from signed packages.
 
 | Need | QNX mechanism | Code |
 |---|---|---|
+| Survive a crash of the AI service | The kernel drops a dead resource manager's pathname and fails its clients' messages at once (`ESRCH`); a `posix_spawn()` supervisor restarts it, and the client library reconnects and restores sessions | `core/aip_supervise.c`, `client/scoreai.c` (`reconnect_locked()`), `demo/demo_restart.c` |
+| No priority inversion inside the service | The core's locks use `PTHREAD_PRIO_INHERIT`, QNX's default for mutexes | `core/aip_util.c`: `aip_mutex_init_pi()` |
 | Serve a safety request at its client's priority | Message-driven priority inheritance in the resmgr thread pool, shown by reading `sched_curpriority` while serving (`PRIO`/`FROM` in `cat /dev/score/status`, checked by `demo_priority`) | `os/qnx/aip_server_qnx.c`: `main()` (`thread_pool_create`), `do_invoke()`; `aip_platform_cur_prio()` |
 | Stop a late request and still reply | Client `TimerTimeout(SIGEV_UNBLOCK)`; server `io_unblock` with `MsgInfo()` / `_NTO_MI_UNBLOCK_REQ` | `os/qnx/scoreai_transport_qnx.c`: `aipc_call()`; server: `qnx_unblock()` |
 | Long LLM jobs without holding a server thread | `_RESMGR_NOREPLY` and a later `MsgReplyv()` | `do_invoke()`, `qm_complete()` |

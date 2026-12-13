@@ -94,6 +94,8 @@ ai_platform PR #19).
 | R17 | CPU cost per request and per model | `feat_req__ai_platform__observability`, `feat_req__ai_platform__agent_execution` | Per-thread CPU clock (`CLOCK_THREAD_CPUTIME_ID`) around every runtime call; QNX 8.0 recommends it with sporadic scheduling in place of adaptive partitioning | v0.2 |
 | R18 | Show which priority each request ran at inside the service | Safety section (freedom from interference) | `sched_curpriority` read in the serving thread; `PRIO`/`FROM` in the status file; `demo_priority` checks inheritance on QNX | v0.2 |
 | R19 | Demonstrate the QM budget under contention | `feat_req__ai_platform__agent_execution` | `demo_budget`: the LLM's share with a priority-5 hog on every CPU should stay near the sporadic budget | v0.2 |
+| R20 | Survive a crash of the service | Safety section (availability of the safety function) | Supervisor with `posix_spawnp()`; the kernel cleans up a dead resource manager at once; client reconnect with session replay; `SCOREAI_EUNAVAIL` lets the safety loop run its fail-safe | v0.3 |
+| R21 | No priority inversion inside the service | Safety section (freedom from interference) | `PTHREAD_PRIO_INHERIT` on the core's locks (QNX default) | v0.3 |
 | R15 | Portable core, same API on Linux | `feat_req__ai_platform__qnx_linux_support` | UNIX socket transport, `SO_PEERCRED`, sealed `memfd` | v0.2 |
 | R16 | Efficient embedded runtime | `feat_req__ai_platform__embedded_efficiency` | Preallocated sessions, small models, measured footprint | v0.2 |
 
@@ -118,6 +120,7 @@ comparison between configurations is the result.
 | Linux CI | Unit and end-to-end tests green under ASan, UBSan and TSan |
 | Safety request priority inside the service (QNX) | Equal to the client's priority for every perception request in the drive run |
 | LLM CPU share with a priority-5 hog on every CPU (QNX) | Within 0.5× to 1.6× of the sporadic budget (20% of a core), never starved |
+| SIGKILL of the service during the drive | Perception answers again on the same session; no collision; gap frames run the fail-safe |
 
 ## 6. Milestones
 

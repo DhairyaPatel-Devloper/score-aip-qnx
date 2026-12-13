@@ -145,6 +145,37 @@ safe:
   own iovs. `msg->i` and `msg->o` overlay each other, and v0.1 lost data by
   writing into one while reading the other.
 
+## Crash recovery
+
+A crash of the service must not take the safety function with it.
+
+- **Supervisor.** `score-aip -W` does not serve anything itself: it starts
+  the service as a child (`posix_spawnp()` with the same arguments minus
+  `-W`), waits for it, and starts it again when it dies from a signal or a
+  non-zero exit. A clean exit or SIGTERM ends both; a service that keeps
+  failing during start-up is retried with a growing pause and then given up
+  on. The child learns from its environment that it is supervised and how
+  often it was restarted, and status says so.
+- **What QNX does for us.** When a resource manager dies, the kernel removes
+  its pathnames and fails the messages its clients have pending with
+  `ESRCH`; later calls on their connections fail with `EBADF`. Nothing waits
+  for a timeout, and the restarted service attaches `/dev/score/aip` again
+  as soon as it is up.
+- **Client library.** Each session remembers the load request that made it.
+  A call that finds the service gone returns `SCOREAI_EUNAVAIL` at once; the
+  next call reopens the service and replays the loads, so the session
+  handles the application holds stay valid. Models load again from the
+  verified store (signature and hashes checked again). The library never
+  waits or retries by itself: what to do during the gap is the application's
+  decision, and for perception that is the fail-safe (a frame with no answer
+  counts as CAUTION).
+- **State.** The store survives because every change to it is an atomic
+  rename; requests in flight at the moment of the crash are lost and their
+  callers get `SCOREAI_EUNAVAIL`.
+
+`demo_restart` measures the gap at 200 Hz; the drive scenario's crash test
+(`demo_drive -K 38`) shows it in the dashboard.
+
 ## Model packages and the store
 
 Packages follow the S-CORE draft schema (vendored in
