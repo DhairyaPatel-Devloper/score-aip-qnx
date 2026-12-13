@@ -570,6 +570,77 @@ static void test_admission(const char *fx)
 /* The operating-domain monitor against the vectors tools/train/fit_monitor.py
  * wrote with the Python reference: same flags, same novelty score. */
 #define MON_SRC "models/src/perception-1.0.0/"
+/* The monitor parser against mutated files: byte flips, header fields set
+ * to extremes, truncation, junk appended. The file is parsed only after the
+ * package's signature and hashes passed, so this is defence in depth: a
+ * signed but malformed monitor (a bug in the fitting tool) must be refused
+ * or work, never crash. A deterministic generator, so a failure repeats. */
+static uint32_t fz_state = 2026u;
+static uint32_t fz(void) { fz_state = fz_state * 1103515245u + 12345u; return fz_state >> 1; }
+
+static void test_monitor_parser_fuzz(void)
+{
+    uint8_t *orig = NULL;
+    size_t n = 0;
+    if (aip_read_file(MON_SRC "monitor.aipm", 1u << 20, &orig, &n) != 0) { CHECK(0, "read monitor.aipm"); return; }
+    static const uint32_t extreme[] = { 0, 1, 2, 16, 17, 63, 64, 65, 66, 0x7fffffffu, 0x80000000u, 0xffffffffu };
+    uint8_t *b = malloc(n + 64);
+    int accepted = 0, refused = 0, checked_ok = 1, left = 0;
+    const int rounds = 3000;
+    for (int r = 0; b && r < rounds; r++) {
+        memcpy(b, orig, n);
+        size_t len = n;
+        switch (fz() % 5) {
+        case 0:                                         /* a few random bytes */
+            for (int k = 1 + (int)(fz() % 8); k > 0; k--) b[fz() % n] = (uint8_t)fz();
+            break;
+        case 1: {                                       /* a header or group field to an extreme */
+            size_t off = 4 * (fz() % 40);
+            uint32_t v = extreme[fz() % (sizeof(extreme) / sizeof(extreme[0]))];
+            memcpy(b + off, &v, 4);
+            break;
+        }
+        case 2:                                         /* truncated */
+            len = fz() % n;
+            break;
+        case 3:                                         /* junk after the end */
+            for (size_t k = 0; k < 64; k++) b[n + k] = (uint8_t)fz();
+            len = n + 1 + fz() % 64;
+            break;
+        default: {                                      /* the network length field near the end */
+            size_t off = n - 4 * (1 + fz() % 64);
+            uint32_t v = extreme[fz() % (sizeof(extreme) / sizeof(extreme[0]))];
+            memcpy(b + off, &v, 4);
+            break;
+        }
+        }
+        aip_monitor_t *m = NULL;
+        if (aip_monitor_load(b, len, 65, &m) != 0) {
+            if (m) left++;                              /* a refused file must leave no monitor */
+            refused++;
+            continue;
+        }
+        accepted++;
+        aip_monitor_state_t *st = aip_monitor_state_new(m);
+        float x[65];
+        for (int i = 0; i < 65; i++) x[i] = (float)(fz() % 4000) / 37.0f;
+        x[fz() % 65] = (fz() & 1) ? NAN : INFINITY;
+        aip_monitor_result_t res;
+        const void *copy = NULL;
+        if (!st || aip_monitor_check(m, st, x, sizeof(x), &res, &copy) != 0 || !(res.flags & AIP_MON_CHECKED))
+            checked_ok = 0;
+        aip_monitor_state_free(st);
+        aip_monitor_free(m);
+    }
+    CHECK(accepted + refused == rounds, "%d mutated monitor files: %d refused, %d accepted", rounds, refused, accepted);
+    CHECK(refused > rounds / 4, "most structural damage is refused (%d of %d)", refused, rounds);
+    CHECK(checked_ok, "every file that was accepted checks inputs (NaN and infinities included)");
+    CHECK_EQ(left, 0, "no refused file leaves a monitor behind");
+    printf("  monitor parser fuzz: %d mutated files, %d refused, %d accepted and checked\n", rounds, refused, accepted);
+    free(b);
+    free(orig);
+}
+
 static void test_monitor_unit(void)
 {
     uint8_t *b = NULL, *tv = NULL;
@@ -813,6 +884,7 @@ int main(int argc, char **argv)
     test_blackbox_long_summary();
     test_blackbox_concurrent();
     test_monitor_unit();
+    test_monitor_parser_fuzz();
     test_monitor_core(fixtures);
     aip_rmtree(store);
     return t_done("test_core");
