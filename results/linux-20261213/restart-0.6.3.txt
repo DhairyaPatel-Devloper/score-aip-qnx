@@ -1,0 +1,4 @@
+score-aip 0.6.2, crashed after 1.5 s up, 10 times: back 10 times, median 51.0 ms, max 51.4 ms (each: 51.0 46.1 51.1 45.9 0.2 51.4 46.0 51.2 51.0 51.2)
+score-aip 0.6.2, crashed after 0 s up, 5 times: back 4 times, median 447.5 ms, max 848.7 ms (each: 249.3 447.5 646.0 848.7 down); the supervisor gave up: the service failed 5 times during start-up; giving up
+score-aip 0.6.3, crashed after 1.5 s up, 10 times: back 10 times, median 5.3 ms, max 5.4 ms (each: 0.3 5.3 5.4 5.3 5.3 0.3 5.3 0.2 0.2 5.4)
+score-aip 0.6.3, crashed after 0 s up, 6 times: back 6 times, median 1.1 ms, max 5.3 ms (each: 1.2 5.3 0.2 5.3 1.1 0.2)
