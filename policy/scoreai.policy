@@ -26,8 +26,9 @@ type aidev_t;           # developers on a development image only
 # Permissions score-aip checks (os/qnx/aip_access_qnx.c)
 class scoreai { load invoke lifecycle admin };
 
-# score-aip owns /dev/score/aip
+# score-aip owns /dev/score/aip and its read-only text view /dev/score/status
 allow_attach scoreai_t /dev/score/aip;
+allow_attach scoreai_t /dev/score/status;
 
 # Who may open the service's channel at all
 allow perception_t scoreai_t : channel connect;
