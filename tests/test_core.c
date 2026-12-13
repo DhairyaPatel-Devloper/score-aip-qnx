@@ -99,6 +99,9 @@ static void test_basic(void)
     /* per-thread CPU clock: the stub sleeps, so it costs far less CPU than wall time */
     CHECK(t.job.cpu_ns < t.job.latency_ns / 2, "sleeping stub used %llu ns CPU of %llu ns",
           (unsigned long long)t.job.cpu_ns, (unsigned long long)t.job.latency_ns);
+    /* a safety job runs in the submitting thread, so at that thread's priority */
+    CHECK(t.job.served_prio >= 0 && t.job.served_prio == aip_platform_cur_prio(), "safety job ran at prio %d",
+          t.job.served_prio);
 
     /* deadline: a 1000 ms job with a 50 ms deadline stops near 50 ms */
     uint32_t slow = load_dev(k, "aip-stub", "stub:1000", AIP_DOMAIN_SAFETY, &rc);
@@ -167,6 +170,7 @@ static void test_cancel_and_queue(void)
     CHECK_EQ(aip_core_cancel(core, tb.job.key, AIP_STOP_DEADLINE), 1, "cancel B");
     CHECK(tb.done, "B completed by the cancel");
     CHECK_EQ(tb.job.result, SCOREAI_ETIMEOUT, "queued job timed out");
+    CHECK_EQ(tb.job.served_prio, -1, "a job that never ran reports no priority");
     CHECK(aip_now_ns() - t0 < 10000000ull, "queued cancel is immediate");
     /* cancelling the running job stops it at its next check */
     CHECK_EQ(aip_core_cancel(core, ta.job.key, AIP_STOP_CANCEL), 1, "cancel A");
@@ -263,6 +267,7 @@ static void test_partial(void)
     }
     CHECK(found && ms.cpu_ns >= plan_cpu, "model CPU total %llu ns covers one plan (%llu ns)",
           (unsigned long long)ms.cpu_ns, (unsigned long long)plan_cpu);
+    CHECK(found && ms.last_prio >= 0, "model records the priority its last request ran at (%d)", ms.last_prio);
     aip_conn_close(core, k);
 }
 

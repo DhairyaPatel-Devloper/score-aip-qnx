@@ -76,15 +76,20 @@ static void print_models(scoreai_t c, int header)
     uint32_t n = 0;
     scoreai_model_stats_t st;
     if (header)
-        printf("%-14s %-10s %-22s %-6s %4s %8s %7s %7s %7s %9s %9s %9s %8s\n", "MODEL", "VERSION",
+        printf("%-14s %-10s %-22s %-6s %4s %8s %7s %7s %7s %9s %9s %9s %8s %5s %5s\n", "MODEL", "VERSION",
                "RUNTIME", "DOMAIN", "SESS", "REQS", "PARTIAL", "TIMEOUT", "CANCEL", "P50 ms",
-               "P99 ms", "MAX ms", "CPU s");
+               "P99 ms", "MAX ms", "CPU s", "PRIO", "FROM");
     for (uint32_t i = 0; scoreai_model_stats(c, i, &st, &n) == SCOREAI_EOK && i < n; i++) {
-        printf("%-14s %-10s %-22s %-6s %4u %8llu %7llu %7llu %7llu %9.3f %9.3f %9.3f %8.2f\n", st.name,
+        char pr[12] = "-", fr[12] = "-";
+        if (st.last_prio >= 0) {
+            snprintf(pr, sizeof(pr), "%d", st.last_prio);
+            snprintf(fr, sizeof(fr), "%d", st.last_client_prio);
+        }
+        printf("%-14s %-10s %-22s %-6s %4u %8llu %7llu %7llu %7llu %9.3f %9.3f %9.3f %8.2f %5s %5s\n", st.name,
                st.version, st.runtime, st.domain == SCOREAI_DOMAIN_SAFETY ? "safety" : "qm",
                st.sessions, (unsigned long long)st.invokes, (unsigned long long)st.partials,
                (unsigned long long)st.timeouts, (unsigned long long)st.cancels, ms(st.p50_ns),
-               ms(st.p99_ns), ms(st.max_ns), (double)st.cpu_ns / 1e9);
+               ms(st.p99_ns), ms(st.max_ns), (double)st.cpu_ns / 1e9, pr, fr);
     }
     if (n == 0) printf("(no models loaded)\n");
 }
@@ -190,9 +195,9 @@ static int cmd_plan(int argc, char **argv)
     scoreai_result_t r;
     rc = scoreai_invoke(c, s, &rq, &r);
     out[r.output_size] = '\0';
-    printf("planner %s (%s): %s, %u tokens, %.2f ms in runtime (%.2f ms CPU), %.2f ms queued, %.2f ms total\n",
-           info.version, info.runtime, scoreai_strerror(rc), r.progress, ms(r.latency_ns), ms(r.cpu_ns),
-           ms(r.queue_ns), ms(r.total_ns));
+    printf("planner %s (%s): %s, %u tokens, %.2f ms in runtime (%.2f ms CPU, priority %d), %.2f ms queued, "
+           "%.2f ms total\n", info.version, info.runtime, scoreai_strerror(rc), r.progress, ms(r.latency_ns),
+           ms(r.cpu_ns), r.served_prio, ms(r.queue_ns), ms(r.total_ns));
     printf("%s%s", out, (r.output_size && out[r.output_size - 1] == '\n') ? "" : " ...\n");
     scoreai_close(c);
     return rc == SCOREAI_EOK || rc == SCOREAI_EPARTIAL ? 0 : 1;

@@ -76,6 +76,7 @@ struct aip_job {
     uint64_t      latency_ns;
     uint64_t      queue_ns;
     uint64_t      cpu_ns;            /* CPU time of the runtime (thread CPU clock) */
+    int           served_prio;       /* priority the runtime ran at, -1 if it never ran */
     uint32_t      progress;
     uint32_t      domain;
     /* --- internal --- */
@@ -122,6 +123,9 @@ int  aip_platform_start_qm_worker(pthread_t *t, void *(*fn)(void *), void *arg,
                                   const aip_qm_sched_t *s, char *desc, size_t desc_len);
 void aip_platform_trace(int event, uint32_t a, uint32_t b);
 const char *aip_platform_os(void);
+/* Priority the calling thread runs at right now (QNX: sched_curpriority, which
+ * includes message-driven priority inheritance), -1 if unknown. */
+int  aip_platform_cur_prio(void);
 
 /* tracelogger user event codes (offset from _NTO_TRACE_USERFIRST on QNX) */
 enum {

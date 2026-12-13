@@ -43,6 +43,8 @@ typedef struct aip_model {
     uint32_t input_bytes, output_bytes;
     int      dev;                    /* loaded in developer mode (unsigned) */
     uint64_t cpu_ns;                 /* CPU time used by its runtime, all requests */
+    int      last_prio;              /* priority the last request ran at (-1: none yet) */
+    int      last_client_prio;       /* that request's client priority */
     aip_metrics_t metrics;
     struct aip_model *next;
 } aip_model_t;
@@ -427,6 +429,7 @@ int aip_core_load(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
         mod = calloc(1, sizeof(*mod));
         if (!mod) { rc = SCOREAI_EINTERNAL; goto fail; }
         mod->id = c->next_model++;
+        mod->last_prio = mod->last_client_prio = -1;
         aip_strlcpy(mod->name, name, sizeof(mod->name));
         aip_strlcpy(mod->version, version, sizeof(mod->version));
         snprintf(mod->runtime, sizeof(mod->runtime), "%s %s", be->id, be->version());
@@ -519,6 +522,10 @@ static void job_complete_bookkeeping_locked(aip_core_t *c, aip_job_t *j)
     if (s) {
         aip_metrics_record(&s->model->metrics, j->result, j->latency_ns + j->queue_ns);
         s->model->cpu_ns += j->cpu_ns;
+        if (j->served_prio >= 0) {
+            s->model->last_prio = j->served_prio;
+            s->model->last_client_prio = j->client_prio;
+        }
         s->busy = 0;
         if (s->closing) free_session_locked(c, s);
         j->sess = NULL;
@@ -540,6 +547,7 @@ static void run_job(aip_job_t *j)
     /* Wall time and this thread's CPU time (per-thread runtime clock): the
      * second shows what a model really costs, whatever it waited for. */
     struct timespec c0, c1;
+    j->served_prio = aip_platform_cur_prio();
     int cpu_ok = clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c0) == 0;
     uint64_t t0 = aip_now_ns();
     int rc = s->model->be->invoke(s->be_sess, &ctx);
@@ -601,6 +609,7 @@ int aip_core_submit(aip_core_t *c, aip_job_t *j)
     j->result = SCOREAI_EOK;
     j->out_len = 0;
     j->latency_ns = j->queue_ns = j->cpu_ns = 0;
+    j->served_prio = -1;
     j->progress = 0;
     atomic_store(&j->cancel, AIP_STOP_NONE);
     pthread_mutex_lock(&c->mtx);
@@ -778,6 +787,8 @@ int aip_core_model_stats(aip_core_t *c, aip_msg_model_stats_t *st)
         if (s->model == hit) { st->sessions++; if (s->busy) st->busy++; }
     st->model_bytes = hit->be->model_bytes ? hit->be->model_bytes(hit->be_model) : 0;
     st->cpu_ns = hit->cpu_ns;
+    st->last_prio = hit->last_prio;
+    st->last_client_prio = hit->last_client_prio;
     aip_metrics_snapshot(&hit->metrics, &st->invokes, &st->ok, &st->timeouts, &st->partials,
                          &st->cancels, &st->errors, &st->p50_ns, &st->p99_ns, &st->max_ns,
                          &st->last_ns);

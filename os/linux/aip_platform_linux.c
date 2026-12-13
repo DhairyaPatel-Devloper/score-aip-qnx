@@ -26,3 +26,12 @@ void aip_platform_trace(int event, uint32_t a, uint32_t b)
 }
 
 const char *aip_platform_os(void) { return "linux"; }
+
+/* A Linux server thread keeps its own priority whatever the client's. */
+int aip_platform_cur_prio(void)
+{
+    struct sched_param sp;
+    int pol;
+    if (pthread_getschedparam(pthread_self(), &pol, &sp) != 0) return -1;
+    return sp.sched_priority;
+}

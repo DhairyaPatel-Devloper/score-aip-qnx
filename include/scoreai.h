@@ -93,6 +93,7 @@ typedef struct {
     uint64_t  total_ns;        /* client-side round trip                    */
     uint32_t  progress;        /* tokens generated / layers run             */
     uint32_t  domain;
+    int32_t   served_prio;     /* priority it ran at inside the service, -1 if it never ran */
     uint64_t  cpu_ns;          /* CPU time the runtime used (thread CPU clock) */
 } scoreai_result_t;
 
@@ -125,6 +126,8 @@ typedef struct {
     uint64_t  p50_ns, p99_ns, max_ns, last_ns;
     uint64_t  model_bytes;
     uint64_t  cpu_ns;          /* total CPU time of this model's runtime */
+    int32_t   last_prio;       /* priority its last request ran at, -1 if none */
+    int32_t   last_client_prio;/* that request's client priority */
 } scoreai_model_stats_t;
 
 typedef struct {

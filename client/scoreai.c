@@ -197,6 +197,7 @@ int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t 
         res->status = m.result;
         res->latency_ns = m.latency_ns;
         res->cpu_ns = m.cpu_ns;
+        res->served_prio = m.served_prio;
         res->queue_ns = m.queue_ns;
         res->progress = m.progress;
         res->domain = m.domain;
@@ -347,6 +348,8 @@ int scoreai_model_stats(scoreai_t c, uint32_t index, scoreai_model_stats_t *st, 
         st->last_ns = m.last_ns;
         st->model_bytes = m.model_bytes;
         st->cpu_ns = m.cpu_ns;
+        st->last_prio = m.last_prio;
+        st->last_client_prio = m.last_client_prio;
     }
     return m.result;
 }
