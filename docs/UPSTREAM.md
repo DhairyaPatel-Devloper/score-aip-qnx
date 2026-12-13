@@ -6,7 +6,7 @@ upstream items we build on, the gaps we found while implementing them, and
 what we sent back.
 
 **Status, 13 Dec 2026.** Findings F1 to F9 are posted on ai_platform PR #19
-(F10, from release 0.5.0, is not posted yet).
+(F10 and F11, from releases 0.5.0 and 0.6.4, are not posted yet).
 Fixes for three of them (F1, F7 and F9) are open as
 [ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34). Our
 codelab is open in QNX's official codelabs as
@@ -22,7 +22,7 @@ described at the end of this page.
 | [eclipse-score/ai_platform#2](https://github.com/eclipse-score/ai_platform/issues/2) "AI Model Package - manifest and minimal lifecycle API" | Open, no comments | We implement its manifest and its four lifecycle calls on QNX |
 | [eclipse-score/ai_platform#19](https://github.com/eclipse-score/ai_platform/pull/19) "feat(model_package): specify manifest and minimal lifecycle API" | Open PR (11 Nov 2026), docs + JSON Schema + Python tests | We vendor its `manifest.schema.json` and validate every package we ship against it in CI |
 | [eclipse-score/ai_platform](https://github.com/eclipse-score/ai_platform) repository | Template code only (`component_example`) | Confirms there is no implementation yet |
-| Open issues on the feature request page: "ONNX support on QNX", "Choice of QNX inference engine", "Resource arbitration and freedom from interference" | Open | R2, R6, R7 in `docs/PRD.md` give a working data point for each |
+| Open issues on the feature request page: "ONNX support on QNX", "Choice of QNX inference engine", "Resource arbitration and freedom from interference" | Open | R2, R6, R7 in `docs/PRD.md` give a working data point for each. For ONNX on QNX: an ONNX Runtime adapter (`backends/backend_onnx.c`, R2) that runs with any ONNX Runtime from 1.14 on, on the QM worker under its CPU budget, and is refused in the safety domain |
 
 ## Findings from implementing the AI Model Package draft (PR #19)
 
@@ -238,7 +238,8 @@ codelab step 15.
 
 Posted on 13 Dec 2026 from Harsh's account:
 [eclipse-score/ai_platform#19 (comment)](https://github.com/eclipse-score/ai_platform/pull/19#issuecomment-7667372559).
-It lists all nine findings above in short form and links back to this page.
+It lists findings F1 to F9 in short form (F10 and F11 came later) and links
+back to this page.
 Replies go into this section.
 
 ## Pull requests we opened

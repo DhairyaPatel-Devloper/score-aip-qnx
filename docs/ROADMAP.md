@@ -13,12 +13,18 @@ What comes after the hackathon, in rough order of value.
 - **Safety lane on a policy image.** Grant `scoreai/safety` to the
   safety clients' type in the policy (already in `policy/scoreai.policy`)
   and show `demo_safety_gate` there, with procnto `-bl`.
-- **Black box to persistent storage.** Copy the post-mortem to the store at
-  the next start, so it survives a reboot as well as a crash.
-- **Know the moment the service dies.** A client channel with
-  `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse when the
-  service's channel goes away, so a safety loop could switch to its
-  fail-safe without waiting for its next call.
+- **ONNX Runtime on QNX.** The adapter (`backends/backend_onnx.c`, 0.6.9)
+  runs with any ONNX Runtime from 1.14 on, and QNX lists ONNX Runtime among
+  its ported inference runtimes (a fork in qnx-ports). Build it for QNX 8.0,
+  put `libonnxruntime.so` on the target, and run `perception-onnx` there next
+  to the built-in network, with timings in `results/`.
+- **No new code after start-up.** Runtimes open their libraries before the
+  lockdown since 0.6.9, so the lockdown could also deny `prot_exec` and
+  `prot_write_and_exec`: after start-up the service could neither map a file
+  as code nor make memory executable. Needs a run on QNX first.
+- **Black box to persistent storage.** The next instance already writes a
+  crashed one's post-mortem to `SCOREAI_POSTMORTEM_DIR`; a target image
+  should point it at persistent storage, and the default could be the store.
 - **Remove versions.** `remove(name, version)` that refuses the active
   version and the rollback target, so small targets do not fill up (our
   upstream finding F6).
@@ -28,16 +34,12 @@ What comes after the hackathon, in rough order of value.
 - **Boot image integration.** `mkqnximage` snippets
   (`local/snippets/*.custom`) that put score-aip, its store, its trust keys
   and its policy into a target image and start it at boot.
-- **ONNX Runtime backend for QM models.** The S-CORE feature request names
-  ONNX Runtime for non-safety workloads, and the community has ported it to
-  QNX 8.0. It fits behind `core/aip_backend.h`; cancellation maps to
-  `RunOptionsSetTerminate()`.
 
 ## Medium term
 
-- **Upstream.** Propose the nine package-draft findings to the S-CORE AI
-  Platform team (`docs/UPSTREAM.md`), then align score-aip with what is
-  merged. S-CORE uses C++ and Rust with Bazel; a port of the core to one of
+- **Upstream.** Findings F1 to F9 are posted on the S-CORE package draft
+  and fixes for F1, F7 and F9 are open (`docs/UPSTREAM.md`). Post F10 and
+  F11, then align score-aip with what is merged. S-CORE uses C++ and Rust with Bazel; a port of the core to one of
   them, starting with the manifest and package parsers (Rust), would make
   upstreaming realistic.
 - **Health policy hook.** Let an integrator's health monitor call `approve`
@@ -45,9 +47,19 @@ What comes after the hackathon, in rough order of value.
   service) instead of the scripted health check in the demo.
 - **Key rotation and revocation.** A signed trust-store update and a key id
   in the signed manifest data (finding F2).
-- **Asynchronous QM requests.** Let a client get a pulse
-  (`MsgDeliverEvent()`) when a long LLM request completes instead of staying
-  reply-blocked.
+
+## Done since this list was first written
+
+- **ONNX Runtime for QM models** (0.6.9): `backends/backend_onnx.c`, opened
+  with `dlopen()` before the lockdown, one thread on the QM worker,
+  `RunOptionsSetTerminate()` for cancel and deadlines, refused in the safety
+  domain.
+- **Knowing the moment the service dies** (0.5.0): a channel with
+  `_NTO_CHF_COID_DISCONNECT` gets `_PULSE_CODE_COIDDEATH` when the service's
+  channel goes away (`demo/demo_death.c`).
+- **Asynchronous QM requests** (0.3.0): `scoreai_invoke_async()` returns at
+  once, the service sends a registered pulse when the request ends, and
+  `scoreai_collect()` fetches the answer (`demo/demo_async.c`).
 
 ## Not planned
 
