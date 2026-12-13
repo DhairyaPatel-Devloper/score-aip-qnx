@@ -219,11 +219,151 @@ static void test_stub(void)
     CHECK(aip_param_long("delay_msx=3", "delay_ms", 7) == 7, "param exact key");
 }
 
+#ifdef AIP_HAVE_ONNX
+/* The ONNX Runtime adapter against tests/fake_ort.c, loaded through
+ * SCOREAI_ORT_LIB exactly as the real library is (run_tests.sh sets it). */
+typedef struct {
+    const aip_backend_t *be;
+    void *sess;
+    aip_invoke_ctx_t *ctx;
+    int rc;
+} onnx_run_t;
+
+static void *onnx_runner(void *arg)
+{
+    onnx_run_t *r = arg;
+    r->rc = r->be->invoke(r->sess, r->ctx);
+    return NULL;
+}
+
+static int file_has(const char *path, const char *text)
+{
+    uint8_t *b = NULL;
+    size_t n = 0;
+    if (!path || aip_read_file(path, 1 << 20, &b, &n) != 0) return 0;
+    char *t = malloc(n + 1);
+    if (!t) { free(b); return 0; }
+    memcpy(t, b, n);
+    t[n] = '\0';
+    int hit = strstr(t, text) != NULL;
+    free(t);
+    free(b);
+    return hit;
+}
+
+static void test_onnx(void)
+{
+    const aip_backend_t *be = aip_backend_find("onnxruntime");
+    CHECK(be != NULL, "onnxruntime compiled in");
+    if (!be) return;
+    CHECK(be->qm_only == 1, "onnxruntime is refused in the safety domain");
+    CHECK(be->interrupt != NULL, "onnxruntime can stop a run in progress");
+    const char *lib = getenv("SCOREAI_ORT_LIB"), *flog = getenv("FAKE_ORT_LOG");
+    if (!lib || !strstr(lib, "libfakeort")) {
+        printf("  onnx: the rest needs SCOREAI_ORT_LIB=<build>/libfakeort.so\n");
+        return;
+    }
+    CHECK(strcmp(be->version(), "1.14.0") == 0, "version() is the library's own (%s)", be->version());
+
+    static const struct { const char *model, *why; } bad[] = {
+        { "FAKEORT\nin a float32 1,4\nin b float32 1,4\nout y float32 1,4\n", "two inputs" },
+        { "FAKEORT\nin x float32 1,65\nout y float32 1,4\nout z float32 1,4\n", "two outputs" },
+        { "FAKEORT\nin x float32 -1,65\nout y float32 1,4\n", "a dimension that is not fixed" },
+        { "FAKEORT\nin x int32 1,65\nout y float32 1,4\n", "an int32 input" },
+        { "FAKEORT\nin x float32 1,65\nout y int32 1,4\n", "an int32 output" },
+        { "FAKEORT\nin x float32 1,65,0\nout y float32 1,4\n", "a zero dimension" },
+        { "not a model at all", "bytes that are not a model" },
+    };
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        void *m = NULL;
+        CHECK(be->model_load((const uint8_t *)bad[i].model, strlen(bad[i].model), "", &m) != 0,
+              "a model with %s is refused at load", bad[i].why);
+    }
+    void *m = NULL, *s = NULL;
+    const char *failing = "FAKEORT\nin x float32 1,65\nout y float32 1,4\nop fail\n";
+    CHECK_EQ(be->model_load((const uint8_t *)failing, strlen(failing), "", &m), 0, "a failing model loads");
+    CHECK(be->session_create(m, &s) != 0, "and is refused when its warm-up run fails");
+    be->model_unload(m);
+
+    const char *stats = "FAKEORT\nin scan float32 1,65\nout scores float32 1,4\nop stats\n";
+    m = s = NULL;
+    CHECK_EQ(be->model_load((const uint8_t *)stats, strlen(stats), "", &m), 0, "stats model loads");
+    CHECK_EQ(be->model_bytes(m), strlen(stats), "model_bytes is the verified model's size");
+    CHECK_EQ(be->session_create(m, &s), 0, "session with a warm-up run");
+    CHECK(file_has(flog, "session intra=1 inter=1 sequential spin=0"),
+          "one intra-op and one inter-op thread, sequential, no spinning");
+    float in[65], out[4] = { 0 };
+    float sum = 0, mx = -1e30f, mn = 1e30f;
+    for (int i = 0; i < 65; i++) {
+        in[i] = (float)(i % 13) * 0.75f - 2.0f;
+        sum += in[i];
+        if (in[i] > mx) mx = in[i];
+        if (in[i] < mn) mn = in[i];
+    }
+    atomic_int c = AIP_STOP_NONE;
+    aip_invoke_ctx_t ctx = { .in = (const uint8_t *)in, .in_len = sizeof(in), .out = (uint8_t *)out,
+                             .out_cap = sizeof(out), .cancel = &c };
+    CHECK_EQ(be->invoke(s, &ctx), AIP_BE_OK, "invoke");
+    CHECK_EQ(ctx.out_len, sizeof(out), "the whole output");
+    CHECK(out[0] == sum && out[1] == mx && out[2] == mn && out[3] == sum / 65.0f,
+          "the input reached the model and its output came back (%g %g %g %g)", out[0], out[1], out[2], out[3]);
+    ctx.in_len = sizeof(in) - 4;
+    CHECK_EQ(be->invoke(s, &ctx), AIP_BE_EINVAL, "an input of the wrong size is refused");
+    ctx.in_len = sizeof(in);
+    ctx.out_cap = sizeof(out) - 4;
+    CHECK_EQ(be->invoke(s, &ctx), AIP_BE_EINVAL, "an output buffer that is too small is refused");
+    ctx.out_cap = sizeof(out);
+    atomic_store(&c, AIP_STOP_CANCEL);
+    CHECK_EQ(be->invoke(s, &ctx), AIP_BE_STOPPED, "a request cancelled before its run does not run");
+    CHECK_EQ(ctx.out_len, 0, "and has no output");
+    atomic_store(&c, AIP_STOP_NONE);
+    ctx.deadline_ns = aip_now_ns() - 1;
+    CHECK_EQ(be->invoke(s, &ctx), AIP_BE_STOPPED, "a request past its deadline does not run");
+    ctx.deadline_ns = 0;
+    be->session_destroy(s);
+    be->model_unload(m);
+
+    /* a run in progress, stopped from another thread as the core does it:
+     * reason first, then interrupt() */
+    const char *slow = "FAKEORT\nin x float32 1,8\nout y float32 1,4\nop slow\n";
+    m = s = NULL;
+    CHECK_EQ(be->model_load((const uint8_t *)slow, strlen(slow), "", &m), 0, "slow model loads");
+    CHECK_EQ(be->session_create(m, &s), 0, "slow model session");
+    float sin_[8] = { 1, 2, 3, 4, 5, 6, 7, 8 }, sout[4];
+    atomic_int sc = AIP_STOP_NONE;
+    aip_invoke_ctx_t sctx = { .in = (const uint8_t *)sin_, .in_len = sizeof(sin_), .out = (uint8_t *)sout,
+                              .out_cap = sizeof(sout), .cancel = &sc };
+    onnx_run_t r = { be, s, &sctx, -99 };
+    pthread_t th;
+    uint64_t t0 = aip_now_ns();
+    CHECK_EQ(pthread_create(&th, NULL, onnx_runner, &r), 0, "runner thread");
+    usleep(30000);
+    atomic_store(&sc, AIP_STOP_DEADLINE);
+    uint64_t t1 = aip_now_ns();
+    be->interrupt(s);
+    pthread_join(th, NULL);
+    uint64_t t2 = aip_now_ns();
+    CHECK_EQ(r.rc, AIP_BE_STOPPED, "interrupt() stops a run in progress");
+    CHECK(t2 - t1 < 200000000ull, "within 200 ms of interrupt() (%.1f ms; the run had taken %.1f ms)",
+          (double)(t2 - t1) / 1e6, (double)(t1 - t0) / 1e6);
+    CHECK(file_has(flog, "terminated"), "through ONNX Runtime's terminate flag");
+    float zero[8] = { 0 };
+    atomic_store(&sc, AIP_STOP_NONE);
+    sctx.in = (const uint8_t *)zero;
+    CHECK_EQ(be->invoke(s, &sctx), AIP_BE_OK, "the session runs again after a stop (flag cleared)");
+    be->session_destroy(s);
+    be->model_unload(m);
+}
+#endif
+
 int main(int argc, char **argv)
 {
     if (argc < 4) { fprintf(stderr, "usage: test_backends <perception.aipw> <planner.aipl> <golden_dir>\n"); return 2; }
     test_stub();
     test_mlp(argv[1], argv[3]);
     test_llm(argv[2], argv[3]);
+#ifdef AIP_HAVE_ONNX
+    test_onnx();
+#endif
     return t_done("test_backends");
 }

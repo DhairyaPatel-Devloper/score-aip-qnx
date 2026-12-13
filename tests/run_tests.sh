@@ -13,7 +13,8 @@ python3 tests/make_fixtures.py "$FX" models/src/perception-1.0.0/perception.aipw
     models/src/planner-1.0.0/planner.aipl models/src/planner-1.1.0/planner.aipl >/dev/null
 run "$BUILD/test_pkg" "$FX"
 run "$BUILD/test_core" models/src/planner-1.0.0/planner.aipl "$FX"
-run "$BUILD/test_backends" models/src/perception-1.0.0/perception.aipw \
+run env SCOREAI_ORT_LIB="$PWD/$BUILD/libfakeort.so" FAKE_ORT_LOG="$FX/fakeort.log" \
+    "$BUILD/test_backends" models/src/perception-1.0.0/perception.aipw \
     models/src/planner-1.0.0/planner.aipl tests/golden
 run python3 tests/test_manifest_schema.py
 run python3 tests/test_aipkg_monitor.py "$FX"
@@ -23,4 +24,5 @@ run python3 tools/check_links.py
 run python3 tests/test_compare_results.py
 run sh tests/test_ci_tools.sh
 run env BUILD="$BUILD" tests/e2e_linux.sh
+run env BUILD="$BUILD" tests/e2e_onnx.sh
 [ $fail -eq 0 ] && echo "ALL TESTS PASSED" || { echo "SOME TESTS FAILED"; exit 1; }

@@ -10,8 +10,10 @@
 #   make version | make dist                         # release version; tarballs in build/dist
 #
 # Backends are chosen at build time (S-CORE feat_req__ai_platform__static_backend):
-#   make BACKENDS="stub mlp llm"            (default)
-#   make BACKENDS="stub mlp llm onnx" ORT_DIR=/path/to/onnxruntime
+#   make BACKENDS="stub mlp llm onnx"       (default)
+#   onnx is the ONNX Runtime adapter for QM models: the library is opened with dlopen() at
+#   start-up ($SCOREAI_ORT_LIB or the loader path), so nothing from ONNX Runtime is needed
+#   to build, and without it the runtime shows as unavailable.
 # QNX without libsecpol or libslog2: make qnx SECPOL=0 SLOG2=0
 
 # The release version lives in include/scoreai_version.h only (docs/RELEASING.md).
@@ -19,10 +21,9 @@ VERSION   := $(shell sed -n 's/^\#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' i
 
 TARGET    ?= linux
 ARCH      ?= x86_64
-BACKENDS  ?= stub mlp llm
+BACKENDS  ?= stub mlp llm onnx
 SECPOL    ?= 1
 SLOG2     ?= 1
-ORT_DIR   ?=
 
 ifeq ($(TARGET),qnx)
   CC       := qcc -Vgcc_nto$(ARCH)
@@ -69,9 +70,12 @@ ifneq ($(filter llm,$(BACKENDS)),)
   BE_SRCS += backends/backend_llm.c
 endif
 ifneq ($(filter onnx,$(BACKENDS)),)
-  CFLAGS  += -DAIP_HAVE_ONNX -I$(ORT_DIR)/include
+  # ONNX Runtime's C API header, version 14 (third_party/README.md)
+  CFLAGS  += -DAIP_HAVE_ONNX -isystem third_party/onnxruntime
   BE_SRCS += backends/backend_onnx.c
-  OSLIBS  += -L$(ORT_DIR)/lib -lonnxruntime -Wl,-rpath,$(ORT_DIR)/lib
+  ifneq ($(TARGET),qnx)
+    OSLIBS += -ldl                  # dlopen(); in libc on QNX and in glibc 2.34+
+  endif
 endif
 
 CORE_SRCS := core/aip_core.c core/aip_pkg.c core/aip_metrics.c core/aip_sha256.c core/aip_util.c \
@@ -130,7 +134,15 @@ TEST_BINS := $(BUILD)/test_core $(BUILD)/test_pkg $(BUILD)/test_backends
 $(BUILD)/test_%: $(BUILD)/tests/test_%.o $(filter-out $(BUILD)/$(OSDIR)/aip_server_linux.o,$(SRV_OBJS))
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(OSLIBS)
 
-test: all $(TEST_BINS)
+# A stand-in for libonnxruntime (tests/fake_ort.c): the ONNX Runtime
+# adapter's tests load it through SCOREAI_ORT_LIB, as they would the real one.
+FAKE_ORT := $(BUILD)/libfakeort.so
+$(FAKE_ORT): tests/fake_ort.c third_party/onnxruntime/onnxruntime_c_api.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -g -fPIC -shared $(WARN) -isystem third_party/onnxruntime $(EXTRA_CFLAGS) \
+	      -o $@ $< $(EXTRA_LDFLAGS)
+
+test: all $(TEST_BINS) $(if $(filter onnx,$(BACKENDS)),$(FAKE_ORT))
 	BUILD=$(BUILD) tests/run_tests.sh
 
 # Run docs/CODELAB.md as a reader would: every command, in order, in one
@@ -157,11 +169,12 @@ QNX_CHECK_SRCS := $(wildcard os/qnx/*.c) core/aip_core.c core/aip_pkg.c core/aip
 GCC_INC        := $(shell gcc -print-file-name=include)
 LINUX_ONLY     := memfd_create|accept4|SO_PEERCRED|F_ADD_SEALS|epoll_|eventfd|signalfd|getrandom|SOCK_SEQPACKET
 qnx-check:
-	@for sp in "" "-DAIP_HAVE_SECPOL -DAIP_HAVE_SLOG2"; do for f in $(filter-out backends/backend_onnx.c,$(QNX_CHECK_SRCS)); do \
+	@for sp in "" "-DAIP_HAVE_SECPOL -DAIP_HAVE_SLOG2"; do for f in $(QNX_CHECK_SRCS); do \
 	  printf "  QNX %-34s %s\n" $$f "$$sp"; \
 	  gcc -std=gnu11 -fsyntax-only -ffreestanding -nostdinc -isystem $(GCC_INC) $(WARN) -Werror \
-	      -D__QNX__ -D_QNX_SOURCE $$sp -DAIP_HAVE_STUB -DAIP_HAVE_MLP -DAIP_HAVE_LLM \
-	      -Itests/qnx_sysroot -Iinclude -Icore -Iclient -Ithird_party/jsmn -Ithird_party/monocypher \
+	      -D__QNX__ -D_QNX_SOURCE $$sp -DAIP_HAVE_STUB -DAIP_HAVE_MLP -DAIP_HAVE_LLM -DAIP_HAVE_ONNX \
+	      -Itests/qnx_sysroot -isystem third_party/onnxruntime -Iinclude -Icore -Iclient \
+	      -Ithird_party/jsmn -Ithird_party/monocypher \
 	      $$f || exit 1; \
 	done; done
 	@# demo_fuzz.c has a raw-socket branch for Linux and a devctl branch for QNX
