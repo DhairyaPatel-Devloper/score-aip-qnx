@@ -14,6 +14,48 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.4] - 2026-12-13
+
+Protocol 5, unchanged. Theme: nothing waits forever, nothing is left
+unsaid. The supervisor now catches a service that hangs while it starts,
+`scoreai wait` says at once when what answers cannot be used, the CLI has
+real help, and the black box records when a model's input leaves what it
+was trained on. Branch `harsh/v0.6.4`.
+
+### Better than 0.6.3
+
+| | 0.6.3 | 0.6.4 |
+|---|---|---|
+| A supervised service that hangs during start-up (blocked opening its `deploy.conf`) | the supervisor waited forever: still waiting when the test stopped it at 20 s | killed after `SCOREAI_START_MS` (default 10 s), retried with the growing pause, given up on after five (3.5 s with a 300 ms limit) |
+| `scoreai wait` against a service of another protocol | 3,008 ms, then "no service answered" | 3 ms: "a service answered ... but cannot be used: client and service speak different protocol versions" |
+| A model's input leaving its trained domain, in the black box | not recorded: a post-mortem could not say | a domain event at each change (out, with flags and novelty, and back in), in `scoreai blackbox` and the post-mortem |
+| `scoreai help`, `scoreai --help` | "unknown command help" | every command with its arguments |
+| `score-aip -h` | options only | also the environment it reads (hang and start-up limits, report directory, group rules) |
+
+### Added
+
+- `SCOREAI_START_MS` (default 10000, 0 = off): the `-W` supervisor kills a
+  child that has not beaten this long after its spawn and counts it as a
+  start-up failure. The QNX guest script allows 60 s for QEMU without KVM.
+- Black box event 6, `domain`: status holds the `SCOREAI_MON_*` flags when
+  a session's input went outside its model's trained domain and 0 when it
+  came back; `dur_us` the novelty in thousandths of the threshold. Only
+  changes are recorded, not every scan.
+- `scoreai help` (also `-h`, `--help`); an environment section in
+  `score-aip -h` on Linux and QNX.
+- `tests/fake_old_service.py`: a stand-in for a service of another
+  protocol, for the end-to-end test.
+- docs/UPSTREAM.md F11: a proposal that a package may say what its model
+  was trained on (not posted).
+
+### Changed
+
+- `scoreai wait` retries only while the service is unavailable; any other
+  answer ends it at once with what the answer was.
+- The post-mortem's event lines have room for the longest model name and
+  domain detail.
+- 448 unit checks (`test_core` 197).
+
 ## [0.6.3] - 2026-12-13
 
 Protocol 5, unchanged. Theme: run as written. CI now runs the codelab the

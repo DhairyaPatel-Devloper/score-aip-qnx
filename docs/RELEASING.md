@@ -9,6 +9,7 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.4](CHANGELOG.md#064---2026-12-13) | 2026-12-13 | 5 | A start-up hang is caught; `wait` says why it cannot use a service; domain events in the black box; `scoreai help` |
 | [0.6.3](CHANGELOG.md#063---2026-12-13) | 2026-12-13 | 5 | The codelab runs in CI as written; crashes restarted in about 5 ms however soon they come; an orderly stop is not a crash |
 | [0.6.2](CHANGELOG.md#062---2026-12-13) | 2026-12-13 | 5 | perception 1.1.0 trained down to standstill, shipped signed with a rollback |
 | [0.6.1](CHANGELOG.md#061---2026-12-13) | 2026-12-13 | 5 | The monitor checked at verification and timed in the admission; `aipkg domain` |
