@@ -8,6 +8,9 @@
  *   QNX:   qcc -Vgcc_ntox86_64 -Iinclude docs/codelab/brake.c build/qnx-x86_64/libscoreai.a -lm -o brake
  *
  *   ./brake <package-name> <obstacle_m> <speed_m_s>
+ *
+ * If the package carries an operating-domain monitor (codelab step 15), a
+ * second line says whether the scan was inside what the model was trained on.
  */
 #include <math.h>
 #include <stdio.h>
@@ -67,6 +70,12 @@ int main(int argc, char **argv)
         printf("%s %s (%s domain): %s in %.3f ms\n", argv[1], info.version,
                info.domain == SCOREAI_DOMAIN_SAFETY ? "safety" : "QM", classes[best],
                (double)r.total_ns / 1e6);
+        if (r.monitor & SCOREAI_MON_CHECKED) {          /* the package carries a domain monitor */
+            if (r.monitor & (SCOREAI_MON_BOUNDS | SCOREAI_MON_NOVEL))
+                printf("  outside what the model was trained on: %s\n", r.monitor_detail);
+            else
+                printf("  inside what the model was trained on\n");
+        }
     } else {
         printf("%s: %s\n", argv[1], scoreai_strerror(rc));
     }

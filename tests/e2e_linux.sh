@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 BUILD=${BUILD:-build/linux}
 W=$(mktemp -d /tmp/aip-e2e.XXXXXX)
 export SCOREAI_SOCKET="$W/sock" SCOREAI_PKGS="$PWD/models/packages"
+export SCOREAI_POSTMORTEM_DIR="$W"     # black box reports stay in the work dir, not /tmp
 mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
 # timing admission: a perception network too big for its 2 ms budget, signed
 # with a key made for it (needs python3-cryptography)
@@ -158,12 +159,11 @@ OLD6=$S6PID
 S6PID=$!
 SCOREAI_SOCKET="$S6" "$BUILD/scoreai" wait > /dev/null
 echo "-- an orderly stop, then a new instance on the same endpoint"
-if grep -q "previous instance" "$W/server6b.log" || [ -e "/tmp/scoreai-postmortem-$OLD6.txt" ] ||
+if grep -q "previous instance" "$W/server6b.log" || [ -e "$W/scoreai-postmortem-$OLD6.txt" ] ||
    SCOREAI_SOCKET="$S6" "$BUILD/scoreai" status | grep -q "^Last crash"; then
     grep "previous instance" "$W/server6b.log"
     echo "FAILED: an orderly stop (SIGTERM) was reported as a crash"; fail=1
 fi
 kill $S6PID; wait $S6PID 2>/dev/null
-rm -f "/tmp/scoreai-postmortem-$OLD6.txt"
 kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
 [ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }
