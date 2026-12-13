@@ -137,5 +137,8 @@ int  aip_pkg_resolve_light(aip_pkg_store_t *s, const char *name, const char *con
                            char version[AIP_VER_MAX]);
 /* index-th (name, version) pair in the store, sorted; count always set */
 int  aip_pkg_list(aip_pkg_store_t *s, uint32_t index, aip_msg_pkg_list_t *out);
+/* The compiled-in runtime named in a version's verification record; NULL if
+ * the version is not verified or names no runtime of this build. */
+const aip_backend_t *aip_pkg_runtime(aip_pkg_store_t *s, const char *name, const char *version);
 
 #endif

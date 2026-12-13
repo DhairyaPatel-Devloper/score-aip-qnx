@@ -509,6 +509,14 @@ static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
     int domain = rule ? rule->domain : AIP_DOMAIN_QM;    /* unknown workloads get the budget */
     if (dev) domain = (m->flags & AIP_LOAD_DEV_SAFETY) ? AIP_DOMAIN_SAFETY : AIP_DOMAIN_QM;
     const char *params = rule ? rule->params : "";
+    if (domain == AIP_DOMAIN_SAFETY && be->qm_only) {
+        aip_log("%s %s: runtime %s is for QM workloads and %s puts the model in the safety domain; "
+                "not loaded", name, version, be->id, dev ? "the load" : "the deployment config");
+        free(blob);
+        aip_monitor_free(mon);
+        m->pkg_error = AIP_PKGE_RUNTIME_INCOMPATIBLE;
+        return SCOREAI_EVERIFY;
+    }
 
     /* load outside the lock; another thread may race us to the same model */
     void *be_model = NULL;
@@ -1125,8 +1133,15 @@ int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
         break;
     case AIP_PKG_ACTIVATE: {
         const deploy_rule_t *rule = rule_for(c, name);
+        const aip_backend_t *rt = aip_pkg_runtime(c->store, name, version);
         pe = AIP_PKGE_OK;
-        if (rule && rule->budget_us > 0)
+        if (rule && rule->domain == AIP_DOMAIN_SAFETY && rt && rt->qm_only) {
+            /* refused now, not when a client first loads it; the active version stays */
+            snprintf(m->detail, sizeof(m->detail),
+                     "refused: %s is for QM workloads; the deployment config puts it in the safety domain",
+                     rt->id);
+            pe = AIP_PKGE_RUNTIME_INCOMPATIBLE;
+        } else if (rule && rule->budget_us > 0)
             pe = admit(c, name, version, rule, m->detail, sizeof(m->detail));
         if (pe == AIP_PKGE_OK) pe = aip_pkg_activate(c->store, name, version);
         break;

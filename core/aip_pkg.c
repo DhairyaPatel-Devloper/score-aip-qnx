@@ -1000,6 +1000,28 @@ int aip_pkg_approve(aip_pkg_store_t *s, const char *name, const char *version)
     return rc;
 }
 
+const aip_backend_t *aip_pkg_runtime(aip_pkg_store_t *s, const char *name, const char *version)
+{
+    char p[1024];
+    uint8_t *buf = NULL;
+    size_t len = 0;
+    const aip_backend_t *be = NULL;
+    if (!aip_name_ok(name) || !version || !*version || strchr(version, '/')) return NULL;
+    pthread_mutex_lock(&s->mtx);
+    if (!pathf(p, sizeof(p), "%s/%s/%s/.verified", s->store, name, version) &&
+        aip_read_file(p, 4096, &buf, &len) == 0) {
+        /* runtime=<id> <version>\n */
+        char txt[4097], id[64];
+        memcpy(txt, buf, len);
+        txt[len] = '\0';
+        char *r = strstr(txt, "runtime=");
+        if (r && sscanf(r + 8, "%63[^ \n]", id) == 1) be = aip_backend_find(id);
+        free(buf);
+    }
+    pthread_mutex_unlock(&s->mtx);
+    return be;
+}
+
 int aip_pkg_rollback(aip_pkg_store_t *s, const char *name, char version[AIP_VER_MAX])
 {
     version[0] = '\0';
