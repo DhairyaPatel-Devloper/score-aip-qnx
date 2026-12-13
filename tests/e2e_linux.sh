@@ -32,8 +32,9 @@ t "$BUILD/demo_budget" -t 2 -T linux-e2e
 t "$BUILD/demo_restart" -T linux-e2e
 t "$BUILD/demo_async" -T linux-e2e          # QNX only: says so on Linux
 t "$BUILD/scoreai" status
-"$BUILD/scoreai" status | grep -q "^Last crash:   pid .*killed by signal 9" \
-    || { echo "FAILED: status does not report the crash from the black box"; fail=1; }
+# demo_restart ends with a hang (SIGSTOP), so the last report is the heartbeat's
+"$BUILD/scoreai" status | grep -q "^Last crash:   pid .*hung, no heartbeat for [0-9]* ms" \
+    || { echo "FAILED: status does not report the hang from the black box"; fail=1; }
 t "$BUILD/scoreai" blackbox
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).

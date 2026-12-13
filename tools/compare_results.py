@@ -121,6 +121,10 @@ def table(dirs):
             (f"drive: {float(r['drive']['outage_ms']):.0f} ms, {r['drive']['unavail']} fail-safe frame(s)"
              if int(r.get('drive', {}).get('restarts', 0)) > 0 else None),
             (f"`demo_restart`: {float(r['restart']['outage_ms']):.0f} ms" if 'restart' in r else None)] if x))
+    row("Hang recovery: SIGSTOP the service, time until perception answers again (heartbeat, 500 ms limit)",
+        lambda d, r: (f"{float(r['restart']['hang_ms']):.0f} ms"
+                      + ("; black box: hung, no heartbeat" if r['restart'].get('hang_blackbox') == '1' else "")
+                      if float(r['restart'].get('hang_ms', -1)) > 0 else None))
     row("Black box after the crash: names the dead service and the request in flight",
         lambda d, r: ("yes: killed by signal 9, planner in flight"
                       if r['restart'].get('blackbox') == '1' and r['restart'].get('inflight_planner') == '1'

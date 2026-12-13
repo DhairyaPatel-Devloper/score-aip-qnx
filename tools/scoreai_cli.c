@@ -18,6 +18,8 @@
  *   scoreai perceive [-d ms] <obstacle_m> <speed_mps>   run the perception model
  *   scoreai crash [-f]                     SIGKILL the service, as a crash would (a
  *                                          supervised one, score-aip -W, comes back)
+ *   scoreai freeze [-f]                    SIGSTOP the service, as a hang would; the
+ *                                          -W supervisor's heartbeat check restarts it
  *   scoreai blackbox                       the service's flight recorder: its last
  *                                          64 events, readable even after it died
  */
@@ -309,6 +311,32 @@ static int cmd_crash(int argc, char **argv)
     return 0;
 }
 
+/* Simulate a hang: SIGSTOP the service. It does not die, so only alive
+ * supervision (the -W supervisor's heartbeat check) can bring it back.
+ * Refused for an unsupervised service unless -f; `kill -CONT <pid>` wakes it. */
+static int cmd_freeze(int argc, char **argv)
+{
+    int force = argc > 1 && !strcmp(argv[1], "-f");
+    scoreai_t c = open_or_die();
+    scoreai_status_t s;
+    int rc = scoreai_status(c, &s);
+    scoreai_close(c);
+    if (rc) return die("status", rc);
+    if (!s.supervised && !force) {
+        fprintf(stderr, "score-aip (pid %d) is not supervised, so nothing would notice the hang; "
+                        "start it with -W, or use freeze -f (then kill -CONT %d)\n", s.server_pid, s.server_pid);
+        return 1;
+    }
+    if (kill((pid_t)s.server_pid, SIGSTOP) != 0) { perror("kill"); return 1; }
+    if (s.supervised)
+        printf("froze score-aip pid %d with SIGSTOP; its supervisor sees the heartbeat stop, kills it "
+               "and starts a new one (hang limit: SCOREAI_HANG_MS, default 500 ms)\n", s.server_pid);
+    else
+        printf("froze score-aip pid %d with SIGSTOP; nothing supervises it: kill -CONT %d\n",
+               s.server_pid, s.server_pid);
+    return 0;
+}
+
 static const char *bb_event(uint32_t e)
 {
     static const char *const n[] = { "?", "start", "end", "load", "unload", "denied" };
@@ -368,7 +396,7 @@ int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "-p")) { g_path = argv[2]; argc -= 2; argv += 2; }
     if (argc < 2) {
-        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash|blackbox|version ...\n");
+        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash|freeze|blackbox|version ...\n");
         return 2;
     }
     const char *cmd = argv[1];
@@ -380,6 +408,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "plan")) return cmd_plan(argc - 1, argv + 1);
     if (!strcmp(cmd, "perceive")) return cmd_perceive(argc - 1, argv + 1);
     if (!strcmp(cmd, "crash")) return cmd_crash(argc - 1, argv + 1);
+    if (!strcmp(cmd, "freeze")) return cmd_freeze(argc - 1, argv + 1);
     if (!strcmp(cmd, "blackbox")) return cmd_blackbox();
     fprintf(stderr, "scoreai: unknown command %s\n", cmd);
     return 2;
