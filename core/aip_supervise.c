@@ -10,7 +10,9 @@
  * environment let `scoreai status` and /dev/score/status say so. A clean exit
  * (status 0), or SIGTERM / SIGINT to the supervisor, ends both. A child that
  * keeps failing during start-up is retried with a growing pause and then given
- * up on, so a broken configuration cannot spin.
+ * up on, so a broken configuration cannot spin. "During start-up" means
+ * before it beat (it beats once its endpoint is up), not "within a second":
+ * a service that crashes 300 ms after it began serving comes back at once.
  * A service that hangs instead of dying (stopped, deadlocked) is caught by
  * alive supervision: it beats into a shared object every 50 ms, and a beat
  * older than SCOREAI_HANG_MS (default 500) gets it killed and restarted
@@ -142,16 +144,22 @@ int aip_supervise(int argc, char **argv)
         }
         setenv("SCOREAI_LAST_EXIT", how, 1);
         restarts++;
-        /* a hang kill needs beats that then stopped for the hang limit, so the
-         * service was up: not a start-up failure, no back-off */
-        fast = !hung_ms && up < FAST_FAIL_NS ? fast + 1 : 0;
+        /* A service that beat had its endpoint up: whatever killed it, it was
+         * past its start-up, so it is restarted at once (a hang kill always
+         * follows beats). Without a heartbeat object only the time since the
+         * spawn can tell, so a child that died within FAST_FAIL_NS counts. */
+        int was_up = hb ? atomic_load(&hb->beat_ns) != 0 : up >= FAST_FAIL_NS;
+        fast = !hung_ms && !was_up ? fast + 1 : 0;
         if (fast >= FAST_FAIL_MAX) {
             aip_log("supervisor: the service failed %u times during start-up; giving up", fast);
             aip_hb_destroy(hb, hb_name);
             free(cargv);
             return 1;
         }
-        if (fast) pause_ms(200u * fast);           /* a crash loop slows down */
+        if (fast) {                                 /* a crash loop slows down */
+            aip_log("supervisor: start-up failure %u in a row; next start in %u ms", fast, 200u * fast);
+            pause_ms(200u * fast);
+        }
     }
     aip_hb_destroy(hb, hb_name);
     free(cargv);

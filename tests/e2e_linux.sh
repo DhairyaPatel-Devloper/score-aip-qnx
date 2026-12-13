@@ -97,5 +97,31 @@ SCOREAI_SOCKET="$S3" "$BUILD/scoreai" wait > /dev/null
 SCOREAI_SOCKET="$S3" t "$BUILD/demo_safety_gate" -T linux-e2e
 grep -q "safety gate: pid" "$W/server3.log" || { echo "FAILED: the refusal is not in the service log"; fail=1; }
 kill $S3PID
+# A crash soon after start-up is still a crash: the -W supervisor restarts a
+# service that was serving at once. Only one that never came up counts
+# toward the crash-loop pause (200 ms, 400 ms, ...), which used to hit any
+# service that died within a second of starting.
+S4="$W/sock4"
+"$BUILD/score-aip" -W -L "$S4" -S "$W/store4" -K "$W/trust" -c models/deploy.conf > "$W/server4.log" 2>&1 &
+S4PID=$!
+SCOREAI_SOCKET="$S4" "$BUILD/scoreai" wait > "$W/out" 2>&1
+first=$(sed -n 's/.* after \([0-9]*\)\.[0-9] ms$/\1/p' "$W/out")
+SCOREAI_SOCKET="$S4" "$BUILD/scoreai" crash > /dev/null
+SCOREAI_SOCKET="$S4" "$BUILD/scoreai" wait > "$W/out" 2>&1
+back=$(sed -n 's/.* after \([0-9]*\)\.[0-9] ms$/\1/p' "$W/out")
+echo "-- crash right after start-up: first start ${first:-?} ms, back after ${back:-?} ms"
+[ -n "$first" ] && [ -n "$back" ] && [ "$back" -lt $((first + 150)) ] \
+    || { cat "$W/server4.log"; echo "FAILED: a crash soon after start-up was held back like a crash loop"; fail=1; }
+grep -q "next start in" "$W/server4.log" && { echo "FAILED: a pause after the crash of a serving service"; fail=1; }
+kill $S4PID
+# ... while a service that never comes up is retried with a growing pause,
+# then given up on, so a broken configuration cannot spin
+echo "-- a service that cannot start: retried with a pause, then given up on (about 2 s)"
+"$BUILD/score-aip" -W -L "$W/no/such/dir/sock" -S "$W/store5" -K "$W/trust" -c models/deploy.conf \
+    > "$W/server5.log" 2>&1; rc=$?
+tail -n 1 "$W/server5.log"
+[ $rc -eq 1 ] && grep -q "failed 5 times during start-up; giving up" "$W/server5.log" \
+    && grep -q "start-up failure 4 in a row; next start in 800 ms" "$W/server5.log" \
+    || { cat "$W/server5.log"; echo "FAILED ($rc): a start-up crash loop was not slowed and given up on"; fail=1; }
 kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
 [ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }
