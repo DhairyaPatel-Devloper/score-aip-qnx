@@ -76,9 +76,9 @@ resumes on its own.*
 
 | What could go wrong | Mechanism | Evidence |
 |---|---|---|
-| The service crashes | The `-W` supervisor restarts it; the client library reconnects and restores its sessions; calls fail fast in the gap, so the loop runs its fail-safe (A2) | `demo_restart`; the drive scenario's crash test (back in 30 ms, one fail-safe frame on Linux) |
+| The service crashes | The `-W` supervisor, woken by SIGCHLD, restarts it at once (a service that never came up is held back instead); the client library reconnects and restores its sessions; calls fail fast in the gap, so the loop runs its fail-safe (A2) | `demo_restart`; `tools/measure_restart.sh` (Linux: back in about 5 ms, `results/linux-20261213/restart-0.6.3.txt`); the drive scenario's crash test (one fail-safe frame on Linux) |
 | An idle safety loop misses the death | A channel with `_NTO_CHF_COID_DISCONNECT` receives a `_PULSE_CODE_COIDDEATH` pulse naming the connection when the service's channel is destroyed | `demo_death`, `results/*/death*.txt` |
-| Nobody knows what went wrong | A black box in shared memory outlives the process; the next instance reports what was in flight and writes a post-mortem | `scoreai status` (`Last crash:`), `scoreai blackbox`, the post-mortem files in `results/` |
+| Nobody knows what went wrong | A black box in shared memory outlives the process; the next instance reports what was in flight and writes a post-mortem; an orderly stop leaves no report, so a report always means a crash or a hang | `scoreai status` (`Last crash:`), `scoreai blackbox`, the post-mortem files in `results/`; e2e (orderly stop) |
 
 ## G5. The AI elements themselves
 

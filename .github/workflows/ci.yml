@@ -23,7 +23,7 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
       - name: build
         run: make -j"$(nproc)"
-      - name: test (436 unit checks, end-to-end, drive scenario, version check)
+      - name: test (442 unit checks, end-to-end, drive scenario, version check)
         run: make test
       - name: codelab, run as written (every command of docs/CODELAB.md, every output it shows)
         run: make codelab-check

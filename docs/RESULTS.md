@@ -8,11 +8,12 @@ What has been measured, on what, and how to reproduce it. Raw output lives in
 
 | Check | Result | Where |
 |---|---|---|
-| Package store (register, verify, activate, approve, rollback, every refusal, poisoning and repair, the monitor shipped and verified) | 153 checks pass | `tests/test_pkg.c` |
-| Service core (domains, quotas, cancellation, teardown, CPU clock, priority, black box, timing admission, the operating-domain monitor against its Python reference and inside the service) | 183 checks pass | `tests/test_core.c` |
+| Package store (register, verify, activate, approve, rollback, every refusal, poisoning and repair, the monitor shipped and verified) | 156 checks pass | `tests/test_pkg.c` |
+| Service core (domains, quotas, cancellation, teardown, CPU clock, priority, black box, timing admission, the operating-domain monitor against its Python reference and inside the service) | 191 checks pass | `tests/test_core.c` |
 | Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3) | 95 checks pass | `tests/test_backends.c` |
 | Shipped manifests against the S-CORE schema | 7 packages valid | `tests/test_manifest_schema.py` |
-| End to end: lifecycle, deadline, priority, shared memory, stress (SIGKILL), fuzz (1,500 rounds), mixed load, access control, the drive scenario | all pass | `tests/e2e_linux.sh` |
+| End to end: lifecycle, deadline, priority, shared memory, stress (SIGKILL), fuzz (1,500 rounds), mixed load, access control, the drive scenario, restarts after crashes, an orderly stop | all pass | `tests/e2e_linux.sh` |
+| The codelab, run as a reader runs it: every command block in one shell, every output it shows | 17 blocks run, 15 of 15 outputs as shown | `make codelab-check`, `results/linux-20261213/codelab-0.6.3.txt` |
 | AddressSanitizer + UndefinedBehaviorSanitizer, ThreadSanitizer over all of the above | clean | `make sanitize`, `make tsan` |
 | Every QNX source against the stub QNX 8.0 sysroot, with and without libsecpol | compiles, no warnings | `make qnx-check` |
 
@@ -20,7 +21,10 @@ All of it runs in GitHub Actions on every push (`.github/workflows/ci.yml`).
 ThreadSanitizer found two real races in the Linux server (a use-after-free
 when a client disconnects at once, and a non-atomic shutdown flag) and one in
 a demo; writing the codelab found a store-poisoning gap in package
-registration. All are fixed, with tests.
+registration. Running the codelab as written (0.6.3) found three more: the
+supervisor held back a service that crashed soon after it began serving,
+an orderly stop was reported as a crash, and long crash reports were cut
+mid-word. All are fixed, with tests.
 
 ## Models
 
@@ -100,6 +104,15 @@ reopened it and reloaded the perception model from the verified store, and
 perception answered again 30 ms after the kill. One frame ran the fail-safe
 (caution) in between; no deadline was missed and nothing collided.
 `demo_restart`, which does nothing but this at 200 Hz, measured 6 ms.
+
+**Restarts, measured alone (0.6.3).** `tools/measure_restart.sh` crashes a
+supervised service ten times and times each restart with the same client.
+0.6.2's supervisor noticed a death at its next 50 ms poll: median 51.0 ms.
+0.6.3's wakes on SIGCHLD: median 5.3 ms, the resolution of the
+measurement. Six crashes in a row, each right after start-up: 0.6.2 held
+the restarts back 249, 447, 646 and 849 ms, then gave up and left the
+service down; 0.6.3 brought it back every time, within 5.3 ms
+(`results/linux-20261213/restart-0.6.3.txt`).
 
 **What the Linux numbers say.** The median is fine and no deadline was
 missed, but the tail moves from run to run, with worst cases up to 7.8 ms

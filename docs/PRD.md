@@ -112,6 +112,9 @@ ai_platform PR #19).
 | R35 | The drive must not move on an out-of-domain CLEAR alone | system level (demo) | lane rule on the scan within 20 m, dashboard verdict, `check_drive.py --monitor` | v0.6 |
 | R36 | The QNX run must fail early and say why | process | `scripts/qnx_run.sh doctor`; `ACCEL` recorded in `target.txt`; prototype check of the rarest calls against the 8.0 reference | v0.6 |
 | R37 | A gap in a model's trained domain must be closable through the lifecycle | `feat_req__ai_platform__model_lifecycle` | perception 1.1.0 trained on the missing speeds, signed with its own monitor, verified, admitted, activated, rolled back in `demo_odd -P`; `compare_models.py` | v0.6.2 |
+| R38 | A crash must be restarted as fast as the service starts, however soon after start-up it came | `feat_req__ai_platform__safety_backends` | the supervisor waits for SIGCHLD (no poll); a start-up failure is a service that never beat, and only that is held back or given up on; `tools/measure_restart.sh`, e2e | v0.6.3 |
+| R39 | Only a crash may be reported as a crash | `feat_req__ai_platform__observability` | an orderly stop marks the black box clean (Linux and QNX); a long report is whole in the log and the post-mortem, whole words in status; e2e, `test_core` | v0.6.3 |
+| R40 | The codelab must run exactly as written | process | `tools/check_codelab.py` runs every command block of `docs/CODELAB.md` in one shell and checks every output it shows, in CI; `scoreai wait` instead of sleeps | v0.6.3 |
 | R15 | Portable core, same API on Linux | `feat_req__ai_platform__qnx_linux_support` | UNIX socket transport, `SO_PEERCRED`, sealed `memfd` | v0.2 |
 | R16 | Efficient embedded runtime | `feat_req__ai_platform__embedded_efficiency` | Preallocated sessions, small models, measured footprint | v0.2 |
 

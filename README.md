@@ -60,11 +60,14 @@ QNX message passing:
   its next call. Calls fail fast in the gap, so the safety loop runs its
   fail-safe instead of waiting. On QNX a dead resource manager's pathname
   and pending messages are cleaned up by the kernel at once, which is what
-  makes this quick. Linux reference: perception answers again 30 ms after
-  the kill, with one fail-safe frame. The new instance reads the dead one's
-  **black box**, a flight recorder in shared memory that outlives the
-  process, and reports what was in flight: `Last crash: pid 4402 (v0.3.0) died after
-  36.3 s, killed by signal 9; in flight: planner for pid 4419`.
+  makes this quick. The supervisor is woken by the death itself (SIGCHLD),
+  so on Linux the service is back about 5 ms after a crash, however soon
+  after start-up it came (0.6.2 took 51 ms, and gave up after five quick
+  crashes). The new instance reads the dead one's **black box**, a flight
+  recorder in shared memory that outlives the process, and reports what
+  was in flight: `Last crash: pid 31935 (v0.6.3) died after 0.3 s, killed
+  by signal 9; in flight: planner for pid 31943`. An orderly stop leaves
+  no report.
 - **A frozen AI service is caught too.** A hung server is worse than a dead
   one: on QNX its clients stay blocked even past their deadlines, because
   the kernel waits for the server to answer the unblock. The service beats
@@ -155,7 +158,8 @@ behind the pedestrian.*
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 339 unit checks, end-to-end suite
+make && make test                   # build, 442 unit checks, end-to-end suite
+make codelab-check                  # run docs/CODELAB.md as written, check its outputs
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
 ```
@@ -188,7 +192,9 @@ safety and QM models on score-aip in about 50 minutes.
    `qnx_unblock()` and `qm_complete()`.
 4. **Run it without QNX:** `make && make test && scripts/linux_demo.sh web`.
 5. **Build on it:** the [codelab](docs/CODELAB.md) takes a model file to a
-   signed, deadline-bound, access-controlled service in about 50 minutes.
+   signed, deadline-bound, access-controlled service that says what its
+   model was trained on, in about 55 minutes. CI runs every command in it
+   as written and checks every output it shows (`make codelab-check`).
 
 ## How it works
 
@@ -290,7 +296,7 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.6.2**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.6.3**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.
