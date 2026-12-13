@@ -65,7 +65,9 @@ enum aip_pkg_op {
     AIP_PKG_VERIFY   = 2,
     AIP_PKG_ACTIVATE = 3,
     AIP_PKG_ROLLBACK = 4,
-    AIP_PKG_APPROVE  = 5    /* record last-known-good approval (health policy) */
+    AIP_PKG_APPROVE  = 5,   /* record last-known-good approval (health policy) */
+    AIP_PKG_REMOVE   = 6    /* delete a version that is neither active nor the rollback
+                             * target (finding F6; services from 0.6.10) */
 };
 
 /* Lifecycle states */

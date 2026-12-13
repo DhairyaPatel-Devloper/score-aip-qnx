@@ -222,5 +222,31 @@ if grep -q "previous instance" "$W/server6b.log" || [ -e "$W/scoreai-postmortem-
     echo "FAILED: an orderly stop (SIGTERM) was reported as a crash"; fail=1
 fi
 kill $S6PID; wait $S6PID 2>/dev/null
+# Removing versions (upstream finding F6), through the CLI: planner 1.2.0's
+# signed floor rules out any rollback, so 1.0.0 and 1.1.0 may go; 1.2.0,
+# the active version, may not; a removed version comes back only as itself.
+S8="$W/sock8"
+"$BUILD/score-aip" -L "$S8" -S "$W/store8" -K "$W/trust" -c models/deploy.conf > "$W/server8.log" 2>&1 &
+S8PID=$!
+r8() { SCOREAI_SOCKET="$S8" "$BUILD/scoreai" "$@" > "$W/out" 2>&1; echo $?; }
+SCOREAI_SOCKET="$S8" "$BUILD/scoreai" wait > /dev/null
+echo "-- scoreai pkg remove"
+for v in 1.0.0 1.1.0 1.2.0; do r8 pkg install "models/packages/planner-$v" > /dev/null; done
+rc=$(r8 pkg remove planner 1.2.0)
+[ "$rc" = 3 ] && grep -q "^remove: VERSION_IN_USE (refused: it is the active version)$" "$W/out" ||
+    { cat "$W/out"; echo "FAILED ($rc): removing the active version was not refused"; fail=1; }
+rc=$(r8 pkg remove planner 1.1.0)
+[ "$rc" = 0 ] && grep -q "^remove: OK$" "$W/out" ||
+    { cat "$W/out"; echo "FAILED ($rc): planner 1.1.0 was not removed"; fail=1; }
+r8 pkg list > /dev/null
+grep -q "^planner .*1\.1\.0" "$W/out" && { echo "FAILED: planner 1.1.0 is still listed"; fail=1; }
+grep -q "package planner 1.1.0 removed from the store" "$W/server8.log" ||
+    { echo "FAILED: the removal is not in the service log"; fail=1; }
+rc=$(r8 pkg register models/packages/planner-1.1.0)
+[ "$rc" = 0 ] || { cat "$W/out"; echo "FAILED ($rc): the same package did not register again"; fail=1; }
+r8 pkg list > /dev/null
+grep -q "^planner .*1\.2\.0 .*active" "$W/out" ||
+    { cat "$W/out"; echo "FAILED: planner 1.2.0 is no longer the active version"; fail=1; }
+kill $S8PID; wait $S8PID 2>/dev/null
 kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
 [ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }

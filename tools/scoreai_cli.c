@@ -14,6 +14,7 @@
  *   scoreai pkg activate <name> <version>
  *   scoreai pkg approve <name> <version>   record last-known-good approval
  *   scoreai pkg rollback <name>
+ *   scoreai pkg remove <name> <version>    free space: not the active version or the rollback target
  *   scoreai pkg install <dir>              register + verify + approve + activate
  *   scoreai plan [-d ms] "<scene>"         ask the planner, with a deadline
  *   scoreai perceive [-d ms] [-s] [-m package] <obstacle_m> <speed_mps>
@@ -244,7 +245,7 @@ static int pkg_result(scoreai_t c, const char *what, int rc, int pe)
 
 static int cmd_pkg(int argc, char **argv)
 {
-    if (argc < 2) { fprintf(stderr, "scoreai pkg list|register|verify|activate|approve|rollback|install\n"); return 2; }
+    if (argc < 2) { fprintf(stderr, "scoreai pkg list|register|verify|activate|approve|rollback|remove|install\n"); return 2; }
     scoreai_t c = open_or_die();
     const char *op = argv[1];
     int pe = 0, rc = 0;
@@ -270,6 +271,15 @@ static int cmd_pkg(int argc, char **argv)
     } else if (!strcmp(op, "approve") && argc >= 4) {
         rc = scoreai_pkg_approve(c, argv[2], argv[3], &pe);
         return pkg_result(c, "approve", rc, pe);
+    } else if (!strcmp(op, "remove") && argc >= 4) {
+        rc = scoreai_pkg_remove(c, argv[2], argv[3], &pe);
+        if (rc == SCOREAI_ENOSYS) {
+            printf("remove: the service is %s; removing versions needs 0.6.10 or later\n",
+                   scoreai_server_version(c));
+            scoreai_close(c);
+            return 3;
+        }
+        return pkg_result(c, "remove", rc, pe);
     } else if (!strcmp(op, "rollback") && argc >= 3) {
         rc = scoreai_pkg_rollback(c, argv[2], ver, sizeof(ver), &pe);
         if (rc == SCOREAI_EOK) printf("rolled back %s to %s\n", argv[2], ver);
@@ -526,7 +536,7 @@ static int cmd_help(void)
            "  wait [-t s]                     block until the service answers (default 5 s)\n"
            "  top [-i ms] [-n count]          live per-model metrics\n"
            "  models                          loaded models, one line each, with monitor counts\n"
-           "  pkg list | install <dir> | register <dir> | verify|activate|approve <name> <version>\n"
+           "  pkg list | install <dir> | register <dir> | verify|activate|approve|remove <name> <version>\n"
            "      | rollback <name>           packages and the S-CORE lifecycle\n"
            "  plan [-d ms] \"<scene>\"          ask the planner (an LLM), with a deadline\n"
            "  perceive [-d ms] [-s] [-m package] <obstacle_m> <speed_mps>\n"
