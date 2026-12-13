@@ -144,9 +144,9 @@ cc -Iinclude docs/codelab/brake.c build/linux/libscoreai.a -lpthread -lm -o brak
 ```
 
 ```
-my-perception 1.0.0 (safety domain): BRAKE in 0.072 ms
-my-perception 1.0.0 (safety domain): CAUTION in 0.072 ms
-my-perception 1.0.0 (safety domain): CLEAR in 0.071 ms
+my-perception 1.0.0 (safety domain): BRAKE in 0.099 ms
+my-perception 1.0.0 (safety domain): CAUTION in 0.060 ms
+my-perception 1.0.0 (safety domain): CLEAR in 0.072 ms
 ```
 
 > **QNX:** `qcc -Vgcc_ntox86_64 -Iinclude docs/codelab/brake.c
@@ -168,18 +168,25 @@ build/linux/scoreai plan -d 5 "SCENE pedestrian 18m ego 42kmh wet"
 ```
 
 ```
-planner 1.0.0 (aip-native-llm 1.0.0): success, 57 tokens, 20.49 ms in runtime, 0.02 ms queued, 20.58 ms total
+planner 1.0.0 (aip-native-llm 1.0.0): success, 57 tokens, 20.35 ms in runtime (20.33 ms CPU, priority 0), 0.02 ms queued, 20.46 ms total
 PLAN EMERGENCY BRAKE, sound horn, extra gap on wet road.
-planner 1.0.0 (aip-native-llm 1.0.0): deadline reached, partial result, 36 tokens, 15.17 ms in runtime, 0.01 ms queued, 15.25 ms total
+planner 1.0.0 (aip-native-llm 1.0.0): deadline reached, partial result, 36 tokens, 15.10 ms in runtime (15.10 ms CPU, priority 0), 0.02 ms queued, 15.21 ms total
 PLAN EMERGENCY BRAKE, sound horn, ex ...
-planner 1.0.0 (aip-native-llm 1.0.0): deadline reached, no result, 0 tokens, 5.18 ms in runtime, 0.01 ms queued, 5.27 ms total
+planner 1.0.0 (aip-native-llm 1.0.0): deadline reached, no result, 0 tokens, 5.09 ms in runtime (5.09 ms CPU, priority 0), 0.01 ms queued, 5.17 ms total
 ```
 
 With 15 ms the model was stopped mid-sentence and returned what it had,
 because the call allowed partial results. With 5 ms it had not finished
 reading the prompt yet, so there was nothing to return. In both cases the
 service stopped working on the request at the deadline: no CPU is spent on
-answers nobody will read.
+answers nobody will read. The CPU figure comes from the worker thread's own
+CPU clock, so it shows what the model cost even when it had to wait; here
+nothing competed, so it matches the time in the runtime. `priority` is the
+priority the worker ran at.
+
+> **QNX:** the same line says `priority 10`: the planner ran on a
+> `SCHED_SPORADIC` worker that still had budget. Ask for plans in a loop and
+> you will see `priority 2` once its 20 ms per 100 ms is spent.
 
 ## 8. Try to sneak in a modified model
 
@@ -220,9 +227,9 @@ build/linux/scoreai pkg rollback my-perception
 
 ```
 installed my-perception 1.1.0 (registered, verified, approved, active)
-my-perception 1.1.0 (safety domain): BRAKE in 0.074 ms
+my-perception 1.1.0 (safety domain): BRAKE in 0.077 ms
 rolled back my-perception to 1.0.0
-my-perception 1.0.0 (safety domain): BRAKE in 0.072 ms
+my-perception 1.0.0 (safety domain): BRAKE in 0.082 ms
 ```
 
 Your client asked for `^1.0.0` both times and got whichever version was
@@ -265,9 +272,15 @@ build/linux/scoreai models
 ```
 
 ```
-MODEL          VERSION    RUNTIME                DOMAIN SESS     REQS PARTIAL TIMEOUT  CANCEL    P50 ms    P99 ms    MAX ms
-my-perception  1.0.0      aip-native-mlp 1.0.0   safety    0        1       0       0       0     0.019     0.019     0.019
+MODEL          VERSION    RUNTIME                DOMAIN SESS     REQS PARTIAL TIMEOUT  CANCEL    P50 ms    P99 ms    MAX ms    CPU s  PRIO  FROM
+my-perception  1.0.0      aip-native-mlp 1.0.0   safety    0        1       0       0       0     0.018     0.018     0.018     0.00     0     0
+planner        1.0.0      aip-native-llm 1.0.0   qm        0        3       1       1       0    15.119    15.119    20.364     0.04     0     0
 ```
+
+`CPU s` is the CPU time each model's runtime has used. `PRIO` is the priority
+the model's last request ran at inside the service and `FROM` the priority
+of the client that sent it. Here `brake` ran at 0, an ordinary Linux thread,
+and so did the service.
 
 For the full picture, run the drive scenario: a simulated car whose brakes
 are driven by the perception model 50 times a second while the LLM gives
@@ -278,17 +291,24 @@ rollback and a sensor fault arrive on a timeline:
 scripts/linux_demo.sh web           # then open http://localhost:8080
 ```
 
-> **QNX:** `scripts/qnx_run.sh live` serves the same dashboard from QNX in
-> QEMU. In the QNX shell, `pidin -p score-aip` shows the planner's worker
-> thread under `SCHED_SPORADIC`: it runs at priority 10 until its 20 ms per
-> 100 ms budget is spent, then at priority 2, whatever the LLM is asked to do.
+> **QNX:** run `brake` at a real-time priority, `on -p 30 ./brake
+> my-perception 40 25`, then `cat /dev/score/status`: the `my-perception` row
+> says `PRIO 30` and `FROM 30`. The service's thread took your client's
+> priority when it received the message, and the service read it back from
+> `sched_curpriority` while running your model. That is message-driven
+> priority inheritance, and it is why a safety model never waits behind the
+> LLM. `scripts/qnx_run.sh live` serves the same dashboard from QNX in QEMU,
+> and `pidin -p score-aip` shows the planner's worker under
+> `SCHED_SPORADIC`: priority 10 until its 20 ms per 100 ms budget is spent,
+> then priority 2, whatever the LLM is asked to do.
 
 ## Recap
 
 You signed a model and installed it through the S-CORE lifecycle, called it
 from C with a deadline the kernel enforces on QNX, saw an LLM stopped at its
 deadline with a partial answer, watched modified packages being refused,
-upgraded and rolled back, and restricted who may run models.
+upgraded and rolled back, restricted who may run models, and read what each
+model costs and the priority it ran at.
 
 **Next:** read [ARCHITECTURE.md](ARCHITECTURE.md) for how deferred replies and
 unblock pulses fit together, and train your own perception model with

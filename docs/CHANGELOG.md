@@ -62,6 +62,8 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   authentic copy only, and re-registering repairs a damaged store.
 - Build: header dependencies are tracked, so a changed struct can no longer
   leave stale objects.
+- `scoreai plan` printed a stray ` ...` line when the deadline left no text
+  (found while re-running the codelab).
 
 ### Removed
 - v0.1 sources: single-model manager, placeholder ONNX backend, the secpol
