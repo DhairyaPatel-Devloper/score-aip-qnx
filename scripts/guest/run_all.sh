@@ -77,6 +77,10 @@ export SCOREAI_DEVICE
 run secpol        demo_secpol
 unset SCOREAI_DEVICE
 
+# One thread: a 50 Hz safety loop plus LLM answers arriving as pulses
+# (scoreai_invoke_async, secure events registered with MsgRegisterEvent).
+run async         demo_async -t 6 -T qnx-qemu
+
 # Last, because it restarts the service and so resets its statistics:
 # SIGKILL the service mid-use; the supervisor restarts it and the client
 # library reconnects and restores its session by itself.
