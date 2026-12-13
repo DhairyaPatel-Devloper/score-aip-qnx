@@ -16,7 +16,10 @@
  * A service that hangs instead of dying (stopped, deadlocked) is caught by
  * alive supervision: it beats into a shared object every 50 ms, and a beat
  * older than SCOREAI_HANG_MS (default 500) gets it killed and restarted
- * (core/aip_heartbeat.h explains why this matters most on QNX).
+ * (core/aip_heartbeat.h explains why this matters most on QNX). A service
+ * that hangs during start-up never beats at all: one that has not beaten
+ * SCOREAI_START_MS (default 10 s) after its spawn is killed and counts as a
+ * start-up failure.
  *
  * The supervisor sleeps in sigtimedwait() with SIGCHLD blocked, so a death
  * wakes it at once; the timeout is only for the heartbeat check. (It used to
@@ -80,7 +83,7 @@ int aip_supervise(int argc, char **argv)
 
     /* Alive supervision: the service beats into a shared object we own */
     char hb_name[64] = "";
-    unsigned hang_ms = aip_hb_hang_ms();
+    unsigned hang_ms = aip_hb_hang_ms(), start_ms = aip_hb_start_ms();
     aip_hb_t *hb = aip_hb_create(hb_name, sizeof(hb_name));
     if (!hb)
         aip_log("supervisor: no heartbeat object (%s): a crash is caught, a hang is not", strerror(errno));
@@ -114,19 +117,23 @@ int aip_supervise(int argc, char **argv)
          * child that died before this line is still a zombie for waitpid(). */
         sigprocmask(SIG_BLOCK, &chld, NULL);
         int status = 0;
-        unsigned hung_ms = 0;
+        unsigned hung_ms = 0, never_up = 0;
         for (;;) {
             pid_t w = waitpid(pid, &status, WNOHANG);
             if (w == pid) break;
             if (w < 0 && errno != EINTR) break;
             /* Sleep until the child changes state (SIGCHLD wakes us at once)
              * or, while watching its beat, until the next beat is due. */
-            int watch = hb && hang_ms && !hung_ms && !g_stop;
+            int watch = hb && (hang_ms || start_ms) && !hung_ms && !never_up && !g_stop;
             struct timespec ts = { watch ? 0 : 1, watch ? (long)AIP_HB_PERIOD_MS * 1000000L : 0 };
             (void)sigtimedwait(&chld, NULL, &ts);      /* EINTR (SIGTERM) or EAGAIN (timeout): look again */
             if (!watch) continue;
             uint64_t beat = atomic_load(&hb->beat_ns), now = aip_now_ns();
-            if (!g_stop && beat && now > beat && now - beat > (uint64_t)hang_ms * 1000000ull) {
+            if (!g_stop && !beat && start_ms && now - t0 > (uint64_t)start_ms * 1000000ull) {
+                never_up = 1;                     /* hung before its endpoint was up */
+                aip_log("supervisor: service pid %d did not come up within %u ms; killing it", (int)pid, start_ms);
+                kill(pid, SIGKILL);
+            } else if (!g_stop && hang_ms && beat && now > beat && now - beat > (uint64_t)hang_ms * 1000000ull) {
                 hung_ms = (unsigned)((now - beat) / 1000000ull);
                 aip_log("supervisor: service pid %d stopped answering: no heartbeat for %u ms; killing it",
                         (int)pid, hung_ms);
@@ -145,6 +152,9 @@ int aip_supervise(int argc, char **argv)
         if (hung_ms) {
             aip_log("supervisor: service pid %d hung after %.1f s; restarting", (int)pid, (double)up / 1e9);
             snprintf(how, sizeof(how), "hung, no heartbeat for %u ms", hung_ms);
+        } else if (never_up) {
+            aip_log("supervisor: service pid %d hung during start-up; restarting", (int)pid);
+            snprintf(how, sizeof(how), "hung during start-up, no first beat within %u ms", start_ms);
         } else if (WIFSIGNALED(status)) {
             aip_log("supervisor: service pid %d killed by signal %d after %.1f s; restarting", (int)pid,
                     WTERMSIG(status), (double)up / 1e9);

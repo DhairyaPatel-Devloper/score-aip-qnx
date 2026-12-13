@@ -146,6 +146,19 @@ tail -n 1 "$W/server5.log"
 [ $rc -eq 1 ] && grep -q "failed 5 times during start-up; giving up" "$W/server5.log" \
     && grep -q "start-up failure 4 in a row; next start in 800 ms" "$W/server5.log" \
     || { cat "$W/server5.log"; echo "FAILED ($rc): a start-up crash loop was not slowed and given up on"; fail=1; }
+# A service that hangs during start-up never beats, so the heartbeat alone
+# would never catch it. Here it blocks opening its deploy.conf, a FIFO with
+# no writer: the supervisor must kill it after SCOREAI_START_MS, count it as
+# a start-up failure and give up after five (timeout: a regression must not
+# hang the suite).
+mkfifo "$W/hang.conf"
+echo "-- a service that hangs during start-up: killed after 300 ms, five times, then given up on"
+SCOREAI_START_MS=300 timeout 30 "$BUILD/score-aip" -W -L "$W/sock7" -S "$W/store7" -K "$W/trust" \
+    -c "$W/hang.conf" > "$W/server7.log" 2>&1; rc=$?
+tail -n 1 "$W/server7.log"
+[ $rc -eq 1 ] && grep -q "did not come up within 300 ms; killing it" "$W/server7.log" \
+    && grep -q "failed 5 times during start-up; giving up" "$W/server7.log" \
+    || { cat "$W/server7.log"; echo "FAILED ($rc): a start-up hang was not caught"; fail=1; }
 # An orderly stop is not a crash: after SIGTERM the next instance on the
 # same endpoint finds the black box marked clean and reports nothing.
 S6="$W/sock6"

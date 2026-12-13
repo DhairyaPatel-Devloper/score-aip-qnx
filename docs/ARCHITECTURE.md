@@ -258,9 +258,12 @@ reference: told within 2 ms by `POLLHUP`, answering again after 40 ms.
 
 `scoreai freeze` stops the service with SIGSTOP to show it; `demo_restart`
 freezes the service after its crash test and checks that the same session
-answers again (Linux: about 0.55 s with the 500 ms limit). The heartbeat
-does not catch a hang during start-up, before the first beat; the start-up
-back-off covers a service that keeps failing there.
+answers again (Linux: about 0.55 s with the 500 ms limit). A service that
+hangs during start-up never beats, so the beat's age says nothing; the
+supervisor kills one that has not beaten `SCOREAI_START_MS` (default 10 s,
+0 = off) after its spawn, and counts it as a start-up failure: retried
+with the growing pause, given up on after five (end-to-end test: a service
+blocked opening its `deploy.conf`).
 
 What the heartbeat bounds is how long a frozen server can hold a client, not
 whether it holds it: a synchronous call waits until the supervisor has

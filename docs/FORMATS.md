@@ -276,5 +276,6 @@ The supervisor sets `beat_ns` to 0 before each start; the service writes
 its first beat once its endpoint is up, so a non-zero `beat_ns` tells the
 supervisor the service got through start-up (from 0.6.3). The supervisor
 kills the service when `beat_ns` is older than `SCOREAI_HANG_MS` (default
-500, 0 = off), and unlinks the object when it exits.
+500, 0 = off), or still 0 `SCOREAI_START_MS` after the spawn (default
+10000, 0 = off; from 0.6.4), and unlinks the object when it exits.
 
