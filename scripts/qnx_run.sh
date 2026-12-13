@@ -197,6 +197,21 @@ do_doctor() {
         printf '#include <sys/neutrino.h>\nint main(void) { return ChannelCreate(0) < 0; }\n' > /tmp/score-aip-probe.c
         if qcc -Vgcc_ntox86_64 -o /tmp/score-aip-probe /tmp/score-aip-probe.c 2> /tmp/score-aip-probe.err; then
             ok "qcc builds x86_64 programs for QNX"
+            # The newest code, against these very headers, before anything runs:
+            # each has a switch that builds without it, so a surprise costs one
+            # result, not the run.
+            qf="-Vgcc_ntox86_64 -std=gnu11 -D_QNX_SOURCE -Iinclude -Icore -Iclient"
+            if qcc $qf -DAIP_HAVE_ONNX -isystem third_party/onnxruntime -c backends/backend_onnx.c \
+                   -o /tmp/score-aip-probe.o 2> /tmp/score-aip-probe.err; then
+                ok "the ONNX Runtime adapter compiles against these headers (dlfcn.h, C API 14)"
+            else
+                need "backends/backend_onnx.c does not compile here ($(grep -m1 'error' /tmp/score-aip-probe.err)): run BACKENDS=\"stub mlp llm\" $0 all and tell Harsh"
+            fi
+            if qcc $qf -c os/qnx/aip_nocode_qnx.c -o /tmp/score-aip-probe.o 2> /tmp/score-aip-probe.err; then
+                ok "-X compiles against these headers (prot_exec, prot_write_and_exec)"
+            else
+                need "os/qnx/aip_nocode_qnx.c does not compile here ($(grep -m1 'error' /tmp/score-aip-probe.err)): run NOCODE=0 $0 all (only the -X check then fails) and tell Harsh"
+            fi
         else
             need "qcc cannot build for x86_64: $(head -1 /tmp/score-aip-probe.err) (is the SDP license activated?)"
         fi

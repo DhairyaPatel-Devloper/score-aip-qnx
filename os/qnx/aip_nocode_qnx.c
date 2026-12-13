@@ -18,6 +18,12 @@
 
 #include "aip_nocode.h"
 
+#ifdef AIP_NOCODE_OFF
+/* make NOCODE=0: for an SDP whose headers lack these abilities; -X then
+ * refuses to start (the service never serves without what was asked for) */
+int aip_nocode_lock(void) { return -ENOSYS; }
+const char *aip_nocode_desc(void) { return "not built in (NOCODE=0)"; }
+#else
 int aip_nocode_lock(void)
 {
 #define NC (PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK)
@@ -31,3 +37,4 @@ const char *aip_nocode_desc(void)
 {
     return "prot_exec and prot_write_and_exec denied and locked";
 }
+#endif

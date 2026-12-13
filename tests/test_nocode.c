@@ -97,6 +97,10 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: test_nocode <shared library>\n");
         return 2;
     }
+#ifdef AIP_NOCODE_OFF
+    printf("test_nocode: skipped (built with NOCODE=0)\n");
+    return 0;
+#endif
     if (!kernel_has_seccomp()) {
         printf("test_nocode: skipped (this kernel has no seccomp; -X cannot work here)\n");
         return 0;
