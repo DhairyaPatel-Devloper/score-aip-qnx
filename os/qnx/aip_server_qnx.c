@@ -27,6 +27,9 @@
  *    handler renders live service, model and package state, so
  *    `cat /dev/score/status` works from any shell, script or tool.
  *  - slog2: the service logs to the system logger (slog2info -b score-aip).
+ *  - Evidence, not just claims: while serving, the core reads the thread's
+ *    sched_curpriority (PRIO and FROM in the status file show inheritance)
+ *    and its per-thread CPU clock (what each model really costs).
  *
  * Two rules keep the transaction bookkeeping honest:
  *  1. Only this file ever replies to an rcvid it received. The unblock

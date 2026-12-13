@@ -92,6 +92,21 @@ scripts/qnx_run.sh live    # boot QNX with the dashboard served to http://localh
 output. [docs/CODELAB.md](docs/CODELAB.md) walks through building your own
 safety and QM models on score-aip in about 45 minutes.
 
+## Review it in ten minutes
+
+1. **Watch the run on QNX:** the video (link in [docs/DEVPOST.md](docs/DEVPOST.md)),
+   or a replay of a recorded run in your browser (`tools/make_replay.py`).
+2. **Check the QNX evidence** in `results/qnx-*/`: `build.log` (the `qcc`
+   build), `status_file.txt` (the live service read with `cat`, perception at
+   `PRIO 30` from a priority-30 client), `priority.txt`, `budget.txt`,
+   `check_drive.txt` and `results.txt`.
+3. **Read the QNX core:** [os/qnx/aip_server_qnx.c](os/qnx/aip_server_qnx.c),
+   starting with the two rules at the top, then `qnx_devctl()`,
+   `qnx_unblock()` and `qm_complete()`.
+4. **Run it without QNX:** `make && make test && scripts/linux_demo.sh web`.
+5. **Build on it:** the [codelab](docs/CODELAB.md) takes a model file to a
+   signed, deadline-bound, access-controlled service in about 45 minutes.
+
 ## How it works
 
 ```mermaid
