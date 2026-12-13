@@ -42,10 +42,12 @@ mk onnx-stats stats
 mk onnx-slow slow
 mk onnx-safe stats
 mk onnx-late stats
+mk onnx-x stats
 cat > "$W/deploy.conf" <<EOF
 onnx-stats   qm       max_sessions=4
 onnx-slow    qm       max_sessions=4
 onnx-safe    safety
+onnx-x       qm
 perception   safety   max_sessions=4
 EOF
 
@@ -76,6 +78,21 @@ cli pkg install "$W/pkg/onnx-safe" > "$W/out" 2>&1
 rc=$?
 [ $rc -eq 3 ] && grep -q "activate: RUNTIME_INCOMPATIBLE (refused: onnxruntime is for QM workloads" "$W/out" &&
     ok "activation refuses it where the deployment config says safety" || bad "onnx-safe was not refused (exit $rc)"
+stop
+
+echo "-- with -X: no new code after start-up"
+env SCOREAI_ORT_LIB="$FAKE" "$BUILD/score-aip" -X -L "$W/sock" -S "$W/store" -K "$W/trust" -c "$W/deploy.conf" \
+    > "$W/log" 2>&1 &
+SRV=$!
+cli wait -t 5 > /dev/null || { echo "FAIL the service did not start with -X"; cat "$W/log"; exit 1; }
+grep -q "no new code after start-up (-X): seccomp" "$W/log" &&
+    grep -q "^Seccomp:[[:space:]]*2$" /proc/$SRV/status && grep -q "^NoNewPrivs:[[:space:]]*1$" /proc/$SRV/status &&
+    ok "the kernel shows the filter on the service (Seccomp 2, NoNewPrivs 1)" || bad "-X did not lock the service"
+cli status > "$W/out" 2>&1
+grep -q "onnxruntime 1.14.0" "$W/out" && ok "ONNX Runtime was opened before the lock" || bad "the runtime is missing under -X"
+cli perceive -m onnx-stats 40 25 > "$W/out" 2>&1 && cli pkg install "$W/pkg/onnx-x" > "$W/out" 2>&1 &&
+    cli perceive -m onnx-x 40 25 > "$W/out" 2>&1 && cli perceive -m onnx-stats 15 20 > "$W/out" 2>&1 &&
+    ok "requests and a new install still work under it" || bad "the service did not work under -X"
 stop
 
 echo "-- a version activated earlier, now deployed in the safety domain"

@@ -16,6 +16,7 @@ run "$BUILD/test_core" models/src/planner-1.0.0/planner.aipl "$FX"
 run env SCOREAI_ORT_LIB="$PWD/$BUILD/libfakeort.so" FAKE_ORT_LOG="$FX/fakeort.log" \
     "$BUILD/test_backends" models/src/perception-1.0.0/perception.aipw \
     models/src/planner-1.0.0/planner.aipl tests/golden
+run "$BUILD/test_nocode" "$PWD/$BUILD/libfakeort.so"    # -X: no new code after start-up
 run python3 tests/test_manifest_schema.py
 run python3 tests/test_aipkg_monitor.py "$FX"
 run python3 tests/test_kernel_trace.py

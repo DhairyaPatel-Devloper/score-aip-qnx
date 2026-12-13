@@ -35,6 +35,7 @@
 
 #include "aip_core.h"
 #include "aip_heartbeat.h"
+#include "aip_nocode.h"
 #include "aip_util.h"
 #include "aip_blackbox.h"
 #include "scoreai.h"
@@ -444,11 +445,13 @@ static void on_signal(int s) { (void)s; atomic_store_explicit(&g_quit, 1, memory
 static void usage(const char *p)
 {
     fprintf(stderr,
-            "usage: %s [-L socket] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s]\n"
+            "usage: %s [-L socket] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s] [-X]\n"
             "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T,cpu=C] [-v] [-W]\n"
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
             "  -W  supervise: run the service as a child and restart it if it dies\n"
             "  -s  strict: without SECPOL_*_GID variables only root may call\n"
+            "  -X  no new code once serving: no library loads, no executable memory, no exec\n"
+            "      (a seccomp filter on every thread; the service exits if the kernel refuses)\n"
             "environment:\n"
             "  SCOREAI_HANG_MS=500         -W: kill a service whose heartbeat is this old (0: off)\n"
             "  SCOREAI_START_MS=10000      -W: kill a service that has not come up in this long (0: off)\n"
@@ -480,9 +483,9 @@ int main(int argc, char **argv)
     cfg.qm = (aip_qm_sched_t){ .workers = 1, .hi_prio = 10, .lo_prio = 2,
                                .budget_us = 20000, .period_us = 100000 };
     char qmspec[128];
-    int opt;
+    int opt, nocode = 0;
     int supervise = 0;
-    while ((opt = getopt(argc, argv, "L:S:K:c:DsQ:vVWh")) != -1) {
+    while ((opt = getopt(argc, argv, "L:S:K:c:DsQ:vVWXh")) != -1) {
         switch (opt) {
         case 'L': sock = optarg; break;
         case 'S': cfg.store_dir = optarg; break;
@@ -490,6 +493,7 @@ int main(int argc, char **argv)
         case 'c': cfg.deploy_conf = optarg; break;
         case 'D': cfg.dev_mode = 1; break;
         case 's': g_strict = 1; break;
+        case 'X': nocode = 1; break;
         case 'Q':
             aip_strlcpy(qmspec, optarg, sizeof(qmspec));
             for (char *c = qmspec; *c; c++)
@@ -537,6 +541,17 @@ int main(int argc, char **argv)
     aip_backend_list(be, sizeof(be));
     aip_log("listening on %s (runtimes: %s; QM: %s%s)", sock, be, aip_core_qm_desc(g_core),
             cfg.dev_mode ? "; developer mode" : "");
+    /* -X: everything that needed new code is done (runtimes listed, so
+     * their libraries are open; threads started); forbid it from here on */
+    if (nocode) {
+        int e = aip_nocode_lock();
+        if (e) {
+            aip_log("-X: no new code after start-up could not be put in force (%s); not serving without it",
+                    strerror(-e));
+            return 1;
+        }
+        aip_log("no new code after start-up (-X): %s", aip_nocode_desc());
+    }
 
     while (!atomic_load_explicit(&g_quit, memory_order_relaxed)) {
         struct pollfd pfd = { ls, POLLIN, 0 };
