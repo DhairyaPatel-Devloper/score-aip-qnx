@@ -12,7 +12,7 @@ from a phone.
 - Open, not merged yet (Harsh decides when): PR #62 (release 0.6.0) and the
   patch releases stacked on it: 0.6.1 in PR #63, 0.6.2 in PR #64, 0.6.3 in
   PR #65, 0.6.4 in PR #66, 0.6.5 in PR #67, 0.6.6 in PR #68, 0.6.7 in
-  PR #69, 0.6.8 in PR #70, 0.6.9 in PR #71, 0.6.10 in PR #72. Each later PR contains the earlier ones, so merging the newest (with a merge commit, not a squash)
+  PR #69, 0.6.8 in PR #70, 0.6.9 in PR #71, 0.6.10 in PR #72, 0.6.11 in PR #73. Each later PR contains the earlier ones, so merging the newest (with a merge commit, not a squash)
   brings them all in and closes the others.
 - Then tag from a laptop. Each release commit keeps its own tag; push at
   most three tags at once, or GitHub starts no workflow for them:
@@ -20,6 +20,7 @@ from a phone.
   then `git tag -a v0.6.2 origin/harsh/v0.6.2 -m "score-aip 0.6.2" && git tag -a v0.6.3 origin/harsh/v0.6.3 -m "score-aip 0.6.3" && git tag -a v0.6.4 origin/harsh/v0.6.4 -m "score-aip 0.6.4" && git push origin v0.6.2 v0.6.3 v0.6.4`
   then `git tag -a v0.6.5 origin/harsh/v0.6.5 -m "score-aip 0.6.5" && git tag -a v0.6.6 origin/harsh/v0.6.6 -m "score-aip 0.6.6" && git tag -a v0.6.7 origin/harsh/v0.6.7 -m "score-aip 0.6.7" && git push origin v0.6.5 v0.6.6 v0.6.7`
   then `git tag -a v0.6.8 origin/harsh/v0.6.8 -m "score-aip 0.6.8" && git tag -a v0.6.9 origin/harsh/v0.6.9 -m "score-aip 0.6.9" && git tag -a v0.6.10 origin/harsh/v0.6.10 -m "score-aip 0.6.10" && git push origin v0.6.8 v0.6.9 v0.6.10`
+  then `git tag -a v0.6.11 origin/harsh/v0.6.11 -m "score-aip 0.6.11" && git push origin v0.6.11`
   (for a later patch release, tag its branch head the same way). The
   explicit fetch also works in a clone made with `--single-branch`. Claude
   rehearsed every tag with `tools/release_dry_run.sh` on 13 Dec (build,
@@ -48,7 +49,7 @@ scripts/qnx_run.sh all
 This is the step the judges need most: the rules ask for proof that the
 project genuinely builds for or runs on QNX 8.0, and the video must show it
 running there. Run it on the final main, after the last merge (or, before
-any merge, on the newest release branch: `git checkout harsh/v0.6.10`).
+any merge, on the newest release branch: `git checkout harsh/v0.6.11`).
 
 Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
 

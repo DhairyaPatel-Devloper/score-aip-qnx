@@ -14,6 +14,43 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.11] - 2026-12-13
+
+Protocol 5, unchanged. Theme: an attacker brings no code. Since 0.6.9 the
+runtimes open their libraries before the QNX lockdown, so once the service
+serves it needs no new executable code. `-X` makes that a rule the kernel
+enforces: a hijacked service can no longer load a library, make memory
+executable or run another program. Branch `harsh/v0.6.11`.
+
+### Better than 0.6.10
+
+| | 0.6.10 | 0.6.11 |
+|---|---|---|
+| New code in a hijacked service on QNX | a library could still be loaded and memory made executable (`prot_exec`, `prot_write_and_exec` kept) | with `-X`, both denied and locked after start-up: 32 abilities locked, a `code:` line in the status file |
+| The same on Linux | allowed | with `-X`, a seccomp filter on every thread (TSYNC) refuses executable mappings, `execve` and other ABIs |
+| Tests of that rule | none | `tests/test_nocode.c`: 10 checks, each way to new code refused, also from a thread started before the lock; dropping TSYNC, the `execve` rule or the `PROT_EXEC` test fails it. `e2e_onnx.sh`: the service under `-X` shows Seccomp 2 and still serves and installs |
+| If the kernel refuses `-X` | (no `-X`) | the service says why and exits instead of serving without it |
+| On real QNX | (no `-X`) | an isolated third instance in the QNX run (`nocode.txt`), so a surprise there cannot spoil the other results |
+| Unit checks | 509 | 519 |
+
+### Added
+
+- `score-aip -X` on QNX and Linux: `core/aip_nocode.h`,
+  `os/qnx/aip_nocode_qnx.c`, `os/linux/aip_nocode_linux.c`.
+- `tests/test_nocode.c`; a `-X` section in `tests/e2e_onnx.sh`.
+- `nocode.txt` and `service3.log` in the QNX run
+  (`scripts/guest/run_all.sh`, docs/RUNBOOK_QNX.md).
+- `prot_exec` and `prot_write_and_exec` in the stub sysroot.
+
+### Changed
+
+- docs: README, ARCHITECTURE, SECURITY, SAFETY_CASE, PRD R46, ROADMAP,
+  RESULTS, DEVPOST, CONTEXT.
+
+### Not yet
+
+- `-X` is off by default until the QNX run shows it serving.
+
 ## [0.6.10] - 2026-12-13
 
 Protocol 5, unchanged (one more value for the package operation). Theme:
