@@ -23,6 +23,7 @@ t "$BUILD/demo_shm"
 t "$BUILD/demo_stress"
 t "$BUILD/demo_fuzz" 1500
 t "$BUILD/demo_mixed" -t 3 -r 50 -d 10 -n 1 -T linux-e2e
+t "$BUILD/demo_budget" -t 2 -T linux-e2e
 t "$BUILD/scoreai" status
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).

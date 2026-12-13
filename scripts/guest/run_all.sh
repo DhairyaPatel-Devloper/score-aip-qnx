@@ -48,6 +48,9 @@ if command -v tracelogger >/dev/null 2>&1; then
 fi
 run mixed         demo_mixed -t 15 -r 50 -d 10 -n 2 -T qnx-qemu
 run mixed_idle    demo_mixed -t 10 -r 50 -d 10 -n 0 -T qnx-qemu-no-planner
+# The LLM's CPU share alone, then with a priority-5 hog on every CPU: under
+# SCHED_SPORADIC it should get about its budget (20 ms per 100 ms) in phase 2.
+run budget        demo_budget -t 5 -T qnx-qemu
 run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -T qnx-qemu
 run status_after  scoreai status
 run models        scoreai models

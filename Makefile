@@ -81,7 +81,7 @@ LIB       := $(BUILD)/libscoreai.a
 SRV       := $(BUILD)/score-aip
 CLI       := $(BUILD)/scoreai
 DEMOS     := demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz demo_stress demo_priority \
-             demo_drive
+             demo_drive demo_budget
 DEMO_BINS := $(addprefix $(BUILD)/,$(DEMOS))
 
 .PHONY: all linux qnx test sanitize tsan qnx-check models clean

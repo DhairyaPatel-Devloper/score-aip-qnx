@@ -62,7 +62,7 @@ payload() {
     export MTOOLS_SKIP_CHECK=1
     mmd -i "$EXTRA" ::/bin ::/trust ::/results
     for f in score-aip scoreai demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz \
-             demo_stress demo_priority demo_drive; do
+             demo_stress demo_priority demo_drive demo_budget; do
         mcopy -i "$EXTRA" "$BUILD/$f" ::/bin/ || die "missing $BUILD/$f"
     done
     mcopy -i "$EXTRA" -s models/packages ::/packages
