@@ -103,9 +103,9 @@ has a public link; put it in docs/DEVPOST.md.
 
 ## 6. Upstream (Harsh, 5 minutes)
 
-- Sign the Eclipse Contributor Agreement at accounts.eclipse.org with the
-  email address on the commits (the GitHub one). Eclipse cannot merge
-  https://github.com/eclipse-score/ai_platform/pull/34 without it.
+- Done on 14 Dec: Harsh signed the Eclipse Contributor Agreement for the
+  email address on the commits, which Eclipse needs before it can merge
+  https://github.com/eclipse-score/ai_platform/pull/34.
 - Watch that pull request and https://github.com/qnx/codelabs/pull/146 for
   review comments, and answer them.
 
