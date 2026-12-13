@@ -57,9 +57,25 @@ static void field(char *dst, size_t cap, const char *src, size_t srclen)
     dst[n] = '\0';
 }
 
+/* Copy src into dst[cap]; if it does not fit, keep whole words and end in
+ * "...", so a status line never stops in the middle of a word. */
+static void fit_words(char *dst, size_t cap, const char *src)
+{
+    if (!cap) return;
+    size_t n = strlen(src);
+    if (n < cap) { memcpy(dst, src, n + 1); return; }
+    if (cap < 4) { dst[0] = '\0'; return; }
+    size_t keep = cap - 4;                             /* room for "..." and the NUL */
+    while (keep > 0 && src[keep] != ' ') keep--;       /* cut before a space */
+    while (keep > 0 && strchr(" ;,", src[keep - 1])) keep--;
+    memcpy(dst, src, keep);
+    memcpy(dst + keep, "...", 4);
+}
+
 /* The previous instance died without an orderly shutdown: say what it was
- * doing. One line for `scoreai status`, every event for the log and a
- * post-mortem file. */
+ * doing. The whole summary goes to the log and the first lines of a
+ * post-mortem file with every event; the status field (summary, slen bytes,
+ * 128 on the wire) gets as many whole words of it as fit. */
 static void post_mortem(const aip_bb_t *old, const char *how, char *summary, size_t slen)
 {
     static aip_bb_entry_t ev[AIP_BB_SLOTS];
@@ -70,9 +86,9 @@ static void post_mortem(const aip_bb_t *old, const char *how, char *summary, siz
     field(ver, sizeof(ver), old->version, sizeof(old->version));
 
     /* in flight: started, never ended (match END to START by session) */
-    char inflight[96] = "";
+    char inflight[192] = "";
     size_t used = 0;
-    int n_in = 0;
+    int n_in = 0, n_shown = 0;
     for (size_t i = 0; i < n; i++) {
         if (ev[i].event != AIP_BB_START) continue;
         int ended = 0;
@@ -81,16 +97,22 @@ static void post_mortem(const aip_bb_t *old, const char *how, char *summary, siz
         if (ended) continue;
         char m[sizeof(ev[i].model) + 1];
         field(m, sizeof(m), ev[i].model, sizeof(ev[i].model));
-        int w = snprintf(inflight + used, sizeof(inflight) - used, "%s%s for pid %d",
-                         n_in ? ", " : "", m, (int)ev[i].client_pid);
-        if (w > 0 && (size_t)w < sizeof(inflight) - used) used += (size_t)w;
         n_in++;
+        if (n_shown < n_in - 1) continue;               /* one did not fit: the rest are counted */
+        int w = snprintf(inflight + used, sizeof(inflight) - used, "%s%s for pid %d",
+                         n_shown ? ", " : "", m, (int)ev[i].client_pid);
+        if (w > 0 && (size_t)w < sizeof(inflight) - 16 - used) { used += (size_t)w; n_shown++; }
+        else inflight[used] = '\0';                    /* never half an entry */
     }
-    snprintf(summary, slen, "pid %d (v%s) died after %.1f s%s%s; %s%s; last event %.1f ms before this start",
+    if (n_shown < n_in)
+        snprintf(inflight + used, sizeof(inflight) - used, "%s+%d more", n_shown ? ", " : "", n_in - n_shown);
+    char full[384];
+    snprintf(full, sizeof(full), "pid %d (v%s) died after %.1f s%s%s; %s%s; last event %.1f ms before this start",
              (int)old->pid, ver[0] ? ver : "?", (double)(end - old->t_start_ns) / 1e9,
              how[0] ? ", " : "", how, n_in ? "in flight: " : "nothing in flight",
              n_in ? inflight : "", now > end ? (double)(now - end) / 1e6 : 0.0);
-    aip_log("black box: previous instance %s", summary);
+    fit_words(summary, slen, full);
+    aip_log("black box: previous instance %s", full);
 
     char path[256];
     const char *dir = getenv("SCOREAI_POSTMORTEM_DIR");
@@ -99,7 +121,7 @@ static void post_mortem(const aip_bb_t *old, const char *how, char *summary, siz
     if (f) {
         fprintf(f, "score-aip black box of pid %d (v%s), up %.3f s%s%s\n", (int)old->pid,
                 ver[0] ? ver : "?", (double)(end - old->t_start_ns) / 1e9, how[0] ? ", " : "", how);
-        fprintf(f, "%s\n\nlast %zu events, times relative to the last one:\n", summary, n);
+        fprintf(f, "%s\n\nlast %zu events, times relative to the last one:\n", full, n);
     }
     for (size_t i = 0; i < n; i++) {
         char m[sizeof(ev[i].model) + 1], line[160];

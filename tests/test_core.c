@@ -413,6 +413,51 @@ static void *bb_writer(void *arg)
     return NULL;
 }
 
+/* A summary longer than the 128-byte status field (two requests in flight
+ * and a hang): the post-mortem file gets all of it, the status field whole
+ * words and "...", never a word cut in half ("last event 502.7 ms be"). */
+static void test_blackbox_long_summary(void)
+{
+    char ep[64];
+    snprintf(ep, sizeof(ep), "/tmp/aip-bb-long.%d", (int)getpid());
+    fflush(NULL);
+    pid_t pid = fork();
+    if (pid == 0) {
+        char lc[128];
+        if (aip_bb_open(ep, lc, sizeof(lc)) != 0) _exit(3);
+        aip_bb_record(AIP_BB_START, 4242, 1, AIP_DOMAIN_SAFETY, "perception", 0, 30, 0);
+        aip_bb_record(AIP_BB_START, 4343, 2, AIP_DOMAIN_QM, "planner", 0, 10, 0);
+        _exit(0);                           /* no aip_bb_close() */
+    }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    char last[128];
+    setenv("SCOREAI_LAST_EXIT", "hung, no heartbeat for 509 ms", 1);
+    setenv("SCOREAI_POSTMORTEM_DIR", "/tmp", 1);
+    CHECK_EQ(aip_bb_open(ep, last, sizeof(last)), 0, "open after the hang");
+    unsetenv("SCOREAI_LAST_EXIT");
+    char pm[256], full[512] = "";
+    snprintf(pm, sizeof(pm), "/tmp/scoreai-postmortem-%d.txt", (int)pid);
+    FILE *f = fopen(pm, "r");
+    CHECK(f != NULL, "post-mortem file %s", pm);
+    if (f) {
+        char head[512];
+        if (!fgets(head, sizeof(head), f) || !fgets(full, sizeof(full), f)) full[0] = '\0';
+        fclose(f);
+        full[strcspn(full, "\n")] = '\0';
+    }
+    unlink(pm);
+    size_t fl = strlen(full), n = strlen(last);
+    CHECK(fl >= sizeof(last), "this summary is longer than the status field (%zu chars)", fl);
+    CHECK(fl > 17 && !strcmp(full + fl - 17, "before this start"), "the file has all of it: %s", full);
+    CHECK(n > 3 && n < sizeof(last) && !strcmp(last + n - 3, "..."), "the status field ends in ...: %s", last);
+    CHECK(n > 3 && !strncmp(full, last, n - 3) && strchr(" ;,", full[n - 3]) != NULL,
+          "the status field keeps whole words: %s", last);
+    char bb[128];
+    aip_bb_name(ep, bb, sizeof(bb));
+    shm_unlink(bb);
+}
+
 static void test_blackbox_concurrent(void)
 {
     char ep[64], name[128], last[128];
@@ -712,6 +757,7 @@ int main(int argc, char **argv)
     aip_core_destroy(core);
     test_admission(fixtures);
     test_blackbox();
+    test_blackbox_long_summary();
     test_blackbox_concurrent();
     test_monitor_unit();
     test_monitor_core(fixtures);
