@@ -1,1 +1,15 @@
+# Linux development build, 2 vCPU Intel Xeon VM (shared), kernel 6.18, 13 Dec 2026.
+# Every RESULT line recorded that day. The tail moves from run to run: on Linux
+# nothing ties the priority of the service thread serving a request to the
+# priority of the client that sent it. Deadline misses: 0 in every run.
+#
+# demo_drive, 42 s, 2 assistant clients (drive_trace.jsonl is this run):
+RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=67.5 p99_us=106.2 max_us=1028.1 misses=0 jitter_p99_us=57.5 jitter_max_us=114.7 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2180 rt_prio=1
+# earlier demo_drive runs (before the jitter metric was added):
 RESULT tag=linux-test os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=47.5 p99_us=3657.7 max_us=7691.7 misses=0 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2131 rt_prio=1
+RESULT tag=web os=linux demo=drive seconds=40.0 perception_n=2000 p50_us=43.3 p99_us=3791.0 max_us=5144.4 misses=0 collisions=0 plans=40 full=40 partial=0 timeout=0 assistants=2 assistant_reqs=1953 rt_prio=1
+RESULT tag=linux-test os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=24.2 p99_us=75.7 max_us=4422.3 misses=0 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2228 rt_prio=1
+RESULT tag=e2e os=linux demo=drive seconds=36.0 perception_n=1800 p50_us=57.3 p99_us=115.1 max_us=7769.4 misses=0 collisions=0 plans=36 full=36 partial=0 timeout=0 assistants=1 assistant_reqs=1857 rt_prio=1
+# demo_mixed, the same commands scripts/guest/run_all.sh runs on QNX:
+RESULT tag=linux-ref os=linux planners=2 rate_hz=50 deadline_ms=10 n=750 p50_us=48.9 p99_us=105.1 max_us=217.6 misses=0 planner_reqs=869 planner_partial=0 planner_tokens=42454 rt_prio=1
+RESULT tag=linux-ref-no-planner os=linux planners=0 rate_hz=50 deadline_ms=10 n=500 p50_us=92.1 p99_us=130.1 max_us=175.5 misses=0 planner_reqs=0 planner_partial=0 planner_tokens=0 rt_prio=1
