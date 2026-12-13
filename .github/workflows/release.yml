@@ -27,8 +27,14 @@ jobs:
         with:
           ref: ${{ env.TAG }}
           fetch-depth: 0
-      - name: tools
-        run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
+      - name: tools (a package source we do not use cannot fail the release)
+        # Tags before v0.6.9 have no scripts/ci_tools.sh; a release of one
+        # of them dispatched from a newer main gets the same rule inline.
+        run: |
+          if [ -f scripts/ci_tools.sh ]; then sh scripts/ci_tools.sh; else
+            sudo apt-get update -q || echo "::warning::apt-get update failed; installing anyway"
+            sudo apt-get install -y -q python3-cryptography
+          fi
       - name: build
         run: make -j"$(nproc)"
       - name: test
