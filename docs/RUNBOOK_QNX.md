@@ -63,6 +63,7 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `status_file.txt` | `cat /dev/score/status` after the run: models, latency, CPU time, the priority each model's last request ran at, packages |
 | `slog2.txt` | the service's log from slogger2, if `slog2info` is in the image |
 | `drive.txt`, `drive_trace.jsonl` | the drive scenario; the trace replays in the dashboard |
+| `budget.txt` | the LLM's CPU share alone and with a priority-5 hog on every CPU |
 | `lifecycle.txt` ... `secpol.txt` | each demo's output |
 | `service.log`, `service2.log` | the service's own log |
 | `score-aip.kev` | a 2 s tracelogger capture, if the image has `tracelogger` |
@@ -84,6 +85,10 @@ What good looks like:
   30 only if a snapshot happens to catch it serving the perception client
   (about 50 µs every 20 ms), so do not expect it in every snapshot;
   `priority.txt` and `status_file.txt` above are the real evidence.
+- `budget.txt`: phase 1 near 100% of one core, phase 2 (priority-5 hogs on
+  every CPU) near the 20% budget, and both checks passing. If it says
+  `budget check skipped`, the sporadic policy or real-time priorities were
+  refused; keep the result and send it.
 - `secpol.txt`: `demo_secpol: PASS`, with denials counted.
 
 Then commit the results (they are the evidence the judges see):

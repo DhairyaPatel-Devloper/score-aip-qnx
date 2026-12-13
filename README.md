@@ -128,7 +128,7 @@ answered later from a budgeted worker. Models come only from signed packages.
 | Serve a safety request at its client's priority | Message-driven priority inheritance in the resmgr thread pool, shown by reading `sched_curpriority` while serving (`PRIO`/`FROM` in `cat /dev/score/status`, checked by `demo_priority`) | `os/qnx/aip_server_qnx.c`: `main()` (`thread_pool_create`), `do_invoke()`; `aip_platform_cur_prio()` |
 | Stop a late request and still reply | Client `TimerTimeout(SIGEV_UNBLOCK)`; server `io_unblock` with `MsgInfo()` / `_NTO_MI_UNBLOCK_REQ` | `os/qnx/scoreai_transport_qnx.c`: `aipc_call()`; server: `qnx_unblock()` |
 | Long LLM jobs without holding a server thread | `_RESMGR_NOREPLY` and a later `MsgReplyv()` | `do_invoke()`, `qm_complete()` |
-| Bound the LLM's CPU use | `SCHED_SPORADIC` workers (budget, period, low priority) | `os/qnx/aip_platform_qnx.c`: `aip_platform_start_qm_worker()` |
+| Bound the LLM's CPU use | `SCHED_SPORADIC` workers (budget, period, low priority); `demo_budget` measures the LLM's share with a priority-5 hog on every CPU | `os/qnx/aip_platform_qnx.c`: `aip_platform_start_qm_worker()`; `demo/demo_budget.c` |
 | Know what each model really costs | Per-thread CPU clock (`CLOCK_THREAD_CPUTIME_ID`) read around every runtime call; QNX 8.0 has no adaptive partitioning and points to sporadic scheduling plus per-thread runtime clocks instead | `core/aip_core.c`: `run_job()` |
 | Clients must not serialise | Attribute lock released around inference | `qnx_devctl()` |
 | Reclaim a client that dies | `close_ocb` callout | `qnx_close_ocb()` |

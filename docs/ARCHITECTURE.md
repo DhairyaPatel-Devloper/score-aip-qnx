@@ -81,6 +81,12 @@ of 200 ms.
 (`aip_platform_start_qm_worker()`, `SCHED_SPORADIC`) takes the job, runs it and
 calls `qm_complete()`, which replies with `MsgReplyv()` and frees the job.
 
+The worker's budget is a guarantee and a cap at once. `demo_budget` measures
+it with the per-thread CPU clocks: with nothing else running the planner uses
+a whole core (after its 20 ms per 100 ms it only drops to priority 2); with a
+priority-5 hog on every CPU it should get about 20% of a core, because the
+hogs cannot preempt it at priority 10 and it cannot run below them at 2.
+
 ## Deadlines, in three layers
 
 1. **Client.** `aipc_call()` arms `TimerTimeout(CLOCK_MONOTONIC,

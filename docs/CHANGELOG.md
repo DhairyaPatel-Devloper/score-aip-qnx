@@ -31,6 +31,10 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   CPU clock, in replies, `scoreai models`, `scoreai plan`,
   `/dev/score/status` and the drive dashboard (QNX 8.0's replacement for
   adaptive partitioning budgets is sporadic scheduling plus these clocks).
+- **demo_budget**: the LLM's CPU share, alone and with a priority-5 hog on
+  every CPU, from the per-thread CPU clocks. On QNX it checks that the share
+  under the hogs is close to the sporadic budget; on Linux it shows the LLM
+  starved instead (8% of a core, the real-time throttling remainder).
 - **Drive demo decisions**: fast attack, slow release. A more severe class
   acts on the first frame, a milder one after 500 ms of agreement, and the
   car resumes speed only 2 s after a warning (like ACC). Decision changes in
