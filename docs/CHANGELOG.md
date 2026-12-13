@@ -14,6 +14,59 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.5.0] - 2026-12-13
+
+Protocol 4: package replies carry a detail. A 0.4 client is refused at its
+first request (`SCOREAI_EVERSION`); upgrade clients and service together.
+Theme: refuse what cannot work on this computer, and tell the safety loop
+at once when something fails. Branch `harsh/v0.5-automotive`.
+
+### Better than 0.4.0
+
+| | 0.4.0 | 0.5.0 |
+|---|---|---|
+| A signed model that is too slow for this computer | activated; misses its deadlines from the first frame | measured on activation and refused (`BUDGET_EXCEEDED`, p99 8 to 16 ms against 2 ms for perception-xl); the active version stays |
+| The safety loop learns that the service died | when its next call fails, up to a period later | at once: a QNX `_PULSE_CODE_COIDDEATH` pulse names the connection (Linux reference: `POLLHUP` within 2 ms) |
+| What a package operation says | an error name | the error name and what the service measured or found (`scoreai_pkg_detail()`) |
+| `scoreai pkg activate` of a refused version | printed `OK` (with exit status 3) | prints the refusal |
+| Tests | 322 unit checks, 8 parser tests | 339 unit checks, 8 parser tests, timing admission end to end, `demo_death` |
+
+### Added
+
+- **Timing admission.** A deployment rule can give a model `budget_us`.
+  Activating a version first runs it on this computer, outside the core
+  lock: warm-up, then up to 300 timed runs (1 s at most, 20 at least,
+  stopping early when the median is already over) on a zero input of the
+  manifest's size. If the p99 is over the budget, activation is refused
+  with `BUDGET_EXCEEDED` and the active version stays; a budget that cannot
+  be checked fails closed. perception has `budget_us=2000` (it measures
+  about 30 us here). `tools/make_xl_package.py` makes perception-xl, an
+  8.5-million-parameter network, to show a refusal; the QNX run shows it
+  too (`admission.txt`), and the QNX status file has the latest admission.
+- **Death notice.** `scoreai_connection_fd()` returns the connection's
+  descriptor: on QNX the connection ID that a channel created with
+  `_NTO_CHF_COID_DISCONNECT` receives in a `_PULSE_CODE_COIDDEATH` pulse
+  when the service's channel is destroyed; on Linux a socket that `poll()`
+  reports with `POLLHUP`. `demo_death` kills the service between two ticks
+  of a 50 Hz loop and checks that the loop is told before its next tick and
+  that perception answers again after the restart.
+- **Protocol 4**: `detail` in package replies, read with
+  `scoreai_pkg_detail()`; the CLI prints it.
+- Upstream finding F10 (not posted yet): activation should be able to
+  refuse a version that fails a deployment-defined check such as a timing
+  budget on the target.
+
+### Changed
+
+- `scoreai pkg install` activates before it approves, so a version refused
+  at activation never becomes a known-good one.
+
+### Fixed
+
+- `scoreai pkg verify`, `activate` and `approve` printed `OK` for a refused
+  operation (the exit status was right): the error code was read before the
+  call, because C leaves argument order unspecified.
+
 ## [0.4.0] - 2026-12-13
 
 Protocol 3, unchanged: 0.3 clients and services work with 0.4 ones. Theme:
@@ -416,7 +469,8 @@ below. Entries in the order they were merged.
     success regardless of the actual result.
 - **Tested:** QEMU x86_64, stress 11/11, fuzz 7/7, deadline 3/3 — ALL PASS
 
-[Unreleased]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.1.0...v0.2.0
