@@ -9,7 +9,7 @@ W=$(mktemp -d /tmp/aip-e2e.XXXXXX)
 export SCOREAI_SOCKET="$W/sock" SCOREAI_PKGS="$PWD/models/packages"
 mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
 "$BUILD/score-aip" -W -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf -D \
-    -Q workers=1 > "$W/server.log" 2>&1 &
+    -Q workers=1,cpu=1 > "$W/server.log" 2>&1 &
 SRV=$!
 trap 'kill $SRV 2>/dev/null; rm -rf "$W"' EXIT
 for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SCOREAI_SOCKET" ] && break; sleep 0.2; done

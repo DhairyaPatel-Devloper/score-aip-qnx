@@ -21,7 +21,9 @@ pidin info >> $R/target.txt 2>&1
 
 # -W: a supervisor restarts the service if it dies (demo_restart and the
 # drive scenario kill it on purpose near the end)
-score-aip -W -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
+# -Q cpu=1: the QM (LLM) workers stay on CPU 1 (a ThreadCtl runmask), so CPU 0
+# belongs to the safety path whatever the LLM is asked to do
+score-aip -W -Q cpu=1 -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
 sleep 2
 
 run() {

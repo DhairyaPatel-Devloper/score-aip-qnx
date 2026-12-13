@@ -19,7 +19,7 @@ export PATH
 . /mnt/libs.sh
 slay -f demo_drive > /dev/null 2>&1
 slay -f score-aip > /dev/null 2>&1
-score-aip -W -S $D/store -K $D/trust -c $D/deploy.conf -D > /data/score-aip.log 2>&1 &
+score-aip -W -Q cpu=1 -S $D/store -K $D/trust -c $D/deploy.conf -D > /data/score-aip.log 2>&1 &
 sleep 2
 scoreai status
 echo

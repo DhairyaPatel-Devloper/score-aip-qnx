@@ -41,7 +41,7 @@ manifest too.
 | | Safety domain | QM domain |
 |---|---|---|
 | Example | perception classifier | LLM co-pilot planner |
-| Where it runs | inline, in the resource manager thread that received the request | on budgeted QM worker threads |
+| Where it runs | inline, in the resource manager thread that received the request | on budgeted QM worker threads, optionally confined to chosen CPUs (`-Q cpu=1`: a `ThreadCtl(_NTO_TCTL_RUNMASK)` runmask on QNX) |
 | At what priority | the client's (QNX message-driven priority inheritance) | `SCHED_SPORADIC`: hi priority for a budget per period, then low priority |
 | Reply | when the handler finishes | deferred: `_RESMGR_NOREPLY`, later `MsgReplyv()` |
 | Queueing | none | ordered by client priority, then deadline |

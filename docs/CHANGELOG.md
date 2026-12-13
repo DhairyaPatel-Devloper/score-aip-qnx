@@ -28,6 +28,9 @@ draft was posted on eclipse-score/ai_platform PR #19.
   trip through the service (Linux: 14 us and 58 us at the median).
 - **Priority-inheritance mutexes** for the core and the metrics (QNX's
   default, now asked for explicitly so Linux does it too).
+- **Spatial isolation**: `-Q cpu=N` confines the QM (LLM) workers to CPU N
+  with a `ThreadCtl()` runmask on QNX (thread affinity on Linux); the QNX run
+  and live demo use CPU 1, leaving CPU 0 to the safety path.
 
 ### Changed
 - e2e, the QNX run, the Linux demo and the QNX live demo start the service
