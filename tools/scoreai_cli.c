@@ -459,7 +459,7 @@ static int cmd_freeze(int argc, char **argv)
 
 static const char *bb_event(uint32_t e)
 {
-    static const char *const n[] = { "?", "start", "end", "load", "unload", "denied" };
+    static const char *const n[] = { "?", "start", "end", "load", "unload", "denied", "domain" };
     return e < sizeof(n) / sizeof(n[0]) ? n[e] : "?";
 }
 
@@ -499,8 +499,9 @@ static int cmd_blackbox(void)
         char m[sizeof(ev[i].model) + 1];
         memcpy(m, ev[i].model, sizeof(ev[i].model));
         m[sizeof(ev[i].model)] = '\0';
-        char d[64] = "";
+        char d[96] = "";
         if (ev[i].event == AIP_BB_START) snprintf(d, sizeof(d), "prio %d", (int)ev[i].prio);
+        else if (ev[i].event == AIP_BB_DOMAIN) aip_bb_domain_desc(&ev[i], d, sizeof(d));
         else if (ev[i].event == AIP_BB_END) snprintf(d, sizeof(d), "%s, %u us", scoreai_strerror(ev[i].status), ev[i].dur_us);
         else if (ev[i].event != AIP_BB_UNLOAD) snprintf(d, sizeof(d), "%s", scoreai_strerror(ev[i].status));
         printf("%10.3f  %-6s  %-16s  %-7d  %-7u  %-6s  %s\n", -(double)(end - ev[i].t_ns) / 1e6,

@@ -283,7 +283,10 @@ the way an event data recorder does for a car.
   0600, holding a header (writer pid, version, start time, clean-exit flag)
   and a ring of the last 64 events: session opened, request started (with
   the priority it runs at), request ended (status, time in the runtime),
-  session closed, safety load refused. Layout: `include/aip_blackbox.h`.
+  session closed, safety load refused, and each time a session's input
+  crosses its model's trained domain (out, with the monitor's flags and
+  novelty, and back in), so a post-mortem shows whether the model was
+  answering outside its training before the service died. Layout: `include/aip_blackbox.h`.
 - **Writing without a lock.** A request thread claims a slot with one
   atomic add on the head counter, writes the entry, then publishes it by
   storing its sequence number last (release order). A reader copies an

@@ -357,6 +357,8 @@ static void test_blackbox(void)
             aip_bb_record(AIP_BB_START, 4242, i, AIP_DOMAIN_SAFETY, "perception", 0, 30, 0);
             aip_bb_record(AIP_BB_END, 4242, i, AIP_DOMAIN_SAFETY, "perception", 0, 30, 60000);
         }
+        aip_bb_record(AIP_BB_DOMAIN, 4242, 3, AIP_DOMAIN_SAFETY, "perception",
+                      SCOREAI_MON_CHECKED | SCOREAI_MON_BOUNDS, 0, 1500000);   /* novelty 1.5x */
         aip_bb_record(AIP_BB_START, 4343, 7, AIP_DOMAIN_QM, "planner", 0, 10, 0);
         _exit(0);                           /* no aip_bb_close(): a crash */
     }
@@ -377,6 +379,16 @@ static void test_blackbox(void)
     char pm[256];
     snprintf(pm, sizeof(pm), "/tmp/scoreai-postmortem-%d.txt", (int)pid);
     CHECK(access(pm, R_OK) == 0, "post-mortem file %s", pm);
+    uint8_t *txt = NULL;
+    size_t tn = 0;
+    if (aip_read_file(pm, 1u << 20, &txt, &tn) == 0) {
+        char *t = calloc(1, tn + 1);
+        if (t) memcpy(t, txt, tn);
+        CHECK(t && strstr(t, "  domain  ") && strstr(t, "outside the trained domain (bounds), novelty 1.50x"),
+              "the report says when the input left the trained domain");
+        free(t);
+        free(txt);
+    }
     unlink(pm);
     /* our own ring now: 70 events wrap around, the newest 64 stay in order */
     for (uint32_t i = 0; i < 70; i++) aip_bb_record(AIP_BB_LOAD, 1, i, AIP_DOMAIN_QM, "m", 0, 0, 0);
@@ -642,6 +654,41 @@ static void test_monitor_unit(void)
  * fixtures, a clean scan and one at 38 m/s, in report mode (answers and
  * flags), per request (SCOREAI_F_IN_DOMAIN refuses) and enforced by the
  * deployment rule (refused for every client). */
+/* The black box keeps each change of a session's verdict, not each scan:
+ * one DOMAIN event when its input went outside, one when it came back. */
+static void check_domain_events(const char *ep, uint32_t session)
+{
+    char name[128];
+    aip_bb_name(ep, name, sizeof(name));
+    int fd = shm_open(name, O_RDONLY, 0);
+    CHECK(fd >= 0, "black box %s", name);
+    if (fd < 0) return;
+    aip_bb_t *bb = mmap(NULL, sizeof(aip_bb_t), PROT_READ, MAP_SHARED, fd, 0);
+    close(fd);
+    if (bb == MAP_FAILED) { CHECK(0, "map %s", name); return; }
+    static aip_bb_entry_t ev[AIP_BB_SLOTS];
+    size_t n = aip_bb_snapshot(bb, ev, AIP_BB_SLOTS);
+    int seen = 0;
+    aip_bb_entry_t first, second;
+    memset(&first, 0, sizeof(first));
+    memset(&second, 0, sizeof(second));
+    for (size_t i = 0; i < n; i++) {
+        if (ev[i].event != AIP_BB_DOMAIN || ev[i].session != session) continue;
+        if (seen == 0) first = ev[i];
+        else if (seen == 1) second = ev[i];
+        seen++;
+    }
+    CHECK_EQ(seen, 2, "two changes of the verdict recorded, not one per scan");
+    char d[96];
+    aip_bb_domain_desc(&first, d, sizeof(d));
+    CHECK((first.status & AIP_MON_BOUNDS) && !strncmp(d, "outside the trained domain (bounds", 34),
+          "first it went outside: %s", d);
+    aip_bb_domain_desc(&second, d, sizeof(d));
+    CHECK(second.status == 0 && !strcmp(d, "back inside the trained domain"), "then it came back: %s", d);
+    munmap(bb, sizeof(aip_bb_t));
+    shm_unlink(name);
+}
+
 static void test_monitor_core(const char *fx)
 {
     if (!fx) return;
@@ -672,6 +719,9 @@ static void test_monitor_core(const char *fx)
         cfg.trust_dir = trust;
         cfg.deploy_conf = conf;
         cfg.max_sessions_per_conn = 4;
+        char bbep[96];                     /* report mode records into a black box of its own */
+        snprintf(bbep, sizeof(bbep), "/tmp/aip-mon-bb.%d", (int)getpid());
+        if (!enforce) cfg.endpoint = bbep;
         core = aip_core_create(&cfg);
         CHECK(core != NULL, "core with store %s", store);
         if (!core) return;
@@ -710,6 +760,9 @@ static void test_monitor_core(const char *fx)
             CHECK_EQ(run_wait(&t), SCOREAI_EDOMAIN, "a request for the trained domain only is refused");
             CHECK_EQ(t.job.out_len, 0, "without output");
             CHECK_EQ(t.job.served_prio, -1, "the model did not run");
+            tjob_init(&t, k, lm.session_id, clean, sizeof(clean), 0, 0);
+            CHECK_EQ(run_wait(&t), SCOREAI_EOK, "back to a scan from the training distribution");
+            check_domain_events(bbep, lm.session_id);
         } else {
             CHECK_EQ(rc, SCOREAI_EDOMAIN, "monitor=enforce refuses it for every client");
             CHECK((t.job.mon_flags & AIP_MON_BOUNDS) && t.job.mon_detail[0], "and says why: %s",
@@ -720,7 +773,7 @@ static void test_monitor_core(const char *fx)
         CHECK_EQ(aip_core_model_stats(core, &ms), SCOREAI_EOK, "model statistics");
         CHECK(ms.monitored == 1 && ms.mon_enforce == (uint32_t)enforce, "monitored %u, enforce %u",
               ms.monitored, ms.mon_enforce);
-        CHECK_EQ(ms.mon_checked, enforce ? 2 : 3, "requests checked");
+        CHECK_EQ(ms.mon_checked, enforce ? 2 : 4, "requests checked");
         CHECK_EQ(ms.mon_bounds, enforce ? 1 : 2, "outside the trained bounds");
         CHECK_EQ(ms.mon_refused, 1, "refused");
         CHECK(strstr(ms.mon_last, "ego_speed") != NULL, "the latest detail: %s", ms.mon_last);

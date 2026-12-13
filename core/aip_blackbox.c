@@ -28,6 +28,7 @@ static const char *ev_name(uint32_t ev)
     case AIP_BB_LOAD:   return "load";
     case AIP_BB_UNLOAD: return "unload";
     case AIP_BB_DENY:   return "denied";
+    case AIP_BB_DOMAIN: return "domain";
     default:            return "?";
     }
 }
@@ -124,7 +125,7 @@ static void post_mortem(const aip_bb_t *old, const char *how, char *summary, siz
         fprintf(f, "%s\n\nlast %zu events, times relative to the last one:\n", full, n);
     }
     for (size_t i = 0; i < n; i++) {
-        char m[sizeof(ev[i].model) + 1], line[160];
+        char m[sizeof(ev[i].model) + 1], line[256];   /* the longest model name and DOMAIN detail fit */
         field(m, sizeof(m), ev[i].model, sizeof(ev[i].model));
         int w = snprintf(line, sizeof(line), "%9.3f ms  %-6s  %-16s  pid %-7d  session %-4u  %s",
                          -(double)(end - ev[i].t_ns) / 1e6, ev_name(ev[i].event), m,
@@ -134,6 +135,11 @@ static void post_mortem(const aip_bb_t *old, const char *how, char *summary, siz
         size_t u = (size_t)w < sizeof(line) ? (size_t)w : sizeof(line) - 1;
         if (ev[i].event == AIP_BB_START)
             snprintf(line + u, sizeof(line) - u, "  prio %d", (int)ev[i].prio);
+        else if (ev[i].event == AIP_BB_DOMAIN) {
+            char d[96];
+            aip_bb_domain_desc(&ev[i], d, sizeof(d));
+            snprintf(line + u, sizeof(line) - u, "  %s", d);
+        }
         else if (ev[i].event == AIP_BB_END)
             snprintf(line + u, sizeof(line) - u, "  %s  %u us", st_name(ev[i].status), ev[i].dur_us);
         else if (ev[i].event != AIP_BB_UNLOAD)

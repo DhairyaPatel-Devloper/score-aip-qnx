@@ -63,6 +63,7 @@ struct aip_session {
     aip_model_t *model;
     void        *be_sess;
     aip_monitor_state_t *mon_state;  /* the session's own copy and scratch for the monitor */
+    int          mon_out;            /* its last input was outside the trained domain */
     aip_conn_t  *conn;
     int          busy;
     int          closing;
@@ -667,6 +668,15 @@ static void run_job(aip_job_t *j)
             j->mon_novelty = mr.novelty;
             memcpy(j->mon_detail, mr.detail, sizeof(j->mon_detail));
             in = copy;
+            /* The black box keeps each change of the verdict (a session runs one
+             * job at a time), so a post-mortem shows when inputs left the domain */
+            int out = (mr.flags & (AIP_MON_BOUNDS | AIP_MON_NOVEL)) != 0;
+            if (out != s->mon_out) {
+                s->mon_out = out;
+                float nov = mr.novelty > 0.0f ? (mr.novelty < 1e6f ? mr.novelty : 1e6f) : 0.0f;
+                aip_bb_record(AIP_BB_DOMAIN, cpid, s->id, j->domain, s->model->name, out ? (int32_t)mr.flags : 0,
+                              0, (uint64_t)(nov * 1000.0f) * 1000u);
+            }
             if ((mr.flags & (AIP_MON_BOUNDS | AIP_MON_NOVEL)) &&
                 ((j->flags & AIP_INV_IN_DOMAIN) || s->model->mon_enforce)) {
                 j->result = SCOREAI_EDOMAIN;      /* refused before the model runs */

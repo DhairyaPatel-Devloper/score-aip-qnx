@@ -199,7 +199,7 @@ every `/` and `.` replaced by `_` (`/scoreai-bb_dev_score_aip` on QNX,
 | `clean_exit` | 1 after an orderly shutdown; 0 after a crash |
 | `t_start_ns` | its start, `CLOCK_MONOTONIC` |
 | `head` | events written so far (atomic) |
-| `e[64]` | ring of `aip_bb_entry_t`: `seq` (event number + 1, written last), `t_ns`, `event` (1 start, 2 end, 3 load, 4 unload, 5 refused), `client_pid`, `session`, `domain`, `status`, `prio`, `dur_us`, `model[32]` |
+| `e[64]` | ring of `aip_bb_entry_t`: `seq` (event number + 1, written last), `t_ns`, `event` (1 start, 2 end, 3 load, 4 unload, 5 refused, 6 domain), `client_pid`, `session`, `domain`, `status`, `prio`, `dur_us`, `model[32]`. A domain event (0.6.4) marks a change of the session's operating-domain verdict: `status` holds the `SCOREAI_MON_*` flags when its input went outside, 0 when it came back, and `dur_us` the novelty in thousandths of the threshold |
 
 The post-mortem file `/tmp/scoreai-postmortem-<pid>.txt`
 (`SCOREAI_POSTMORTEM_DIR` moves it) lists the ring with times relative to
