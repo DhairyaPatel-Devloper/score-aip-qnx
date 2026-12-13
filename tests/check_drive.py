@@ -18,7 +18,10 @@ import json
 import sys
 
 
-def main(path: str, strict: bool) -> int:
+LANE_RULE_M = 20.0   # demo_drive: an out-of-domain CLEAR needs the lane clear this far
+
+
+def main(path: str, strict: bool, monitor: bool = False) -> int:
     frames = [json.loads(l) for l in open(path) if l.startswith("{")]
     result = next((l for l in open(path) if l.startswith("RESULT")), "")
     events = {}
@@ -60,6 +63,13 @@ def main(path: str, strict: bool) -> int:
         checks.append(("planner CPU time measured", any(f["plan"].get("cpu_ms", 0) > 0 for f in frames)))
     if strict:
         checks.append(("no perception deadline miss", perc.get("misses", 1) == 0))
+    if monitor or "dom" in last:   # 0.6.0 on: the operating-domain monitor's verdict per frame
+        dom = last.get("dom", {})
+        checks.append(("perception's monitor flagged frames outside its trained domain",
+                       dom.get("frames", 0) > 0))
+        unsafe = [f for f in frames if f.get("dom", {}).get("out") and f["raw"] == "CLEAR"
+                  and 0 < f["obst"] < LANE_RULE_M and f["cls"] == "CLEAR"]
+        checks.append(("no out-of-domain CLEAR moved the car towards an obstacle in its lane", not unsafe))
     bad = 0
     for name, ok in checks:
         print(f"  [{'PASS' if ok else 'FAIL'}] {name}")
@@ -69,4 +79,4 @@ def main(path: str, strict: bool) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], "--strict-rt" in sys.argv))
+    sys.exit(main(sys.argv[1], "--strict-rt" in sys.argv, "--monitor" in sys.argv))

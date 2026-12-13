@@ -66,7 +66,7 @@ t "$BUILD/demo_odd"                         # the operating-domain monitor: six 
 echo "-- $BUILD/demo_drive (38 s scenario, crash test at 36 s)"
 "$BUILD/demo_drive" -P "$SCOREAI_PKGS" -t 38 -n 1 -q -j -K 36 -T e2e > "$W/drive.jsonl" 2> "$W/drive.err"
 case "$BUILD" in *asan*|*tsan*) STRICT="" ;; *) STRICT="--strict-rt" ;; esac
-python3 tests/check_drive.py "$W/drive.jsonl" $STRICT || { cat "$W/drive.err"; echo "FAILED: demo_drive"; fail=1; }
+python3 tests/check_drive.py "$W/drive.jsonl" $STRICT --monitor || { cat "$W/drive.err"; echo "FAILED: demo_drive"; fail=1; }
 if [ "$(id -u)" = 0 ]; then
     # second instance with per-operation group rules for the access-control demo
     S2="$W/sock2"
