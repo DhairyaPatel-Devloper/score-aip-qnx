@@ -158,5 +158,6 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 
 - Repository: https://github.com/DhairyaPatel-Devloper/score-aip-qnx
 - Codelab: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/CODELAB.md
+- Our review on the S-CORE package draft: https://github.com/eclipse-score/ai_platform/pull/19#issuecomment-7667372559
 - Video: (YouTube link)
 - Replay of a recorded run: (GitHub Pages link, once enabled)

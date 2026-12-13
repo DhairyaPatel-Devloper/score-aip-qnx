@@ -8,7 +8,7 @@ score-aip implements the model execution and model lifecycle parts of the
 Eclipse S-CORE AI Platform as a QNX OS 8.0 resource manager
 (`/dev/score/aip`), with a Linux build of the same core for development and
 CI. Hackathon entry, category Automotive & Mobility; team Dhairya Patel and
-Harsh Bhanushali. v0.2 lives on branch `harsh/v0.2-automotive` (PR #57).
+Harsh Bhanushali. v0.2 was merged into `main` from PR #57; new work goes on a branch with its own PR.
 
 ## Map
 

@@ -24,7 +24,7 @@ commands below.
 
 ```sh
 cd score-aip-qnx
-git checkout harsh/v0.2-automotive && git pull
+git checkout main && git pull
 scripts/qnx_run.sh build
 ```
 

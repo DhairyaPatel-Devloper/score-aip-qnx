@@ -33,7 +33,6 @@ Every step works the same on QNX; the QNX notes say what changes.
 ```sh
 git clone https://github.com/DhairyaPatel-Devloper/score-aip-qnx.git
 cd score-aip-qnx
-git checkout harsh/v0.2-automotive      # until v0.2 is merged into main
 make && make test
 ```
 
