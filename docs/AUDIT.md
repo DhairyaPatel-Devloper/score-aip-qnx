@@ -47,6 +47,31 @@ demos and the CLI.
 - Claims: all 32 QNX API names in the README, the Devpost text and
   docs/ARCHITECTURE.md appear in the code.
 
+## Prototype check against the QNX 8.0 documentation (13 December, 0.6.0)
+
+CI compiles the QNX code against stub headers (`tests/qnx_sysroot`), so a
+prototype written wrong in a stub would compile here and fail under qcc. The
+calls least likely to be right from memory were checked against their QNX
+SDP 8.0 reference pages, together with how the code uses each result:
+
+| Call | 8.0 synopsis (abridged) | How the code uses it | Page |
+|---|---|---|---|
+| `secpol_check_permission()` | `int (const struct _msg_info *info, uint32_t otype, const secpol_permission_t *permission)` | `info` from the resource manager context, `otype` = `secpol_type_id()` (check by operation), 0 means allowed | [link](https://qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/secpol_check_permission.html) |
+| `secpol_get_permission()` | `secpol_permission_t *(secpol_file_t *handle, ...class..., ...permission..., flags)` | `NULL` handle, class `scoreai`; flags `SECPOL_PERM_STRICT` with `score-aip -s` (no policy then means deny all), else 0 | [link](https://qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/secpol_get_permission.html) |
+| `secpol_get_policy_id()` | `int (uint32_t *policy_id)`, 0 = no policy | names the policy in `scoreai status` | [link](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/secpol_get_policy_id.html) |
+| `ConnectClientInfoAble()` | `int (int scoid, struct _client_info **info_pp, const int flags, struct _client_able abilities[], const int nable)`; `info_pp` may be `NULL`; each entry's `flags` is set to 1 if the client holds the ability | `NULL` info, one entry, `able.flags != 0` means allowed, -1 fails closed | [link](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/c/connectclientinfoable.html) |
+| `procmgr_ability_create()` | `int (const char *name, unsigned flags)`, flags are privilege domains; a negative errno on error; a later call for the same ability returns its ID | `PROCMGR_ADN_ROOT`, so a restarted service gets the same ID | [link](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/p/procmgr_ability_create.html) |
+| `procmgr_ability_lookup()` | `int (const char *name)` | demos look up `scoreai/safety` to drop it | [link](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.prog/topic/process_Ability_creating.html) |
+| `shm_create_handle()` | `int (int fd, pid_t pid, int flags, shm_handle_t *handlep, unsigned options)`, single use, only for `pid` | read-only handle for the service's PID, options 0 | [link](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/s/shm_create_handle.html) |
+| `shm_open_handle()` | `int (shm_handle_t handle, int flags)` | `O_RDONLY`, then `mmap()` | [link](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/s/shm_open_handle.html) |
+
+All eight match the stubs and the code. Earlier checks against the same
+documentation: `_NTO_CHF_COID_DISCONNECT` and `_PULSE_CODE_COIDDEATH`
+(`ChannelCreate()`), and that `trace_logi()`/`trace_logf()` need no
+`PROCMGR_AID_TRACE`. The real proof is still the qcc build:
+`scripts/qnx_run.sh doctor` checks the SDP before it, and the runbook
+asks for the full error text if a header differs.
+
 ## How to repeat it
 
 ```sh
