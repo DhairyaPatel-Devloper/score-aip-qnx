@@ -66,11 +66,21 @@ model on the machine. Applications call it through `libscoreai`.
   call, and calls fail fast in the gap so the safety loop runs its
   fail-safe. QNX cleans up a dead resource manager at once, which is what
   makes the gap short.
+- **Hang recovery:** a frozen service is worse than a dead one, because on
+  QNX its clients stay blocked past their deadlines while the kernel waits
+  for it to answer the unblock. The service beats every 50 ms into shared
+  memory the supervisor watches; after 500 ms without a beat the supervisor
+  kills and restarts it, which releases every client.
 - **A black box:** the service records every request in a lock-free ring in
   shared memory that outlives the process. The restarted service reads the
   dead one's ring and reports what it was doing: "killed by signal 9; in
   flight: planner for pid 4419", plus a post-mortem with every event.
   `scoreai blackbox` reads it at any time.
+- **The kernel checks our numbers:** the service writes each request's
+  client, start, end and deadline unblocks into the QNX kernel trace; a
+  2 s `tracelogger` capture is read back by `tools/kernel_trace.py`, which
+  reports from kernel timestamps alone how long each perception client was
+  blocked, whether anything preempted it, and which CPUs the LLM ran on.
 - **Real versioned releases:** SemVer with one version source, a handshake
   that refuses a client and a service from different protocols, and a
   release workflow that tests and publishes every tag.
@@ -104,7 +114,9 @@ every lifecycle decision.
 - **Verification:** 322 unit checks, end-to-end tests of every demo,
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
   for both transports, and a compile check of every QNX source against a stub
-  sysroot written from the QNX 8.0 docs, all in GitHub Actions.
+  sysroot written from the QNX 8.0 docs, all in GitHub Actions. An audit
+  (docs/AUDIT.md) added gcc's and clang's static analysers, cppcheck and
+  200,000 hostile messages under the sanitizers: five small bugs fixed.
 
 ## Challenges we ran into
 
@@ -171,7 +183,9 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 |---|---|
 | Resource manager, thread pool, devctl, deferred `MsgReplyv()`, unblock pulse with `MsgInfo()`, attribute unlock, `close_ocb` | `os/qnx/aip_server_qnx.c` (`main`, `qnx_devctl`, `do_invoke`, `qm_complete`, `qnx_unblock`, `qnx_close_ocb`) |
 | `TimerTimeout()` deadlines, `devctlv()`, `shm_open(SHM_ANON)` + `shm_create_handle()` | `os/qnx/scoreai_transport_qnx.c` (`aipc_call`, `aipc_buf_alloc`, `aipc_buf_handoff`) |
-| `SCHED_SPORADIC` QM workers, `trace_logi()` user events, `sched_curpriority` | `os/qnx/aip_platform_qnx.c` (`aip_platform_start_qm_worker`, `aip_platform_trace`, `aip_platform_cur_prio`) |
+| `SCHED_SPORADIC` QM workers, `trace_logi()` / `trace_logf()` user events, `sched_curpriority` | `os/qnx/aip_platform_qnx.c` (`aip_platform_start_qm_worker`, `aip_platform_trace`, `aip_platform_trace_str`, `aip_platform_cur_prio`) |
+| The kernel's trace read back: client blocked time, preemptions, LLM CPU placement | `tools/kernel_trace.py`; capture in `scripts/guest/run_all.sh`; results in `results/qnx-*/kernel_trace.md` |
+| Alive supervision: heartbeat in shared memory, kill and restart of a hung service | `core/aip_heartbeat.c`, `core/aip_supervise.c`; `demo_restart` (hang phase) |
 | Per-thread CPU time per request and per model | `core/aip_core.c` (`run_job`) |
 | Asynchronous requests: `MsgRegisterEvent()` secure events, `MsgDeliverEvent()` with the ticket in an updateable pulse, `_NTO_CHF_FIXED_PRIORITY` channel | `os/qnx/aip_server_qnx.c` (`do_invoke_async`, `async_finish`, `do_collect`), `os/qnx/scoreai_transport_qnx.c`, `demo/demo_async.c`; `results/qnx-*/async.txt` |
 | QM workers confined to one CPU with a runmask | `os/qnx/aip_platform_qnx.c` (`qm_trampoline`, `ThreadCtl(_NTO_TCTL_RUNMASK)`) |
