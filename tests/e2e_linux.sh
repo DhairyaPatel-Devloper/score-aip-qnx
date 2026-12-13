@@ -8,7 +8,7 @@ BUILD=${BUILD:-build/linux}
 W=$(mktemp -d /tmp/aip-e2e.XXXXXX)
 export SCOREAI_SOCKET="$W/sock" SCOREAI_PKGS="$PWD/models/packages"
 mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
-"$BUILD/score-aip" -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf -D \
+"$BUILD/score-aip" -W -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf -D \
     -Q workers=1 > "$W/server.log" 2>&1 &
 SRV=$!
 trap 'kill $SRV 2>/dev/null; rm -rf "$W"' EXIT
@@ -24,6 +24,7 @@ t "$BUILD/demo_stress"
 t "$BUILD/demo_fuzz" 1500
 t "$BUILD/demo_mixed" -t 3 -r 50 -d 10 -n 1 -T linux-e2e
 t "$BUILD/demo_budget" -t 2 -T linux-e2e
+t "$BUILD/demo_restart" -T linux-e2e
 t "$BUILD/scoreai" status
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).

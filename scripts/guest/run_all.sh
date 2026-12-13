@@ -19,7 +19,9 @@ export PATH
 { echo "commit: $(cat /mnt/commit.txt 2>/dev/null)"; uname -a; date; } > $R/target.txt
 pidin info >> $R/target.txt 2>&1
 
-score-aip -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
+# -W: a supervisor restarts the service if it dies (demo_restart and the
+# drive scenario kill it on purpose near the end)
+score-aip -W -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
 sleep 2
 
 run() {
@@ -70,6 +72,12 @@ SCOREAI_DEVICE=/dev/score/aip2
 export SCOREAI_DEVICE
 run secpol        demo_secpol
 unset SCOREAI_DEVICE
+
+# Last, because it restarts the service and so resets its statistics:
+# SIGKILL the service mid-use; the supervisor restarts it and the client
+# library reconnects and restores its session by itself.
+run restart       demo_restart -T qnx-qemu
+run status_restarted scoreai status
 
 grep -h "^RESULT" $R/*.txt > $R/results.txt 2>/dev/null
 slay -f score-aip > /dev/null 2>&1
