@@ -61,7 +61,7 @@ typedef struct {
 typedef struct {
     double t;
     char   kind[10];                 /* reject, upgrade, rollback, fault, info */
-    char   text[132];
+    char   text[168];                /* the black box line is the longest */
 } event_t;
 
 static struct {
@@ -369,7 +369,7 @@ static void json_escape(char *dst, size_t n, const char *s)
 static size_t state_json(char *b, size_t n, unsigned *ev_sent)
 {
     pstats_t ps;
-    char plan[360], esc[300];
+    char plan[360], esc[340];
     size_t o = 0;
     pstats(&ps);
     pthread_mutex_lock(&G.mtx);
@@ -395,8 +395,8 @@ static size_t state_json(char *b, size_t n, unsigned *ev_sent)
         g_assistants, G.load_reqs, (unsigned long long)G.load_tokens,
         G.sc.t > 0 ? (double)G.qm_cpu_ns / 1e9 / G.sc.t * 100.0 : 0.0);
     json_escape(esc, sizeof(esc), G.qm_sched);
-    o += (size_t)snprintf(b + o, n - o, "\"svc\":{\"restarts\":%u,\"outage_ms\":%.1f,\"qm_sched\":\"%s\",",
-                          G.restarts, G.outage_ms, esc);
+    o += (size_t)snprintf(b + o, n - o, "\"svc\":{\"version\":\"%s\",\"restarts\":%u,\"outage_ms\":%.1f,"
+                          "\"qm_sched\":\"%s\",", SCOREAI_VERSION_STRING, G.restarts, G.outage_ms, esc);
     json_escape(esc, sizeof(esc), G.access);
     o += (size_t)snprintf(b + o, n - o,
         "\"access\":\"%s\"},\"models\":{\"perception\":\"%s\",\"planner\":\"%s\",\"lkg\":\"%s\"},\"lat\":[",
@@ -539,6 +539,19 @@ static void *kill_thread(void *arg)
     pthread_mutex_unlock(&G.mtx);
     event("fault", "crash test: score-aip (pid %d) killed with SIGKILL", (int)st.server_pid);
     kill((pid_t)st.server_pid, SIGKILL);
+    /* Off the safety loop: once a new service answers, ask what its black
+     * box says about the one that died (at most 5 s). */
+    for (int i = 0; i < 100 && !atomic_load(&g_stop); i++) {
+        demo_sleep_ms(50);
+        scoreai_status_t st2;
+        if (scoreai_open(&c, getenv("SCOREAI_PATH")) != SCOREAI_EOK) continue;
+        rc = scoreai_status(c, &st2);
+        scoreai_close(c);
+        if (rc == SCOREAI_EOK && st2.server_pid != st.server_pid) {
+            if (st2.last_crash[0]) event("info", "black box: %s", st2.last_crash);
+            break;
+        }
+    }
     return NULL;
 }
 

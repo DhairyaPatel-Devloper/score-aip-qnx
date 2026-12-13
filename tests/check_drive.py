@@ -51,6 +51,10 @@ def main(path: str, strict: bool) -> int:
     if crash:
         back = [e for e in events.values() if e["text"].startswith("service back after")]
         checks.append(("perception came back after the crash test (supervised restart)", bool(back)))
+        bb = [e for e in events.values() if e["text"].startswith("black box: pid")]
+        if bb or "version" in last.get("svc", {}):      # traces from 0.3.0 on have the black box
+            checks.append(("the new service's black box reported the crash (killed by signal 9)",
+                           any("killed by signal 9" in e["text"] for e in bb)))
     if "cpu_ms" in last.get("plan", {}):
         # the last plan may have expired in the queue, so look across the run
         checks.append(("planner CPU time measured", any(f["plan"].get("cpu_ms", 0) > 0 for f in frames)))
