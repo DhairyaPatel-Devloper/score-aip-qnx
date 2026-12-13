@@ -72,7 +72,8 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `budget.txt` | the LLM's CPU share alone and with a priority-5 hog on every CPU |
 | `lifecycle.txt` ... `secpol.txt` | each demo's output |
 | `service.log`, `service2.log` | the service's own log |
-| `score-aip.kev` | a 2 s tracelogger capture, if the image has `tracelogger` |
+| `score-aip.kev` | a 2 s tracelogger capture of the mixed benchmark (opens in the Momentics System Profiler) |
+| `kernel_trace.txt.gz`, `kernel_trace.md`, `kernel_trace.svg` | the capture as `traceprinter` text, and what `tools/kernel_trace.py` reads in it: perception clients' blocked time and model time from kernel timestamps, preemptions, the CPUs the LLM workers ran on, CPU time by role, and a timeline |
 | `libs.txt` | which shared libraries came from the payload because the image lacked them (usually empty) |
 | `console.log` | the whole serial console |
 
@@ -99,6 +100,12 @@ What good looks like:
 - `status.txt`: `Lockdown: 30 abilities denied and locked after start-up`.
   `Lockdown: none` means `procmgr_ability()` refused the list; the reason is
   in `service.log` (the service keeps running either way).
+- `kernel_trace.md`: perception requests found (`safety_jobs` in the
+  RESULT line well above 0), `No preemption` (or a short list of who
+  preempted), and `The service confined them to CPU 1 ... the kernel kept
+  them there`. If it says no score-aip events were found, send
+  `tracelogger.txt`, `traceprinter.err` and the first 50 lines of
+  `kernel_trace.txt.gz`: the parser may need adjusting to this traceprinter.
 - `async.txt`: `demo_async: PASS`: plans collected by pulse, no perception
   miss, every safety request at priority 30. If it reports a pulse that was
   not delivered (`service.log`: "pulse not delivered"), send the log.

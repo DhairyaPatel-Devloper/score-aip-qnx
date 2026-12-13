@@ -102,6 +102,8 @@ ai_platform PR #19).
 | R25 | Least privilege for the service itself | AI Platform security section | One `procmgr_ability()` call denies and locks 30 abilities after start-up | v0.3 |
 | R26 | Know what a crashed service was doing | `feat_req__ai_platform__observability` | Black box: lock-free ring in shared memory that outlives the process; post-mortem and "last crash" in status; `scoreai blackbox` | v0.3 |
 | R27 | Clients and services from different releases must not misread each other | `feat_req__ai_platform__qnx_linux_support` (stable interfaces) | One version source; HELLO handshake with `SCOREAI_EVERSION`; SemVer releases with a release workflow | v0.3 |
+| R28 | Show the timing claims from the kernel's clock, not only the service's | `feat_req__ai_platform__observability` | User events (request from client pid/tid, start, done, unblock) in the QNX kernel trace; `tools/kernel_trace.py` reports blocked time, preemptions, LLM CPU placement, CPU time by role | v0.4 |
+| R29 | Find defects before reviewers do | `feat_req__ai_platform__qnx_linux_support` (quality) | Static analysis (gcc `-fanalyzer`, clang analyzer, cppcheck), long fuzzing under ASan and UBSan, a check that every QNX API the docs name is in the code; docs/AUDIT.md | v0.4 |
 | R15 | Portable core, same API on Linux | `feat_req__ai_platform__qnx_linux_support` | UNIX socket transport, `SO_PEERCRED`, sealed `memfd` | v0.2 |
 | R16 | Efficient embedded runtime | `feat_req__ai_platform__embedded_efficiency` | Preallocated sessions, small models, measured footprint | v0.2 |
 

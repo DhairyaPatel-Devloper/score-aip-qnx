@@ -14,12 +14,29 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ### Added
 
+- **The kernel's own record** (QNX): the service names each request's client
+  (pid and tid) and each deadline unblock in the kernel trace, and a status
+  request emits an identity event. The QNX run captures 2 s of the benchmark
+  with `tracelogger` and `tools/kernel_trace.py` reads back, from kernel
+  timestamps alone, how long each perception client was blocked, whether
+  anything preempted its request, which CPUs the LLM workers ran on and CPU
+  time by role, with a timeline (`kernel_trace.md`, `kernel_trace.svg`).
+- **Audit** (docs/AUDIT.md): gcc `-fanalyzer`, clang's analyzer and cppcheck
+  over every source of ours, 200,000 hostile messages against an ASan and
+  UBSan build, and a check that every QNX API the docs name is in the code.
 - Upstream contributions, tracked in docs/UPSTREAM.md: fixes for findings F1,
   F7 and F9 in the Eclipse S-CORE model package draft ([eclipse-score/ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34)), and the
   codelab in QNX's official codelabs format ([qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146)).
 
 ### Fixed
 
+- Five small robustness bugs found by the audit: the supervisor could spawn a
+  NULL path with an empty argument list, the Linux server read
+  `SCOREAI_SOCKET` twice, `demo_mixed` used two unchecked allocations,
+  `demo_drive` could join threads it never started, and `scoreai perceive`
+  could read scores the service did not send.
+- The QNX run's trace capture could stop before its 2 s were up (tracelogger's
+  default of 32 buffers); it now logs the whole window.
 - README and the Devpost text still gave 0.2.0's unit-check count (297);
   0.3.0 has 322.
 

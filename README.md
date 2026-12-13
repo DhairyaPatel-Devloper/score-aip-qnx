@@ -191,7 +191,7 @@ answered later from a budgeted worker. Models come only from signed packages.
 | Reclaim a client that dies | `close_ocb` callout | `qnx_close_ocb()` |
 | Per-operation least privilege | `secpol_get_permission()`, `secpol_check_permission()` on `_msg_info` | `os/qnx/aip_access_qnx.c` |
 | Large inputs without copies | `shm_open(SHM_ANON)`, `shm_create_handle()` for the service PID, `shm_open_handle()` | `aipc_buf_alloc()`, `aipc_buf_handoff()`, `map_handle()` |
-| See it in the system profiler | `trace_logi()` user events next to kernel scheduling events | `aip_platform_trace()` |
+| Prove it with the kernel's own clock | The instrumented `procnto` records every thread state change; the service adds user events (`trace_logi()`, `trace_logf()`: request from client pid/tid, job start and done, unblock pulse). `tracelogger` captures 2 s of the benchmark and `tools/kernel_trace.py` reads back how long each perception client was blocked, whether anything preempted its request, and which CPUs the LLM ran on | `aip_platform_trace()`, `trace_identity()`, `tools/kernel_trace.py` |
 | Inspect it from any shell | A second resmgr pathname: `cat /dev/score/status` renders live models, latency and packages | `status_read()`, `render_status()` |
 | Log like a QNX service | slogger2 (`slog2_register`, `slog2f`); `slog2info -b score-aip` | `slog_init()` |
 
@@ -207,7 +207,7 @@ rules that keep deferred replies safe when QNX reuses a receive ID.
 | `safety_backends`, `agent_execution`: criticality and budgets | Safety domain inline at client priority; QM domain on sporadic workers |
 | `model_verification`, `model_lifecycle` | PR #19 lifecycle: register, verify, activate, rollback, load |
 | `qnx_linux_support` | Same core and API on QNX (resmgr) and Linux (socket) |
-| `observability` | Per-model p50/p99 and CPU time, `cat /dev/score/status`, `scoreai top`, slogger2, tracelogger events |
+| `observability` | Per-model p50/p99 and CPU time, `cat /dev/score/status`, `scoreai top`, slogger2, kernel trace checked by `tools/kernel_trace.py` |
 | `embedded_efficiency` | No allocation per request in the runtimes; small static models |
 
 Details, tests per requirement and what is out of scope:
@@ -270,6 +270,7 @@ docs/         architecture, spec mapping, runbook, codelab, formats, results
 [Roadmap](docs/ROADMAP.md) ·
 [PRD](docs/PRD.md) ·
 [Upstream review](docs/UPSTREAM.md) ·
+[Audit](docs/AUDIT.md) ·
 [Changelog](docs/CHANGELOG.md) ·
 [Releasing](docs/RELEASING.md)
 

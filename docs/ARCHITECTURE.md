@@ -391,8 +391,40 @@ release is caught before any session is replayed into it.
   request runs in the thread that received it, so the two match: inheritance
   you can read, not just a claim. A Linux socket server shows its own
   priority instead.
-- Trace events (`_NTO_TRACE_USERFIRST` + n): 1 submit, 2 start, 3 done,
-  4 cancel, 5 partial. Capture with `tracelogger`, read with `traceprinter`
-  or the Momentics System Profiler next to the kernel's scheduling events.
+- Trace events (`_NTO_TRACE_USERFIRST` + n, inserted with `trace_logi` and
+  `trace_logf`): 0 identity string, 1 submit, 2 start, 3 done, 4 cancel,
+  5 partial, 6 request received (client pid and tid), 7 deadline unblock.
+  Capture with `tracelogger`, read with `traceprinter` or the Momentics
+  System Profiler next to the kernel's scheduling events. See "The kernel's
+  own record" below.
 - `demo_drive -j`: one JSON state object every 100 ms, the trace format the
   dashboard replays.
+
+### The kernel's own record
+
+Every number above comes from the service measuring itself. The QNX kernel
+can check it independently: the instrumented `procnto` (QNX 8.0 ships only
+instrumented kernels) records every thread state change and message with a
+timestamp, and score-aip inserts its own events into the same stream.
+
+During the QNX run, `tracelogger -n 0 -s 2 -F1 -F2` records 2 s of the
+mixed benchmark (perception at 50 Hz, two planner clients), and a
+`scoreai status` inside the window emits the identity event that names the
+service's pid, its event base and the QM CPU mask. `traceprinter` turns the
+`.kev` into text; `tools/kernel_trace.py` then reads it back:
+
+| Question | How the trace answers it |
+|---|---|
+| How long was the perception client blocked? | Its thread's `THREPLY` (or `THSEND`) event before our RECV event, to its `THREADY` event after our DONE event |
+| How long did the model run? | Our START and DONE events, on the thread the kernel shows running on that CPU |
+| Did anything take the CPU from a safety request? | Every `THRUNNING` on that CPU between START and DONE that is not the server thread |
+| Did the LLM stay on its CPU? | The CPUs on which the threads that ran QM jobs ever appear as `THRUNNING`, against the mask in the identity event |
+| Who used each CPU? | Time between consecutive `THRUNNING` events, by role |
+
+It writes `kernel_trace.md`, `kernel_trace.svg` (a per-CPU timeline) and a
+RESULT line that `tools/compare_results.py` puts in the Linux and QNX table.
+The `.kev` file stays in the results for anyone who wants to open it in the
+Momentics System Profiler. The tool is tested on a synthetic capture in the
+format of the QNX 8.0 System Analysis Toolkit guide
+(`tests/test_kernel_trace.py`); the first real capture is the QNX run's.
+
