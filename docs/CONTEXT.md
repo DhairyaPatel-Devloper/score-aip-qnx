@@ -19,7 +19,8 @@ Harsh Bhanushali. v0.2 lives on branch `harsh/v0.2-automotive` (PR #57).
 | Build and run on QNX | `docs/RUNBOOK_QNX.md`, `scripts/qnx_run.sh` |
 | Learn the API by doing | `docs/CODELAB.md` |
 | Know a file format | `docs/FORMATS.md` |
-| See the numbers | `docs/RESULTS.md`, `results/` |
+| See the numbers | `docs/RESULTS.md`, `results/`, `tools/compare_results.py` |
+| Prove a QNX property on a target | `demo_priority` (inheritance), `demo_budget` (sporadic budget), `cat /dev/score/status` (`PRIO`, `FROM`, `CPU s`) |
 | Know what is protected | `SECURITY.md` |
 
 ## Rules of the code

@@ -13,6 +13,12 @@ What comes after the hackathon, in rough order of value.
 - **Remove versions.** `remove(name, version)` that refuses the active
   version and the rollback target, so small targets do not fill up (our
   upstream finding F6).
+- **CPU budgets per request.** The per-thread CPU clock that now measures
+  every request could also stop one that has used more CPU than its model
+  is allowed, separately from its wall-clock deadline.
+- **Boot image integration.** `mkqnximage` snippets
+  (`local/snippets/*.custom`) that put score-aip, its store, its trust keys
+  and its policy into a target image and start it at boot.
 - **ONNX Runtime backend for QM models.** The S-CORE feature request names
   ONNX Runtime for non-safety workloads, and the community has ported it to
   QNX 8.0. It fits behind `core/aip_backend.h`; cancellation maps to
