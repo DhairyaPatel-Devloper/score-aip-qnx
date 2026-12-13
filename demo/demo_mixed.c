@@ -17,9 +17,11 @@
  */
 #include "demo_common.h"
 
+#include <stdatomic.h>
+
 #include <signal.h>
 
-static volatile int g_stop;
+static atomic_int g_stop;          /* set by main and by SIGINT, read by planners */
 static int g_rate = 50, g_deadline_ms = 10, g_planners = 2, g_pprio = 30, g_qprio = 10;
 static int g_plan_deadline_ms = 0;
 
@@ -51,7 +53,7 @@ static void *planner_thread(void *arg)
         return NULL;
     }
     char out[256];
-    for (unsigned i = 0; !g_stop; i++) {
+    for (unsigned i = 0; !atomic_load(&g_stop); i++) {
         const char *sc = scenes[(i + (unsigned)ps->id) % 6];
         scoreai_request_t rq = { .input = sc, .input_size = strlen(sc), .output = out,
                                  .output_capacity = sizeof(out), .flags = SCOREAI_F_PARTIAL_OK,
@@ -69,7 +71,7 @@ static void *planner_thread(void *arg)
     return NULL;
 }
 
-static void on_int(int s) { (void)s; g_stop = 1; }
+static void on_int(int s) { (void)s; atomic_store(&g_stop, 1); }
 
 int main(int argc, char **argv)
 {
@@ -121,7 +123,7 @@ int main(int argc, char **argv)
     uint64_t period = 1000000000ull / (uint64_t)g_rate;
     uint64_t start = scoreai_clock_ns(), next = start + period;
     float in[65], out[4];
-    while (!g_stop && n < max && scoreai_clock_ns() - start < (uint64_t)seconds * 1000000000ull) {
+    while (!atomic_load(&g_stop) && n < max && scoreai_clock_ns() - start < (uint64_t)seconds * 1000000000ull) {
         demo_sleep_until(next);
         demo_scan(in, (n % 3 == 0) ? 0.0 : 8.0 + (double)(n % 40), 15.0 + (double)(n % 15));
         scoreai_request_t rq = { .input = in, .input_size = sizeof(in), .output = out,
@@ -138,7 +140,7 @@ int main(int argc, char **argv)
         uint64_t now = scoreai_clock_ns();
         while (next < now) next += period;               /* skipped periods count as late below */
     }
-    g_stop = 1;
+    atomic_store(&g_stop, 1);
     for (int i = 0; i < planners; i++) pthread_join(th[i], NULL);
 
     uint64_t *lat = calloc(n ? n : 1, sizeof(uint64_t));
