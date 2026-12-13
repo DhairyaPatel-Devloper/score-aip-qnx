@@ -1,0 +1,170 @@
+--- 2. Make a signing key and trust it (CODELAB.md line 65)
+wrote /tmp/codelab/keys/me.key (keep it private) and /tmp/codelab/keys/me.pub
+codelab: ok      2. Make a signing key and trust it (line 65)
+--- 3. Package your model (CODELAB.md line 82)
+built /tmp/codelab/pkgs/my-perception-1.0.0: my-perception 1.0.0 (sha256:9f0efe7262e6...)
+codelab: ok      3. Package your model (line 82)
+--- 4. Choose the criticality domain (CODELAB.md line 107)
+
+--- 5. Start the service and install the package (CODELAB.md line 118)
+score-aip: black box: recording to shared memory /scoreai-bb_tmp_codelab_sock
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (libonnxruntime.so: cannot open shared object file: No such file or directory); ONNX packages are refused
+score-aip: listening on /tmp/codelab/sock (runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_OTHER threads (Linux: no sporadic budget))
+score-aip 0.6.9 is up (pid 24452) after 5.3 ms
+installed my-perception 1.0.0 (registered, verified, approved, active)
+codelab: ok      5. Start the service and install the package (line 118)
+--- 6. Call it from C with a 10 ms deadline (CODELAB.md line 156)
+my-perception 1.0.0 (safety domain): BRAKE in 0.078 ms
+my-perception 1.0.0 (safety domain): CAUTION in 0.073 ms
+my-perception 1.0.0 (safety domain): CLEAR in 0.076 ms
+codelab: ok      6. Call it from C with a 10 ms deadline (line 156)
+--- 7. Watch a deadline cut an LLM short (CODELAB.md line 180)
+installed planner 1.0.0 (registered, verified, approved, active)
+planner 1.0.0 (aip-native-llm 1.0.0): success, 57 tokens, 20.10 ms in runtime (20.09 ms CPU, priority 0), 0.02 ms queued, 20.24 ms total
+PLAN EMERGENCY BRAKE, sound horn, extra gap on wet road.
+planner 1.0.0 (aip-native-llm 1.0.0): deadline reached, partial result, 37 tokens, 15.02 ms in runtime (15.02 ms CPU, priority 0), 0.01 ms queued, 15.08 ms total
+PLAN EMERGENCY BRAKE, sound horn, ext ...
+planner 1.0.0 (aip-native-llm 1.0.0): deadline reached, no result, 0 tokens, 5.12 ms in runtime (5.05 ms CPU, priority 0), 0.01 ms queued, 5.20 ms total
+codelab: ok      7. Watch a deadline cut an LLM short (line 180)
+--- 8. Try to sneak in a modified model (CODELAB.md line 214)
+register: IDENTITY_CONFLICT
+codelab: ok      8. Try to sneak in a modified model (line 214)
+--- 9. Ship 1.1.0, then roll back (CODELAB.md line 233)
+built /tmp/codelab/pkgs/my-perception-1.1.0: my-perception 1.1.0 (sha256:bb7536affe92...)
+installed my-perception 1.1.0 (registered, verified, approved, active)
+my-perception 1.1.0 (safety domain): BRAKE in 0.090 ms
+rolled back my-perception to 1.0.0
+my-perception 1.0.0 (safety domain): BRAKE in 0.069 ms
+codelab: ok      9. Ship 1.1.0, then roll back (line 233)
+--- 10. Lock it down (CODELAB.md line 265)
+score-aip: black box: recording to shared memory /scoreai-bb_tmp_codelab_sock2
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (libonnxruntime.so: cannot open shared object file: No such file or directory); ONNX packages are refused
+score-aip: listening on /tmp/codelab/sock2 (runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_OTHER threads (Linux: no sporadic budget))
+my-perception: denied by the access policy
+Access:       group rules (SECPOL_scoreai_*_GID, like QNX secpol)
+requests 0: ok 0, partial 0, timeout 0, cancelled 0, denied 1, errors 0
+codelab: ok      10. Lock it down (line 265)
+--- 11. Watch it run (CODELAB.md line 289)
+MODEL          VERSION    RUNTIME                DOMAIN SESS     REQS PARTIAL TIMEOUT  CANCEL    P50 ms    P99 ms    MAX ms    CPU s  PRIO  FROM
+my-perception  1.0.0      aip-native-mlp 1.0.0   safety    0        1       0       0       0     0.016     0.016     0.016     0.00     0     0
+planner        1.0.0      aip-native-llm 1.0.0   qm        0        3       1       1       0    15.033    15.033    20.117     0.04     0     0
+codelab: ok      11. Watch it run (line 289)
+--- 12. Crash the service, then freeze it (CODELAB.md line 333)
+score-aip: shutting down
+score-aip: supervisor: alive supervision on: a beat every 50 ms, hang limit 500 ms
+score-aip: supervisor: service started as pid 24521
+score-aip: black box: recording to shared memory /scoreai-bb_tmp_codelab_sock
+score-aip: heartbeat: alive supervision by the -W supervisor
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (libonnxruntime.so: cannot open shared object file: No such file or directory); ONNX packages are refused
+score-aip: listening on /tmp/codelab/sock (runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_OTHER threads (Linux: no sporadic budget))
+score-aip: timing admission perception 1.0.0: admitted: p99 35 us within the 2.0 ms budget; p50 20 us, 300 runs, model + monitor
+installed perception 1.0.0 (registered, verified, approved, active)
+timing admission: admitted: p99 35 us within the 2.0 ms budget; p50 20 us, 300 runs, model + monitor
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: supervisor: service pid 24521 killed by signal 9 after 0.3 s; restarting
+score-aip: supervisor: service restarted as pid 24535 (restart 1)
+score-aip: black box: previous instance pid 24521 (v0.6.9) died after 0.3 s, killed by signal 9; in flight: planner for pid 24529; last event 13.6 ms before this start
+score-aip: black box: post-mortem written to /tmp/codelab/scoreai-postmortem-24521.txt
+score-aip: black box: recording to shared memory /scoreai-bb_tmp_codelab_sock
+score-aip: heartbeat: alive supervision by the -W supervisor
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (libonnxruntime.so: cannot open shared object file: No such file or directory); ONNX packages are refused
+score-aip: listening on /tmp/codelab/sock (runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_OTHER threads (Linux: no sporadic budget))
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: supervisor: service pid 24535 stopped answering: no heartbeat for 510 ms; killing it
+score-aip: supervisor: service pid 24535 hung after 0.7 s; restarting
+score-aip: supervisor: service restarted as pid 24540 (restart 2)
+score-aip: black box: previous instance pid 24535 (v0.6.9) died after 0.2 s, hung, no heartbeat for 510 ms; nothing in flight; last event 507.6 ms before this start
+score-aip: black box: post-mortem written to /tmp/codelab/scoreai-postmortem-24535.txt
+score-aip: black box: recording to shared memory /scoreai-bb_tmp_codelab_sock
+score-aip: heartbeat: alive supervision by the -W supervisor
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (libonnxruntime.so: cannot open shared object file: No such file or directory); ONNX packages are refused
+score-aip: listening on /tmp/codelab/sock (runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_OTHER threads (Linux: no sporadic budget))
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+perception 1.0.0 answering from service pid 24521: 40/40 ok
+planner requests running back to back when the service is killed
+killed the service with SIGKILL
+back after 6.4 ms: 1 call failed fast with "service unavailable (restarting?); the next call reconnects", 0 timed out, 0 other errors (0 answered by the old service before it died)
+new service pid 24535, restarts 1, this connection reconnected 1 time
+black box: pid 24521 (v0.6.9) died after 0.3 s, killed by signal 9; in flight: planner for pid 24529; last event 13.6 ms before this start
+froze the service (pid 24535) with SIGSTOP
+back after 507.4 ms: 0 calls timed out against the frozen service, 1 failed fast once it was killed, 0 other errors; new service pid 24540
+black box: pid 24535 (v0.6.9) died after 0.2 s, hung, no heartbeat for 510 ms; nothing in flight; last event 507.6 ms before this start
+RESULT tag=restart os=linux demo=restart outage_ms=6.4 unavail=1 late=0 other=0 reconnects=2 old_pid=24521 new_pid=24535 ok_before=40 ok_after=40 blackbox=1 inflight_planner=1 hang_ms=507.4 hang_blackbox=1
+  [PASS] the same session handle answered again after the restart (6.4 ms)
+  [PASS] a new service process took over (pid 24535, restart 1)
+  [PASS] no call during the outage failed with anything but 'unavailable' or a timeout
+  [PASS] all 40 requests after the restart succeeded (40)
+  [PASS] the new instance read the dead one's black box: killed by signal 9
+  [PASS] the black box names the planner request that was in flight
+  [PASS] the service could be frozen with SIGSTOP
+  [PASS] a frozen service was noticed and replaced; the same session answered again after 507.4 ms
+  [PASS] a new service process took over from the frozen one (pid 24540, restart 2)
+  [PASS] no call during the hang failed with anything but a timeout or 'unavailable'
+  [PASS] the new instance's black box says the old one hung (no heartbeat)
+
+demo_restart: PASS (0 failed checks)
+codelab: ok      12. Crash the service, then freeze it (line 333)
+--- 13. Ask the black box what happened (CODELAB.md line 382)
+Last crash:   pid 24535 (v0.6.9) died after 0.2 s, hung, no heartbeat for 510 ms; nothing in flight; last event 507.6 ms before this start
+==> /tmp/codelab/scoreai-postmortem-24521.txt <==
+score-aip black box of pid 24521 (v0.6.9), up 0.272 s, killed by signal 9
+pid 24521 (v0.6.9) died after 0.3 s, killed by signal 9; in flight: planner for pid 24529; last event 13.6 ms before this start
+
+==> /tmp/codelab/scoreai-postmortem-24535.txt <==
+score-aip black box of pid 24535 (v0.6.9), up 0.205 s, hung, no heartbeat for 510 ms
+pid 24535 (v0.6.9) died after 0.2 s, hung, no heartbeat for 510 ms; nothing in flight; last event 507.6 ms before this start
+codelab: ok      13. Ask the black box what happened (line 382)
+--- 13. Ask the black box what happened (CODELAB.md line 410)
+  -19.560 ms  start   planner           pid 24529    session 2     qm  prio 0
+   -0.127 ms  end     planner           pid 24529    session 2     qm  ok  19426 us
+   -0.000 ms  start   planner           pid 24529    session 2     qm  prio 0
+black box /scoreai-bb_tmp_codelab_sock: score-aip 0.6.9, pid 24540, running
+        ms  EVENT   MODEL             PID      SESSION  DOMAIN  DETAIL
+    -0.039  load    perception        24529    1        safety  success
+    -0.014  start   perception        24529    1        safety  prio 0
+codelab: ok      13. Ask the black box what happened (line 410)
+--- 14. Keep the infotainment app out of the safety lane (CODELAB.md line 443)
+score-aip: black box: recording to shared memory /scoreai-bb_tmp_codelab_sock3
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (libonnxruntime.so: cannot open shared object file: No such file or directory); ONNX packages are refused
+score-aip: listening on /tmp/codelab/sock3 (runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_OTHER threads (Linux: no sporadic budget))
+score-aip: safety gate: pid 24560 (uid 0, gid 0) may not open safety model perception
+scoreai: load perception: denied by the access policy
+planner 1.0.0 (aip-native-llm 1.0.0): success, 57 tokens, 20.02 ms in runtime (19.95 ms CPU, priority 0), 0.01 ms queued, 20.14 ms total
+PLAN EMERGENCY BRAKE, sound horn, extra gap on wet road.
+Safety lane:  group 4242 only (SECPOL_scoreai_safety_GID)
+requests 1: ok 1, partial 0, timeout 0, cancelled 0, denied 1, errors 0
+codelab: ok      14. Keep the infotainment app out of the safety lane (line 443)
+--- 15. Tell the platform what your model was trained on (CODELAB.md line 491)
+built /tmp/codelab/pkgs/my-perception-1.2.0: my-perception 1.2.0 (sha256:ee79dde48a36...)
+my-perception 1.2.0: trained domain (monitor/domain.aipm, 43536 bytes)
+  range[0..63]     m     0.03 .. 101.03 (upper bound per element 16.64 to 101.03), 0 = no reading
+  ego_speed        m/s   2.92 .. 35.08
+  novelty threshold 1.2043 (autoencoder 65-64-16-64-65)
+codelab: ok      15. Tell the platform what your model was trained on (line 491)
+--- 15. Tell the platform what your model was trained on (CODELAB.md line 514)
+installed my-perception 1.2.0 (registered, verified, approved, active)
+score-aip: my-perception 1.2.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+my-perception 1.2.0 (safety domain): BRAKE in 0.059 ms
+  inside what the model was trained on
+my-perception 1.2.0 (safety domain): BRAKE in 0.075 ms
+  outside what the model was trained on: ego_speed 45.00 m/s above the trained 35.08
+my-perception 1.2.0: refused, input outside the model's trained domain: ego_speed 45.00 m/s above the trained 35.08
+my-perception  1.2.0      aip-native-mlp 1.0.0   safety    0        3       0       0       0     0.014     0.014     0.016     0.00     0     0
+  domain monitor (flags): checked 3, outside bounds 2, novel 0, refused 1; latest: ego_speed 45.00 m/s above the trained 35.08
+    -1.397  domain  my-perception     24578    3        safety  outside the trained domain (bounds)
+    -0.000  domain  my-perception     24581    4        safety  outside the trained domain (bounds)
+codelab: ok      15. Tell the platform what your model was trained on (line 514)
+--- 16. Free space on a small target (CODELAB.md line 559)
+remove: VERSION_IN_USE (refused: it is the active version)
+remove: VERSION_IN_USE (refused: a rollback would select it)
+score-aip: package my-perception 1.1.0 removed from the store
+remove: OK
+my-perception  1.0.0        inactive    yes  aip-native-mlp 1.0.0     8ef8c717b8b332de
+my-perception  1.2.0        active      yes  aip-native-mlp 1.0.0     8ef8c717b8b332de
+codelab: ok      16. Free space on a small target (line 559)
+--- Recap (CODELAB.md line 600)
+score-aip: shutting down
+score-aip: shutting down
+score-aip: shutting down
+codelab: 16 of 16 outputs as shown, 18 command blocks run, 2 skipped (1, 11)
+codelab: PASS
