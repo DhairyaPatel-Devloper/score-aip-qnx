@@ -60,7 +60,7 @@ t "$BUILD/scoreai" status
     || { echo "FAILED: status does not report the hang from the black box"; fail=1; }
 t "$BUILD/scoreai" blackbox
 t "$BUILD/demo_death" -T linux-e2e          # SIGKILL between two ticks; POLLHUP tells the loop
-t "$BUILD/demo_odd"                         # the operating-domain monitor: six real scans
+t "$BUILD/demo_odd" -P "$SCOREAI_PKGS"      # the operating-domain monitor, then 1.1.0 and a rollback
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).
 echo "-- $BUILD/demo_drive (38 s scenario, crash test at 36 s)"

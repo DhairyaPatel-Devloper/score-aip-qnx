@@ -16,16 +16,37 @@
  *   2. the same out-of-domain scan with SCOREAI_F_IN_DOMAIN: refused
  *      (SCOREAI_EDOMAIN) before the model runs, so no answer can be misused
  *   3. the model's counters in the service
+ *   4. with -P <packages dir>: the gap closed. perception 1.1.0, trained down
+ *      to standstill, is installed through the signed lifecycle (verify
+ *      checks its monitor, the timing admission times model + monitor); the
+ *      creeping scan is now inside the trained domain and answered right;
+ *      a rollback returns 1.0.0, which flags it again
  */
 #include <math.h>
+#include <unistd.h>
 
 #include "demo_common.h"
 #include "odd_scans.h"
 
 #define N_SCANS (sizeof(odd_scans) / sizeof(odd_scans[0]))
 
-int main(void)
+/* One scan through the current perception session: verdict and answer. */
+static int ask(scoreai_t c, scoreai_session_t s, const odd_scan_t *k, int *cls, scoreai_result_t *r)
 {
+    float out[4] = { 0 };
+    scoreai_request_t rq = { .input = k->x, .input_size = sizeof(k->x), .output = out,
+                             .output_capacity = sizeof(out), .deadline_ns = scoreai_deadline_from_ms(20) };
+    int rc = scoreai_invoke(c, s, &rq, r);
+    *cls = rc == SCOREAI_EOK ? demo_argmax4(out) : -1;
+    return rc;
+}
+
+int main(int argc, char **argv)
+{
+    const char *pkgs = NULL;
+    int opt;
+    while ((opt = getopt(argc, argv, "P:")) != -1)
+        if (opt == 'P') pkgs = optarg;
     scoreai_t c = demo_open();
     scoreai_status_t st;
     scoreai_status(c, &st);
@@ -100,9 +121,44 @@ int main(void)
         printf("  checked %llu, outside the bounds %llu, novel %llu, refused %llu; latest: %s\n",
                (unsigned long long)ms.mon_checked, (unsigned long long)ms.mon_bounds,
                (unsigned long long)ms.mon_novel, (unsigned long long)ms.mon_refused, ms.mon_last);
+
+    int upgraded = -1, inside11 = -1, right11 = -1, rolled = -1;
+    if (pkgs) {
+        printf("\n4. the gap closed: perception 1.1.0, trained down to standstill\n");
+        const odd_scan_t *k = &odd_scans[2];               /* the creeping scan */
+        char dir[512], n[64], v[32], rv[32] = "";
+        int pe = 0, cls = -1;
+        snprintf(dir, sizeof(dir), "%s/perception-1.1.0", pkgs);
+        upgraded = scoreai_pkg_register(c, dir, n, sizeof(n), v, sizeof(v), &pe) == SCOREAI_EOK &&
+                   scoreai_pkg_verify(c, "perception", "1.1.0", &pe) == SCOREAI_EOK &&
+                   scoreai_pkg_activate(c, "perception", "1.1.0", &pe) == SCOREAI_EOK;
+        DEMO_EXPECT(upgraded, "installed: signature, hashes and monitor verified; activated (%s)",
+                    upgraded ? scoreai_pkg_detail(c) : scoreai_pkg_strerror(pe));
+        scoreai_unload(c, s);
+        scoreai_result_t r;
+        memset(&r, 0, sizeof(r));
+        if (upgraded && scoreai_load(c, "perception", "^1.0.0", &s, &info, &pe) == SCOREAI_EOK &&
+            ask(c, s, k, &cls, &r) == SCOREAI_EOK) {
+            inside11 = (r.monitor & SCOREAI_MON_CHECKED) && !(r.monitor & (SCOREAI_MON_BOUNDS | SCOREAI_MON_NOVEL));
+            right11 = cls == k->truth;
+            printf("   %s with %s: truth %s, model %s, monitor %s\n", k->label, info.version,
+                   demo_classes[k->truth], cls >= 0 ? demo_classes[cls] : "-", inside11 ? "inside" : r.monitor_detail);
+        }
+        DEMO_EXPECT(upgraded && !strcmp(info.version, "1.1.0") && inside11 == 1,
+                    "the creeping scan is inside 1.1.0's trained domain (1.0.0 flagged it)");
+        int rb = scoreai_pkg_rollback(c, "perception", rv, sizeof(rv), &pe);
+        scoreai_unload(c, s);
+        memset(&r, 0, sizeof(r));
+        rolled = rb == SCOREAI_EOK && scoreai_load(c, "perception", "^1.0.0", &s, &info, &pe) == SCOREAI_EOK &&
+                 ask(c, s, k, &cls, &r) == SCOREAI_EOK && !strcmp(info.version, "1.0.0") &&
+                 (r.monitor & (SCOREAI_MON_BOUNDS | SCOREAI_MON_NOVEL));
+        DEMO_EXPECT(rolled, "rolled back to %s, which flags it again: %s", rv[0] ? rv : "?", r.monitor_detail);
+    }
+
     printf("\nRESULT os=%s demo=odd scans=%d agree=%d flagged=%d wrong=%d wrong_flagged=%d refused=%d "
-           "worst_model_us=%.0f\n", st.os, (int)N_SCANS, agree, flagged, wrong, wrong_flagged,
-           found ? (int)ms.mon_refused : -1, worst_us);
+           "worst_model_us=%.0f upgrade=%d inside_1_1=%d right_1_1=%d rolled_back=%d\n", st.os, (int)N_SCANS,
+           agree, flagged, wrong, wrong_flagged, found ? (int)ms.mon_refused : -1, worst_us,
+           upgraded, inside11, right11, rolled);
     scoreai_unload(c, s);
     scoreai_close(c);
     return demo_done("demo_odd");
