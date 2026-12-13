@@ -1,0 +1,73 @@
+# S-CORE mapping
+
+How score-aip covers the Eclipse S-CORE AI Platform feature requirements and
+the AI Model Package draft, where the code is, and what proves it. Requirement
+wording below is our paraphrase; the source is the
+[AI Platform requirements page](https://eclipse-score.github.io/score/main/features/ai_platform/requirements/index.html)
+and [ai_platform PR #19](https://github.com/eclipse-score/ai_platform/pull/19).
+
+## Feature requirements
+
+| S-CORE requirement | What score-aip does | Code | Proof |
+|---|---|---|---|
+| `feat_req__ai_platform__workloads_execution` (run ML inference workloads) | Two real models: a perception MLP and a tiny Llama planner, executed by native runtimes on verified bytes | `backends/backend_mlp.c`, `backends/backend_llm.c`, `core/aip_core.c` | `test_backends` (C output equals PyTorch on 40 golden prompts), `demo_drive` |
+| `feat_req__ai_platform__safety_backends` (safety-relevant workloads on suitable backends) | Safety domain: no queue, served inline at the client's priority with a hard deadline; small deterministic runtimes with no allocation per request | `core/aip_core.c` (`aip_core_submit`), `os/qnx/aip_server_qnx.c` | `demo_priority`, `demo_mixed`, `demo_drive` (0 misses) |
+| `feat_req__ai_platform__embedded_efficiency` (fit embedded targets) | 16,964- and 449,760-parameter models; no heap allocation on the invoke path of the native runtimes; models stay resident and are hashed once | `backends/`, `core/aip_core.c` (residency) | RESULTS.md latency and footprint |
+| `feat_req__ai_platform__qnx_linux_support` (QNX and Linux) | One core and API; QNX resource manager and Linux socket transports | `os/qnx/`, `os/linux/` | `make test` (Linux), `scripts/qnx_run.sh test` (QNX), `make qnx-check` |
+| `feat_req__ai_platform__model_verification` (verify models before use) | Ed25519 over the manifest, SHA-256 per file and aggregate, BOM covered, trust store, verified record required to activate and re-checked on activate | `core/aip_pkg.c` (`aip_pkg_verify`, `aip_pkg_activate`) | `test_pkg` (129 checks), `demo_lifecycle`, three hostile packages in `demo_drive` |
+| `feat_req__ai_platform__static_backend` (backend fixed at build/integration time) | Runtimes compiled in by `make BACKENDS=...`; a package names its runtime and verify refuses an incompatible one; no runtime switching | `Makefile`, `backends/aip_backends.c` | `test_pkg` (`RUNTIME_INCOMPATIBLE`) |
+| `feat_req__ai_platform__agent_execution` (run agent / LLM workloads) | The LLM planner runs in the QM domain beside the safety model: deferred replies, `SCHED_SPORADIC` budget on QNX, deadlines with partial output | `core/aip_core.c` (QM queue), `os/qnx/aip_platform_qnx.c` | `demo_mixed`, `demo_drive`, `pidin` snapshots in `results/qnx-*` |
+| `feat_req__ai_platform__model_lifecycle` (deploy, update, roll back models) | The PR #19 lifecycle (below) plus approve (last-known-good) | `core/aip_pkg.c` | `test_pkg`, `demo_lifecycle`, `demo_drive` upgrade and rollback |
+| `feat_req__ai_platform__observability` (expose runtime behaviour) | Per-model invokes, timeouts, partials, p50/p99/max, memory; status totals; tracelogger events; JSON traces | `core/aip_metrics.c`, `tools/scoreai_cli.c` (`top`, `models`), `os/qnx/aip_platform_qnx.c` | `scoreai top`, `results/*/drive_trace.jsonl` |
+
+The feature request also asks for a mock adapter for testing without
+hardware (`aip-stub`, kept from v0.1) and names ONNX Runtime for QM models.
+score-aip has no ONNX Runtime backend yet (see [ROADMAP.md](ROADMAP.md)); the
+runtime interface is the place for it.
+
+## AI Model Package draft (PR #19)
+
+| Draft item | score-aip | Code |
+|---|---|---|
+| Manifest: `name`, `version`, `hash`, `files`, `runtime`, `interface`, `safety`, `signature`, `rollback.min_version`, `bom` | Parsed and checked; paths sorted, unique, relative, no `..` | `aip_pkg.c`: manifest parser |
+| Aggregate hash: SHA-256 over `"<path>\0<hash>\n"` records | Recomputed on verify | `aip_pkg_verify()` |
+| `Register` | Staged copy, published by `rename()`; idempotent for identical bytes | `aip_pkg_register()` |
+| `Verify` | Signature, file hashes, aggregate, runtime; writes a verified record | `aip_pkg_verify()` |
+| `Activate` | Requires the record, re-verifies, atomic `ACTIVE` + `HISTORY` | `aip_pkg_activate()` |
+| `Rollback` | Newest approved, verified predecessor; signed floor enforced | `aip_pkg_rollback()` |
+| `Load` resolves to the active verified version | Name + constraint (`*`, `=`, `>=`, `^`) | `aip_pkg_resolve()` |
+| Error codes `INVALID_PACKAGE` ... `INVALID_ARGUMENT` | Same set, same names (`scoreai_pkg_strerror()`) | `include/scoreai.h` |
+| Schema | Vendored; every shipped manifest validates | `tests/test_manifest_schema.py` |
+
+Where the draft left gaps we made a choice and documented it in
+[UPSTREAM.md](UPSTREAM.md): the BOM must be a listed file (F1), Ed25519 with a
+key id derived from the public key (F2), a defined constraint grammar for
+Load (F4), an explicit approve step for last-known-good (F5).
+
+## Product requirements (PRD) status
+
+| PRD | Requirement | Status |
+|---|---|---|
+| R1 | Real models (classifier, small language model) | Done |
+| R2 | Optional ONNX Runtime backend for QM | Not done; roadmap |
+| R3 | Mock adapter | Done (`aip-stub`) |
+| R4 | Backends chosen at build time | Done |
+| R5 | Deadlines with clean cancellation, partial answers, queued-job cancel | Done |
+| R6 | Budgets per criticality domain | Done (`SCHED_SPORADIC` on QNX) |
+| R7 | Concurrent clients without head-of-line blocking | Done (attribute lock released, per-session state) |
+| R8 | Package identity, staging, verification, activation, rollback | Done |
+| R9 | Signed model verification before load | Done |
+| R10 | Load resolves only the active verified version | Done |
+| R11 | Per-operation access control | Done with libsecpol; example policy untested on a policy image |
+| R12 | Secure handoff for large inputs | Done (QNX handles, Linux sealed memfd); QNX limit in SECURITY.md |
+| R13 | Reclaim disconnected clients | Done (`close_ocb`, SIGKILL test in `demo_stress`) |
+| R14 | Metrics | Done |
+| R15 | Portable core, same API on Linux | Done |
+| R16 | Efficient embedded runtime | Done for the native runtimes |
+
+## Out of scope
+
+- Dynamic backend selection: S-CORE rejected it; score-aip does not do it.
+- Training, data pipelines and model optimisation.
+- Safety certification. score-aip shows mechanisms; it is not a certified
+  product, and its models are demonstrators.
