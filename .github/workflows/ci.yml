@@ -22,6 +22,7 @@ jobs:
       - name: tools (a package source we do not use cannot fail this step)
         run: scripts/ci_tools.sh
       - name: build
+        id: build
         run: make -j"$(nproc)"
       - name: test (452 unit checks, end-to-end, drive scenario, version check)
         run: make test
@@ -30,7 +31,7 @@ jobs:
       - name: release rehearsal (the release workflow's build, version check, tarballs and notes)
         run: tools/release_dry_run.sh "v$(make -s version)" HEAD
       - name: drive scenario trace
-        if: always()
+        if: always() && steps.build.outcome == 'success'
         run: |
           W=$(mktemp -d); mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
           build/linux/score-aip -L "$W/sock" -S "$W/store" -K "$W/trust" -c models/deploy.conf &
@@ -40,7 +41,7 @@ jobs:
           grep RESULT drive_trace.jsonl || true
           python3 tests/check_drive.py drive_trace.jsonl
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.build.outcome == 'success'
         with:
           name: drive-trace-linux
           path: drive_trace.jsonl
