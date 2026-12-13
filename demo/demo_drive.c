@@ -54,6 +54,7 @@ static const char *const k_modes[] = { "CRUISE", "CAUTION", "AEB BRAKE", "MRM ST
 typedef struct {
     double   t, v, obst;             /* s, m/s, m to the obstacle (< 0: none) */
     int      kind, road, cls, mode, fault;
+    int      raw;                    /* the classifier's own output this tick (-1: no answer) */
     unsigned collisions;
 } scene_t;
 
@@ -363,14 +364,15 @@ static size_t state_json(char *b, size_t n, unsigned *ev_sent)
     json_escape(plan, sizeof(plan), G.plan_text);
     o += (size_t)snprintf(b + o, n - o,
         "{\"t\":%.2f,\"os\":\"%s\",\"tag\":\"%s\",\"v\":%.2f,\"obst\":%.1f,\"kind\":\"%s\",\"road\":\"%s\","
-        "\"cls\":\"%s\",\"mode\":\"%s\",\"fault\":%d,\"collisions\":%u,"
+        "\"cls\":\"%s\",\"raw\":\"%s\",\"mode\":\"%s\",\"fault\":%d,\"collisions\":%u,"
         "\"perc\":{\"n\":%llu,\"last_us\":%.1f,\"p50_us\":%.1f,\"p99_us\":%.1f,\"max_us\":%.1f,"
         "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d,\"served_prio\":%d,\"jit_p99_us\":%.1f,\"jit_max_us\":%.1f},"
         "\"plan\":{\"text\":\"%s\",\"status\":\"%s\",\"ver\":\"%s\",\"ms\":%.1f,\"queue_ms\":%.1f,\"cpu_ms\":%.1f,\"served_prio\":%d,"
         "\"tokens\":%u,\"n\":%u,\"full\":%u,\"partial\":%u,\"timeout\":%u,\"deadline_ms\":%d},"
         "\"load\":{\"clients\":%d,\"reqs\":%u,\"tokens\":%llu,\"qm_cpu_pct\":%.1f},",
         G.sc.t, G.os, g_tag, G.sc.v, G.sc.obst, k_kinds[G.sc.kind], k_roads[G.sc.road],
-        G.sc.cls >= 0 ? demo_classes[G.sc.cls] : "MISS", k_modes[G.sc.mode], G.sc.fault, G.sc.collisions,
+        G.sc.cls >= 0 ? demo_classes[G.sc.cls] : "MISS", G.sc.raw >= 0 ? demo_classes[G.sc.raw] : "MISS",
+        k_modes[G.sc.mode], G.sc.fault, G.sc.collisions,
         (unsigned long long)G.lat_n, (double)G.lat_last / 1e3, (double)ps.p50 / 1e3, (double)ps.p99 / 1e3,
         (double)G.lat_max / 1e3, (unsigned long long)G.misses, PERC_DEADLINE, g_prio, G.prio_ok, G.perc_served_prio,
         (double)ps.jit_p99 / 1e3, (double)G.jit_max / 1e3,
@@ -494,7 +496,33 @@ static void *ui_thread(void *arg)
 
 /* ---- vehicle and perception (the safety loop) ---------------------------- */
 
-static void step(scene_t *s, int cls, double dt, double *stopped_for, double *clear_for, unsigned *rng)
+/* Decision arbitration, fast attack and slow release: a more severe class
+ * (or a sensor fault) takes effect on the first frame; a milder one only
+ * after RELEASE_TICKS frames in a row that all say something milder, and
+ * then at the most severe of them. One noisy frame can raise caution but
+ * never lower it. A frame with no answer counts as CAUTION. */
+#define RELEASE_TICKS 25                     /* 500 ms at 50 Hz */
+#define RESUME_S      2.0                    /* no speeding up until 2 s after a warning */
+static int arbitrate(int raw, int *dec, int *calm, int *calm_max)
+{
+    int r = raw < 0 ? 1 : raw;
+    if (r == 3 || r > *dec) {
+        *dec = r;
+        *calm = 0;
+    } else if (r < *dec) {
+        if (*calm == 0 || r > *calm_max) *calm_max = r;
+        if (++*calm >= RELEASE_TICKS) {
+            *dec = *calm_max;
+            *calm = 0;
+        }
+    } else {
+        *calm = 0;
+    }
+    return *dec;
+}
+
+static void step(scene_t *s, int cls, double dt, double *stopped_for, double *clear_for, double *calm_for,
+                 unsigned *rng)
 {
     double a;
     if (cls == 3 || (s->mode == 3 && s->fault)) s->mode = 3;               /* fault: minimal-risk stop */
@@ -502,11 +530,12 @@ static void step(scene_t *s, int cls, double dt, double *stopped_for, double *cl
     else if (cls == 1) s->mode = 1;
     else if (cls == 0) s->mode = 0;
     else s->mode = s->mode < 1 ? 1 : s->mode;                               /* miss: fail towards caution */
+    *calm_for = s->mode == 0 ? *calm_for + dt : 0;
     switch (s->mode) {
     case 3: a = -4.0; break;
     case 2: a = -8.0; break;
     case 1: a = -3.0; break;
-    default: a = s->v < CRUISE_MS ? 1.5 : 0.0; break;
+    default: a = s->v < CRUISE_MS && *calm_for > RESUME_S ? 1.5 : 0.0; break;   /* like ACC resume */
     }
     s->v += a * dt;
     if (s->v < 0) s->v = 0;
@@ -607,9 +636,9 @@ int main(int argc, char **argv)
 
     G.prio_ok = demo_set_prio(g_prio) == 0;          /* the safety loop runs real-time */
     unsigned rng = 2026;
-    double stopped_for = 0, clear_for = 0;
+    double stopped_for = 0, clear_for = 0, calm_for = RESUME_S + 1;
     uint64_t next = scoreai_clock_ns();
-    int last_cls = 0;
+    int last_cls = 0, dec = 0, calm = 0, calm_max = 0;
     while (!atomic_load(&g_stop) && (g_loop || now_s() < g_seconds)) {
         uint64_t woke = scoreai_clock_ns();
         uint64_t late = woke > next ? woke - next : 0;      /* next = when this tick was due */
@@ -630,7 +659,8 @@ int main(int argc, char **argv)
         scoreai_result_t r;
         memset(&r, 0, sizeof(r));
         int rc = scoreai_invoke(c, ps, &rq, &r);
-        int cls = rc == SCOREAI_EOK ? demo_argmax4(y) : -1;
+        int raw = rc == SCOREAI_EOK ? demo_argmax4(y) : -1;
+        int cls = arbitrate(raw, &dec, &calm, &calm_max);
         int miss = rc != SCOREAI_EOK || r.total_ns > (uint64_t)PERC_DEADLINE * 1000000ull;
         pthread_mutex_lock(&G.mtx);
         G.lat[G.lat_n % LAT_RING] = r.total_ns;
@@ -643,9 +673,10 @@ int main(int argc, char **argv)
         if (r.total_ns > G.lat_max) G.lat_max = r.total_ns;
         G.misses += (uint64_t)miss;
         G.sc.cls = cls;
+        G.sc.raw = raw;
         G.sc.t = now_s();
         unsigned before = G.sc.collisions;
-        step(&G.sc, cls, TICK_MS / 1000.0, &stopped_for, &clear_for, &rng);
+        step(&G.sc, cls, TICK_MS / 1000.0, &stopped_for, &clear_for, &calm_for, &rng);
         int crashed = G.sc.collisions != before;
         pthread_mutex_unlock(&G.mtx);
         if (crashed) event("breach", "COLLISION: the car did not stop in time");
