@@ -264,6 +264,17 @@ function row(label, value) {
   a.textContent = label; b.textContent = value; d.append(a, b); return d;
 }
 
+// Which priority the request ran at inside the service, and what that shows.
+function servedText(s, p) {
+  if (!(p.served_prio >= 0)) return "Served inline by the receiving thread.";
+  const at = "Inside the service it ran at priority " + p.served_prio;
+  if (p.rt && p.served_prio === p.prio)
+    return at + ", its client's: QNX message-driven priority inheritance.";
+  if (s.os === "linux")
+    return at + ": a Linux socket server keeps its own priority. On QNX the receiving thread takes the client's.";
+  return at + " (client priority " + p.prio + ").";
+}
+
 function apply(s) {
   state = s;
   const p = s.perc, pl = s.plan;
@@ -286,7 +297,7 @@ function apply(s) {
     ", collisions ", Object.assign(document.createElement("em"), { textContent: String(s.collisions) }),
     ". The 20 ms loop woke at most ", Object.assign(document.createElement("em"), {
       textContent: ((p.jit_max_us || 0) / 1000).toFixed(3) + " ms" }),
-    " late. Served inline by the receiving thread at the client's priority.");
+    " late. ", servedText(s, p));
   for (const v of s.lat.slice(-5)) latHist.push(v);
   while (latHist.length > 300) latHist.shift();
   if (pl.n) typePlan(pl.text);
@@ -294,7 +305,8 @@ function apply(s) {
   $("planfacts").innerHTML = "";
   const pill = Object.assign(document.createElement("span"), { className: "pill " + pl.status, textContent: pl.status });
   $("planfacts").append(pill, " " + pl.ms.toFixed(0) + " ms (" + pl.queue_ms.toFixed(0) + " ms queued" +
-    (pl.cpu_ms !== undefined ? ", " + pl.cpu_ms.toFixed(0) + " ms of CPU" : "") + "), " + pl.tokens +
+    (pl.cpu_ms !== undefined ? ", " + pl.cpu_ms.toFixed(0) + " ms of CPU" : "") +
+    (pl.served_prio >= 0 ? ", ran at priority " + pl.served_prio : "") + "), " + pl.tokens +
     " tokens. Deadline " + pl.deadline_ms + " ms with partial results: " + pl.full + " full, " + pl.partial + " partial, " +
     pl.timeout + " timed out. " + s.load.clients + " assistant clients sent " + s.load.reqs + " requests to the same model" +
     (s.load.qm_cpu_pct !== undefined ? "; all LLM work used " + s.load.qm_cpu_pct.toFixed(0) + "% of one CPU core." : "."));

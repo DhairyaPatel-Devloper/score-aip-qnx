@@ -82,7 +82,8 @@ static struct {
     char     os[16], qm_sched[96], access[64];
     unsigned qm_queue;
     int      prio_ok;
-} G = { .mtx = PTHREAD_MUTEX_INITIALIZER };
+    int      perc_served_prio, plan_served_prio;  /* priority each ran at inside the service */
+} G = { .mtx = PTHREAD_MUTEX_INITIALIZER, .perc_served_prio = -1, .plan_served_prio = -1 };
 
 static atomic_int g_stop, g_plan_gen;
 static double g_t0_s;
@@ -261,6 +262,7 @@ static void *planner_thread(void *arg)
             snprintf(G.plan_ver, sizeof(G.plan_ver), "%s", ver);
             G.plan_ms = demo_ms(r.total_ns);
             G.plan_cpu_ms = demo_ms(r.cpu_ns);
+            if (r.served_prio >= 0) G.plan_served_prio = r.served_prio;
             G.qm_cpu_ns += r.cpu_ns;
             G.plan_queue_ms = demo_ms(r.queue_ns);
             G.plan_tokens = r.progress;
@@ -363,16 +365,16 @@ static size_t state_json(char *b, size_t n, unsigned *ev_sent)
         "{\"t\":%.2f,\"os\":\"%s\",\"tag\":\"%s\",\"v\":%.2f,\"obst\":%.1f,\"kind\":\"%s\",\"road\":\"%s\","
         "\"cls\":\"%s\",\"mode\":\"%s\",\"fault\":%d,\"collisions\":%u,"
         "\"perc\":{\"n\":%llu,\"last_us\":%.1f,\"p50_us\":%.1f,\"p99_us\":%.1f,\"max_us\":%.1f,"
-        "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d,\"jit_p99_us\":%.1f,\"jit_max_us\":%.1f},"
-        "\"plan\":{\"text\":\"%s\",\"status\":\"%s\",\"ver\":\"%s\",\"ms\":%.1f,\"queue_ms\":%.1f,\"cpu_ms\":%.1f,"
+        "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d,\"served_prio\":%d,\"jit_p99_us\":%.1f,\"jit_max_us\":%.1f},"
+        "\"plan\":{\"text\":\"%s\",\"status\":\"%s\",\"ver\":\"%s\",\"ms\":%.1f,\"queue_ms\":%.1f,\"cpu_ms\":%.1f,\"served_prio\":%d,"
         "\"tokens\":%u,\"n\":%u,\"full\":%u,\"partial\":%u,\"timeout\":%u,\"deadline_ms\":%d},"
         "\"load\":{\"clients\":%d,\"reqs\":%u,\"tokens\":%llu,\"qm_cpu_pct\":%.1f},",
         G.sc.t, G.os, g_tag, G.sc.v, G.sc.obst, k_kinds[G.sc.kind], k_roads[G.sc.road],
         G.sc.cls >= 0 ? demo_classes[G.sc.cls] : "MISS", k_modes[G.sc.mode], G.sc.fault, G.sc.collisions,
         (unsigned long long)G.lat_n, (double)G.lat_last / 1e3, (double)ps.p50 / 1e3, (double)ps.p99 / 1e3,
-        (double)G.lat_max / 1e3, (unsigned long long)G.misses, PERC_DEADLINE, g_prio, G.prio_ok,
+        (double)G.lat_max / 1e3, (unsigned long long)G.misses, PERC_DEADLINE, g_prio, G.prio_ok, G.perc_served_prio,
         (double)ps.jit_p99 / 1e3, (double)G.jit_max / 1e3,
-        plan, G.plan_status, G.plan_ver, G.plan_ms, G.plan_queue_ms, G.plan_cpu_ms, G.plan_tokens, G.plan_n,
+        plan, G.plan_status, G.plan_ver, G.plan_ms, G.plan_queue_ms, G.plan_cpu_ms, G.plan_served_prio, G.plan_tokens, G.plan_n,
         G.plan_full, G.plan_partial, G.plan_timeout, g_plan_deadline,
         g_assistants, G.load_reqs, (unsigned long long)G.load_tokens,
         G.sc.t > 0 ? (double)G.qm_cpu_ns / 1e9 / G.sc.t * 100.0 : 0.0);
@@ -442,8 +444,9 @@ static void render(void)
     printf("   last %.3f ms  p50 %.3f  p99 %.3f  max %.3f   misses \033[1m%llu\033[0m / %llu   collisions %u\033[K\n",
            (double)G.lat_last / 1e6, (double)ps.p50 / 1e6, (double)ps.p99 / 1e6, (double)G.lat_max / 1e6,
            (unsigned long long)G.misses, (unsigned long long)G.lat_n, s.collisions);
-    printf("   tick wake-up lateness: p99 %.3f ms, max %.3f ms\033[K\n", (double)ps.jit_p99 / 1e6,
-           (double)G.jit_max / 1e6);
+    printf("   tick wake-up lateness: p99 %.3f ms, max %.3f ms   ran inside the service at prio %d%s\033[K\n",
+           (double)ps.jit_p99 / 1e6, (double)G.jit_max / 1e6, G.perc_served_prio,
+           G.prio_ok && G.perc_served_prio == g_prio ? " (inherited)" : "");
     printf("   ");
     size_t have = G.lat_n < 60 ? (size_t)G.lat_n : 60;
     for (size_t i = 0; i < have; i++) printf("%s", spark(G.lat[(G.lat_n - have + i) % LAT_RING]));
@@ -636,6 +639,7 @@ int main(int argc, char **argv)
         G.jit_n++;
         if (late > G.jit_max) G.jit_max = late;
         G.lat_last = r.total_ns;
+        if (rc == SCOREAI_EOK) G.perc_served_prio = r.served_prio;
         if (r.total_ns > G.lat_max) G.lat_max = r.total_ns;
         G.misses += (uint64_t)miss;
         G.sc.cls = cls;
