@@ -12,24 +12,31 @@ model execution and model lifecycle parts of the
 feature request, which lists QNX as a priority-1 target, and it is built on
 QNX message passing:
 
-- **Safety models answer at the caller's priority, inside a hard deadline.**
-  The resource manager thread that receives a safety request runs it at the
-  sending thread's priority. The client's `TimerTimeout()` deadline reaches
-  the service as a kernel unblock pulse, so a late request is stopped and
-  still gets a clean reply.
-- **Best-effort models get a CPU budget, not the whole CPU.** The LLM runs on
-  `SCHED_SPORADIC` workers: a budget per period at one priority, then
-  background priority. Replies are deferred (`MsgReplyv()`), so a long
-  generation never holds a service thread. With a deadline, the caller gets
-  the tokens produced so far.
-- **Every model is a signed, versioned package.** Ed25519 signature, per-file
-  and aggregate SHA-256, an AI bill of materials, staged install, atomic
-  activation, approved last-known-good, rollback with a signed floor. This
-  follows the S-CORE model package draft
+- **The urgent request never waits behind the slow one.** The brake model
+  asks 50 times a second and needs its answer within 10 ms; the LLM may take
+  400 ms. On QNX the thread that receives a request runs at the priority of
+  the app that sent it, and safety requests never queue, so the brake model
+  is served at its own priority even while the LLM is busy. The service reads
+  its priority while serving and reports it: `cat /dev/score/status` shows
+  `PRIO 30` and `FROM 30`.
+- **A late answer is a wrong answer.** The app arms a kernel timeout
+  (`TimerTimeout()`). When it fires, QNX tells the service with an unblock
+  pulse; the model stops at its next layer or token, and the app still gets
+  a clean reply, or the LLM tokens produced so far.
+- **The LLM gets an allowance, not the whole CPU.** Its workers run under
+  `SCHED_SPORADIC`: 20 ms of CPU per 100 ms at normal priority, then
+  background priority until the allowance refills. Per-thread CPU clocks
+  measure what every model really costs. Replies are deferred
+  (`MsgReplyv()`), so a long generation never holds a service thread.
+- **A model is code, so it must be signed.** Every model is a versioned
+  package with an Ed25519 signature, SHA-256 hashes and an AI bill of
+  materials, following the S-CORE model package draft
   ([ai_platform PR #19](https://github.com/eclipse-score/ai_platform/pull/19)).
-- **Least privilege per operation.** `load`, `invoke`, `lifecycle` and `admin`
-  are permissions of a custom secpol class, checked against the kernel's
-  `_msg_info` for every message.
+  A forged or edited update is refused; a broken one rolls back to the last
+  approved version.
+- **Least privilege per operation.** `load`, `invoke`, `lifecycle` and
+  `admin` are permissions of a custom secpol class, checked for every message
+  against what the kernel reports about the sender.
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -84,6 +91,35 @@ scripts/qnx_run.sh live    # boot QNX with the dashboard served to http://localh
 [docs/RUNBOOK_QNX.md](docs/RUNBOOK_QNX.md) has every step and the expected
 output. [docs/CODELAB.md](docs/CODELAB.md) walks through building your own
 safety and QM models on score-aip in about 45 minutes.
+
+## How it works
+
+```mermaid
+flowchart LR
+    P["Perception app<br/>priority 30, every 20 ms"]
+    PL["LLM planner app<br/>QM, every second"]
+    A["Assistant apps<br/>QM, best effort"]
+    subgraph svc ["score-aip: one QNX resource manager at /dev/score/aip"]
+        RX["Receiving thread<br/>runs at the sender's priority"]
+        Q["QM queue<br/>client priority, then deadline"]
+        W["SCHED_SPORADIC workers<br/>20 ms CPU per 100 ms"]
+        MLP["MLP runtime"]
+        LLM["Tiny-LLM runtime"]
+        PK[("Signed packages<br/>verify, activate, roll back")]
+    end
+    P -- "devctlv + TimerTimeout" --> RX
+    PL --> RX
+    A --> RX
+    RX -- "safety: inline, no queue" --> MLP
+    RX -- "QM: deferred reply" --> Q --> W --> LLM
+    PK -.-> MLP
+    PK -.-> LLM
+```
+
+Every app talks to one service through QNX message passing. A safety
+request is run by the thread that received it, at the sender's priority, and
+answered before that thread takes anything else. A QM request is queued and
+answered later from a budgeted worker. Models come only from signed packages.
 
 ## Where QNX does the work
 
