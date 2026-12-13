@@ -25,4 +25,7 @@ extern int *__get_errno_ptr(void);
 #define ERANGE 34
 #define EAGAIN 11
 #define ESRCH 3
+#define ECONNRESET 254
+#define ENOTCONN 257
+#define ECONNREFUSED 261
 #endif

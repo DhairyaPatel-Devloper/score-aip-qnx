@@ -35,6 +35,8 @@ extern "C" {
 #define SCOREAI_EPARTIAL    -9    /* deadline reached, partial result returned */
 #define SCOREAI_EVERIFY     -10   /* package lifecycle refused; see pkg error  */
 #define SCOREAI_ENOSYS      -11   /* not supported by this build               */
+#define SCOREAI_EUNAVAIL    -12   /* service gone (crashed or restarting); the
+                                     next call reopens it and restores sessions */
 
 /* ---- lifecycle error codes (names from ai_platform PR #19) ------------ */
 enum {
@@ -188,6 +190,10 @@ int  scoreai_model_stats(scoreai_t conn, uint32_t index,
                          scoreai_model_stats_t *st, uint32_t *count);
 
 /* ---- utilities --------------------------------------------------------- */
+/* How often this connection reopened the service and restored its sessions
+ * after the service went away (a crash and a supervised restart). */
+uint32_t    scoreai_reconnects(scoreai_t conn);
+
 uint64_t    scoreai_clock_ns(void);
 uint64_t    scoreai_deadline_from_ms(uint32_t ms);
 uint64_t    scoreai_deadline_from_us(uint64_t us);
