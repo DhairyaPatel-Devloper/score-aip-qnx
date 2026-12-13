@@ -1,5 +1,10 @@
 # score-aip: the S-CORE AI Platform on QNX OS 8.0
 
+[![ci](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/DhairyaPatel-Devloper/score-aip-qnx?sort=semver)](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/releases)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+![QNX OS 8.0](https://img.shields.io/badge/QNX%20OS-8.0-informational)
+
 A car's computer has to run AI with very different stakes side by side. The
 model that decides whether to brake must answer within milliseconds, every
 time. The LLM co-pilot that explains the road can wait, but it should not
@@ -39,6 +44,16 @@ QNX message passing:
 - **Least privilege per operation.** `load`, `invoke`, `lifecycle` and
   `admin` are permissions of a custom secpol class, checked for every message
   against what the kernel reports about the sender.
+- **Only trusted apps get the safety lane.** If any app could open the brake
+  model, an infotainment app could use up its sessions or hold it while the
+  brake loop waits. The service creates its own QNX ability,
+  `scoreai/safety`, and asks the kernel on every safety load whether the
+  sender holds it (`ConnectClientInfoAble()`). The app never sends a flag
+  the service would have to trust: the kernel answers for it.
+- **A hijacked service can do little.** Once running, the service gives up
+  30 abilities it never needs again (spawn, fork, physical memory, I/O ports,
+  interrupts, new paths, setuid...) and locks them, so not even root can hand
+  them back.
 - **If the AI service crashes, the car keeps braking safely.** Kill it with
   SIGKILL mid-drive: its supervisor (`score-aip -W`) starts a new one, and
   each app's client library reconnects and reloads its verified models on
@@ -46,7 +61,10 @@ QNX message passing:
   fail-safe instead of waiting. On QNX a dead resource manager's pathname
   and pending messages are cleaned up by the kernel at once, which is what
   makes this quick. Linux reference: perception answers again 30 ms after
-  the kill, with one fail-safe frame.
+  the kill, with one fail-safe frame. The new instance reads the dead one's
+  **black box**, a flight recorder in shared memory that outlives the
+  process, and reports what was in flight: `Last crash: pid 4402 (v0.3.0) died after
+  36.3 s, killed by signal 9; in flight: planner for pid 4419`.
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -115,8 +133,9 @@ safety and QM models on score-aip in about 45 minutes.
 2. **Check the QNX evidence** in `results/qnx-*/`: `build.log` (the `qcc`
    build), `status_file.txt` (the live service read with `cat`, perception at
    `PRIO 30` from a priority-30 client), `priority.txt`, `budget.txt`,
-   `check_drive.txt`, `restart.txt` (the service SIGKILLed mid-use and back)
-   and `results.txt`.
+   `check_drive.txt`, `restart.txt` (the service SIGKILLed mid-use and back),
+   `status_restarted.txt` (its black box report), `safety_gate.txt` (the
+   kernel-checked safety lane) and `results.txt`.
 3. **Read the QNX core:** [os/qnx/aip_server_qnx.c](os/qnx/aip_server_qnx.c),
    starting with the two rules at the top, then `qnx_devctl()`,
    `qnx_unblock()` and `qm_complete()`.
@@ -163,6 +182,9 @@ answered later from a budgeted worker. Models come only from signed packages.
 | Bound the LLM's CPU use | `SCHED_SPORADIC` workers (budget, period, low priority), confined to their own CPU with a `ThreadCtl()` runmask (`-Q cpu=1`); `demo_budget` measures the LLM's share with a priority-5 hog on every CPU | `os/qnx/aip_platform_qnx.c`: `aip_platform_start_qm_worker()`; `demo/demo_budget.c` |
 | Know what each model really costs | Per-thread CPU clock (`CLOCK_THREAD_CPUTIME_ID`) read around every runtime call; QNX 8.0 has no adaptive partitioning and points to sporadic scheduling plus per-thread runtime clocks instead | `core/aip_core.c`: `run_job()` |
 | One thread for a safety loop and the LLM | `scoreai_invoke_async()`: the answer is a pulse (`MsgDeliverEvent()`) of a secure event the client registered with `MsgRegisterEvent()`, ticket in the value (`SIGEV_MAKE_UPDATEABLE`); the app's channel has `_NTO_CHF_FIXED_PRIORITY` so a low-priority pulse cannot lower its loop | `os/qnx/aip_server_qnx.c`: `do_invoke_async()`, `async_finish()`; `demo/demo_async.c` |
+| Only trusted apps may open the safety model | A custom ability made by the service, `procmgr_ability_create("scoreai/safety")`, checked on every safety load with `ConnectClientInfoAble()` against what the kernel keeps for the sender; `demo_safety_gate` drops it in a child, which is refused perception, keeps the planner and cannot take the ability back | `os/qnx/aip_server_qnx.c`: `safety_gate_init()`, `safety_allowed()`; `demo/demo_safety_gate.c` |
+| Give up privilege once running | One `procmgr_ability()` call with `PROCMGR_AOP_DENY \| PROCMGR_AOP_LOCK` for root and non-root drops 30 abilities after start-up | `os/qnx/aip_server_qnx.c`: `lockdown()` |
+| Know what a crashed service was doing | A lock-free ring in a named shared-memory object (`/dev/shmem`) that outlives the process; the supervisor passes the exit signal on; the next instance writes a post-mortem, `scoreai blackbox` reads the ring | `core/aip_blackbox.c`, `core/aip_supervise.c` |
 | Survive a crash of the AI service | The kernel drops a dead resource manager's pathname and fails its clients' messages at once (`ESRCH`); a `posix_spawn()` supervisor restarts it, and the client library reconnects and restores sessions | `core/aip_supervise.c`, `client/scoreai.c` (`reconnect_locked()`), `demo/demo_restart.c` |
 | No priority inversion inside the service | The core's locks use `PTHREAD_PRIO_INHERIT`, QNX's default for mutexes | `core/aip_util.c`: `aip_mutex_init_pi()` |
 | Clients must not serialise | Attribute lock released around inference | `qnx_devctl()` |
@@ -208,6 +230,14 @@ with nine concrete findings, is in [docs/UPSTREAM.md](docs/UPSTREAM.md).
   client's buffer, but not the client from changing it mid-read. That can
   only spoil the client's own result. See [SECURITY.md](SECURITY.md).
 
+## Versions
+
+Releases follow [Semantic Versioning](https://semver.org): the current one
+is **0.3.0**, protocol 3 ([changelog](docs/CHANGELOG.md), with a measured
+"better than 0.2.0" table; [how releases are cut](docs/RELEASING.md)). The
+version lives in one header, every connection checks it, and a client and a
+service from different protocols refuse each other instead of misreading.
+
 ## Repository
 
 ```
@@ -238,7 +268,8 @@ docs/         architecture, spec mapping, runbook, codelab, formats, results
 [Roadmap](docs/ROADMAP.md) ·
 [PRD](docs/PRD.md) ·
 [Upstream review](docs/UPSTREAM.md) ·
-[Changelog](docs/CHANGELOG.md)
+[Changelog](docs/CHANGELOG.md) ·
+[Releasing](docs/RELEASING.md)
 
 ## Licences and credits
 

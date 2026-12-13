@@ -10,6 +10,15 @@ What comes after the hackathon, in rough order of value.
 - **Policy-enabled image.** Merge `policy/scoreai.policy` into an image built
   with `mkqnximage --secpol=secure`, start score-aip and clients with their
   types, and add the run to `results/`.
+- **Safety lane on a policy image.** Grant `scoreai/safety` to the
+  safety clients' type in the policy (already in `policy/scoreai.policy`)
+  and show `demo_safety_gate` there, with procnto `-bl`.
+- **Black box to persistent storage.** Copy the post-mortem to the store at
+  the next start, so it survives a reboot as well as a crash.
+- **Know the moment the service dies.** A client channel with
+  `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse when the
+  service's channel goes away, so a safety loop could switch to its
+  fail-safe without waiting for its next call.
 - **Remove versions.** `remove(name, version)` that refuses the active
   version and the rollback target, so small targets do not fill up (our
   upstream finding F6).

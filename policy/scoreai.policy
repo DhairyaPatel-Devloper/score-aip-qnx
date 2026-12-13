@@ -50,6 +50,23 @@ allow aidev_t scoreai_t : scoreai load;
 allow aidev_t scoreai_t : scoreai invoke;
 allow aidev_t scoreai_t : scoreai admin;
 
+# The safety lane (v0.3): opening a session on a safety-domain model also
+# needs the custom ability score-aip creates at start-up and checks with
+# ConnectClientInfoAble(). Only the safety clients get it; the co-pilot can
+# load and invoke QM models but is refused the perception model.
+ability scoreai/safety;
+allow perception_t self : ability {
+    nonroot
+    scoreai/safety
+};
+
+# score-aip itself creates that ability at start-up, then drops able_create
+# with 29 other abilities and locks them (lockdown() in aip_server_qnx.c).
+# Run procnto with -bl so the policy, not the process, has the last word.
+allow scoreai_t self : ability {
+    able_create
+};
+
 # A complete system policy also grants score-aip the abilities it uses
 # (attaching a path, creating threads at the configured QM priorities);
 # take them from the policy mkqnximage generates for comparable services.

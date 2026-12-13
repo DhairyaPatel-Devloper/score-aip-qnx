@@ -124,13 +124,15 @@ The planner is dim 96, hidden 256, 4 layers, 4 heads, 68 characters,
 sequence length 128 (449,760 parameters). Decoding is greedy; generation stops
 after `\n` or `max_new_tokens`.
 
-## Wire protocol (v2)
+## Wire protocol (v3)
 
 `include/aip_proto.h` defines fixed-layout structs, the same on both
-transports:
+transports. Protocol 3 (release 0.3.0) adds HELLO and the status fields for
+the version, the safety lane, the abilities locked and the last crash.
 
 | Command | Code | Request → reply |
 |---|---|---|
+| HELLO | 0x9A | `aip_msg_hello_t` (client protocol and version) → service protocol, version, pid; `SCOREAI_EVERSION` if the protocols differ. First request on every connection |
 | STATUS | 0x90 | → `aip_msg_status_t` |
 | LOAD | 0x91 | `aip_msg_load_t` (name, constraint) → session, version, domain |
 | UNLOAD | 0x92 | session → result |
@@ -139,12 +141,33 @@ transports:
 | MODEL_STATS | 0x95 | index → per-model metrics |
 | PKG | 0x96 | lifecycle operation → result, package error |
 | PKG_LIST | 0x97 | index → package state |
+| INVOKE_ASYNC | 0x98 | `aip_msg_invoke_async_t` (invoke header, registered event) + input → ticket (QNX) |
+| COLLECT | 0x99 | `aip_msg_collect_t` (ticket) → invoke reply + output, `SCOREAI_EBUSY` until done (QNX) |
 
 On QNX each command is a `devctl` code in class `_DCMD_MISC` that encodes the
 struct size, so a client and service built from different headers fail with
 `ENOSYS` instead of misreading each other. On Linux one `SOCK_SEQPACKET`
 message carries an `aip_frame_t` (command, request id, length, status) and the
 payload.
+
+## Black box (`include/aip_blackbox.h`)
+
+A shared-memory object named `/scoreai-bb` plus the service endpoint with
+every `/` and `.` replaced by `_` (`/scoreai-bb_dev_score_aip` on QNX,
+`/scoreai-bb_tmp_scoreai_sock` for the Linux default), mode 0600:
+
+| Field | Meaning |
+|---|---|
+| `magic`, `layout` | `0x53434242` ("SCBB"), layout 1 |
+| `pid`, `version` | the instance writing it |
+| `clean_exit` | 1 after an orderly shutdown; 0 after a crash |
+| `t_start_ns` | its start, `CLOCK_MONOTONIC` |
+| `head` | events written so far (atomic) |
+| `e[64]` | ring of `aip_bb_entry_t`: `seq` (event number + 1, written last), `t_ns`, `event` (1 start, 2 end, 3 load, 4 unload, 5 refused), `client_pid`, `session`, `domain`, `status`, `prio`, `dur_us`, `model[32]` |
+
+The post-mortem file `/tmp/scoreai-postmortem-<pid>.txt`
+(`SCOREAI_POSTMORTEM_DIR` moves it) lists the ring with times relative to
+the last event.
 
 ## Drive trace (`demo_drive -j`)
 

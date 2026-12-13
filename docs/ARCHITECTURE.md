@@ -206,6 +206,79 @@ A crash of the service must not take the safety function with it.
 `demo_restart` measures the gap at 200 Hz; the drive scenario's crash test
 (`demo_drive -K 38`) shows it in the dashboard.
 
+### Black box
+
+The new instance should also say what the old one was doing when it died,
+the way an event data recorder does for a car.
+
+- **Where.** A named shared-memory object per endpoint (`/scoreai-bb` plus
+  the endpoint, e.g. `/dev/shmem/scoreai-bb_dev_score_aip` on QNX), mode
+  0600, holding a header (writer pid, version, start time, clean-exit flag)
+  and a ring of the last 64 events: session opened, request started (with
+  the priority it runs at), request ended (status, time in the runtime),
+  session closed, safety load refused. Layout: `include/aip_blackbox.h`.
+- **Writing without a lock.** A request thread claims a slot with one
+  atomic add on the head counter, writes the entry, then publishes it by
+  storing its sequence number last (release order). A reader copies an
+  entry only if its sequence number reads the same before and after, so it
+  never sees half-written entries. Recording costs a few stores per request.
+- **The object outlives the process.** At start-up the service opens it.
+  If the last writer is dead and never set the clean-exit flag, the service
+  writes a post-mortem (`/tmp/scoreai-postmortem-<pid>.txt`: every event,
+  timed against the last one) and logs it. It keeps a one-line summary for
+  status: pid, version, how long it ran, how it died and what was in
+  flight. The supervisor knows how it died from `waitpid()` and passes it
+  on in `SCOREAI_LAST_EXIT`. If the last writer is still alive (a second
+  instance on the same endpoint), the newcomer does not record.
+- **Reading it live.** `scoreai blackbox` maps the object read-only and
+  prints the ring: while the service runs, or after it died and before the
+  next start.
+
+## The safety lane and the ability lockdown (QNX)
+
+Two uses of QNX abilities, one for the clients and one for the service
+itself.
+
+**Who may open a safety model.** Safety-domain models run inline at the
+caller's priority and have a fixed number of sessions. A QM client that
+opened one could take its sessions or hold its runtime while the brake loop
+waits, which is interference from QM software into the safety path. The
+`load` permission says nothing about criticality, so the service adds a
+second check for safety-domain loads only:
+
+1. At start-up it creates the custom ability `scoreai/safety` with
+   `procmgr_ability_create(name, PROCMGR_ADN_ROOT)`: root processes hold it
+   by default, others only if a security policy grants it or a parent keeps
+   it for them across `setuid()` (`procmgr_ability()` with
+   `PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW` first, the documented pattern).
+2. For a load whose deployment rule says `safety`
+   (`aip_core_domain_of()`), it calls `ConnectClientInfoAble()` on the
+   message's `scoid` with that ability. The kernel answers from what it
+   keeps for the sending process; the client sends nothing the service
+   would have to believe. An error fails closed.
+3. A refusal is `SCOREAI_EDENIED`. It is logged with the client's pid,
+   counted as a denial and written to the black box.
+
+On Linux, `SECPOL_scoreai_safety_GID` names a group required on top of
+`load`. `demo_safety_gate` shows the QNX behaviour: a child process denies
+itself the ability and locks it, as a launcher would before starting an app
+that was never granted it. It is refused perception, still opens the QM
+planner, and trying to allow the ability again changes nothing.
+
+**What the service gives up.** Start-up needs privilege: attaching paths,
+creating the ability, starting sporadic workers. The running service needs
+almost none. Right after the paths are attached it makes one
+`procmgr_ability()` call that denies 30 abilities for root and non-root and
+locks them (`PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK`): spawn, fork, set
+uid/gid/type, physical memory, I/O privileges, interrupts, path space,
+creating abilities, enabling privileged ones, debugging or reading other
+processes, reboot, clock, mounting, chroot and others. Kept on purpose:
+`priority`, because priority inheritance must still boost a serving thread
+above the unprivileged limit when a high-priority client calls, plus
+peer memory, signals and public channels, which shared-memory handles and
+event delivery may involve. If the call fails the service logs it and keeps
+running; status reports how many abilities are locked.
+
 ## Model packages and the store
 
 Packages follow the S-CORE draft schema (vendored in
@@ -264,6 +337,20 @@ libsecpol applies its documented rule: the service's environment
 the group the client needs; if none is set the client must be root. `-s`
 refuses to run anything without a policy. `scoreai status` prints what is in
 force. The Linux server mimics the same group rules with `SO_PEERCRED`.
+
+Opening a session on a safety-domain model needs more than `load`: the
+`scoreai/safety` ability on QNX, or the `SECPOL_scoreai_safety_GID` group on
+Linux (see "The safety lane" above).
+
+## Versions and the handshake
+
+The version lives in `include/scoreai_version.h` (SemVer). The first request
+on every connection is HELLO: the client sends `AIP_PROTO_VERSION` and its
+library version, and the service answers with its protocol, version and pid.
+Different protocols are refused on both sides with `SCOREAI_EVERSION`, and a
+v0.2 service, which does not know HELLO, is refused the same way. The client
+says hello again after every reconnect, so a restarted service from another
+release is caught before any session is replayed into it.
 
 ## QNX and Linux side by side
 

@@ -14,12 +14,15 @@ them. This page states what it protects, how, and where it falls short.
 | Downgrades | Rolling back to a known-vulnerable version | Signed `rollback.min_version` floor (`ROLLBACK_FORBIDDEN`) | `aip_pkg_rollback()` |
 | Bad updates | A verified but misbehaving version | Approved last-known-good and rollback | `aip_pkg_approve()`, `aip_pkg_rollback()` |
 | Who may do what | An app installing models or loading unsigned ones | Per-operation permissions `load`, `invoke`, `lifecycle`, `admin` against the kernel's `_msg_info` (QNX secpol) or `SO_PEERCRED` (Linux) | `os/qnx/aip_access_qnx.c`, `os/linux/aip_server_linux.c` |
+| The safety path | A QM app opening the safety model to take its sessions or hold its runtime | QNX: custom ability `scoreai/safety`, checked per safety load with `ConnectClientInfoAble()` against the kernel's record of the sender (fails closed). Linux: `SECPOL_scoreai_safety_GID` | `safety_allowed()` in both servers |
+| The system, if the service is compromised | A hijacked service spawning processes, mapping physical memory, touching I/O or interrupts, adding paths, changing identity | QNX: 30 abilities denied and locked for root and non-root right after start-up | `lockdown()` in `os/qnx/aip_server_qnx.c` |
 | Other clients' sessions | Using or cancelling another client's session | Sessions belong to a connection; operations on foreign sessions are refused | `core/aip_core.c` |
 | Availability | Malformed or hostile messages, clients that die mid-request, LLM load starving safety work | Strict size checks on every request; `close_ocb` cleanup; safety requests never queue behind QM work; QM CPU budget (QNX) | `os/qnx/aip_server_qnx.c`, `core/aip_core.c` |
 | Large inputs | The service writing into, or reading past, a client's buffer | QNX: single-use, read-only handle bound to the service PID; size checked against the object. Linux: memfd sealed against writes and resizing | `map_handle()`, `os/linux/aip_server_linux.c` |
 
-Verification of all of this: `tests/test_pkg.c` (129 checks, including every
+Verification of all of this: `tests/test_pkg.c` (149 checks, including every
 hostile package in `models/packages/bad/`), `demo_lifecycle`, `demo_secpol`,
+`demo_safety_gate`,
 `demo_fuzz` (thousands of malformed messages on both transports),
 `demo_stress` (SIGKILLed clients), and the ASan, UBSan and TSan runs in CI.
 
@@ -38,6 +41,12 @@ hostile package in `models/packages/bad/`), `demo_lifecycle`, `demo_secpol`,
 - **The example policy** in `policy/scoreai.policy` has not been tested on a
   policy-enabled image. Without a policy, libsecpol falls back to the
   service's `SECPOL_scoreai_<perm>_GID` variables, else root only.
+- **The black box is readable by the service's user.** It holds model
+  names, client pids and timings, not inputs or outputs, in a mode-0600
+  shared-memory object. Anyone running as that user (or root) can read it.
+- **The lockdown is not tested on a policy-enabled image.** If
+  `procmgr_ability()` refuses the list, the service logs it and keeps its
+  start-up abilities; status shows 0 locked.
 - **No confidentiality.** Models and inputs are not encrypted at rest or in
   transit between processes.
 - **The demonstration signing key** (`models/trust/dev.pub`) belongs to this

@@ -1,4 +1,4 @@
-# SCORE-AIP for QNX: Product Requirements (v0.2)
+# SCORE-AIP for QNX: Product Requirements (v0.3)
 
 | | |
 |---|---|
@@ -98,6 +98,10 @@ ai_platform PR #19).
 | R21 | No priority inversion inside the service | Safety section (freedom from interference) | `PTHREAD_PRIO_INHERIT` on the core's locks (QNX default) | v0.3 |
 | R22 | Event-driven clients: start a request, get its end as an event | `feat_req__ai_platform__agent_execution` | `scoreai_invoke_async()`: `MsgRegisterEvent()` secure event, `MsgDeliverEvent()` with the ticket in an updateable pulse; `_NTO_CHF_FIXED_PRIORITY` on the client's channel | v0.3 |
 | R23 | Keep the LLM off the safety path's CPUs | Safety section (freedom from interference, spatial) | `-Q cpu=N`: `ThreadCtl(_NTO_TCTL_RUNMASK)` in each QM worker | v0.3 |
+| R24 | Only trusted clients may open safety-domain models | Safety section (freedom from interference) | Custom ability `scoreai/safety` (`procmgr_ability_create()`), checked per safety load with `ConnectClientInfoAble()`; Linux: `SECPOL_scoreai_safety_GID`; `demo_safety_gate` | v0.3 |
+| R25 | Least privilege for the service itself | AI Platform security section | One `procmgr_ability()` call denies and locks 30 abilities after start-up | v0.3 |
+| R26 | Know what a crashed service was doing | `feat_req__ai_platform__observability` | Black box: lock-free ring in shared memory that outlives the process; post-mortem and "last crash" in status; `scoreai blackbox` | v0.3 |
+| R27 | Clients and services from different releases must not misread each other | `feat_req__ai_platform__qnx_linux_support` (stable interfaces) | One version source; HELLO handshake with `SCOREAI_EVERSION`; SemVer releases with a release workflow | v0.3 |
 | R15 | Portable core, same API on Linux | `feat_req__ai_platform__qnx_linux_support` | UNIX socket transport, `SO_PEERCRED`, sealed `memfd` | v0.2 |
 | R16 | Efficient embedded runtime | `feat_req__ai_platform__embedded_efficiency` | Preallocated sessions, small models, measured footprint | v0.2 |
 

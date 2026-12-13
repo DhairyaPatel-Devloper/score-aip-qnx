@@ -64,6 +64,17 @@ Load (F4), an explicit approve step for last-known-good (F5).
 | R14 | Metrics | Done |
 | R15 | Portable core, same API on Linux | Done |
 | R16 | Efficient embedded runtime | Done for the native runtimes |
+| R17 | CPU cost per request and per model | Done (per-thread CPU clocks) |
+| R18 | Priority each request ran at | Done (`sched_curpriority`, `PRIO`/`FROM`) |
+| R19 | QM budget under contention | Done (`demo_budget`); QNX numbers from the team's run |
+| R20 | Survive a crash of the service | Done (supervisor, reconnect with session replay; 6 ms on Linux) |
+| R21 | No priority inversion inside the service | Done (`PTHREAD_PRIO_INHERIT`) |
+| R22 | Event-driven clients | Done on QNX (`scoreai_invoke_async()`, secure pulses); `SCOREAI_ENOSYS` on Linux |
+| R23 | LLM off the safety path's CPUs | Done (`-Q cpu=N` runmask) |
+| R24 | Only trusted clients open safety-domain models | Done (QNX custom ability `scoreai/safety` + `ConnectClientInfoAble()`; Linux group) |
+| R25 | Least privilege for the service itself | Done on QNX (30 abilities denied and locked after start-up); untested on a policy image |
+| R26 | Know what a crashed service was doing | Done (black box in shared memory, post-mortem, `scoreai blackbox`) |
+| R27 | Releases that cannot be mixed up | Done (one version source, HELLO handshake, SemVer release workflow) |
 
 ## Out of scope
 

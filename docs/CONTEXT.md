@@ -22,6 +22,8 @@ Harsh Bhanushali. v0.2 was merged into `main` from PR #57; new work goes on a br
 | See the numbers | `docs/RESULTS.md`, `results/`, `tools/compare_results.py` |
 | Prove a QNX property on a target | `demo_priority` (inheritance), `demo_budget` (sporadic budget), `cat /dev/score/status` (`PRIO`, `FROM`, `CPU s`) |
 | Know what is protected | `SECURITY.md` |
+| Cut a release, bump the version | `docs/RELEASING.md`, `include/scoreai_version.h`, `tools/check_version.sh` |
+| See why the service died | `scoreai status` ("Last crash"), `scoreai blackbox`, `/tmp/scoreai-postmortem-<pid>.txt` |
 
 ## Rules of the code
 
@@ -37,6 +39,10 @@ Harsh Bhanushali. v0.2 was merged into `main` from PR #57; new work goes on a br
   GitHub Actions runs all four.
 - Packages are signed with the development key in `models/keys/` (never
   committed); `tools/build_models.sh` rebuilds them.
+- The version lives only in `include/scoreai_version.h`. A wire change bumps
+  `AIP_PROTO_VERSION` too, and the changelog's `[Unreleased]` section says so.
+- New privileged work in the QNX service goes before `lockdown()` in
+  `main()`; after it, the 30 abilities listed there are gone for good.
 
 ## Commits
 
