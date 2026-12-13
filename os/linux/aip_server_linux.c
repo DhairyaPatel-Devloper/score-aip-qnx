@@ -478,6 +478,9 @@ int main(int argc, char **argv)
         pthread_mutex_init(&lc->mtx, NULL);
         pthread_cond_init(&lc->cv, NULL);
         if (!lc->conn || pthread_create(&lc->executor, NULL, executor, lc) != 0) {
+            if (lc->conn) aip_conn_close(g_core, lc->conn);   /* don't leak it in the core */
+            pthread_mutex_destroy(&lc->mtx);
+            pthread_cond_destroy(&lc->cv);
             close(fd);
             free(lc);
             continue;
