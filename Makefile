@@ -110,7 +110,10 @@ demo/drive_ui.h: demo/drive_ui.html tools/embed_html.py
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
+
+# Header dependencies (-MMD): a changed header rebuilds every object using it.
+-include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
 # ---- Linux tests -------------------------------------------------------
 TEST_BINS := $(BUILD)/test_core $(BUILD)/test_pkg $(BUILD)/test_backends
