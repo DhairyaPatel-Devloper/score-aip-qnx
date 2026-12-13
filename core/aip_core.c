@@ -42,6 +42,7 @@ typedef struct aip_model {
     int      refs;                   /* sessions */
     uint32_t input_bytes, output_bytes;
     int      dev;                    /* loaded in developer mode (unsigned) */
+    uint64_t cpu_ns;                 /* CPU time used by its runtime, all requests */
     aip_metrics_t metrics;
     struct aip_model *next;
 } aip_model_t;
@@ -517,6 +518,7 @@ static void job_complete_bookkeeping_locked(aip_core_t *c, aip_job_t *j)
     aip_session_t *s = j->sess;
     if (s) {
         aip_metrics_record(&s->model->metrics, j->result, j->latency_ns + j->queue_ns);
+        s->model->cpu_ns += j->cpu_ns;
         s->busy = 0;
         if (s->closing) free_session_locked(c, s);
         j->sess = NULL;
@@ -535,9 +537,17 @@ static void run_job(aip_job_t *j)
         .cancel = &j->cancel, .deadline_ns = j->deadline_ns,
     };
     aip_platform_trace(AIP_TR_START, s->id, (uint32_t)(j->queue_ns / 1000));
+    /* Wall time and this thread's CPU time (per-thread runtime clock): the
+     * second shows what a model really costs, whatever it waited for. */
+    struct timespec c0, c1;
+    int cpu_ok = clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c0) == 0;
     uint64_t t0 = aip_now_ns();
     int rc = s->model->be->invoke(s->be_sess, &ctx);
     uint64_t t1 = aip_now_ns();
+    if (cpu_ok && clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c1) == 0)
+        j->cpu_ns = (uint64_t)(c1.tv_sec - c0.tv_sec) * 1000000000ull + (uint64_t)c1.tv_nsec - (uint64_t)c0.tv_nsec;
+    else
+        j->cpu_ns = 0;
     j->latency_ns = t1 - t0;
     j->progress = ctx.progress;
     j->out_len = 0;
@@ -590,7 +600,7 @@ int aip_core_submit(aip_core_t *c, aip_job_t *j)
 {
     j->result = SCOREAI_EOK;
     j->out_len = 0;
-    j->latency_ns = j->queue_ns = 0;
+    j->latency_ns = j->queue_ns = j->cpu_ns = 0;
     j->progress = 0;
     atomic_store(&j->cancel, AIP_STOP_NONE);
     pthread_mutex_lock(&c->mtx);
@@ -767,6 +777,7 @@ int aip_core_model_stats(aip_core_t *c, aip_msg_model_stats_t *st)
     for (aip_session_t *s = c->sessions; s; s = s->next)
         if (s->model == hit) { st->sessions++; if (s->busy) st->busy++; }
     st->model_bytes = hit->be->model_bytes ? hit->be->model_bytes(hit->be_model) : 0;
+    st->cpu_ns = hit->cpu_ns;
     aip_metrics_snapshot(&hit->metrics, &st->invokes, &st->ok, &st->timeouts, &st->partials,
                          &st->cancels, &st->errors, &st->p50_ns, &st->p99_ns, &st->max_ns,
                          &st->last_ns);

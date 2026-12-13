@@ -130,6 +130,8 @@ typedef struct {
     uint64_t queue_ns;            /* time spent waiting for a QM worker */
     uint32_t progress;            /* backend progress (tokens generated, layers run) */
     uint32_t domain;
+    uint32_t reserved;
+    uint64_t cpu_ns;              /* CPU time the runtime used (per-thread CPU clock) */
 } aip_msg_invoke_t;
 
 typedef struct {
@@ -152,6 +154,7 @@ typedef struct {
     uint64_t invokes, ok, timeouts, partials, cancels, errors;
     uint64_t p50_ns, p99_ns, max_ns, last_ns;   /* over the last 512 requests */
     uint64_t model_bytes;
+    uint64_t cpu_ns;              /* total CPU time of this model's runtime */
     int32_t  result;
     uint32_t reserved1;
 } aip_msg_model_stats_t;

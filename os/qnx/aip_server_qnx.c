@@ -208,6 +208,7 @@ static void qjob_reply_free(qjob_t *q)
     q->hdr.result = j->result;
     q->hdr.output_len = j->out_len;
     q->hdr.latency_ns = j->latency_ns;
+    q->hdr.cpu_ns = j->cpu_ns;
     q->hdr.queue_ns = j->queue_ns;
     q->hdr.progress = j->progress;
     q->hdr.domain = j->domain;
@@ -476,18 +477,18 @@ static size_t render_status(void)
                     (unsigned long long)st.denials, (unsigned long long)st.errors);
     o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n\n", st.connections, st.sessions,
                     st.models_loaded, st.qm_queue_depth);
-    o = snap_printf(o, "%-14s %-9s %-7s %5s %9s %8s %8s %9s %9s %9s\n", "MODEL", "VERSION", "DOMAIN", "SESS",
-                    "REQUESTS", "TIMEOUT", "PARTIAL", "P50 ms", "P99 ms", "MAX ms");
+    o = snap_printf(o, "%-14s %-9s %-7s %5s %9s %8s %8s %9s %9s %9s %8s\n", "MODEL", "VERSION", "DOMAIN", "SESS",
+                    "REQUESTS", "TIMEOUT", "PARTIAL", "P50 ms", "P99 ms", "MAX ms", "CPU s");
     aip_msg_model_stats_t ms;
     for (uint32_t i = 0;; i++) {
         memset(&ms, 0, sizeof(ms));
         ms.index = i;
         if (aip_core_model_stats(g_core, &ms) != SCOREAI_EOK || i >= ms.count) break;
-        o = snap_printf(o, "%-14.14s %-9.9s %-7s %5u %9llu %8llu %8llu %9.3f %9.3f %9.3f\n", ms.name, ms.version,
-                        ms.domain == AIP_DOMAIN_SAFETY ? "safety" : "qm", ms.sessions,
+        o = snap_printf(o, "%-14.14s %-9.9s %-7s %5u %9llu %8llu %8llu %9.3f %9.3f %9.3f %8.2f\n", ms.name,
+                        ms.version, ms.domain == AIP_DOMAIN_SAFETY ? "safety" : "qm", ms.sessions,
                         (unsigned long long)ms.invokes, (unsigned long long)ms.timeouts,
                         (unsigned long long)ms.partials, (double)ms.p50_ns / 1e6, (double)ms.p99_ns / 1e6,
-                        (double)ms.max_ns / 1e6);
+                        (double)ms.max_ns / 1e6, (double)ms.cpu_ns / 1e9);
     }
     o = snap_printf(o, "\n%-14s %-9s %-10s %-4s %s\n", "PACKAGE", "VERSION", "STATE", "LKG", "KEY");
     aip_msg_pkg_list_t pl;

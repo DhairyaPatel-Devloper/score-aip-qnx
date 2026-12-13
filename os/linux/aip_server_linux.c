@@ -142,6 +142,7 @@ static void reply_invoke(ljob_t *lj)
     lj->hdr.result = j->result;
     lj->hdr.output_len = j->out_len;
     lj->hdr.latency_ns = j->latency_ns;
+    lj->hdr.cpu_ns = j->cpu_ns;
     lj->hdr.queue_ns = j->queue_ns;
     lj->hdr.progress = j->progress;
     lj->hdr.domain = j->domain;

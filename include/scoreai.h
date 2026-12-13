@@ -93,6 +93,7 @@ typedef struct {
     uint64_t  total_ns;        /* client-side round trip                    */
     uint32_t  progress;        /* tokens generated / layers run             */
     uint32_t  domain;
+    uint64_t  cpu_ns;          /* CPU time the runtime used (thread CPU clock) */
 } scoreai_result_t;
 
 typedef struct {
@@ -123,6 +124,7 @@ typedef struct {
     uint64_t  invokes, ok, timeouts, partials, cancels, errors;
     uint64_t  p50_ns, p99_ns, max_ns, last_ns;
     uint64_t  model_bytes;
+    uint64_t  cpu_ns;          /* total CPU time of this model's runtime */
 } scoreai_model_stats_t;
 
 typedef struct {

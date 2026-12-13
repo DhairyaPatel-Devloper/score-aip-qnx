@@ -75,6 +75,7 @@ struct aip_job {
     uint32_t      out_len;
     uint64_t      latency_ns;
     uint64_t      queue_ns;
+    uint64_t      cpu_ns;            /* CPU time of the runtime (thread CPU clock) */
     uint32_t      progress;
     uint32_t      domain;
     /* --- internal --- */

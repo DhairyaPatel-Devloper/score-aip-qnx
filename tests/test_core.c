@@ -96,6 +96,9 @@ static void test_basic(void)
     CHECK_EQ(run_wait(&t), SCOREAI_EOK, "stub ok");
     CHECK(t.job.out_len > 10 && strstr((char *)t.out, "pedestrian"), "stub output");
     CHECK(t.job.latency_ns >= 15000000ull, "stub took %llu ns", (unsigned long long)t.job.latency_ns);
+    /* per-thread CPU clock: the stub sleeps, so it costs far less CPU than wall time */
+    CHECK(t.job.cpu_ns < t.job.latency_ns / 2, "sleeping stub used %llu ns CPU of %llu ns",
+          (unsigned long long)t.job.cpu_ns, (unsigned long long)t.job.latency_ns);
 
     /* deadline: a 1000 ms job with a 50 ms deadline stops near 50 ms */
     uint32_t slow = load_dev(k, "aip-stub", "stub:1000", AIP_DOMAIN_SAFETY, &rc);
@@ -225,6 +228,10 @@ static void test_partial(void)
           "plan text: %s", t.out);
     uint64_t full = t.job.latency_ns;
     uint32_t tokens = t.job.progress;
+    uint64_t plan_cpu = t.job.cpu_ns;
+    /* the planner computes, so most of its wall time is CPU time */
+    CHECK(plan_cpu > full / 4, "planner used %llu ns CPU of %llu ns", (unsigned long long)plan_cpu,
+          (unsigned long long)full);
     /* a deadline at ~75% of the full time returns the beginning of the plan */
     int partial_seen = 0;
     for (int attempt = 0; attempt < 5 && !partial_seen; attempt++) {
@@ -245,6 +252,17 @@ static void test_partial(void)
     /* invalid input */
     tjob_init(&t, k, s, "SCENE \x01\n", 8, 0, 0);
     CHECK_EQ(run_wait(&t), SCOREAI_EINVAL, "character outside the vocabulary");
+    /* the model's CPU total includes at least the full plan */
+    aip_msg_model_stats_t ms;
+    int found = 0;
+    for (uint32_t i = 0; !found; i++) {
+        memset(&ms, 0, sizeof ms);
+        ms.index = i;
+        if (aip_core_model_stats(core, &ms) != SCOREAI_EOK) break;
+        found = !strncmp(ms.runtime, "aip-native-llm", 14);
+    }
+    CHECK(found && ms.cpu_ns >= plan_cpu, "model CPU total %llu ns covers one plan (%llu ns)",
+          (unsigned long long)ms.cpu_ns, (unsigned long long)plan_cpu);
     aip_conn_close(core, k);
 }
 
