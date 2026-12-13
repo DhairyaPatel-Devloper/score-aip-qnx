@@ -1,0 +1,52 @@
+{
+  "classes": [
+    "CLEAR",
+    "CAUTION",
+    "BRAKE",
+    "SENSOR_FAULT"
+  ],
+  "train_examples": 150000,
+  "test_examples": 10000,
+  "test_accuracy": 0.9226,
+  "confusion_matrix_rows_true_cols_pred": [
+    [
+      4450,
+      92,
+      41,
+      0
+    ],
+    [
+      360,
+      1840,
+      58,
+      0
+    ],
+    [
+      88,
+      97,
+      1737,
+      15
+    ],
+    [
+      2,
+      2,
+      19,
+      1199
+    ]
+  ],
+  "missed_brake": 185,
+  "brake_recall": 0.8967,
+  "fault_recall": 0.9812,
+  "class_counts_test": [
+    4583,
+    2258,
+    1937,
+    1222
+  ],
+  "params": 16964,
+  "seed": 7,
+  "speed_range": [
+    0.0,
+    35.0
+  ]
+}

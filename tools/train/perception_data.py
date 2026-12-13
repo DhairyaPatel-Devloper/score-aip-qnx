@@ -84,7 +84,7 @@ def make_sample(rng: np.random.Generator, speed_range=(3.0, 35.0), edge_range=(4
         scan = np.minimum(scan, r)
         # ego path test: any part of the object within the lane band
         if abs(lat) - width / 2 < LANE_HALF:
-            ttc = dist / closing
+            ttc = dist / closing if closing > 0 else 1e9   # standing still: only the 6 m rule applies
             if ttc < ttc_min:
                 ttc_min = ttc
                 if ttc < 1.8 or dist < 6.0:

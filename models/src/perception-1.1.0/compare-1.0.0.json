@@ -1,0 +1,53 @@
+{
+  "old": "1.0.0",
+  "new": "1.1.0",
+  "same_scans_per_condition": 5000,
+  "conditions": [
+    {
+      "condition": "normal speeds, 3-35 m/s",
+      "n": 5000,
+      "brake_share": 19.3,
+      "1.0.0": {
+        "right": 92.0,
+        "missed_brake": 10.0,
+        "false_brake": 0.9
+      },
+      "1.1.0": {
+        "right": 92.4,
+        "missed_brake": 9.9,
+        "false_brake": 0.9
+      }
+    },
+    {
+      "condition": "creeping, 0.5-2.5 m/s",
+      "n": 5000,
+      "brake_share": 22.7,
+      "1.0.0": {
+        "right": 83.6,
+        "missed_brake": 28.0,
+        "false_brake": 0.8
+      },
+      "1.1.0": {
+        "right": 92.1,
+        "missed_brake": 8.5,
+        "false_brake": 1.6
+      }
+    },
+    {
+      "condition": "standing still, 0 m/s",
+      "n": 5000,
+      "brake_share": 28.4,
+      "1.0.0": {
+        "right": 83.3,
+        "missed_brake": 19.4,
+        "false_brake": 2.0
+      },
+      "1.1.0": {
+        "right": 92.6,
+        "missed_brake": 4.1,
+        "false_brake": 3.1
+      }
+    }
+  ],
+  "notes": "percentages of the scans in each condition; missed brake is of the scans labelled BRAKE"
+}

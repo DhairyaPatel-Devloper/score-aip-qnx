@@ -150,11 +150,14 @@ def main():
     ap.add_argument("--test-n", type=int, default=10000)
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--speed-min", type=float, default=3.0,
+                    help="lowest ego speed in the training data, m/s (1.0.0: 3; 1.1.0: 0, down to standstill)")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
-    Xtr, ytr = pdata.dataset(args.train_n, args.seed)
-    Xte, yte = pdata.dataset(args.test_n, args.seed + 1000)
+    cond = {"speed_range": (args.speed_min, 35.0)}
+    Xtr, ytr = pdata.dataset(args.train_n, args.seed, **cond)
+    Xte, yte = pdata.dataset(args.test_n, args.seed + 1000, **cond)
     mean = Xtr.mean(0)
     std = Xtr.std(0) + 1e-3
     layers = train_numpy((Xtr - mean) / std, ytr, [128, 64], args.epochs, 2e-3, args.seed)
@@ -179,6 +182,7 @@ def main():
         "class_counts_test": np.bincount(yte, minlength=4).tolist(),
         "params": int(sum(W.size + b.size for W, b, _ in layers)),
         "seed": args.seed,
+        "speed_range": list(cond["speed_range"]),
     }
     export_aipw(layers, os.path.join(args.out, "perception.aipw"))
     export_onnx(layers, os.path.join(args.out, "perception.onnx"))
