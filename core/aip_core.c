@@ -148,7 +148,7 @@ aip_core_t *aip_core_create(const aip_core_config_t *cfg)
     if (!c) return NULL;
     c->cfg = *cfg;
     if (c->cfg.max_sessions_per_conn <= 0) c->cfg.max_sessions_per_conn = 8;
-    pthread_mutex_init(&c->mtx, NULL);
+    aip_mutex_init_pi(&c->mtx);
     pthread_cond_init(&c->qcv, NULL);
     c->next_session = 1;
     c->next_model = 1;

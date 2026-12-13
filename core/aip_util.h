@@ -12,6 +12,14 @@
 
 uint64_t aip_now_ns(void);                         /* CLOCK_MONOTONIC */
 
+/* A mutex with priority inheritance: a low-priority thread that holds it
+ * runs at the priority of the highest thread waiting for it, so a QM worker
+ * holding the core lock cannot delay the safety path by being preempted.
+ * QNX mutexes inherit by default; Linux needs it asked for. Falls back to a
+ * plain mutex where the protocol is not supported. */
+#include <pthread.h>
+int aip_mutex_init_pi(pthread_mutex_t *m);
+
 extern int aip_verbose;
 void aip_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* Also receives every log line (without prefix and newline) when set; the

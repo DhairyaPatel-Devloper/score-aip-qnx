@@ -9,11 +9,12 @@
 #include <string.h>
 
 #include "scoreai.h"
+#include "aip_util.h"
 
 void aip_metrics_init(aip_metrics_t *m)
 {
     memset(m, 0, sizeof(*m));
-    pthread_mutex_init(&m->mtx, NULL);
+    aip_mutex_init_pi(&m->mtx);
 }
 
 void aip_metrics_destroy(aip_metrics_t *m)

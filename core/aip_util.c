@@ -24,6 +24,16 @@ uint64_t aip_now_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
+int aip_mutex_init_pi(pthread_mutex_t *m)
+{
+    pthread_mutexattr_t a;
+    if (pthread_mutexattr_init(&a) != 0) return pthread_mutex_init(m, NULL);
+    int rc = pthread_mutexattr_setprotocol(&a, PTHREAD_PRIO_INHERIT);
+    rc = rc == 0 ? pthread_mutex_init(m, &a) : pthread_mutex_init(m, NULL);
+    pthread_mutexattr_destroy(&a);
+    return rc;
+}
+
 void (*aip_log_sink)(const char *line) = NULL;
 
 void aip_log(const char *fmt, ...)
