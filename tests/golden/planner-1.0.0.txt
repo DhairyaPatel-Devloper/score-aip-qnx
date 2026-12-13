@@ -1,0 +1,40 @@
+SCENE debris 38m right 60kmh wet	PLAN keep lane, monitor right lane, extra gap on wet road.
+SCENE pedestrian 48m ego 36kmh icy	PLAN brake firmly, hold distance to pedestrian, no sharp steering on ice.
+SCENE truck 88m ego 44kmh dry	PLAN ease off, monitor truck ahead.
+SCENE car 60m ego 42kmh dry	PLAN ease off, monitor car ahead.
+SCENE debris 77m ego 32kmh wet	PLAN ease off, monitor debris ahead, extra gap on wet road.
+SCENE cyclist 119m right 40kmh wet	PLAN keep lane, monitor right lane, extra gap on wet road.
+SCENE truck 150m ego 104kmh wet	PLAN brake firmly, hold distance to truck, extra gap on wet road.
+SCENE animal 81m left 36kmh icy	PLAN keep lane, monitor left lane, no sharp steering on ice.
+SCENE cyclist 24m ego 30kmh dry	PLAN brake firmly, hold distance to cyclist.
+SCENE car 32m right 34kmh icy	PLAN keep lane, monitor right lane, no sharp steering on ice.
+SCENE debris 6m right 82kmh dry	PLAN keep lane, monitor right lane.
+SCENE car 36m left 68kmh icy	PLAN keep lane, monitor left lane, no sharp steering on ice.
+SCENE cyclist 150m ego 108kmh dry	PLAN brake firmly, hold distance to cyclist.
+SCENE cyclist 97m left 64kmh dry	PLAN keep lane, monitor left lane.
+SCENE truck 19m right 38kmh dry	PLAN keep lane, monitor right lane.
+SCENE pedestrian 9m right 110kmh dry	PLAN slow down, give pedestrian room on right.
+SCENE debris 19m ego 22kmh dry	PLAN ease off, monitor debris ahead.
+SCENE cyclist 58m ego 82kmh dry	PLAN brake firmly, hold distance to cyclist.
+SCENE truck 112m ego 96kmh wet	PLAN brake firmly, hold distance to truck, extra gap on wet road.
+SCENE cyclist 67m ego 86kmh dry	PLAN brake firmly, hold distance to cyclist.
+SCENE debris 34m right 58kmh wet	PLAN keep lane, monitor right lane, extra gap on wet road.
+SCENE animal 44m ego 96kmh dry	PLAN EMERGENCY BRAKE, sound horn.
+SCENE animal 10m ego 36kmh icy	PLAN EMERGENCY BRAKE, sound horn, no sharp steering on ice.
+SCENE truck 37m ego 42kmh dry	PLAN brake firmly, hold distance to truck.
+SCENE debris 33m ego 80kmh dry	PLAN EMERGENCY BRAKE, hazard lights.
+SCENE cyclist 56m ego 60kmh dry	PLAN brake firmly, hold distance to cyclist.
+SCENE truck 63m ego 66kmh wet	PLAN brake firmly, hold distance to truck, extra gap on wet road.
+SCENE animal 100m left 40kmh dry	PLAN keep lane, monitor left lane.
+SCENE animal 95m left 94kmh dry	PLAN keep lane, monitor left lane.
+SCENE cyclist 93m right 52kmh wet	PLAN keep lane, monitor right lane, extra gap on wet road.
+SCENE car 86m ego 56kmh wet	PLAN ease off, monitor car ahead, extra gap on wet road.
+SCENE truck 50m left 120kmh wet	PLAN keep lane, monitor left lane, extra gap on wet road.
+SCENE car 71m ego 46kmh wet	PLAN ease off, monitor car ahead, extra gap on wet road.
+SCENE animal 31m ego 92kmh dry	PLAN EMERGENCY BRAKE, sound horn.
+SCENE debris 70m left 84kmh dry	PLAN keep lane, monitor left lane.
+SCENE truck 99m left 66kmh dry	PLAN keep lane, monitor left lane.
+SCENE animal 53m left 88kmh wet	PLAN keep lane, monitor left lane, extra gap on wet road.
+SCENE car 99m ego 114kmh icy	PLAN EMERGENCY BRAKE, hazard lights, no sharp steering on ice.
+SCENE car 150m ego 108kmh wet	PLAN brake firmly, hold distance to car, extra gap on wet road.
+SCENE truck 17m right 108kmh dry	PLAN keep lane, monitor right lane.
