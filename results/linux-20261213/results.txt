@@ -3,7 +3,13 @@
 # nothing ties the priority of the service thread serving a request to the
 # priority of the client that sent it. Deadline misses: 0 in every run.
 #
-# demo_drive, 42 s, 2 assistant clients (drive_trace.jsonl is this run):
+# demo_drive, 42 s, 2 assistant clients (drive_trace.jsonl is this run; it also
+# records CPU time and the priority each request ran at inside the service:
+# perception client at 30, served at 0, the Linux gap in one number):
+RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=25.4 p99_us=70.3 max_us=2268.4 misses=0 jitter_p99_us=87.2 jitter_max_us=107.9 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2282 rt_prio=1
+# the same, the run before decision arbitration was added:
+RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=70.1 p99_us=144.8 max_us=1153.1 misses=0 jitter_p99_us=65.1 jitter_max_us=214.7 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2222 rt_prio=1
+# earlier demo_drive run with the jitter metric:
 RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=67.5 p99_us=106.2 max_us=1028.1 misses=0 jitter_p99_us=57.5 jitter_max_us=114.7 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2180 rt_prio=1
 # earlier demo_drive runs (before the jitter metric was added):
 RESULT tag=linux-test os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=47.5 p99_us=3657.7 max_us=7691.7 misses=0 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2131 rt_prio=1

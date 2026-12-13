@@ -52,16 +52,19 @@ planner is loaded:
 |---|---|---|---|---|---|
 | `demo_mixed`, 2 planner clients, 15 s | 750 | 0.049 ms | 0.105 ms | 0.218 ms | 0 |
 | `demo_mixed`, no planner, 10 s | 500 | 0.092 ms | 0.130 ms | 0.176 ms | 0 |
-| `demo_drive`, 2 assistants + planner + lifecycle, 42 s (five runs) | 1,800 to 2,100 each | 0.024 to 0.068 ms | 0.076 to 3.8 ms | 1.0 to 7.8 ms | 0 |
+| `demo_drive`, 2 assistants + planner + lifecycle, 42 s (seven runs) | 1,800 to 2,100 each | 0.024 to 0.070 ms | 0.070 to 3.8 ms | 1.0 to 7.8 ms | 0 |
 
-Safety-loop wake-up lateness (the 20 ms tick), latest drive run: p99 0.058 ms,
-worst 0.115 ms.
+Safety-loop wake-up lateness (the 20 ms tick), latest drive run: p99 0.087 ms,
+worst 0.108 ms. In that run the perception client asked at priority 30 and
+the service reported running its requests at priority 0; all language-model
+work together used about one core.
 
 **What the Linux numbers say.** The median is fine and no deadline was
 missed, but the tail moves from run to run, with worst cases up to 7.8 ms
 against a 10 ms deadline. The client thread runs at real-time priority 30,
 yet the service thread that serves it is an ordinary thread competing with
-the LLM workers, because a socket carries no priority. That is the gap the
+the LLM workers, because a socket carries no priority: the service itself
+reports running those requests at priority 0. That is the gap the
 QNX build closes: the resource manager thread that receives the request runs
 at the client's priority, and the LLM workers are capped by
 `SCHED_SPORADIC`.
@@ -92,6 +95,11 @@ the tail against the median and against the deadline under load.
 | `demo_mixed`, 2 planners | pending run | | | | |
 | `demo_mixed`, no planner | pending run | | | | |
 | `demo_drive`, 42 s | pending run | | | | |
+
+The QNX run also checks the drive trace on the host
+(`results/qnx-*/check_drive.txt`), including that perception ran inside the
+service at its client's priority, and `priority.txt` shows the same for two
+clients at 10 and 30.
 
 ## Reproduce
 
