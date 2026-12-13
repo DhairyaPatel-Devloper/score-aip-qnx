@@ -182,6 +182,13 @@ requests ran at inside the service (QNX: equal to `perc.prio` through
 message-driven priority inheritance). `plan.cpu_ms` is the CPU time of the
 last plan (per-thread CPU clock);
 `load.qm_cpu_pct` is the CPU time of all planner and assistant requests so
-far as a share of one core. `lat` holds the last 50 perception round trips in
+far as a share of one core. Asynchronous requests (QNX only) add two messages. `aip_msg_invoke_async_t`
+is an invoke header, then the client's registered `struct sigevent` in a
+64-byte field, then the ticket and result the service fills in; inline input
+follows it. `aip_msg_collect_t` carries the ticket in and an invoke-style
+result header out, followed by the output bytes (`SCOREAI_EBUSY` until the
+request has finished).
+
+`lat` holds the last 50 perception round trips in
 microseconds; `events` the last 8 decisions (kinds: `info`, `reject`, `breach`, `upgrade`, `health`,
 `rollback`, `fault`). The example values are illustrative.

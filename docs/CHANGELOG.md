@@ -28,6 +28,12 @@ draft was posted on eclipse-score/ai_platform PR #19.
   trip through the service (Linux: 14 us and 58 us at the median).
 - **Priority-inheritance mutexes** for the core and the metrics (QNX's
   default, now asked for explicitly so Linux does it too).
+- **Asynchronous requests (QNX)**: `scoreai_invoke_async()` returns a
+  ticket at once; the end of the request is a pulse of a secure event the
+  library registered with `MsgRegisterEvent()`, with the ticket as its value;
+  `scoreai_collect()` fetches the result. `demo_async` runs a 50 Hz safety
+  loop and two LLM requests on one thread, on a channel with
+  `_NTO_CHF_FIXED_PRIORITY`.
 - **Spatial isolation**: `-Q cpu=N` confines the QM (LLM) workers to CPU N
   with a `ThreadCtl()` runmask on QNX (thread affinity on Linux); the QNX run
   and live demo use CPU 1, leaving CPU 0 to the safety path.

@@ -62,6 +62,7 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `pidin_threads.txt` | five thread snapshots during the mixed benchmark |
 | `status_live.txt` | `cat /dev/score/status` 30 s into the drive: every model busy |
 | `status_file.txt` | `cat /dev/score/status` after the drive (the crash test at 38 s restarted the service, so it says `supervised (1 restart)`): models, latency, CPU time, the priority each model's last request ran at, packages |
+| `async.txt` | `demo_async`: one thread, a 50 Hz safety loop and LLM answers by pulse |
 | `restart.txt`, `status_restarted.txt` | `demo_restart`: SIGKILL the service mid-use, time until the same session answers again |
 | `slog2.txt` | the service's log from slogger2, if `slog2info` is in the image |
 | `drive.txt`, `drive_trace.jsonl` | the drive scenario; the trace replays in the dashboard |
@@ -87,6 +88,11 @@ What good looks like:
   then `service back after N ms`; `check_drive.txt` passes "perception came
   back after the crash test".
 - `restart.txt`: `demo_restart: PASS`, with the outage in milliseconds.
+- `async.txt`: `demo_async: PASS`: plans collected by pulse, no perception
+  miss, every safety request at priority 30. If it reports a pulse that was
+  not delivered (`service.log`: "pulse not delivered"), send the log.
+- `status.txt`: the QM line ends `on CPU 1` (the runmask). If `service.log`
+  says the runmask was refused, the workers ran on any CPU; keep the result.
 - `pidin_threads.txt`: the QM worker thread with the sporadic policy, at
   priority 10 while it has budget and 2 after. A pool thread shows priority
   30 only if a snapshot happens to catch it serving the perception client

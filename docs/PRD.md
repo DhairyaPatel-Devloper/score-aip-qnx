@@ -96,6 +96,8 @@ ai_platform PR #19).
 | R19 | Demonstrate the QM budget under contention | `feat_req__ai_platform__agent_execution` | `demo_budget`: the LLM's share with a priority-5 hog on every CPU should stay near the sporadic budget | v0.2 |
 | R20 | Survive a crash of the service | Safety section (availability of the safety function) | Supervisor with `posix_spawnp()`; the kernel cleans up a dead resource manager at once; client reconnect with session replay; `SCOREAI_EUNAVAIL` lets the safety loop run its fail-safe | v0.3 |
 | R21 | No priority inversion inside the service | Safety section (freedom from interference) | `PTHREAD_PRIO_INHERIT` on the core's locks (QNX default) | v0.3 |
+| R22 | Event-driven clients: start a request, get its end as an event | `feat_req__ai_platform__agent_execution` | `scoreai_invoke_async()`: `MsgRegisterEvent()` secure event, `MsgDeliverEvent()` with the ticket in an updateable pulse; `_NTO_CHF_FIXED_PRIORITY` on the client's channel | v0.3 |
+| R23 | Keep the LLM off the safety path's CPUs | Safety section (freedom from interference, spatial) | `-Q cpu=N`: `ThreadCtl(_NTO_TCTL_RUNMASK)` in each QM worker | v0.3 |
 | R15 | Portable core, same API on Linux | `feat_req__ai_platform__qnx_linux_support` | UNIX socket transport, `SO_PEERCRED`, sealed `memfd` | v0.2 |
 | R16 | Efficient embedded runtime | `feat_req__ai_platform__embedded_efficiency` | Preallocated sessions, small models, measured footprint | v0.2 |
 

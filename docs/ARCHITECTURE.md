@@ -145,6 +145,36 @@ safe:
   own iovs. `msg->i` and `msg->o` overlay each other, and v0.1 lost data by
   writing into one while reading the other.
 
+## Asynchronous requests (QNX)
+
+A QNX application is often one thread blocked in `MsgReceive()` on its own
+channel, woken by timers, pulses and messages. `scoreai_invoke_async()` fits
+that shape: the call returns a ticket at once, and the end of the request
+arrives as a pulse on the application's channel.
+
+- **Secure event.** The library calls `MsgRegisterEvent()` with the
+  application's `struct sigevent` and the service connection (a file
+  descriptor is a connection ID). The kernel replaces the event with a
+  handle that only the server behind that connection may deliver.
+- **Ticket in the pulse.** If the event is updateable
+  (`SIGEV_MAKE_UPDATEABLE`), the service puts the ticket in its value, so the
+  application knows which request ended without asking.
+- **Server side.** `do_invoke_async()` queues the job and replies to the
+  request at once with the ticket. When the job ends, `async_finish()` stores
+  the result for that connection and calls `MsgDeliverEvent()` with the
+  request's saved rcvid, which now only names the client. Async jobs get
+  cancellation keys that can never be an rcvid, because the client's next
+  message may reuse it. Results wait in a per-connection sink with counted
+  references (the connection and each running job), so a job that ends
+  after its client closed frees its result and touches nothing freed.
+- **Collect.** `scoreai_collect()` hands each result over once
+  (`SCOREAI_EBUSY` until it has finished) and releases the registered event.
+- **Keeping priorities straight.** A pulse carries a priority, and receiving
+  it normally moves the receiving thread to that priority. `demo_async`
+  creates its channel with `_NTO_CHF_FIXED_PRIORITY`, so a pulse from an LLM
+  worker that has spent its budget (priority 2) cannot drag the priority-30
+  safety loop down; the demo checks every safety request still ran at 30.
+
 ## Crash recovery
 
 A crash of the service must not take the safety function with it.

@@ -27,7 +27,9 @@ QNX message passing:
   `SCHED_SPORADIC`: 20 ms of CPU per 100 ms at normal priority, then
   background priority until the allowance refills. Per-thread CPU clocks
   measure what every model really costs. Replies are deferred
-  (`MsgReplyv()`), so a long generation never holds a service thread.
+  (`MsgReplyv()`), so a long generation never holds a service thread. An app
+  can also start LLM requests asynchronously and get each answer as a QNX
+  pulse, so one thread runs a 50 Hz safety loop and the LLM side by side.
 - **A model is code, so it must be signed.** Every model is a versioned
   package with an Ed25519 signature, SHA-256 hashes and an AI bill of
   materials, following the S-CORE model package draft
@@ -155,6 +157,7 @@ answered later from a budgeted worker. Models come only from signed packages.
 
 | Need | QNX mechanism | Code |
 |---|---|---|
+| One thread for a safety loop and the LLM | `scoreai_invoke_async()`: the answer is a pulse (`MsgDeliverEvent()`) of a secure event the client registered with `MsgRegisterEvent()`, ticket in the value (`SIGEV_MAKE_UPDATEABLE`); the app's channel has `_NTO_CHF_FIXED_PRIORITY` so a low-priority pulse cannot lower its loop | `os/qnx/aip_server_qnx.c`: `do_invoke_async()`, `async_finish()`; `demo/demo_async.c` |
 | Survive a crash of the AI service | The kernel drops a dead resource manager's pathname and fails its clients' messages at once (`ESRCH`); a `posix_spawn()` supervisor restarts it, and the client library reconnects and restores sessions | `core/aip_supervise.c`, `client/scoreai.c` (`reconnect_locked()`), `demo/demo_restart.c` |
 | No priority inversion inside the service | The core's locks use `PTHREAD_PRIO_INHERIT`, QNX's default for mutexes | `core/aip_util.c`: `aip_mutex_init_pi()` |
 | Serve a safety request at its client's priority | Message-driven priority inheritance in the resmgr thread pool, shown by reading `sched_curpriority` while serving (`PRIO`/`FROM` in `cat /dev/score/status`, checked by `demo_priority`) | `os/qnx/aip_server_qnx.c`: `main()` (`thread_pool_create`), `do_invoke()`; `aip_platform_cur_prio()` |
