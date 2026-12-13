@@ -113,7 +113,7 @@ int main(int argc, char **argv)
         pst[i].id = i;
         pthread_create(&th[i], NULL, planner_thread, &pst[i]);
     }
-    if (planners) usleep(300000);          /* let the planners load and get going */
+    if (planners) demo_sleep_ms(300);          /* let the planners load and get going */
 
     int prio_ok = demo_set_prio(g_pprio) == 0;
     if (!prio_ok) fprintf(stderr, "  note: perception runs without real-time priority (needs privileges)\n");

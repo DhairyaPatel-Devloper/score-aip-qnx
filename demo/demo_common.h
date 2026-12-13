@@ -34,6 +34,13 @@ static int demo_failures;
 
 static inline double demo_ms(uint64_t ns) { return (double)ns / 1e6; }
 
+/* usleep() left POSIX in 2008; nanosleep() is in both libcs. */
+static inline void demo_sleep_ms(unsigned ms)
+{
+    struct timespec ts = { (time_t)(ms / 1000), (long)(ms % 1000) * 1000000L };
+    while (nanosleep(&ts, &ts) != 0 && errno == EINTR) {}
+}
+
 static inline scoreai_t demo_open(void)
 {
     scoreai_t c;

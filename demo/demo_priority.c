@@ -16,7 +16,7 @@ typedef struct { int prio; const char *path; uint32_t deadline_ms; int domain; i
 static void *client(void *arg)
 {
     req_t *q = arg;
-    usleep((useconds_t)q->delay_ms * 1000);
+    demo_sleep_ms((unsigned)q->delay_ms);
     demo_set_prio(q->prio);
     scoreai_t c = demo_open();
     scoreai_session_t s;

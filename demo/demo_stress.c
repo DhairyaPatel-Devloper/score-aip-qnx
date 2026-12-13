@@ -68,10 +68,10 @@ int main(void)
             scoreai_invoke(k, ks[0], &rq, &r);
         }
     }
-    usleep(300000);
+    demo_sleep_ms(300);
     kill(pid, SIGKILL);
     waitpid(pid, NULL, 0);
-    usleep(300000);
+    demo_sleep_ms(300);
     scoreai_status(c, &st);
     DEMO_EXPECT(st.sessions == st0.sessions, "sessions back to %u after SIGKILL", st.sessions);
     DEMO_EXPECT(st.connections == st0.connections, "connections back to %u", st.connections);
