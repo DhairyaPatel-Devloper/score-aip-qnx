@@ -804,6 +804,10 @@ static int verify_locked(aip_pkg_store_t *s, const char *name, const char *versi
     if (!aip_name_ok(name) || !version || !*version) return AIP_PKGE_INVALID_ARGUMENT;
     if (pathf(dir, sizeof(dir), "%s/%s/%s", s->store, name, version)) return AIP_PKGE_INVALID_ARGUMENT;
     if (!aip_file_exists(dir)) return AIP_PKGE_NOT_FOUND;
+    /* the monitor is checked below whether or not the caller wants its bytes */
+    uint8_t *mon_own = NULL;
+    size_t mon_own_len = 0;
+    if (!mon) { mon = &mon_own; mon_len = &mon_own_len; }
 
     uint8_t *mb = NULL;
     size_t ml = 0;
@@ -880,6 +884,21 @@ static int verify_locked(aip_pkg_store_t *s, const char *name, const char *versi
     }
     if (backend) *backend = be;
 
+    /* 5. a monitor must fit the model's input: refused here, at verification,
+     * rather than when the model is first loaded */
+    if (*mon) {
+        aip_monitor_t *probe = NULL;
+        size_t in_bytes = m->n_inputs == 1 ? aip_tensor_bytes(&m->inputs[0]) : 0;
+        int fits = m->n_inputs == 1 && strcmp(m->inputs[0].dtype, "float32") == 0 && in_bytes > 0 &&
+                   in_bytes % 4 == 0 && aip_monitor_load(*mon, *mon_len, (uint32_t)(in_bytes / 4), &probe) == 0;
+        aip_monitor_free(probe);
+        if (!fits) {
+            drop_blobs(blob, mon);
+            drop_record(dir);
+            return AIP_PKGE_INVALID_PACKAGE;
+        }
+    }
+
     if (write_record) {
         char rec[512], rp[1024];
         int n = snprintf(rec, sizeof(rec), "hash=%s\nkey_id=%s\nruntime=%s %s\nverified_at=%ld\n",
@@ -890,6 +909,7 @@ static int verify_locked(aip_pkg_store_t *s, const char *name, const char *versi
             return AIP_PKGE_STORAGE_ERROR;
         }
     }
+    if (mon == &mon_own) free(mon_own);
     return AIP_PKGE_OK;
 }
 

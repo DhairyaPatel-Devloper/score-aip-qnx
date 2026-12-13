@@ -197,6 +197,11 @@ static void test_store(const char *fx)
     CHECK_EQ(aip_pkg_verify(s, "tamper-bad-model", "1.0.0"), AIP_PKGE_HASH_MISMATCH, "flipped model byte");
     CHECK_EQ(reg(s, bad, "bad-monitor"), AIP_PKGE_OK, "register bad-monitor");
     CHECK_EQ(aip_pkg_verify(s, "tamper-bad-monitor", "1.0.0"), AIP_PKGE_HASH_MISMATCH, "flipped monitor byte");
+    CHECK_EQ(reg(s, bad, "monitor-mismatch"), AIP_PKGE_OK, "register monitor-mismatch");
+    CHECK_EQ(aip_pkg_verify(s, "tamper-monitor-mismatch", "1.0.0"), AIP_PKGE_INVALID_PACKAGE,
+             "a signed monitor made for another input size is refused at verify, not at first load");
+    CHECK_EQ(aip_pkg_activate(s, "tamper-monitor-mismatch", "1.0.0"), AIP_PKGE_NOT_VERIFIED,
+             "so it can never be activated");
     CHECK_EQ(reg(s, bad, "bad-manifest"), AIP_PKGE_OK, "register bad-manifest");
     CHECK_EQ(aip_pkg_verify(s, "tamper-bad-manifest", "1.0.0"), AIP_PKGE_SIGNATURE_INVALID, "edited manifest");
     CHECK_EQ(reg(s, bad, "untrusted"), AIP_PKGE_OK, "register untrusted");

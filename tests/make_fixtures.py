@@ -15,6 +15,7 @@ SPDX-License-Identifier: Apache-2.0
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -86,6 +87,14 @@ def main():
     flip(os.path.join(variant("bad-model"), "model", "perception.aipw"))
     if mon:
         flip(os.path.join(variant("bad-monitor"), "monitor", "domain.aipm"))
+        # properly signed, but its monitor was made for a 64-input model
+        wrong = os.path.join(out, "monitor-64.aipm")
+        b = bytearray(open(mon, "rb").read())
+        b[8:12] = struct.pack("<I", 64)
+        open(wrong, "wb").write(bytes(b))
+        build(B("monitor-mismatch"), "tamper-monitor-mismatch", "1.0.0", mlp[0], perc, mlp[1], mlp[2],
+              "1.0.0", key, wrong)
+        os.remove(wrong)
     d = variant("bad-manifest")
     m = json.load(open(os.path.join(d, "manifest.json")))
     m["rollback"]["min_version"] = "0.0.1"          # still schema-valid, not what was signed
