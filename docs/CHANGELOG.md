@@ -5,6 +5,62 @@ PR, what changed, and what was tested.
 
 ---
 
+## 2026-12-13: v0.2.0, Automotive & Mobility (branch `harsh/v0.2-automotive`, PR #57)
+
+A rewrite around the Eclipse S-CORE AI Platform: real models, the package
+lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
+
+### Added
+- **Core** (`core/`): connections, sessions, signed models, jobs; safety jobs
+  inline at the client's priority, QM jobs on budgeted workers; cancellation
+  by key; per-model metrics.
+- **Package store** (`core/aip_pkg.c`): S-CORE PR #19 manifest and lifecycle
+  (register, verify, activate, approve, rollback, load), Ed25519 + SHA-256,
+  BOM coverage, signed rollback floor.
+- **Runtimes**: native MLP (AIPW v1) and native tiny Llama (AIPL v1) with
+  deadline checks per layer and per token and partial results.
+- **Models**: perception classifier (0.9215 accuracy) and planner LLM
+  (0.984 action accuracy), training scripts, signed packages, hostile test
+  packages.
+- **QNX** (`os/qnx/`): resource manager with deferred `MsgReplyv()`,
+  unblock-pulse cancellation, attribute unlock, OCB-to-connection map;
+  libsecpol permissions; `SCHED_SPORADIC` QM workers; `trace_logi()` events;
+  `devctlv()` + `TimerTimeout()` client; shared-memory handles.
+- **Linux** (`os/linux/`): development server and transport with the same
+  contract.
+- **Demos**: lifecycle, deadline, priority, shared memory, stress, fuzz (both
+  transports), mixed benchmark, access control, and the live drive scenario
+  with terminal and browser dashboards (served from the target).
+- **Tests and CI**: 291 unit checks, end-to-end suite, drive-scenario checker,
+  sanitizers, stub QNX sysroot with `make qnx-check`, GitHub Actions; Pages
+  workflow for a replay page.
+- **Scripts**: `scripts/qnx_run.sh build|test|live|all`, `scripts/linux_demo.sh`.
+- **Docs**: README, architecture, S-CORE mapping, QNX runbook, codelab,
+  formats, results, security, policy example, Devpost text, video script,
+  roadmap, upstream review with nine findings.
+
+### Fixed (found during this work)
+- Linux server: use-after-free when a client disconnects at once, and a
+  non-atomic shutdown flag (both found by ThreadSanitizer); a connection leak
+  when the executor thread cannot start.
+- demo_mixed: non-atomic stop flag (ThreadSanitizer).
+- Package registration: a tampered or unverifiable first upload could block
+  the genuine package (store poisoning, squatting); identity now binds to an
+  authentic copy only, and re-registering repairs a damaged store.
+- Build: header dependencies are tracked, so a changed struct can no longer
+  leave stale objects.
+
+### Removed
+- v0.1 sources: single-model manager, placeholder ONNX backend, the secpol
+  call with the wrong signature, unwired shared-memory code, the QPLMS stub.
+
+### Tested
+- Linux: `make test`, `make sanitize`, `make tsan`, `make qnx-check`, all
+  green locally and in GitHub Actions.
+- QNX: `scripts/qnx_run.sh test` on QEMU, results under `results/qnx-*`.
+
+---
+
 ## 2026-12-12 (Build Day)
 
 ### 1. Initial commit
