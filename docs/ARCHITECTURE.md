@@ -367,7 +367,10 @@ other program. The status file shows a `code:` line and 32 locked
 abilities. If the call fails the service exits instead of serving without
 what was asked for. The Linux build gets the same rule from a seccomp
 filter on every thread (`os/linux/aip_nocode_linux.c`), which is how CI
-tests it (`tests/test_nocode.c`). It is off by default until a QNX run has
+tests it (`tests/test_nocode.c`). A request pays nothing for it: on QNX
+abilities are checked when memory is mapped, and on Linux, where the filter
+runs on every system call, alternating runs with and without it differ by
+less than their own spread (`results/linux-20261213/nocode-0.6.11.txt`). It is off by default until a QNX run has
 shown it in the field (`nocode.txt`).
 
 ## Model packages and the store

@@ -1,0 +1,6 @@
+# score-aip 0.6.11, -X cost on the request path (Linux, 6.18.44-fc-v1607, 2 CPUs)
+# demo_mixed -B -t 5 -r 500 -d 10: perception alone, 2500 requests per run; runs alternate without and with -X
+round 1 no -X     (seccomp off) RESULT tag=x os=linux planners=0 rate_hz=500 deadline_ms=10 n=2500 p50_us=115.0 p99_us=230.2 max_us=1982.1 misses=0 planner_reqs=0 planner_partial=0 planner_tokens=0 rt_prio=1
+round 1 -X        (seccomp on)  RESULT tag=x os=linux planners=0 rate_hz=500 deadline_ms=10 n=2500 p50_us=93.3 p99_us=170.8 max_us=1410.5 misses=0 planner_reqs=0 planner_partial=0 planner_tokens=0 rt_prio=1
+round 2 no -X     (seccomp off) RESULT tag=x os=linux planners=0 rate_hz=500 deadline_ms=10 n=2500 p50_us=92.3 p99_us=158.4 max_us=377.7 misses=0 planner_reqs=0 planner_partial=0 planner_tokens=0 rt_prio=1
+round 2 -X        (seccomp on)  RESULT tag=x os=linux planners=0 rate_hz=500 deadline_ms=10 n=2499 p50_us=103.3 p99_us=242.4 max_us=2182.7 misses=0 planner_reqs=0 planner_partial=0 planner_tokens=0 rt_prio=1
