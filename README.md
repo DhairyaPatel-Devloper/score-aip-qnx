@@ -159,7 +159,7 @@ behind the pedestrian.*
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 448 unit checks, end-to-end suite
+make && make test                   # build, 452 unit checks, end-to-end suite
 make codelab-check                  # run docs/CODELAB.md as written, check its outputs
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
@@ -297,7 +297,7 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.6.6**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.6.7**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.
