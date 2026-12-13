@@ -23,6 +23,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,7 +66,9 @@ struct lconn {
 static aip_core_t *g_core;
 static uid_t g_uid;
 static int g_strict;
-static volatile sig_atomic_t g_quit;
+/* Set by the signal handler, read by every reader thread: a lock-free
+ * atomic is both async-signal-safe and race-free across threads. */
+static atomic_int g_quit;
 static unsigned g_seq;
 
 /* ---- access control: same rules as QNX's secpol fallback --------- */
@@ -328,7 +331,7 @@ static void *reader(void *arg)
 {
     lconn_t *lc = arg;
     uint8_t *buf = malloc(AIP_FRAME_MAX);
-    while (buf && !g_quit) {
+    while (buf && !atomic_load_explicit(&g_quit, memory_order_relaxed)) {
         struct iovec iov = { buf, AIP_FRAME_MAX };
         union { char b[CMSG_SPACE(sizeof(int))]; struct cmsghdr align; } cbuf;
         struct msghdr mh = { 0 };
@@ -380,7 +383,7 @@ static void *reader(void *arg)
     return NULL;
 }
 
-static void on_signal(int s) { (void)s; g_quit = 1; }
+static void on_signal(int s) { (void)s; atomic_store_explicit(&g_quit, 1, memory_order_relaxed); }
 
 static void usage(const char *p)
 {
@@ -457,7 +460,7 @@ int main(int argc, char **argv)
     aip_log("listening on %s (runtimes: %s; QM: %s%s)", sock, be, aip_core_qm_desc(g_core),
             cfg.dev_mode ? "; developer mode" : "");
 
-    while (!g_quit) {
+    while (!atomic_load_explicit(&g_quit, memory_order_relaxed)) {
         struct pollfd pfd = { ls, POLLIN, 0 };
         if (poll(&pfd, 1, 200) <= 0) continue;
         int fd = accept4(ls, NULL, NULL, SOCK_CLOEXEC);
