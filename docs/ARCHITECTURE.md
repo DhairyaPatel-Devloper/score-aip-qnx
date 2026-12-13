@@ -449,6 +449,15 @@ CLEAR is not used alone: the car moves only if a fixed rule on the scan
 finds no return in its lane within 20 m (`lane_clear()` in demo_drive.c),
 and the dashboard says so. CAUTION and BRAKE are followed as given.
 
+The fix for such a gap goes through the lifecycle like any model change:
+perception 1.1.0 (0.6.2) is trained on 0 to 35 m/s, carries its own
+monitor, and is installed as a signed package. Verification checks its
+monitor, activation times model and monitor against the budget, and a
+rollback returns 1.0.0. At creeping speeds it misses 8.5% of brakes where
+1.0.0 missed 28%, with no loss at normal speeds; `demo_odd -P` shows the
+same creeping scan flagged by 1.0.0, inside 1.1.0's domain and answered
+right, and flagged again after the rollback.
+
 Signed models stay resident after their last session closes, so the next
 load does not re-read and re-hash them. Loading another version of the same
 package evicts the old one. Developer-mode models (unsigned, raw backend

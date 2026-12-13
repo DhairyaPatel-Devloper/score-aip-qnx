@@ -11,7 +11,7 @@ What has been measured, on what, and how to reproduce it. Raw output lives in
 | Package store (register, verify, activate, approve, rollback, every refusal, poisoning and repair, the monitor shipped and verified) | 153 checks pass | `tests/test_pkg.c` |
 | Service core (domains, quotas, cancellation, teardown, CPU clock, priority, black box, timing admission, the operating-domain monitor against its Python reference and inside the service) | 183 checks pass | `tests/test_core.c` |
 | Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3) | 95 checks pass | `tests/test_backends.c` |
-| Shipped manifests against the S-CORE schema | 6 packages valid | `tests/test_manifest_schema.py` |
+| Shipped manifests against the S-CORE schema | 7 packages valid | `tests/test_manifest_schema.py` |
 | End to end: lifecycle, deadline, priority, shared memory, stress (SIGKILL), fuzz (1,500 rounds), mixed load, access control, the drive scenario | all pass | `tests/e2e_linux.sh` |
 | AddressSanitizer + UndefinedBehaviorSanitizer, ThreadSanitizer over all of the above | clean | `make sanitize`, `make tsan` |
 | Every QNX source against the stub QNX 8.0 sysroot, with and without libsecpol | compiles, no warnings | `make qnx-check` |
@@ -27,6 +27,7 @@ registration. All are fixed, with tests.
 | Model | Parameters | Quality |
 |---|---|---|
 | Perception MLP, 65 → 128 → 64 → 4 | 16,964 | test accuracy 0.9215; BRAKE recall 0.8929; SENSOR_FAULT recall 0.9877 |
+| Perception 1.1.0, same network, trained on 0 to 35 m/s | 16,964 | test accuracy 0.9226; BRAKE recall 0.8967; SENSOR_FAULT recall 0.9812 |
 | Planner, tiny Llama (dim 96, 4 layers, 68 characters) | 449,760 | action accuracy 0.984 (1.0.0), 0.986 (1.1.0) |
 
 Both are trained on synthetic data by `tools/train/`. They are small on
@@ -46,6 +47,16 @@ scans per condition (`models/src/perception-1.0.0/monitor.json`):
 | Wide road, edges 9 to 12 m | 96.4% | 79.6% | 13.4% |
 | Tunnel walls 2.2 to 3.5 m (not caught) | 0.1% | 37.7% | 2.2% (19.4% false BRAKE) |
 | Spray on 10 to 30% of beams | 31.5% | 70.7% | 9.8% |
+
+The gap the monitor found, closed (0.6.2): perception 1.1.0 is trained down
+to standstill. Both versions on the same 5,000 scans per condition
+(`tools/train/compare_models.py`, `models/src/perception-1.1.0/compare-1.0.0.json`):
+
+| Condition | 1.0.0 right / missed BRAKE | 1.1.0 right / missed BRAKE |
+|---|---|---|
+| Normal speeds, 3 to 35 m/s | 92.0% / 10.0% | 92.4% / 9.9% |
+| Creeping, 0.5 to 2.5 m/s | 83.6% / 28.0% (all flagged) | 92.1% / 8.5% (0.4% flagged) |
+| Standing still, 0 m/s | 83.3% / 19.4% | 92.6% / 4.1% |
 
 ## Latency, Linux development build
 
@@ -149,7 +160,7 @@ the same for two clients at 10 and 30.
 | Hang recovery: SIGSTOP the service, time until perception answers again (heartbeat, 500 ms limit) | 549 ms; black box: hung, no heartbeat |
 | Death notice: SIGKILL the service between two 20 ms ticks, time until the loop knows (QNX: _PULSE_CODE_COIDDEATH; Linux: POLLHUP) | 1.610 ms; answers again after 40 ms |
 | Drive with the operating-domain monitor (0.6.0 on): answers flagged outside perception's trained domain, frames the lane rule held | 1057 flagged, 111 held |
-| Operating-domain monitor (`demo_odd`): the service's verdict matches the offline one; wrong answers flagged; out-of-domain request refused | 6/6 match; 4 of 5 wrong answers flagged; refused 1 |
+| Operating-domain monitor (`demo_odd`): the service's verdict matches the offline one; wrong answers flagged; out-of-domain request refused | 6/6 match; 4 of 5 wrong answers flagged; refused 1; perception 1.1.0 installed, the creeping scan inside its domain and answered right, rolled back |
 | Black box after the crash: names the dead service and the request in flight | yes: killed by signal 9, planner in flight |
 | Safety lane: trusted client / untrusted client on the safety model, untrusted on the QM planner | opens / refused, planner opens (group rule) |
 | Kernel trace (QNX tracelogger): perception requests preempted / client blocked p50, p99 / CPUs the LLM workers ran on | not recorded |
