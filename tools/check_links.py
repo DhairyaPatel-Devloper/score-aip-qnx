@@ -13,12 +13,18 @@ is checked too when it starts with one of the repository's top-level
 directories; globs and <placeholders> are left alone, and so is build/,
 which the build makes.
 
+"Exists" means tracked by git, or ignored by it on purpose (the private
+signing keys in models/keys/ are never in a checkout), or a new file not
+added yet, which CI's fresh checkout then catches if it is never
+committed. Outside a git checkout, the file system decides.
+
   python3 tools/check_links.py        exit status 1 if any link is broken
 
 SPDX-License-Identifier: Apache-2.0
 """
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,6 +35,41 @@ SKIP = {
 NAMED = re.compile(r"`((?:docs|tools|tests|core|client|os|include|demo|scripts|models|policy|backends"
                    r"|results|third_party|\.github)/[A-Za-z0-9_./*<>-]+)`")
 LINK = re.compile(r"!?\[(?:[^\]\\]|\\.)*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+
+
+def _git(*args):
+    try:
+        return subprocess.run(["git", "-C", ROOT] + list(args), capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+TRACKED = None
+
+
+def exists(path):
+    """path (absolute) is part of the repository: a tracked file, a directory
+    holding one, or a path git ignores on purpose."""
+    global TRACKED
+    if TRACKED is None:
+        out = _git("ls-files")
+        TRACKED = set() if out is None else {"__git__"} | set(out.split("\n"))
+        if out is not None:
+            for f in list(TRACKED):
+                d = os.path.dirname(f)
+                while d:
+                    TRACKED.add(d)
+                    d = os.path.dirname(d)
+    if "__git__" not in TRACKED:
+        return os.path.exists(path)
+    rel = os.path.relpath(path, ROOT)
+    if rel in TRACKED or rel == ".":
+        return True
+    # a directory rule ("models/keys/") matches a path git cannot see only
+    # when asked about it as a directory
+    if any(subprocess.run(["git", "-C", ROOT, "check-ignore", "-q", r]).returncode == 0 for r in (rel, rel + "/")):
+        return True                       # local on purpose
+    return os.path.exists(path)           # new, not added yet: CI's fresh checkout catches it if never committed
 
 
 def files():
@@ -83,7 +124,7 @@ def main():
                 path, _, anchor = target.partition("#")
                 full = f if not path else os.path.normpath(os.path.join(os.path.dirname(f), path))
                 rel = os.path.relpath(f, ROOT)
-                if not os.path.exists(full):
+                if not exists(full):
                     print("%s:%d: no such file: %s" % (rel, lineno, target))
                     broken += 1
                 elif anchor and full.endswith(".md") and anchor not in slugs(full):
@@ -95,7 +136,7 @@ def main():
                 if any(c in p for c in "*<>"):
                     continue
                 named += 1
-                if not os.path.exists(os.path.join(ROOT, p)):
+                if not exists(os.path.join(ROOT, p)):
                     print("%s:%d: names %s, which does not exist" % (os.path.relpath(f, ROOT), lineno, p))
                     broken += 1
     print("check_links: %d relative links and %d named paths, %d broken" % (checked, named, broken))
