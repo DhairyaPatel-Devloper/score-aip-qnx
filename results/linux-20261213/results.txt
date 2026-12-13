@@ -3,9 +3,14 @@
 # nothing ties the priority of the service thread serving a request to the
 # priority of the client that sent it. Deadline misses: 0 in every run.
 #
-# demo_drive, 42 s, 2 assistant clients (drive_trace.jsonl is this run; it also
-# records CPU time and the priority each request ran at inside the service:
-# perception client at 30, served at 0, the Linux gap in one number):
+# demo_drive, 42 s, 2 assistant clients, crash test at 38 s (drive_trace.jsonl is
+# this run). The service was SIGKILLed at 38 s; its supervisor restarted it and
+# perception answered again 30 ms later, with one fail-safe frame. The trace
+# also records CPU time, the priority each request ran at inside the service
+# (perception client at 30, served at 0: the Linux gap in one number) and the
+# split of each answer into model time and the trip through the service:
+RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2099 p50_us=72.1 p99_us=179.7 max_us=2367.8 misses=0 jitter_p99_us=37.7 jitter_max_us=224.8 collisions=0 plans=42 full=41 partial=0 timeout=0 assistants=2 assistant_reqs=2000 rt_prio=1 restarts=1 outage_ms=30.3 unavail=1 model_p50_us=14.3 ipc_p50_us=58.1
+# the same scenario before the crash test, after decision arbitration:
 RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=25.4 p99_us=70.3 max_us=2268.4 misses=0 jitter_p99_us=87.2 jitter_max_us=107.9 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2282 rt_prio=1
 # the same, the run before decision arbitration was added:
 RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=70.1 p99_us=144.8 max_us=1153.1 misses=0 jitter_p99_us=65.1 jitter_max_us=214.7 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2222 rt_prio=1
@@ -23,3 +28,15 @@ RESULT tag=linux-ref-no-planner os=linux planners=0 rate_hz=50 deadline_ms=10 n=
 # share of one core alone (free_pct) and with a SCHED_FIFO priority-5 hog on
 # each CPU (hogs_pct):
 RESULT tag=linux-ref os=linux demo=budget cpus=2 planners=1 hog_prio=5 hogs_rt=1 sporadic=0 budget_pct=0.0 free_pct=99.2 hogs_pct=8.0
+# demo_restart (v0.3.0): SIGKILL the supervised service while perception runs
+# at 200 Hz and planner requests run back to back on a second connection. The
+# same session handle answered again 6 ms later, and the new instance's black
+# box report named the dead pid, signal 9 and the planner request in flight
+# (restart.txt, status_restarted.txt, scoreai-postmortem-*.txt):
+RESULT tag=linux-ref os=linux demo=restart outage_ms=6.0 unavail=1 late=0 other=0 reconnects=1 old_pid=4173 new_pid=4188 ok_before=40 ok_after=40 blackbox=1 inflight_planner=1
+# demo_safety_gate (v0.3.0), instance with SECPOL_scoreai_safety_GID=4242: a
+# client outside the group is refused perception and still opens the planner;
+# a client in the group (root, setgid) opens perception (safety_gate.txt):
+RESULT tag=linux-ref os=linux demo=safety_gate brake_safety=1 info_safety=0 info_qm=1
+# the same demo_restart before the black box:
+RESULT tag=linux-ref os=linux demo=restart outage_ms=6.0 unavail=1 late=0 other=0 reconnects=1 old_pid=5234 new_pid=5243 ok_before=40 ok_after=40

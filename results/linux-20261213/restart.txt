@@ -1,0 +1,15 @@
+perception 1.0.0 answering from service pid 4173: 40/40 ok
+planner requests running back to back when the service is killed
+killed the service with SIGKILL
+back after 6.0 ms: 1 call failed fast with "service unavailable (restarting?); the next call reconnects", 0 timed out, 0 other errors (0 answered by the old service before it died)
+new service pid 4188, restarts 1, this connection reconnected 1 time
+black box: pid 4173 (v0.3.0) died after 3.9 s, killed by signal 9; in flight: planner for pid 4182; last event 15.9 ms before this start
+RESULT tag=linux-ref os=linux demo=restart outage_ms=6.0 unavail=1 late=0 other=0 reconnects=1 old_pid=4173 new_pid=4188 ok_before=40 ok_after=40 blackbox=1 inflight_planner=1
+  [PASS] the same session handle answered again after the restart (6.0 ms)
+  [PASS] a new service process took over (pid 4188, restart 1)
+  [PASS] no call during the outage failed with anything but 'unavailable' or a timeout
+  [PASS] all 40 requests after the restart succeeded (40)
+  [PASS] the new instance read the dead one's black box: killed by signal 9
+  [PASS] the black box names the planner request that was in flight
+
+demo_restart: PASS (0 failed checks)

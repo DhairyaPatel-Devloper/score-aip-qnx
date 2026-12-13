@@ -24,7 +24,7 @@ commands below.
 
 ```sh
 cd score-aip-qnx
-git checkout harsh/v0.2-automotive && git pull
+git checkout main && git pull
 scripts/qnx_run.sh build
 ```
 
@@ -60,7 +60,13 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `results.txt` | the `RESULT` lines: `mixed`, `mixed_idle`, `drive` |
 | `status.txt`, `status_after.txt` | `scoreai status`: OS `qnx`, QM scheduling (`SCHED_SPORADIC ...`), access control |
 | `pidin_threads.txt` | five thread snapshots during the mixed benchmark |
-| `status_file.txt` | `cat /dev/score/status` after the run: models, latency, CPU time, the priority each model's last request ran at, packages |
+| `status_live.txt` | `cat /dev/score/status` 30 s into the drive: every model busy |
+| `status_file.txt` | `cat /dev/score/status` after the drive (the crash test at 38 s restarted the service, so it says `supervised (1 restart)`): models, latency, CPU time, the priority each model's last request ran at, packages |
+| `async.txt` | `demo_async`: one thread, a 50 Hz safety loop and LLM answers by pulse |
+| `restart.txt`, `status_restarted.txt` | `demo_restart`: SIGKILL the service mid-use, time until the same session answers again; `status_restarted.txt` has the black box's `Last crash:` line |
+| `safety_gate.txt` | `demo_safety_gate`: a child without `scoreai/safety` is refused perception, keeps the planner, cannot take the ability back |
+| `blackbox_live.txt` | `scoreai blackbox`: the flight recorder read from `/dev/shmem` after the drive |
+| `scoreai-postmortem-*.txt` | the post-mortems the restarted service wrote (the drive's crash test and `demo_restart`) |
 | `slog2.txt` | the service's log from slogger2, if `slog2info` is in the image |
 | `drive.txt`, `drive_trace.jsonl` | the drive scenario; the trace replays in the dashboard |
 | `budget.txt` | the LLM's CPU share alone and with a priority-5 hog on every CPU |
@@ -80,7 +86,24 @@ What good looks like:
   (message-driven priority inheritance)` passing. This is the direct proof:
   the service read its own thread's `sched_curpriority` while serving each
   request.
-- `status_file.txt`: the `perception` row has `PRIO 30` and `FROM 30`.
+- `status_live.txt` and `status_file.txt`: the `perception` row has `PRIO 30` and `FROM 30`.
+- `drive.txt`: near the end, `crash test: score-aip (pid N) killed with SIGKILL`
+  then `service back after N ms`; `check_drive.txt` passes "perception came
+  back after the crash test".
+- `restart.txt`: `demo_restart: PASS`, with the outage in milliseconds and
+  `black box: pid N (v0.3.0) died after ... killed by signal 9; in flight:
+  planner for pid M`.
+- `safety_gate.txt`: `demo_safety_gate: PASS` (5 checks). If it says the
+  service runs without the safety ability, `service.log` tells why
+  `procmgr_ability_create()` failed.
+- `status.txt`: `Lockdown: 30 abilities denied and locked after start-up`.
+  `Lockdown: none` means `procmgr_ability()` refused the list; the reason is
+  in `service.log` (the service keeps running either way).
+- `async.txt`: `demo_async: PASS`: plans collected by pulse, no perception
+  miss, every safety request at priority 30. If it reports a pulse that was
+  not delivered (`service.log`: "pulse not delivered"), send the log.
+- `status.txt`: the QM line ends `on CPU 1` (the runmask). If `service.log`
+  says the runmask was refused, the workers ran on any CPU; keep the result.
 - `pidin_threads.txt`: the QM worker thread with the sporadic policy, at
   priority 10 while it has budget and 2 after. A pool thread shows priority
   30 only if a snapshot happens to catch it serving the perception client

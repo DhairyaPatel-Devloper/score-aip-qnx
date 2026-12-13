@@ -1,6 +1,7 @@
 #ifndef _QNXSTUB_SIGNAL_H
 #define _QNXSTUB_SIGNAL_H
 #include <sys/types.h>
+typedef int sig_atomic_t;
 #define SIGINT 2
 #define SIGPIPE 13
 #define SIGTERM 15
@@ -16,6 +17,15 @@ struct sigevent {
 };
 #define SIGEV_UNBLOCK 5
 #define SIGEV_UNBLOCK_INIT(__e) ((__e)->sigev_notify = SIGEV_UNBLOCK)
+#define SIGEV_PULSE 4
+#define SIGEV_PULSE_PRIO_INHERIT (-1)
+#define SIGEV_FLAG_UPDATEABLE 0x00100000
+#define sigev_coid __sigev_un1.__sigev_coid
+#define sigev_code __sigev_un2.__st.__sigev_code
+#define sigev_priority __sigev_un2.__st.__sigev_priority
+#define SIGEV_PULSE_INIT(__e, __f, __p, __c, __v) ((__e)->sigev_notify = SIGEV_PULSE, (__e)->sigev_coid = (__f), \
+        (__e)->sigev_priority = (__p), (__e)->sigev_code = (__c), (__e)->sigev_value.sival_ptr = (void *)(__v))
+#define SIGEV_MAKE_UPDATEABLE(__e) ((__e)->sigev_notify |= SIGEV_FLAG_UPDATEABLE)
 #define SIGKILL 9
 int kill(pid_t, int);
 #endif

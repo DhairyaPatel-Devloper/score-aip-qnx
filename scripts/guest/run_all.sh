@@ -19,7 +19,11 @@ export PATH
 { echo "commit: $(cat /mnt/commit.txt 2>/dev/null)"; uname -a; date; } > $R/target.txt
 pidin info >> $R/target.txt 2>&1
 
-score-aip -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
+# -W: a supervisor restarts the service if it dies (demo_restart and the
+# drive scenario kill it on purpose near the end)
+# -Q cpu=1: the QM (LLM) workers stay on CPU 1 (a ThreadCtl runmask), so CPU 0
+# belongs to the safety path whatever the LLM is asked to do
+score-aip -W -Q cpu=1 -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
 sleep 2
 
 run() {
@@ -52,10 +56,13 @@ run mixed_idle    demo_mixed -t 10 -r 50 -d 10 -n 0 -T qnx-qemu-no-planner
 # The LLM's CPU share alone, then with a priority-5 hog on every CPU: under
 # SCHED_SPORADIC it should get about its budget (20 ms per 100 ms) in phase 2.
 run budget        demo_budget -t 5 -T qnx-qemu
-run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -T qnx-qemu
+# the live state as a file mid-drive, before the crash test at 38 s restarts the service
+( sleep 30; cat /dev/score/status > $R/status_live.txt 2>&1 ) &
+run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -K 38 -T qnx-qemu
 run status_after  scoreai status
 run models        scoreai models
 run status_file   cat /dev/score/status            # the resource manager's text view
+run blackbox_live scoreai blackbox                 # the flight recorder, read from shared memory
 if command -v slog2info >/dev/null 2>&1; then
     run slog2     slog2info -b score-aip            # the service's own log in slogger2
 fi
@@ -70,6 +77,22 @@ SCOREAI_DEVICE=/dev/score/aip2
 export SCOREAI_DEVICE
 run secpol        demo_secpol
 unset SCOREAI_DEVICE
+
+# One thread: a 50 Hz safety loop plus LLM answers arriving as pulses
+# (scoreai_invoke_async, secure events registered with MsgRegisterEvent).
+run async         demo_async -t 6 -T qnx-qemu
+
+# The safety lane is an ability the kernel keeps per process
+# (procmgr_ability_create + ConnectClientInfoAble): a child that drops
+# scoreai/safety is refused the safety model and keeps the QM planner.
+run safety_gate   demo_safety_gate -T qnx-qemu
+
+# Last, because it restarts the service and so resets its statistics:
+# SIGKILL the service mid-use; the supervisor restarts it and the client
+# library reconnects and restores its session by itself.
+run restart       demo_restart -T qnx-qemu
+run status_restarted scoreai status                # "Last crash": the new instance read the black box
+cp /tmp/scoreai-postmortem-*.txt $R/ 2>/dev/null  # the post-mortem it wrote
 
 grep -h "^RESULT" $R/*.txt > $R/results.txt 2>/dev/null
 slay -f score-aip > /dev/null 2>&1

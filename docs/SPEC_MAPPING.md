@@ -11,12 +11,12 @@ and [ai_platform PR #19](https://github.com/eclipse-score/ai_platform/pull/19).
 | S-CORE requirement | What score-aip does | Code | Proof |
 |---|---|---|---|
 | `feat_req__ai_platform__workloads_execution` (run ML inference workloads) | Two real models: a perception MLP and a tiny Llama planner, executed by native runtimes on verified bytes | `backends/backend_mlp.c`, `backends/backend_llm.c`, `core/aip_core.c` | `test_backends` (C output equals PyTorch on 40 golden prompts), `demo_drive` |
-| `feat_req__ai_platform__safety_backends` (safety-relevant workloads on suitable backends) | Safety domain: no queue, served inline at the client's priority with a hard deadline; small deterministic runtimes with no allocation per request | `core/aip_core.c` (`aip_core_submit`), `os/qnx/aip_server_qnx.c` | `demo_priority`, `demo_mixed`, `demo_drive` (0 misses) |
+| `feat_req__ai_platform__safety_backends` (safety-relevant workloads on suitable backends) | Safety domain: no queue, served inline at the client's priority with a hard deadline; small deterministic runtimes with no allocation per request; priority-inheritance locks; the service survives its own crash (supervisor, client reconnect, fail-fast `SCOREAI_EUNAVAIL` for the fail-safe) | `core/aip_core.c` (`aip_core_submit`), `os/qnx/aip_server_qnx.c`, `core/aip_supervise.c`, `client/scoreai.c` | `demo_priority`, `demo_mixed`, `demo_drive` (0 misses, crash test), `demo_restart` |
 | `feat_req__ai_platform__embedded_efficiency` (fit embedded targets) | 16,964- and 449,760-parameter models; no heap allocation on the invoke path of the native runtimes; models stay resident and are hashed once | `backends/`, `core/aip_core.c` (residency) | RESULTS.md latency and footprint |
 | `feat_req__ai_platform__qnx_linux_support` (QNX and Linux) | One core and API; QNX resource manager and Linux socket transports | `os/qnx/`, `os/linux/` | `make test` (Linux), `scripts/qnx_run.sh test` (QNX), `make qnx-check` |
 | `feat_req__ai_platform__model_verification` (verify models before use) | Ed25519 over the manifest, SHA-256 per file and aggregate, BOM covered, trust store, verified record required to activate and re-checked on activate | `core/aip_pkg.c` (`aip_pkg_verify`, `aip_pkg_activate`) | `test_pkg` (129 checks), `demo_lifecycle`, three hostile packages in `demo_drive` |
 | `feat_req__ai_platform__static_backend` (backend fixed at build/integration time) | Runtimes compiled in by `make BACKENDS=...`; a package names its runtime and verify refuses an incompatible one; no runtime switching | `Makefile`, `backends/aip_backends.c` | `test_pkg` (`RUNTIME_INCOMPATIBLE`) |
-| `feat_req__ai_platform__agent_execution` (run agent / LLM workloads) | The LLM planner runs in the QM domain beside the safety model: deferred replies, `SCHED_SPORADIC` budget on QNX, deadlines with partial output | `core/aip_core.c` (QM queue), `os/qnx/aip_platform_qnx.c` | `demo_mixed`, `demo_drive`, `demo_budget` (the LLM's CPU share with and without priority-5 hogs on every CPU), `pidin` snapshots in `results/qnx-*` |
+| `feat_req__ai_platform__agent_execution` (run agent / LLM workloads) | The LLM planner runs in the QM domain beside the safety model: deferred replies, `SCHED_SPORADIC` budget on QNX, deadlines with partial output | `core/aip_core.c` (QM queue), `os/qnx/aip_platform_qnx.c` | `demo_mixed`, `demo_drive`, `demo_budget` (the LLM's CPU share with and without priority-5 hogs on every CPU), `demo_async` (LLM answers by pulse on a single-threaded client), `pidin` snapshots in `results/qnx-*` |
 | `feat_req__ai_platform__model_lifecycle` (deploy, update, roll back models) | The PR #19 lifecycle (below) plus approve (last-known-good) | `core/aip_pkg.c` | `test_pkg`, `demo_lifecycle`, `demo_drive` upgrade and rollback |
 | `feat_req__ai_platform__observability` (expose runtime behaviour) | Per-model invokes, timeouts, partials, p50/p99/max, memory, CPU time (per-thread CPU clock); status totals; `/dev/score/status`; slogger2; tracelogger events; JSON traces | `core/aip_metrics.c`, `core/aip_core.c` (`run_job`), `tools/scoreai_cli.c` (`top`, `models`), `os/qnx/aip_server_qnx.c` (`render_status`), `os/qnx/aip_platform_qnx.c` | `scoreai top`, `cat /dev/score/status`, `tests/test_core.c` (CPU clock checks), `results/*/drive_trace.jsonl` |
 
@@ -64,6 +64,17 @@ Load (F4), an explicit approve step for last-known-good (F5).
 | R14 | Metrics | Done |
 | R15 | Portable core, same API on Linux | Done |
 | R16 | Efficient embedded runtime | Done for the native runtimes |
+| R17 | CPU cost per request and per model | Done (per-thread CPU clocks) |
+| R18 | Priority each request ran at | Done (`sched_curpriority`, `PRIO`/`FROM`) |
+| R19 | QM budget under contention | Done (`demo_budget`); QNX numbers from the team's run |
+| R20 | Survive a crash of the service | Done (supervisor, reconnect with session replay; 6 ms on Linux) |
+| R21 | No priority inversion inside the service | Done (`PTHREAD_PRIO_INHERIT`) |
+| R22 | Event-driven clients | Done on QNX (`scoreai_invoke_async()`, secure pulses); `SCOREAI_ENOSYS` on Linux |
+| R23 | LLM off the safety path's CPUs | Done (`-Q cpu=N` runmask) |
+| R24 | Only trusted clients open safety-domain models | Done (QNX custom ability `scoreai/safety` + `ConnectClientInfoAble()`; Linux group) |
+| R25 | Least privilege for the service itself | Done on QNX (30 abilities denied and locked after start-up); untested on a policy image |
+| R26 | Know what a crashed service was doing | Done (black box in shared memory, post-mortem, `scoreai blackbox`) |
+| R27 | Releases that cannot be mixed up | Done (one version source, HELLO handshake, SemVer release workflow) |
 
 ## Out of scope
 

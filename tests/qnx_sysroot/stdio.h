@@ -14,6 +14,10 @@ char *fgets(char *, int, FILE *);
 size_t fread(void *, size_t, size_t, FILE *);
 size_t fwrite(const void *, size_t, size_t, FILE *);
 int fflush(FILE *);
+#define _IOFBF 0
+#define _IOLBF 1
+#define _IONBF 2
+int setvbuf(FILE *, char *, int, size_t);
 int fputs(const char *, FILE *);
 int fputc(int, FILE *);
 int putchar(int);

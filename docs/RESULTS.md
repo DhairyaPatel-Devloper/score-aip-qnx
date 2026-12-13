@@ -52,7 +52,7 @@ planner is loaded:
 |---|---|---|---|---|---|
 | `demo_mixed`, 2 planner clients, 15 s | 750 | 0.049 ms | 0.105 ms | 0.218 ms | 0 |
 | `demo_mixed`, no planner, 10 s | 500 | 0.092 ms | 0.130 ms | 0.176 ms | 0 |
-| `demo_drive`, 2 assistants + planner + lifecycle, 42 s (seven runs) | 1,800 to 2,100 each | 0.024 to 0.070 ms | 0.070 to 3.8 ms | 1.0 to 7.8 ms | 0 |
+| `demo_drive`, 2 assistants + planner + lifecycle, 42 s (eight runs) | 1,800 to 2,100 each | 0.024 to 0.072 ms | 0.070 to 3.8 ms | 1.0 to 7.8 ms | 0 |
 
 The LLM's CPU share (`demo_budget`, one planner client with 100 ms deadlines,
 3 s per phase, from the service's per-thread CPU clocks): 99% of one core
@@ -62,10 +62,19 @@ has no budget to guarantee the LLM a share: real-time hogs starve every
 ordinary thread, which only the kernel's real-time throttling (5% per CPU)
 keeps from reaching zero.
 
-Safety-loop wake-up lateness (the 20 ms tick), latest drive run: p99 0.087 ms,
-worst 0.108 ms. In that run the perception client asked at priority 30 and
+Safety-loop wake-up lateness (the 20 ms tick), latest drive run: p99 0.038 ms,
+worst 0.225 ms. In that run the perception client asked at priority 30 and
 the service reported running its requests at priority 0; all language-model
-work together used about one core.
+work together used about one core. A median answer spent 0.014 ms in the
+model and 0.058 ms on the trip through the service: on Linux, a socket
+round trip costs four times the inference itself.
+
+**Crash recovery.** The same run killed the service with SIGKILL at 38 s.
+Its supervisor (`score-aip -W`) started a new one, the client library
+reopened it and reloaded the perception model from the verified store, and
+perception answered again 30 ms after the kill. One frame ran the fail-safe
+(caution) in between; no deadline was missed and nothing collided.
+`demo_restart`, which does nothing but this at 200 Hz, measured 6 ms.
 
 **What the Linux numbers say.** The median is fine and no deadline was
 missed, but the tail moves from run to run, with worst cases up to 7.8 ms
@@ -116,12 +125,16 @@ the same for two clients at 10 and 30.
 |---|---|
 | Perception p50 / p99 / worst, 2 LLM clients (`demo_mixed`, 50 Hz, 10 ms deadline) | 0.049 / 0.105 / 0.218 ms, 0 misses |
 | The same with no LLM load | 0.092 / 0.130 / 0.175 ms, 0 misses |
-| Drive scenario: p50 / p99 / worst, misses | 0.025 / 0.070 / 2.268 ms, 0 misses |
-| Drive scenario: 20 ms tick wake-up lateness p99 / worst | 0.087 / 0.108 ms |
-| Drive scenario: collisions, plans (full / partial / timeout) | 0, 42 (42 / 0 / 0) |
+| Drive scenario: p50 / p99 / worst, misses | 0.072 / 0.180 / 2.368 ms, 0 misses |
+| Drive scenario: 20 ms tick wake-up lateness p99 / worst | 0.038 / 0.225 ms |
+| Drive scenario: collisions, plans (full / partial / timeout) | 0, 42 (41 / 0 / 0) |
+| Median answer: time in the model / trip through the service (IPC, checks, copies) | 0.014 / 0.058 ms |
 | Priority a request ran at inside the service | 0 for a priority-30 client |
 | LLM CPU share, alone / with a priority-5 hog on every CPU (`demo_budget`) | 99% / 8% of a core (no budget) |
-| Drive trace checks (`check_drive.txt`) | 13 pass, 0 fail |
+| Crash recovery: SIGKILL the service, time until perception answers again | drive: 30 ms, 1 fail-safe frame(s); `demo_restart`: 6 ms |
+| Black box after the crash: names the dead service and the request in flight | yes: killed by signal 9, planner in flight |
+| Safety lane: trusted client / untrusted client on the safety model, untrusted on the QM planner | opens / refused, planner opens (group rule) |
+| Drive trace checks (`check_drive.txt`) | 14 pass, 0 fail |
 <!-- compare:end -->
 
 Written by `python3 tools/compare_results.py results/linux-20261213

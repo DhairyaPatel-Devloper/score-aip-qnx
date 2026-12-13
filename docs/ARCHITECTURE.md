@@ -41,7 +41,7 @@ manifest too.
 | | Safety domain | QM domain |
 |---|---|---|
 | Example | perception classifier | LLM co-pilot planner |
-| Where it runs | inline, in the resource manager thread that received the request | on budgeted QM worker threads |
+| Where it runs | inline, in the resource manager thread that received the request | on budgeted QM worker threads, optionally confined to chosen CPUs (`-Q cpu=1`: a `ThreadCtl(_NTO_TCTL_RUNMASK)` runmask on QNX) |
 | At what priority | the client's (QNX message-driven priority inheritance) | `SCHED_SPORADIC`: hi priority for a budget per period, then low priority |
 | Reply | when the handler finishes | deferred: `_RESMGR_NOREPLY`, later `MsgReplyv()` |
 | Queueing | none | ordered by client priority, then deadline |
@@ -145,6 +145,140 @@ safe:
   own iovs. `msg->i` and `msg->o` overlay each other, and v0.1 lost data by
   writing into one while reading the other.
 
+## Asynchronous requests (QNX)
+
+A QNX application is often one thread blocked in `MsgReceive()` on its own
+channel, woken by timers, pulses and messages. `scoreai_invoke_async()` fits
+that shape: the call returns a ticket at once, and the end of the request
+arrives as a pulse on the application's channel.
+
+- **Secure event.** The library calls `MsgRegisterEvent()` with the
+  application's `struct sigevent` and the service connection (a file
+  descriptor is a connection ID). The kernel replaces the event with a
+  handle that only the server behind that connection may deliver.
+- **Ticket in the pulse.** If the event is updateable
+  (`SIGEV_MAKE_UPDATEABLE`), the service puts the ticket in its value, so the
+  application knows which request ended without asking.
+- **Server side.** `do_invoke_async()` queues the job and replies to the
+  request at once with the ticket. When the job ends, `async_finish()` stores
+  the result for that connection and calls `MsgDeliverEvent()` with the
+  request's saved rcvid, which now only names the client. Async jobs get
+  cancellation keys that can never be an rcvid, because the client's next
+  message may reuse it. Results wait in a per-connection sink with counted
+  references (the connection and each running job), so a job that ends
+  after its client closed frees its result and touches nothing freed.
+- **Collect.** `scoreai_collect()` hands each result over once
+  (`SCOREAI_EBUSY` until it has finished) and releases the registered event.
+- **Keeping priorities straight.** A pulse carries a priority, and receiving
+  it normally moves the receiving thread to that priority. `demo_async`
+  creates its channel with `_NTO_CHF_FIXED_PRIORITY`, so a pulse from an LLM
+  worker that has spent its budget (priority 2) cannot drag the priority-30
+  safety loop down; the demo checks every safety request still ran at 30.
+
+## Crash recovery
+
+A crash of the service must not take the safety function with it.
+
+- **Supervisor.** `score-aip -W` does not serve anything itself: it starts
+  the service as a child (`posix_spawnp()` with the same arguments minus
+  `-W`), waits for it, and starts it again when it dies from a signal or a
+  non-zero exit. A clean exit or SIGTERM ends both; a service that keeps
+  failing during start-up is retried with a growing pause and then given up
+  on. The child learns from its environment that it is supervised and how
+  often it was restarted, and status says so.
+- **What QNX does for us.** When a resource manager dies, the kernel removes
+  its pathnames and fails the messages its clients have pending with
+  `ESRCH`; later calls on their connections fail with `EBADF`. Nothing waits
+  for a timeout, and the restarted service attaches `/dev/score/aip` again
+  as soon as it is up.
+- **Client library.** Each session remembers the load request that made it.
+  A call that finds the service gone returns `SCOREAI_EUNAVAIL` at once; the
+  next call reopens the service and replays the loads, so the session
+  handles the application holds stay valid. Models load again from the
+  verified store (signature and hashes checked again). The library never
+  waits or retries by itself: what to do during the gap is the application's
+  decision, and for perception that is the fail-safe (a frame with no answer
+  counts as CAUTION).
+- **State.** The store survives because every change to it is an atomic
+  rename; requests in flight at the moment of the crash are lost and their
+  callers get `SCOREAI_EUNAVAIL`.
+
+`demo_restart` measures the gap at 200 Hz; the drive scenario's crash test
+(`demo_drive -K 38`) shows it in the dashboard.
+
+### Black box
+
+The new instance should also say what the old one was doing when it died,
+the way an event data recorder does for a car.
+
+- **Where.** A named shared-memory object per endpoint (`/scoreai-bb` plus
+  the endpoint, e.g. `/dev/shmem/scoreai-bb_dev_score_aip` on QNX), mode
+  0600, holding a header (writer pid, version, start time, clean-exit flag)
+  and a ring of the last 64 events: session opened, request started (with
+  the priority it runs at), request ended (status, time in the runtime),
+  session closed, safety load refused. Layout: `include/aip_blackbox.h`.
+- **Writing without a lock.** A request thread claims a slot with one
+  atomic add on the head counter, writes the entry, then publishes it by
+  storing its sequence number last (release order). A reader copies an
+  entry only if its sequence number reads the same before and after, so it
+  never sees half-written entries. Recording costs a few stores per request.
+- **The object outlives the process.** At start-up the service opens it.
+  If the last writer is dead and never set the clean-exit flag, the service
+  writes a post-mortem (`/tmp/scoreai-postmortem-<pid>.txt`: every event,
+  timed against the last one) and logs it. It keeps a one-line summary for
+  status: pid, version, how long it ran, how it died and what was in
+  flight. The supervisor knows how it died from `waitpid()` and passes it
+  on in `SCOREAI_LAST_EXIT`. If the last writer is still alive (a second
+  instance on the same endpoint), the newcomer does not record.
+- **Reading it live.** `scoreai blackbox` maps the object read-only and
+  prints the ring: while the service runs, or after it died and before the
+  next start.
+
+## The safety lane and the ability lockdown (QNX)
+
+Two uses of QNX abilities, one for the clients and one for the service
+itself.
+
+**Who may open a safety model.** Safety-domain models run inline at the
+caller's priority and have a fixed number of sessions. A QM client that
+opened one could take its sessions or hold its runtime while the brake loop
+waits, which is interference from QM software into the safety path. The
+`load` permission says nothing about criticality, so the service adds a
+second check for safety-domain loads only:
+
+1. At start-up it creates the custom ability `scoreai/safety` with
+   `procmgr_ability_create(name, PROCMGR_ADN_ROOT)`: root processes hold it
+   by default, others only if a security policy grants it or a parent keeps
+   it for them across `setuid()` (`procmgr_ability()` with
+   `PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW` first, the documented pattern).
+2. For a load whose deployment rule says `safety`
+   (`aip_core_domain_of()`), it calls `ConnectClientInfoAble()` on the
+   message's `scoid` with that ability. The kernel answers from what it
+   keeps for the sending process; the client sends nothing the service
+   would have to believe. An error fails closed.
+3. A refusal is `SCOREAI_EDENIED`. It is logged with the client's pid,
+   counted as a denial and written to the black box.
+
+On Linux, `SECPOL_scoreai_safety_GID` names a group required on top of
+`load`. `demo_safety_gate` shows the QNX behaviour: a child process denies
+itself the ability and locks it, as a launcher would before starting an app
+that was never granted it. It is refused perception, still opens the QM
+planner, and trying to allow the ability again changes nothing.
+
+**What the service gives up.** Start-up needs privilege: attaching paths,
+creating the ability, starting sporadic workers. The running service needs
+almost none. Right after the paths are attached it makes one
+`procmgr_ability()` call that denies 30 abilities for root and non-root and
+locks them (`PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK`): spawn, fork, set
+uid/gid/type, physical memory, I/O privileges, interrupts, path space,
+creating abilities, enabling privileged ones, debugging or reading other
+processes, reboot, clock, mounting, chroot and others. Kept on purpose:
+`priority`, because priority inheritance must still boost a serving thread
+above the unprivileged limit when a high-priority client calls, plus
+peer memory, signals and public channels, which shared-memory handles and
+event delivery may involve. If the call fails the service logs it and keeps
+running; status reports how many abilities are locked.
+
 ## Model packages and the store
 
 Packages follow the S-CORE draft schema (vendored in
@@ -203,6 +337,20 @@ libsecpol applies its documented rule: the service's environment
 the group the client needs; if none is set the client must be root. `-s`
 refuses to run anything without a policy. `scoreai status` prints what is in
 force. The Linux server mimics the same group rules with `SO_PEERCRED`.
+
+Opening a session on a safety-domain model needs more than `load`: the
+`scoreai/safety` ability on QNX, or the `SECPOL_scoreai_safety_GID` group on
+Linux (see "The safety lane" above).
+
+## Versions and the handshake
+
+The version lives in `include/scoreai_version.h` (SemVer). The first request
+on every connection is HELLO: the client sends `AIP_PROTO_VERSION` and its
+library version, and the service answers with its protocol, version and pid.
+Different protocols are refused on both sides with `SCOREAI_EVERSION`, and a
+v0.2 service, which does not know HELLO, is refused the same way. The client
+says hello again after every reconnect, so a restarted service from another
+release is caught before any session is replayed into it.
 
 ## QNX and Linux side by side
 

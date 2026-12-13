@@ -62,7 +62,10 @@
 #include <sys/slog2.h>
 #endif
 
+#include <sys/procmgr.h>
+
 #include "aip_access_qnx.h"
+#include "aip_blackbox.h"
 #include "aip_core.h"
 #include "aip_util.h"
 #include "scoreai.h"
@@ -80,13 +83,62 @@ static iofunc_attr_t g_attr;
  * OCB is. Pool threads run handlers concurrently with the attribute lock
  * released, so close_ocb can race a handler on the same OCB: the entry
  * counts its users and the last one out closes the connection. */
+/* Asynchronous requests of one connection: results waiting to be collected.
+ * Counted references: the OCB entry holds one, each running async job one,
+ * so a job that finishes after its client closed never touches freed
+ * memory (g_async_mtx guards every field). */
+typedef struct async_done {
+    uint32_t           ticket;
+    aip_msg_invoke_t   hdr;          /* result, as an invoke reply */
+    struct async_done *next;
+    uint8_t            out[];        /* hdr.output_len bytes */
+} async_done_t;
+
+typedef struct {
+    int           refs;
+    int           closed;            /* the client closed: keep nothing more */
+    unsigned      ndone;
+    async_done_t *done;
+} async_sink_t;
+
+#define ASYNC_DONE_MAX 32           /* uncollected results kept per connection */
+#define AIP_ASYNC_KEY  (1ull << 62)  /* job keys that can never be an rcvid */
+static pthread_mutex_t g_async_mtx = PTHREAD_MUTEX_INITIALIZER;
+static uint32_t g_next_ticket;
+
+static void sink_unref_locked(async_sink_t *s)
+{
+    if (--s->refs > 0) return;
+    for (async_done_t *d = s->done, *n; d; d = n) { n = d->next; free(d); }
+    free(s);
+}
+
 typedef struct ocb_ent {
     const void     *ocb;
     aip_conn_t     *conn;
     int             users;
     int             closing;
+    async_sink_t   *sink;            /* created by the first async request */
     struct ocb_ent *next;
 } ocb_ent_t;
+
+/* Close a connection: no more async results are kept for it, its jobs are
+ * cancelled (core), then the entry's reference to the sink is dropped. */
+static void ent_close(ocb_ent_t *e)
+{
+    if (e->sink) {
+        pthread_mutex_lock(&g_async_mtx);
+        e->sink->closed = 1;
+        pthread_mutex_unlock(&g_async_mtx);
+    }
+    aip_conn_close(g_core, e->conn);       /* cancels its queued and running jobs */
+    if (e->sink) {
+        pthread_mutex_lock(&g_async_mtx);
+        sink_unref_locked(e->sink);
+        pthread_mutex_unlock(&g_async_mtx);
+    }
+    free(e);
+}
 
 #define MAP_BUCKETS 64
 static ocb_ent_t *g_map[MAP_BUCKETS];
@@ -139,10 +191,7 @@ static void ent_put(ocb_ent_t *e)
     int last = --e->users == 0 && e->closing;
     if (last) remove_locked(e);
     pthread_mutex_unlock(&g_map_mtx);
-    if (last) {
-        aip_conn_close(g_core, e->conn);
-        free(e);
-    }
+    if (last) ent_close(e);
 }
 
 static int qnx_close_ocb(resmgr_context_t *ctp, void *reserved, RESMGR_OCB_T *ocb)
@@ -158,10 +207,7 @@ static int qnx_close_ocb(resmgr_context_t *ctp, void *reserved, RESMGR_OCB_T *oc
         }
     }
     pthread_mutex_unlock(&g_map_mtx);
-    if (now) {
-        aip_conn_close(g_core, e->conn);   /* cancels its queued and running jobs */
-        free(e);
-    }
+    if (now) ent_close(e);
     return iofunc_close_ocb_default(ctp, reserved, ocb);
 }
 
@@ -202,6 +248,12 @@ typedef struct qjob {
     void            *map;          /* shared input mapping, if any */
     size_t           map_len;
     aip_msg_invoke_t hdr;
+    /* asynchronous requests: the client's registered event and where the
+     * result goes; rcvid is then only used to deliver the event */
+    int              async;
+    uint32_t         ticket;
+    struct sigevent  event;
+    async_sink_t    *sink;
     uint8_t          data[];       /* inline input, then the output buffer */
 } qjob_t;
 
@@ -222,10 +274,53 @@ static void qjob_reply_free(qjob_t *q)
     free(q);
 }
 
+/* An async request has ended: keep its result for scoreai_collect() and send
+ * the client its pulse. The reply to the request itself went out long ago;
+ * the saved rcvid only names the client for MsgDeliverEvent(), and the kernel
+ * delivers only the event the client registered for this connection. */
+static void async_finish(qjob_t *q)
+{
+    aip_job_t *j = &q->job;
+    async_done_t *d = malloc(sizeof(*d) + j->out_len);
+    struct sigevent ev = q->event;
+    int deliver = 0;
+    pthread_mutex_lock(&g_async_mtx);
+    async_sink_t *s = q->sink;
+    if (d && !s->closed && s->ndone < ASYNC_DONE_MAX) {
+        d->ticket = q->ticket;
+        d->hdr = q->hdr;
+        d->hdr.result = j->result;
+        d->hdr.output_len = j->out_len;
+        d->hdr.latency_ns = j->latency_ns;
+        d->hdr.cpu_ns = j->cpu_ns;
+        d->hdr.served_prio = j->served_prio;
+        d->hdr.queue_ns = j->queue_ns;
+        d->hdr.progress = j->progress;
+        d->hdr.domain = j->domain;
+        memcpy(d->out, j->out, j->out_len);
+        d->next = s->done;
+        s->done = d;
+        s->ndone++;
+        d = NULL;
+        deliver = 1;
+    }
+    sink_unref_locked(s);
+    pthread_mutex_unlock(&g_async_mtx);
+    free(d);
+    if (deliver) {
+        if (ev.sigev_notify & SIGEV_FLAG_UPDATEABLE) ev.sigev_value.sival_int = (int)q->ticket;
+        if (MsgDeliverEvent(q->rcvid, &ev) == -1)
+            aip_log("async ticket %u: pulse not delivered: %s", q->ticket, strerror(errno));
+    }
+    free(q);
+}
+
 /* QM jobs: called once by a SCHED_SPORADIC worker, or by a canceller. */
 static void qm_complete(aip_job_t *j)
 {
-    qjob_reply_free((qjob_t *)j->tctx);
+    qjob_t *q = (qjob_t *)j->tctx;
+    if (q->async) async_finish(q);
+    else qjob_reply_free(q);
 }
 
 /* Map a client's single-use, read-only handle to its input buffer. The handle
@@ -315,6 +410,150 @@ static int do_invoke(resmgr_context_t *ctp, ocb_ent_t *e)
     return _RESMGR_NOREPLY;
 }
 
+/* Start a request and answer at once with a ticket; async_finish() sends the
+ * client its registered pulse when the request ends. */
+static int do_invoke_async(resmgr_context_t *ctp, ocb_ent_t *e)
+{
+    _Static_assert(sizeof(struct sigevent) <= AIP_EVENT_BYTES, "sigevent must fit the wire field");
+    const size_t off = sizeof(struct _io_devctl);
+    size_t sent = payload_len((long long)ctp->info.srcmsglen, off);
+    size_t room = payload_len((long long)ctp->info.dstmsglen, sizeof(struct _io_devctl_reply));
+    aip_msg_invoke_async_t m;
+
+    if (sent < sizeof(m) || room < sizeof(m)) return EINVAL;
+    if (resmgr_msgread(ctp, &m, sizeof(m), off) != (ssize_t)sizeof(m)) return EFAULT;
+    m.ticket = 0;
+    if (!aip_access_check(&ctp->info, AIP_PERM_INVOKE)) {
+        aip_core_count_denial(g_core);
+        m.result = SCOREAI_EDENIED;
+        reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+        return _RESMGR_NOREPLY;
+    }
+    aip_msg_invoke_t h = m.inv;
+    uint32_t cap = h.output_cap > AIP_INLINE_MAX ? AIP_INLINE_MAX : h.output_cap;
+    if ((h.flags & AIP_INV_INPUT_SHM) || h.input_len > AIP_INLINE_MAX || sent < sizeof(m) + h.input_len) {
+        m.result = SCOREAI_EINVAL;
+        reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+        return _RESMGR_NOREPLY;
+    }
+    qjob_t *q = calloc(1, sizeof(*q) + h.input_len + cap);
+    if (!q) return ENOMEM;
+    if (h.input_len && resmgr_msgread(ctp, q->data, h.input_len, off + sizeof(m)) != (ssize_t)h.input_len) {
+        free(q);
+        return EFAULT;
+    }
+    pthread_mutex_lock(&g_async_mtx);
+    if (!e->sink && (e->sink = calloc(1, sizeof(*e->sink))) != NULL) e->sink->refs = 1;
+    if (e->sink) {
+        e->sink->refs++;                    /* this job's reference */
+        if (++g_next_ticket == 0) ++g_next_ticket;
+        q->ticket = g_next_ticket;
+    }
+    pthread_mutex_unlock(&g_async_mtx);
+    if (!e->sink) { free(q); return ENOMEM; }
+    q->rcvid = ctp->rcvid;
+    q->hdr = h;
+    q->async = 1;
+    q->sink = e->sink;
+    memcpy(&q->event, m.event, sizeof(q->event));
+    aip_job_t *j = &q->job;
+    j->in = q->data;
+    j->in_len = h.input_len;
+    j->out = q->data + h.input_len;
+    j->out_cap = cap;
+    j->conn = e->conn;
+    j->key = AIP_ASYNC_KEY | q->ticket;     /* never an rcvid: the client's next message may reuse it */
+    j->session_id = h.session_id;
+    j->flags = h.flags;
+    j->deadline_ns = h.deadline_ns;
+    j->client_prio = ctp->info.priority;
+    j->complete = qm_complete;
+    j->tctx = q;
+    m.ticket = q->ticket;
+    m.result = SCOREAI_EOK;
+    if (aip_core_submit(g_core, j) == AIP_SUBMIT_DONE) {
+        /* ran inline (safety domain) or was refused before queueing */
+        reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+        async_finish(q);
+        return _RESMGR_NOREPLY;
+    }
+    reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+    return _RESMGR_NOREPLY;
+}
+
+/* Hand over a finished async result once; SCOREAI_EBUSY if it has not
+ * finished (or the ticket is unknown or already collected). */
+static int do_collect(resmgr_context_t *ctp, ocb_ent_t *e)
+{
+    size_t room = payload_len((long long)ctp->info.dstmsglen, sizeof(struct _io_devctl_reply));
+    aip_msg_collect_t m;
+    if (!read_req(ctp, &m, sizeof(m))) return EINVAL;
+    uint32_t cap = m.r.output_cap > AIP_INLINE_MAX ? AIP_INLINE_MAX : m.r.output_cap;
+    if (cap > room - sizeof(m)) cap = (uint32_t)(room - sizeof(m));
+    async_done_t *d = NULL;
+    pthread_mutex_lock(&g_async_mtx);
+    if (e->sink)
+        for (async_done_t **pp = &e->sink->done; *pp; pp = &(*pp)->next)
+            if ((*pp)->ticket == m.ticket) {
+                d = *pp;
+                *pp = d->next;
+                e->sink->ndone--;
+                break;
+            }
+    pthread_mutex_unlock(&g_async_mtx);
+    if (!d) {
+        memset(&m.r, 0, sizeof(m.r));
+        m.r.result = SCOREAI_EBUSY;
+        reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+        return _RESMGR_NOREPLY;
+    }
+    m.r = d->hdr;
+    uint32_t n = d->hdr.output_len < cap ? d->hdr.output_len : cap;
+    m.r.output_len = n;
+    reply_devctl(ctp->rcvid, &m, sizeof(m), d->out, n);
+    free(d);
+    return _RESMGR_NOREPLY;
+}
+
+/* ---- the safety lane: a custom ability ----------------------------- */
+/* Who may open a session on a safety-domain model is not a flag the client
+ * sends: it is an ability the kernel keeps for each process. The service
+ * creates "scoreai/safety" at start-up (procmgr_ability_create()), held by
+ * root processes by default; a security policy or a parent that drops root
+ * grants it to others. Each safety load is checked with
+ * ConnectClientInfoAble() on the sender's connection, which the client
+ * cannot forge. Without it an infotainment app could open the safety model,
+ * use up its sessions or hold its runtime while the brake loop waits. */
+#define AIP_SAFETY_ABILITY "scoreai/safety"
+static int g_safety_able = -1;
+static unsigned g_locked;          /* abilities given up after start-up */
+
+static void safety_gate_init(char *desc, size_t len)
+{
+    int id = procmgr_ability_create(AIP_SAFETY_ABILITY, PROCMGR_ADN_ROOT);
+    if (id < 0) {
+        aip_log("safety gate: cannot create ability %s: %s; the safety lane is open to every client allowed to load",
+                AIP_SAFETY_ABILITY, strerror(-id));
+        snprintf(desc, len, "every client allowed to load (no ability: %s)", strerror(-id));
+        return;
+    }
+    g_safety_able = id;
+    snprintf(desc, len, "ability %s (root by default, others by policy)", AIP_SAFETY_ABILITY);
+}
+
+static int safety_allowed(resmgr_context_t *ctp)
+{
+    if (g_safety_able < 0) return 1;
+    struct _client_able able;
+    memset(&able, 0, sizeof(able));
+    able.ability = (unsigned)g_safety_able;
+    if (ConnectClientInfoAble(ctp->info.scoid, NULL, 0, &able, 1) == -1) {
+        aip_log("safety gate: ConnectClientInfoAble: %s (refused)", strerror(errno));
+        return 0;                                   /* fail closed */
+    }
+    return able.flags != 0;
+}
+
 /* ---- devctl -------------------------------------------------------- */
 
 static int cmd_of(int dcmd)
@@ -328,6 +567,9 @@ static int cmd_of(int dcmd)
     case (unsigned)AIP_CMD_MODEL_STATS: return AIP_C_MODEL_STATS;
     case (unsigned)AIP_CMD_PKG:         return AIP_C_PKG;
     case (unsigned)AIP_CMD_PKG_LIST:    return AIP_C_PKG_LIST;
+    case (unsigned)AIP_CMD_INVOKE_ASYNC: return AIP_C_INVOKE_ASYNC;
+    case (unsigned)AIP_CMD_COLLECT:     return AIP_C_COLLECT;
+    case (unsigned)AIP_CMD_HELLO:       return AIP_C_HELLO;
     default:                            return -1;   /* also: struct size mismatch */
     }
 }
@@ -337,6 +579,17 @@ static int handle(resmgr_context_t *ctp, ocb_ent_t *e, int cmd)
     switch (cmd) {
     case AIP_C_INVOKE:
         return do_invoke(ctp, e);
+    case AIP_C_INVOKE_ASYNC:
+        return do_invoke_async(ctp, e);
+    case AIP_C_COLLECT:
+        return do_collect(ctp, e);
+    case AIP_C_HELLO: {
+        aip_msg_hello_t h;
+        if (!read_req(ctp, &h, sizeof(h))) return EINVAL;
+        aip_core_hello(g_core, &h, aip_conn_id(e->conn));
+        reply_devctl(ctp->rcvid, &h, sizeof(h), NULL, 0);
+        return _RESMGR_NOREPLY;
+    }
     case AIP_C_STATUS: {
         aip_msg_status_t st;
         if (payload_len((long long)ctp->info.dstmsglen, sizeof(struct _io_devctl_reply)) < sizeof(st))
@@ -351,6 +604,14 @@ static int handle(resmgr_context_t *ctp, ocb_ent_t *e, int cmd)
         if (!read_req(ctp, &m, sizeof(m))) return EINVAL;
         if (!aip_access_check(&ctp->info, AIP_PERM_LOAD) ||
             ((m.flags & AIP_LOAD_DEV) && !aip_access_check(&ctp->info, AIP_PERM_ADMIN))) {
+            aip_core_count_denial(g_core);
+            m.result = SCOREAI_EDENIED;
+        } else if (aip_core_domain_of(g_core, &m) == AIP_DOMAIN_SAFETY && !safety_allowed(ctp)) {
+            char name[AIP_NAME_MAX];
+            aip_field(name, sizeof(name), m.name, sizeof(m.name));
+            aip_log("safety gate: pid %d lacks ability %s; may not open safety model %s",
+                    (int)ctp->info.pid, AIP_SAFETY_ABILITY, name);
+            aip_bb_record(AIP_BB_DENY, (int32_t)ctp->info.pid, 0, AIP_DOMAIN_SAFETY, name, SCOREAI_EDENIED, 0, 0);
             aip_core_count_denial(g_core);
             m.result = SCOREAI_EDENIED;
         } else {
@@ -471,16 +732,23 @@ static size_t render_status(void)
     aip_msg_status_t st;
     aip_core_status(g_core, &st);
     size_t o = 0;
-    o = snap_printf(o, "score-aip 0.2.0 on %s, pid %d, up %.1f s, protocol v%u\n", st.os, (int)st.server_pid,
-                    (double)st.uptime_ns / 1e9, st.proto_version);
+    char sup[48] = "";
+    if (st.supervised)
+        snprintf(sup, sizeof(sup), ", supervised (%u restart%s)", st.restarts, st.restarts == 1 ? "" : "s");
+    o = snap_printf(o, "score-aip %s on %s, pid %d, up %.1f s, protocol v%u%s\n", st.version, st.os,
+                    (int)st.server_pid, (double)st.uptime_ns / 1e9, st.proto_version, sup);
     o = snap_printf(o, "runtimes:   %s\nQM workers: %u, %s\naccess:     %s%s\n", st.backends, st.qm_workers,
                     st.qm_sched, g_access, st.dev_mode ? "; developer mode ON" : "");
+    o = snap_printf(o, "safety:     %s\n", st.safety_gate);
     o = snap_printf(o, "requests %llu: ok %llu, partial %llu, timeout %llu, cancelled %llu, denied %llu, errors %llu\n",
                     (unsigned long long)st.invokes, (unsigned long long)st.ok, (unsigned long long)st.partials,
                     (unsigned long long)st.timeouts, (unsigned long long)st.cancels,
                     (unsigned long long)st.denials, (unsigned long long)st.errors);
-    o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n\n", st.connections, st.sessions,
+    o = snap_printf(o, "lockdown:   %u abilities denied and locked after start-up\n", st.abilities_locked);
+    o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n", st.connections, st.sessions,
                     st.models_loaded, st.qm_queue_depth);
+    if (st.last_crash[0]) o = snap_printf(o, "last crash: %s\n", st.last_crash);
+    o = snap_printf(o, "\n");
     o = snap_printf(o, "%-14s %-9s %-7s %5s %9s %8s %8s %9s %9s %9s %8s %5s %5s\n", "MODEL", "VERSION", "DOMAIN",
                     "SESS", "REQUESTS", "TIMEOUT", "PARTIAL", "P50 ms", "P99 ms", "MAX ms", "CPU s", "PRIO", "FROM");
     aip_msg_model_stats_t ms;
@@ -573,17 +841,52 @@ static void parse_qm(char *s, aip_qm_sched_t *q)
     q->lo_prio = (int)aip_param_long(s, "lo", q->lo_prio);
     q->budget_us = (int)aip_param_long(s, "budget_ms", q->budget_us / 1000) * 1000;
     q->period_us = (int)aip_param_long(s, "period_ms", q->period_us / 1000) * 1000;
+    long cpu = aip_param_long(s, "cpu", -1);            /* cpu=N: pin the QM workers to CPU N */
+    if (cpu >= 0 && cpu < 64) q->cpus = 1ull << cpu;
 }
 
 static void usage(const char *p)
 {
     fprintf(stderr,
             "usage: %s [-p path] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s]\n"
-            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T] [-t threads] [-v]\n"
+            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T,cpu=C] [-t threads] [-v] [-W]\n"
             "  -p  device path (default " AIP_DEVICE_PATH ")\n"
+            "  -W  supervise: run the service as a child and restart it if it dies\n"
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
             "  -s  strict: require a loaded security policy (deny all without one)\n"
-            "  -Q  QM workers: SCHED_SPORADIC at hi for budget_ms per period_ms, then lo\n", p);
+            "  -Q  QM workers: SCHED_SPORADIC at hi for budget_ms per period_ms, then lo;\n"
+            "      cpu=C confines them to CPU C (a ThreadCtl runmask)\n", p);
+}
+
+/* ---- give up what start-up needed ----------------------------------- */
+/* Once the paths are attached and the workers run, the service never again
+ * spawns, forks, maps physical memory, touches I/O ports or interrupts,
+ * adds to the path space, changes its identity or creates abilities. Deny
+ * all of that for root and non-root and lock it: even a compromised service
+ * running as root cannot take any of it back. Returns how many it locked. */
+static unsigned lockdown(void)
+{
+#define LD (PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK)
+    int rc = procmgr_ability(0,
+        LD | PROCMGR_AID_SPAWN, LD | PROCMGR_AID_FORK, LD | PROCMGR_AID_SPAWN_SETUID,
+        LD | PROCMGR_AID_SPAWN_SETGID, LD | PROCMGR_AID_SETUID, LD | PROCMGR_AID_SETGID,
+        LD | PROCMGR_AID_SETTYPEID, LD | PROCMGR_AID_CHILD_NEWAPP, LD | PROCMGR_AID_MEM_PHYS,
+        LD | PROCMGR_AID_MEM_ADD, LD | PROCMGR_AID_MEM_SPECIAL, LD | PROCMGR_AID_IO,
+        LD | PROCMGR_AID_INTERRUPT, LD | PROCMGR_AID_PATHSPACE, LD | PROCMGR_AID_ABLE_CREATE,
+        LD | PROCMGR_AID_ABLE_PRIV, LD | PROCMGR_AID_XPROCESS_ABLE, LD | PROCMGR_AID_XPROCESS_DEBUG,
+        LD | PROCMGR_AID_XPROCESS_MEM_READ, LD | PROCMGR_AID_REBOOT, LD | PROCMGR_AID_CLOCKSET,
+        LD | PROCMGR_AID_CONFSET, LD | PROCMGR_AID_MAC_POLICY, LD | PROCMGR_AID_MOUNTIFS,
+        LD | PROCMGR_AID_PATH_TRUST, LD | PROCMGR_AID_CHROOT, LD | PROCMGR_AID_RLIMIT,
+        LD | PROCMGR_AID_PRIVREG, LD | PROCMGR_AID_SWAP, LD | PROCMGR_AID_RSRCDBMGR,
+        PROCMGR_AID_EOL);
+#undef LD
+    if (rc != EOK) {
+        aip_log("lockdown: procmgr_ability: %s (the service keeps its start-up abilities)", strerror(rc));
+        return 0;
+    }
+    aip_log("lockdown: 30 abilities denied and locked (spawn, fork, phys mem, I/O, interrupts, "
+            "path space, setuid, able_create...)");
+    return 30;
 }
 
 int main(int argc, char **argv)
@@ -598,7 +901,8 @@ int main(int argc, char **argv)
     cfg.max_sessions_per_conn = 8;
     cfg.qm = (aip_qm_sched_t){ .workers = 1, .hi_prio = 10, .lo_prio = 2,
                                .budget_us = 20000, .period_us = 100000 };
-    while ((opt = getopt(argc, argv, "p:S:K:c:DsQ:t:vVh")) != -1) {
+    int supervise = 0;
+    while ((opt = getopt(argc, argv, "p:S:K:c:DsQ:t:vVWh")) != -1) {
         switch (opt) {
         case 'p': path = optarg; break;
         case 'S': cfg.store_dir = optarg; break;
@@ -612,10 +916,12 @@ int main(int argc, char **argv)
             break;
         case 't': max_threads = atoi(optarg) < 2 ? 2 : atoi(optarg); break;
         case 'v': aip_verbose = 1; break;
-        case 'V': printf("score-aip 0.2.0 (qnx)\n"); return 0;
+        case 'V': printf("score-aip %s (qnx, protocol %u)\n", SCOREAI_VERSION_STRING, AIP_PROTO_VERSION); return 0;
+        case 'W': supervise = 1; break;
         default: usage(argv[0]); return opt == 'h' ? 0 : 2;
         }
     }
+    if (supervise) return aip_supervise(argc, argv);
     signal(SIGTERM, on_signal);
     signal(SIGINT, on_signal);
     signal(SIGPIPE, SIG_IGN);
@@ -624,8 +930,11 @@ int main(int argc, char **argv)
 #endif
 
     aip_access_init(strict, g_access, sizeof(g_access));
+    cfg.endpoint = path;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
+    char gate[64];
+    safety_gate_init(gate, sizeof(gate));
 
     dispatch_t *dpp = dispatch_create();
     if (!dpp) { aip_log("dispatch_create: %s", strerror(errno)); return 1; }
@@ -662,10 +971,15 @@ int main(int argc, char **argv)
     if (resmgr_attach(dpp, &rattr, spath, _FTYPE_ANY, 0, &scfuncs, &siofuncs, &g_status_attr) == -1)
         aip_log("status file %s not attached: %s", spath, strerror(errno));
 
+    /* Everything that needed privilege is done: paths attached, workers
+     * running, the safety ability created. Give the rest up for good. */
+    g_locked = lockdown();
+
     char be[96];
     aip_backend_list(be, sizeof(be));
-    aip_log("listening on %s (status: %s; runtimes: %s; QM: %s; access: %s%s)", path, spath, be,
-            aip_core_qm_desc(g_core), g_access, cfg.dev_mode ? "; developer mode" : "");
+    aip_log("score-aip %s listening on %s (status: %s; runtimes: %s; QM: %s; access: %s%s)",
+            SCOREAI_VERSION_STRING, path, spath, be, aip_core_qm_desc(g_core), g_access,
+            cfg.dev_mode ? "; developer mode" : "");
 
     /* Several receiving threads: one can be busy inside a safety inference
      * (at its client's priority) while another takes the unblock pulse that
@@ -682,6 +996,7 @@ int main(int argc, char **argv)
     pattr.hi_water = 4;
     pattr.increment = 1;
     pattr.maximum = (unsigned short)max_threads;
+    aip_core_set_security(g_core, gate, g_locked);
     thread_pool_t *tpp = thread_pool_create(&pattr, POOL_FLAG_EXIT_SELF);
     if (!tpp) { aip_log("thread_pool_create: %s", strerror(errno)); return 1; }
     thread_pool_start(tpp);         /* does not return with POOL_FLAG_EXIT_SELF */

@@ -18,6 +18,9 @@
 
 #include <grp.h>
 #include <sys/wait.h>
+#ifdef __QNX__
+#include <sys/procmgr.h>
+#endif
 
 typedef struct { const char *who; gid_t gid; uid_t uid; int load, invoke, lifecycle; } role_t;
 
@@ -26,6 +29,17 @@ static int as_role(const role_t *r)
     pid_t pid = fork();
     if (pid == 0) {
         gid_t g = r->gid;
+#ifdef __QNX__
+        /* Perception is a safety-domain model, so opening it also needs the
+         * scoreai/safety ability, which non-root processes lack by default.
+         * A role that may load keeps it across the drop to a normal user:
+         * the documented way, procmgr_ability() before setuid(). */
+        if (r->load) {
+            int id = procmgr_ability_lookup("scoreai/safety");
+            if (id >= 0)
+                procmgr_ability(0, PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | (unsigned)id, PROCMGR_AID_EOL);
+        }
+#endif
         if (setgroups(1, &g) != 0 || setgid(r->gid) != 0 || setuid(r->uid) != 0) _exit(90);
         scoreai_t c;
         if (scoreai_open(&c, getenv("SCOREAI_PATH")) != SCOREAI_EOK) _exit(91);

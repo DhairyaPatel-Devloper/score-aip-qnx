@@ -1,5 +1,5 @@
 /*
- * scoreai.h - client API of the score-aip inference service (v0.2)
+ * scoreai.h - client API of the score-aip inference service
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -18,6 +18,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#include "scoreai_version.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -35,6 +37,10 @@ extern "C" {
 #define SCOREAI_EPARTIAL    -9    /* deadline reached, partial result returned */
 #define SCOREAI_EVERIFY     -10   /* package lifecycle refused; see pkg error  */
 #define SCOREAI_ENOSYS      -11   /* not supported by this build               */
+#define SCOREAI_EUNAVAIL    -12   /* service gone (crashed or restarting); the
+                                     next call reopens it and restores sessions */
+#define SCOREAI_EVERSION    -13   /* client and service speak different protocol
+                                     versions (see scoreai_server_version()) */
 
 /* ---- lifecycle error codes (names from ai_platform PR #19) ------------ */
 enum {
@@ -115,6 +121,13 @@ typedef struct {
     char      backends[96];
     char      qm_sched[96];
     char      access[64];      /* access control in force */
+    uint32_t  supervised;      /* 1 when a supervisor restarts the service if it dies */
+    uint32_t  restarts;        /* how often it has been restarted */
+    char      version[16];     /* service version, e.g. "0.3.0" */
+    char      safety_gate[64]; /* who may open safety-domain sessions */
+    uint32_t  abilities_locked;/* abilities the service gave up for good after start-up (QNX) */
+    char      last_crash[128]; /* black box: what the previous instance was doing when it
+                                  died, "" if it did not crash */
 } scoreai_status_t;
 
 typedef struct {
@@ -186,6 +199,31 @@ int  scoreai_model_stats(scoreai_t conn, uint32_t index,
                          scoreai_model_stats_t *st, uint32_t *count);
 
 /* ---- utilities --------------------------------------------------------- */
+/* How often this connection reopened the service and restored its sessions
+ * after the service went away (a crash and a supervised restart). */
+uint32_t    scoreai_reconnects(scoreai_t conn);
+
+/* Versions. scoreai_version() is this library's (SCOREAI_VERSION_STRING);
+ * scoreai_server_version() is what the service said in the handshake
+ * scoreai_open() makes, or "" if it never answered. */
+const char *scoreai_version(void);
+const char *scoreai_server_version(scoreai_t conn);
+
+/* ---- asynchronous requests (QNX only; SCOREAI_ENOSYS elsewhere) -------
+ * Start a request and return at once with a ticket. When it ends, the
+ * service delivers `event`: typically a pulse to one of your channels
+ * (SIGEV_PULSE_INIT). Make it updateable (SIGEV_MAKE_UPDATEABLE) and the
+ * pulse's value is the ticket. The library registers the event for this
+ * connection (MsgRegisterEvent), so no other server can send it. Then
+ * collect the result once with scoreai_collect(): SCOREAI_EBUSY means not
+ * finished yet. Input must be inline (no shared-memory buffer). One request
+ * per session at a time, as for scoreai_invoke(). */
+struct sigevent;
+int scoreai_invoke_async(scoreai_t conn, scoreai_session_t sess, const scoreai_request_t *req,
+                         const struct sigevent *event, uint32_t *ticket);
+int scoreai_collect(scoreai_t conn, uint32_t ticket, void *output, size_t output_capacity,
+                    scoreai_result_t *res);
+
 uint64_t    scoreai_clock_ns(void);
 uint64_t    scoreai_deadline_from_ms(uint32_t ms);
 uint64_t    scoreai_deadline_from_us(uint64_t us);

@@ -44,6 +44,8 @@ typedef struct {
     int lo_prio;          /* priority after the budget is spent */
     int budget_us;        /* initial budget per replenishment period */
     int period_us;        /* replenishment period */
+    uint64_t cpus;        /* CPUs the workers may run on (bit n = CPU n), 0 = any:
+                           * keeps the LLM off the CPUs the safety path uses */
 } aip_qm_sched_t;
 
 typedef struct {
@@ -53,6 +55,7 @@ typedef struct {
     int            dev_mode;         /* allow unsigned raw-path loads (admin only) */
     int            max_sessions_per_conn;
     aip_qm_sched_t qm;
+    const char    *endpoint;         /* service path or socket: names the black box, may be NULL */
 } aip_core_config_t;
 
 struct aip_job {
@@ -101,6 +104,9 @@ void        aip_conn_close(aip_core_t *core, aip_conn_t *conn);
 const aip_client_id_t *aip_conn_id(const aip_conn_t *conn);
 
 int  aip_core_load(aip_core_t *core, aip_conn_t *conn, aip_msg_load_t *m);
+/* The domain a load request would get (deployment config, or the developer
+ * flag), so the OS layer can check the safety gate before loading. */
+int  aip_core_domain_of(aip_core_t *core, const aip_msg_load_t *m);
 int  aip_core_unload(aip_core_t *core, aip_conn_t *conn, uint32_t session_id);
 
 /* Run or queue a job. AIP_SUBMIT_DONE: job->result etc. are set and the
@@ -113,16 +119,25 @@ int  aip_core_cancel(aip_core_t *core, uint64_t key, int reason);
 int  aip_core_cancel_session(aip_core_t *core, aip_conn_t *conn, uint32_t session_id);
 
 void aip_core_status(aip_core_t *core, aip_msg_status_t *st);
+/* Handshake: fill the service's side of a HELLO, refuse another protocol. */
+void aip_core_hello(aip_core_t *core, aip_msg_hello_t *h, const aip_client_id_t *id);
 int  aip_core_model_stats(aip_core_t *core, aip_msg_model_stats_t *st);
 int  aip_core_pkg(aip_core_t *core, aip_msg_pkg_t *m);
 int  aip_core_pkg_list(aip_core_t *core, aip_msg_pkg_list_t *m);
 void aip_core_count_denial(aip_core_t *core);
+/* What the OS layer enforces, for `scoreai status`. */
+void aip_core_set_security(aip_core_t *core, const char *safety_gate, uint32_t abilities_locked);
+
 
 /* Platform hooks, implemented per OS in os/<os>/aip_platform_*.c */
 int  aip_platform_start_qm_worker(pthread_t *t, void *(*fn)(void *), void *arg,
                                   const aip_qm_sched_t *s, char *desc, size_t desc_len);
 void aip_platform_trace(int event, uint32_t a, uint32_t b);
 const char *aip_platform_os(void);
+
+/* score-aip -W: run the service as a child and restart it when it dies
+ * (core/aip_supervise.c). Returns the supervisor's exit status. */
+int  aip_supervise(int argc, char **argv);
 /* Priority the calling thread runs at right now (QNX: sched_curpriority, which
  * includes message-driven priority inheritance), -1 if unknown. */
 int  aip_platform_cur_prio(void);
@@ -135,5 +150,12 @@ enum {
     AIP_TR_CANCEL = 4,   /* a = session, b = reason */
     AIP_TR_PARTIAL = 5   /* a = session, b = progress */
 };
+
+/* Black box (core/aip_blackbox.c): open the endpoint's recorder, report what
+ * a crashed previous instance was doing into last_crash ("" if nothing). */
+int  aip_bb_open(const char *endpoint, char *last_crash, size_t len);
+void aip_bb_record(uint32_t event, int32_t client_pid, uint32_t session, uint32_t domain,
+                   const char *model, int32_t status, int32_t prio, uint64_t dur_ns);
+void aip_bb_close(void);
 
 #endif

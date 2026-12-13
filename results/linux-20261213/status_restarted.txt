@@ -1,0 +1,10 @@
+score-aip 0.3.0 on linux, pid 4188, protocol v3, up 0.2 s
+runtimes:     aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0
+QM workers:   1, SCHED_OTHER threads (Linux: no sporadic budget), on CPU 1
+Access:       root or uid 0 (Linux development default)
+Safety lane:  same rule as load (Linux; QNX checks an ability)
+Supervisor:   restarts the service if it dies (1 restart so far)
+Lockdown:     none (QNX procmgr abilities; not on this OS or refused)
+models 1, sessions 0, connections 1, QM queue 0
+requests 41: ok 41, partial 0, timeout 0, cancelled 0, denied 0, errors 0
+Last crash:   pid 4173 (v0.3.0) died after 3.9 s, killed by signal 9; in flight: planner for pid 4182; last event 15.9 ms before this start

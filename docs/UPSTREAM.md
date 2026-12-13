@@ -152,35 +152,9 @@ for poisoning, squatting and repair in `tests/test_pkg.c`.
 | One OEM key or multi-signature? | Several trusted keys; any one valid signature passes. Multi-signature needs F2 first |
 | Rollback on load failure only, or on health report too? | Explicit `rollback()` only; health policy calls `approve()` for last-known-good. Automatic triggers are left to the OEM |
 
-## Draft comment for ai_platform PR #19
+## Posted on ai_platform PR #19
 
-> Hi, we are building an implementation of this draft on QNX OS 8.0 for the
-> QNX Global Hackathon (C, resource manager, Ed25519 via Monocypher, plain
-> directory packages). Our packages validate against `manifest.schema.json`
-> from this PR. While implementing it, we hit a few gaps. Sharing them in case
-> they help the partner review:
->
-> 1. The BOM is referenced by path only and is not in `files`, so its content
->    is not covered by the aggregate hash or the signature. Could `bom` carry a
->    hash, or should the BOM be required in `files`?
-> 2. There is no signature scheme or key id in the signed data. That makes key
->    rotation and the multi-signature question hard to express.
-> 3. `runtime` allows only a lower bound.
-> 4. The `Load()` constraint grammar is not defined.
-> 5. Last-known-good approval has no defined record, so rollback eligibility is
->    implementation-defined.
-> 6. No remove/GC call for staged or inactive versions on small targets.
-> 7. The path pattern needs regex lookahead, which some embedded validators lack.
-> 8. Register: if the first upload of a name and version is tampered or
->    unverifiable, the genuine package becomes an identity conflict or a no-op
->    that keeps the bad bytes. Binding identity only to a copy that would pass
->    Verify fixes both and gives a repair path.
->
-> Details and our choices: <link to docs/UPSTREAM.md>. Happy to turn any of
-> these into separate issues or a PR against the draft if that is useful.
-
-## Posting plan
-
-1. Team agrees on the text above.
-2. Harsh or Dhairya posts it on PR #19 from their own GitHub account.
-3. Link the comment URL here and in the Devpost "Evidence of QNX use" section.
+Posted on 13 Dec 2026 from Harsh's account:
+[eclipse-score/ai_platform#19 (comment)](https://github.com/eclipse-score/ai_platform/pull/19#issuecomment-7667372559).
+It lists all nine findings above in short form and links back to this page.
+Replies go into this section.

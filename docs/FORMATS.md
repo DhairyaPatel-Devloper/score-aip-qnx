@@ -124,13 +124,15 @@ The planner is dim 96, hidden 256, 4 layers, 4 heads, 68 characters,
 sequence length 128 (449,760 parameters). Decoding is greedy; generation stops
 after `\n` or `max_new_tokens`.
 
-## Wire protocol (v2)
+## Wire protocol (v3)
 
 `include/aip_proto.h` defines fixed-layout structs, the same on both
-transports:
+transports. Protocol 3 (release 0.3.0) adds HELLO and the status fields for
+the version, the safety lane, the abilities locked and the last crash.
 
 | Command | Code | Request → reply |
 |---|---|---|
+| HELLO | 0x9A | `aip_msg_hello_t` (client protocol and version) → service protocol, version, pid; `SCOREAI_EVERSION` if the protocols differ. First request on every connection |
 | STATUS | 0x90 | → `aip_msg_status_t` |
 | LOAD | 0x91 | `aip_msg_load_t` (name, constraint) → session, version, domain |
 | UNLOAD | 0x92 | session → result |
@@ -139,12 +141,33 @@ transports:
 | MODEL_STATS | 0x95 | index → per-model metrics |
 | PKG | 0x96 | lifecycle operation → result, package error |
 | PKG_LIST | 0x97 | index → package state |
+| INVOKE_ASYNC | 0x98 | `aip_msg_invoke_async_t` (invoke header, registered event) + input → ticket (QNX) |
+| COLLECT | 0x99 | `aip_msg_collect_t` (ticket) → invoke reply + output, `SCOREAI_EBUSY` until done (QNX) |
 
 On QNX each command is a `devctl` code in class `_DCMD_MISC` that encodes the
 struct size, so a client and service built from different headers fail with
 `ENOSYS` instead of misreading each other. On Linux one `SOCK_SEQPACKET`
 message carries an `aip_frame_t` (command, request id, length, status) and the
 payload.
+
+## Black box (`include/aip_blackbox.h`)
+
+A shared-memory object named `/scoreai-bb` plus the service endpoint with
+every `/` and `.` replaced by `_` (`/scoreai-bb_dev_score_aip` on QNX,
+`/scoreai-bb_tmp_scoreai_sock` for the Linux default), mode 0600:
+
+| Field | Meaning |
+|---|---|
+| `magic`, `layout` | `0x53434242` ("SCBB"), layout 1 |
+| `pid`, `version` | the instance writing it |
+| `clean_exit` | 1 after an orderly shutdown; 0 after a crash |
+| `t_start_ns` | its start, `CLOCK_MONOTONIC` |
+| `head` | events written so far (atomic) |
+| `e[64]` | ring of `aip_bb_entry_t`: `seq` (event number + 1, written last), `t_ns`, `event` (1 start, 2 end, 3 load, 4 unload, 5 refused), `client_pid`, `session`, `domain`, `status`, `prio`, `dur_us`, `model[32]` |
+
+The post-mortem file `/tmp/scoreai-postmortem-<pid>.txt`
+(`SCOREAI_POSTMORTEM_DIR` moves it) lists the ring with times relative to
+the last event.
 
 ## Drive trace (`demo_drive -j`)
 
@@ -155,17 +178,24 @@ replays it (`?trace=`, or baked in with `tools/make_replay.py`).
 {"t": 12.3, "os": "qnx", "v": 18.3, "obst": 42.0, "kind": "pedestrian", "road": "wet",
  "cls": "BRAKE", "raw": "CAUTION", "mode": "AEB BRAKE", "fault": 0, "collisions": 0,
  "perc": {"n": 615, "last_us": 52.1, "p50_us": 48.0, "p99_us": 95.2, "max_us": 310.4,
-          "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1, "served_prio": 30},
+          "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1, "served_prio": 30,
+          "model_p50_us": 14.3, "ipc_p50_us": 58.1, "unavail": 1},
  "plan": {"text": "PLAN ...", "status": "partial", "ver": "1.1.0", "ms": 401.2,
           "queue_ms": 120.5, "cpu_ms": 22.4, "served_prio": 10, "tokens": 23, "n": 12, "full": 9, "partial": 3,
           "timeout": 0, "deadline_ms": 400},
  "load": {"clients": 2, "reqs": 310, "tokens": 15000, "qm_cpu_pct": 96.0},
- "svc": {"qm_sched": "SCHED_SPORADIC ...", "access": "secpol ..."},
+ "svc": {"restarts": 1, "outage_ms": 30.3, "qm_sched": "SCHED_SPORADIC ...", "access": "secpol ..."},
  "models": {"perception": "1.0.0", "planner": "1.1.0", "lkg": "1.0.0"},
  "lat": [48, 51, 47],
  "events": [{"t": 8.0, "kind": "reject", "text": "refused planner 1.0.0 at register: ..."}]}
 ```
 
+`perc.model_p50_us` and `perc.ipc_p50_us` split a median answer into the
+time in the model and the trip through the service around it (message
+passing, checks, copies). `perc.unavail` counts frames that found the
+service away (they run the fail-safe and are not deadline misses);
+`svc.restarts` and `svc.outage_ms` say how often the perception client came
+back from a service restart and how long the last gap was, from the kill.
 `cls` is the decision the car acts on and `raw` the classifier's output in
 that frame (`MISS` when it gave no answer). The decision follows a more
 severe class at once and a milder one only after 25 frames (500 ms) that all
@@ -175,6 +205,13 @@ requests ran at inside the service (QNX: equal to `perc.prio` through
 message-driven priority inheritance). `plan.cpu_ms` is the CPU time of the
 last plan (per-thread CPU clock);
 `load.qm_cpu_pct` is the CPU time of all planner and assistant requests so
-far as a share of one core. `lat` holds the last 50 perception round trips in
+far as a share of one core. Asynchronous requests (QNX only) add two messages. `aip_msg_invoke_async_t`
+is an invoke header, then the client's registered `struct sigevent` in a
+64-byte field, then the ticket and result the service fills in; inline input
+follows it. `aip_msg_collect_t` carries the ticket in and an invoke-style
+result header out, followed by the output bytes (`SCOREAI_EBUSY` until the
+request has finished).
+
+`lat` holds the last 50 perception round trips in
 microseconds; `events` the last 8 decisions (kinds: `info`, `reject`, `breach`, `upgrade`, `health`,
 `rollback`, `fault`). The example values are illustrative.

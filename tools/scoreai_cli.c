@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  *   scoreai status                         service status
+ *   scoreai version                        library, protocol and service versions
  *   scoreai top [-i ms] [-n count]         live per-model metrics
  *   scoreai models                         loaded models, one line each
  *   scoreai pkg list                       packages in the store
@@ -15,15 +16,24 @@
  *   scoreai pkg install <dir>              register + verify + approve + activate
  *   scoreai plan [-d ms] "<scene>"         ask the planner, with a deadline
  *   scoreai perceive [-d ms] <obstacle_m> <speed_mps>   run the perception model
+ *   scoreai crash [-f]                     SIGKILL the service, as a crash would (a
+ *                                          supervised one, score-aip -W, comes back)
+ *   scoreai blackbox                       the service's flight recorder: its last
+ *                                          64 events, readable even after it died
  */
+#include <fcntl.h>
 #include <math.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/mman.h>
 
+#include "aip_blackbox.h"
 #include "scoreai.h"
+#include "aip_proto.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -50,23 +60,46 @@ static scoreai_t open_or_die(void)
 
 static double ms(uint64_t ns) { return (double)ns / 1e6; }
 
+static int cmd_version(void)
+{
+    printf("scoreai %s (protocol %u)\n", scoreai_version(), AIP_PROTO_VERSION);
+    scoreai_t c;
+    int rc = scoreai_open(&c, g_path);
+    if (rc == SCOREAI_EOK) {
+        printf("service score-aip %s\n", scoreai_server_version(c));
+        scoreai_close(c);
+    } else {
+        printf("service: %s\n", scoreai_strerror(rc));
+    }
+    return 0;
+}
+
 static int cmd_status(void)
 {
     scoreai_t c = open_or_die();
     scoreai_status_t s;
     int rc = scoreai_status(c, &s);
     if (rc) return die("status", rc);
-    printf("score-aip on %s, pid %d, protocol v%u, up %.1f s%s\n", s.os, s.server_pid,
+    printf("score-aip %s on %s, pid %d, protocol v%u, up %.1f s%s\n", s.version, s.os, s.server_pid,
            s.proto_version, (double)s.uptime_ns / 1e9, s.dev_mode ? ", developer mode" : "");
     printf("runtimes:     %s\n", s.backends);
     printf("QM workers:   %u, %s\n", s.qm_workers, s.qm_sched);
     printf("Access:       %s\n", s.access);
+    printf("Safety lane:  %s\n", s.safety_gate);
+    if (s.supervised)
+        printf("Supervisor:   restarts the service if it dies (%u restart%s so far)\n", s.restarts,
+               s.restarts == 1 ? "" : "s");
+    if (s.abilities_locked)
+        printf("Lockdown:     %u abilities denied and locked after start-up\n", s.abilities_locked);
+    else
+        printf("Lockdown:     none (QNX procmgr abilities; not on this OS or refused)\n");
     printf("models %u, sessions %u, connections %u, QM queue %u\n", s.models_loaded,
            s.sessions, s.connections, s.qm_queue_depth);
     printf("requests %llu: ok %llu, partial %llu, timeout %llu, cancelled %llu, denied %llu, errors %llu\n",
            (unsigned long long)s.invokes, (unsigned long long)s.ok, (unsigned long long)s.partials,
            (unsigned long long)s.timeouts, (unsigned long long)s.cancels,
            (unsigned long long)s.denials, (unsigned long long)s.errors);
+    if (s.last_crash[0]) printf("Last crash:   %s\n", s.last_crash);
     scoreai_close(c);
     return 0;
 }
@@ -250,20 +283,99 @@ static int cmd_perceive(int argc, char **argv)
     return 0;
 }
 
+/* Simulate a crash: SIGKILL the service process. Refused for an unsupervised
+ * service unless -f, because nothing would bring it back. */
+static int cmd_crash(int argc, char **argv)
+{
+    int force = argc > 1 && !strcmp(argv[1], "-f");
+    scoreai_t c = open_or_die();
+    scoreai_status_t s;
+    int rc = scoreai_status(c, &s);
+    scoreai_close(c);
+    if (rc) return die("status", rc);
+    if (!s.supervised && !force) {
+        fprintf(stderr, "score-aip (pid %d) is not supervised, so nothing would restart it; "
+                        "start it with -W, or use crash -f\n", s.server_pid);
+        return 1;
+    }
+    if (kill((pid_t)s.server_pid, SIGKILL) != 0) { perror("kill"); return 1; }
+    printf("killed score-aip pid %d with SIGKILL%s\n", s.server_pid,
+           s.supervised ? "; its supervisor starts a new one and clients reconnect on their next call" : "");
+    return 0;
+}
+
+static const char *bb_event(uint32_t e)
+{
+    static const char *const n[] = { "?", "start", "end", "load", "unload", "denied" };
+    return e < sizeof(n) / sizeof(n[0]) ? n[e] : "?";
+}
+
+/* Read the flight recorder straight from shared memory: works while the
+ * service runs, and after it died, until the next instance starts. */
+static int cmd_blackbox(void)
+{
+    const char *ep = g_path;
+#ifdef __QNX__
+    if (!ep) ep = "/dev/score/aip";
+#else
+    if (!ep) ep = getenv("SCOREAI_SOCKET") ? getenv("SCOREAI_SOCKET") : "/tmp/scoreai.sock";
+#endif
+    char name[128];
+    aip_bb_name(ep, name, sizeof(name));
+    int fd = shm_open(name, O_RDONLY, 0);
+    if (fd < 0) { fprintf(stderr, "scoreai: no black box for %s (%s)\n", ep, name); return 1; }
+    void *p = mmap(NULL, sizeof(aip_bb_t), PROT_READ, MAP_SHARED, fd, 0);
+    close(fd);
+    if (p == MAP_FAILED) { perror("scoreai: mmap"); return 1; }
+    const aip_bb_t *bb = p;
+    if (bb->magic != AIP_BB_MAGIC || bb->layout != AIP_BB_LAYOUT) {
+        fprintf(stderr, "scoreai: %s is not a black box this version can read\n", name);
+        return 1;
+    }
+    static aip_bb_entry_t ev[AIP_BB_SLOTS];
+    size_t n = aip_bb_snapshot(bb, ev, AIP_BB_SLOTS);
+    int alive = bb->pid > 0 && kill(bb->pid, 0) == 0;
+    char ver[sizeof(bb->version) + 1];
+    memcpy(ver, bb->version, sizeof(bb->version));
+    ver[sizeof(bb->version)] = '\0';
+    printf("black box %s: score-aip %s, pid %d, %s\n", name, ver, (int)bb->pid,
+           alive ? "running" : bb->clean_exit ? "stopped cleanly" : "DIED (the next start writes a post-mortem)");
+    uint64_t end = n ? ev[n - 1].t_ns : 0;
+    printf("%10s  %-6s  %-16s  %-7s  %-7s  %-6s  %s\n", "ms", "EVENT", "MODEL", "PID", "SESSION", "DOMAIN", "DETAIL");
+    for (size_t i = 0; i < n; i++) {
+        char m[sizeof(ev[i].model) + 1];
+        memcpy(m, ev[i].model, sizeof(ev[i].model));
+        m[sizeof(ev[i].model)] = '\0';
+        char d[64] = "";
+        if (ev[i].event == AIP_BB_START) snprintf(d, sizeof(d), "prio %d", (int)ev[i].prio);
+        else if (ev[i].event == AIP_BB_END) snprintf(d, sizeof(d), "%s, %u us", scoreai_strerror(ev[i].status), ev[i].dur_us);
+        else if (ev[i].event != AIP_BB_UNLOAD) snprintf(d, sizeof(d), "%s", scoreai_strerror(ev[i].status));
+        printf("%10.3f  %-6s  %-16s  %-7d  %-7u  %-6s  %s\n", -(double)(end - ev[i].t_ns) / 1e6,
+               bb_event(ev[i].event), m, (int)ev[i].client_pid, ev[i].session,
+               ev[i].domain == SCOREAI_DOMAIN_SAFETY ? "safety" : ev[i].domain ? "qm" : "-", d);
+    }
+    if (!n) printf("(no events yet)\n");
+    munmap(p, sizeof(aip_bb_t));
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "-p")) { g_path = argv[2]; argc -= 2; argv += 2; }
     if (argc < 2) {
-        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive ...\n");
+        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash|blackbox|version ...\n");
         return 2;
     }
     const char *cmd = argv[1];
+    if (!strcmp(cmd, "version") || !strcmp(cmd, "--version")) return cmd_version();
     if (!strcmp(cmd, "status")) return cmd_status();
     if (!strcmp(cmd, "top")) return cmd_top(argc - 1, argv + 1);
     if (!strcmp(cmd, "models")) { scoreai_t c = open_or_die(); print_models(c, 1); scoreai_close(c); return 0; }
     if (!strcmp(cmd, "pkg")) return cmd_pkg(argc - 1, argv + 1);
     if (!strcmp(cmd, "plan")) return cmd_plan(argc - 1, argv + 1);
     if (!strcmp(cmd, "perceive")) return cmd_perceive(argc - 1, argv + 1);
+    if (!strcmp(cmd, "crash")) return cmd_crash(argc - 1, argv + 1);
+    if (!strcmp(cmd, "blackbox")) return cmd_blackbox();
     fprintf(stderr, "scoreai: unknown command %s\n", cmd);
     return 2;
 }

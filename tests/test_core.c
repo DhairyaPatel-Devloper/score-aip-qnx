@@ -6,12 +6,16 @@
  *
  * usage: test_core <planner.aipl>
  */
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
 
+#include "aip_blackbox.h"
 #include "aip_core.h"
 #include "aip_util.h"
 #include "scoreai.h"
@@ -303,6 +307,144 @@ static void test_concurrency(void)
     CHECK_EQ(s.connections, 0, "all connections closed");
 }
 
+/* The handshake refuses a client that speaks another protocol. */
+static void test_hello(void)
+{
+    aip_msg_hello_t h;
+    memset(&h, 0, sizeof(h));
+    h.client_proto = AIP_PROTO_VERSION;
+    aip_core_hello(core, &h, NULL);
+    CHECK_EQ(h.result, SCOREAI_EOK, "same protocol accepted");
+    CHECK_EQ(h.server_proto, AIP_PROTO_VERSION, "server protocol");
+    CHECK(!strcmp(h.server_version, SCOREAI_VERSION_STRING), "server version %s", h.server_version);
+    CHECK_EQ(h.server_pid, getpid(), "server pid");
+    h.client_proto = AIP_PROTO_VERSION - 1;
+    aip_core_hello(core, &h, NULL);
+    CHECK_EQ(h.result, SCOREAI_EVERSION, "older protocol refused");
+}
+
+/* The deployment config decides the domain the safety gate checks. */
+static void test_domain_of(void)
+{
+    aip_msg_load_t m;
+    memset(&m, 0, sizeof(m));
+    m.flags = AIP_LOAD_DEV | AIP_LOAD_DEV_SAFETY;
+    CHECK_EQ(aip_core_domain_of(core, &m), AIP_DOMAIN_SAFETY, "dev load with the safety flag");
+    m.flags = AIP_LOAD_DEV;
+    CHECK_EQ(aip_core_domain_of(core, &m), AIP_DOMAIN_QM, "dev load without it");
+    m.flags = 0;
+    snprintf(m.name, sizeof(m.name), "unknown-model");
+    CHECK_EQ(aip_core_domain_of(core, &m), AIP_DOMAIN_QM, "unknown workloads get the QM budget");
+}
+
+/* Black box: a process dies with a request in flight; the next instance on
+ * the same endpoint reports it. Wraparound keeps the newest 64, in order. */
+static void test_blackbox(void)
+{
+    char ep[64], name[128];
+    snprintf(ep, sizeof(ep), "/tmp/aip-bb-test.%d", (int)getpid());
+    aip_bb_name(ep, name, sizeof(name));
+    CHECK(!strchr(name + 1, '/') && !strchr(name, '.'), "shm name %s has no '/' or '.' after the first", name);
+    fflush(NULL);
+    pid_t pid = fork();
+    if (pid == 0) {                         /* the instance that crashes */
+        char lc[128];
+        if (aip_bb_open(ep, lc, sizeof(lc)) != 0) _exit(3);
+        for (uint32_t i = 0; i < 100; i++) {
+            aip_bb_record(AIP_BB_START, 4242, i, AIP_DOMAIN_SAFETY, "perception", 0, 30, 0);
+            aip_bb_record(AIP_BB_END, 4242, i, AIP_DOMAIN_SAFETY, "perception", 0, 30, 60000);
+        }
+        aip_bb_record(AIP_BB_START, 4343, 7, AIP_DOMAIN_QM, "planner", 0, 10, 0);
+        _exit(0);                           /* no aip_bb_close(): a crash */
+    }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0, "child recorded");
+    char last[128];
+    setenv("SCOREAI_LAST_EXIT", "killed by signal 9", 1);
+    setenv("SCOREAI_POSTMORTEM_DIR", "/tmp", 1);
+    CHECK_EQ(aip_bb_open(ep, last, sizeof(last)), 0, "open after the crash");
+    unsetenv("SCOREAI_LAST_EXIT");
+    char want[48];
+    snprintf(want, sizeof(want), "pid %d ", (int)pid);
+    CHECK(!strncmp(last, want, strlen(want)), "report names the dead pid: %s", last);
+    CHECK(strstr(last, "killed by signal 9") != NULL, "report says how it died: %s", last);
+    CHECK(strstr(last, "in flight: planner for pid 4343") != NULL, "report names what was in flight: %s", last);
+    CHECK(strstr(last, "perception for pid") == NULL, "finished requests are not in flight: %s", last);
+    char pm[256];
+    snprintf(pm, sizeof(pm), "/tmp/scoreai-postmortem-%d.txt", (int)pid);
+    CHECK(access(pm, R_OK) == 0, "post-mortem file %s", pm);
+    unlink(pm);
+    /* our own ring now: 70 events wrap around, the newest 64 stay in order */
+    for (uint32_t i = 0; i < 70; i++) aip_bb_record(AIP_BB_LOAD, 1, i, AIP_DOMAIN_QM, "m", 0, 0, 0);
+    int fd = shm_open(name, O_RDONLY, 0);
+    CHECK(fd >= 0, "shm_open %s", name);
+    if (fd >= 0) {
+        aip_bb_t *bb = mmap(NULL, sizeof(aip_bb_t), PROT_READ, MAP_SHARED, fd, 0);
+        close(fd);
+        CHECK(bb != MAP_FAILED, "map");
+        if (bb != MAP_FAILED) {
+            static aip_bb_entry_t ev[AIP_BB_SLOTS];
+            size_t n = aip_bb_snapshot(bb, ev, AIP_BB_SLOTS);
+            CHECK_EQ(n, AIP_BB_SLOTS, "a full ring");
+            CHECK(n == AIP_BB_SLOTS && ev[0].session == 6 && ev[n - 1].session == 69,
+                  "oldest kept is event 6, newest 69 (%u..%u)", n ? ev[0].session : 0, n ? ev[n - 1].session : 0);
+            CHECK_EQ(bb->pid, getpid(), "this process writes it now");
+            munmap(bb, sizeof(aip_bb_t));
+        }
+    }
+    aip_bb_close();
+    shm_unlink(name);
+}
+
+/* Eight threads record at once and lap the ring thousands of times: every
+ * entry a reader then gets is whole (no slot written by two threads). Under
+ * TSan this is the regression test for slot sharing. */
+static void *bb_writer(void *arg)
+{
+    uint32_t t = (uint32_t)(uintptr_t)arg;
+    char name[32];
+    snprintf(name, sizeof(name), "model-%u", t);
+    for (uint32_t i = 0; i < 20000; i++)
+        aip_bb_record(AIP_BB_END, (int32_t)t, t * 100000u + i, AIP_DOMAIN_QM, name, 0, (int32_t)t, i);
+    return NULL;
+}
+
+static void test_blackbox_concurrent(void)
+{
+    char ep[64], name[128], last[128];
+    snprintf(ep, sizeof(ep), "/tmp/aip-bb-conc.%d", (int)getpid());
+    aip_bb_name(ep, name, sizeof(name));
+    CHECK_EQ(aip_bb_open(ep, last, sizeof(last)), 0, "open");
+    pthread_t th[8];
+    for (uintptr_t t = 0; t < 8; t++) pthread_create(&th[t], NULL, bb_writer, (void *)t);
+    for (int t = 0; t < 8; t++) pthread_join(th[t], NULL);
+    int fd = shm_open(name, O_RDONLY, 0);
+    CHECK(fd >= 0, "shm_open %s", name);
+    if (fd >= 0) {
+        aip_bb_t *bb = mmap(NULL, sizeof(aip_bb_t), PROT_READ, MAP_SHARED, fd, 0);
+        close(fd);
+        if (bb != MAP_FAILED) {
+            static aip_bb_entry_t ev[AIP_BB_SLOTS];
+            size_t n = aip_bb_snapshot(bb, ev, AIP_BB_SLOTS);
+            int whole = n > 0;
+            for (size_t k = 0; k < n; k++) {
+                char want[32];
+                uint32_t t = (uint32_t)ev[k].client_pid;
+                snprintf(want, sizeof(want), "model-%u", t);
+                whole &= t < 8 && ev[k].prio == (int32_t)t && ev[k].session / 100000u == t &&
+                         !strncmp(ev[k].model, want, sizeof(ev[k].model));
+            }
+            CHECK(whole, "%zu entries after 160000 concurrent records, each written by one thread", n);
+            CHECK(atomic_load(&bb->head) == 160000u, "every record claimed a slot (%llu)",
+                  (unsigned long long)atomic_load(&bb->head));
+            munmap(bb, sizeof(aip_bb_t));
+        }
+    }
+    aip_bb_close();
+    shm_unlink(name);
+}
+
 int main(int argc, char **argv)
 {
     planner_path = argc > 1 ? argv[1] : "models/src/planner-1.0.0/planner.aipl";
@@ -322,7 +464,11 @@ int main(int argc, char **argv)
     test_disconnect_running();
     test_partial();
     test_concurrency();
+    test_hello();
+    test_domain_of();
     aip_core_destroy(core);
+    test_blackbox();
+    test_blackbox_concurrent();
     aip_rmtree(store);
     return t_done("test_core");
 }

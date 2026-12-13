@@ -2,10 +2,21 @@
  * scoreai.c - client library of the score-aip service (transport independent)
  *
  * SPDX-License-Identifier: Apache-2.0
+ *
+ * Surviving a service restart. Every session remembers the load request
+ * that made it. When a call finds the service gone (QNX: ESRCH or EBADF from
+ * the dead server's channel; Linux: a closed socket), it returns
+ * SCOREAI_EUNAVAIL at once, so a periodic safety loop never blocks on it.
+ * The next call reopens the service and replays the loads; the handles the
+ * application holds stay valid and now point at sessions on the new service
+ * (models load again from its verified store). No call waits or retries on
+ * its own: what to do while the service is away is the application's
+ * decision, which for a safety function means its fail-safe.
  */
 #include "scoreai.h"
 
 #include <errno.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -13,9 +24,42 @@
 #include "aip_proto.h"
 #include "aipc.h"
 
+#include <signal.h>
+_Static_assert(sizeof(struct sigevent) <= AIP_EVENT_BYTES, "struct sigevent must fit the wire field");
+#define AIP_EVENT_SIZE sizeof(struct sigevent)
+
+typedef struct {
+    scoreai_session_t handle;      /* what the application holds */
+    uint32_t          sid;         /* session id on the current service */
+    int               alive;       /* 0 if it could not be restored */
+    aip_msg_load_t    load;        /* the request that made it, replayed after a restart */
+} csess_t;
+
+typedef struct retired {
+    aipc_t         *t;
+    struct retired *next;
+} retired_t;
+
+typedef struct {
+    uint32_t ticket;
+    uint8_t  event[AIP_EVENT_BYTES];   /* the registered event, released at collect */
+} pend_t;
+
 struct scoreai_conn {
-    aipc_t  *t;
-    int32_t  server_pid;
+    pthread_mutex_t lk;            /* guards everything below; never held across a call */
+    aipc_t   *t;
+    int32_t   server_pid;
+    char      server_version[16];  /* from the handshake */
+    char      path[AIP_PATH_MAX];
+    int       has_path;
+    int       broken;              /* the service went away: reopen on the next call */
+    uint32_t  reconnects;
+    uint32_t  next_handle;
+    csess_t  *sess;
+    size_t    nsess, capsess;
+    retired_t *retired;            /* old transports, freed at close (a thread may still be in one) */
+    pend_t   *pend;                /* async requests not collected yet */
+    size_t    npend, cappend;
 };
 
 static void put(char *dst, size_t cap, const char *src)
@@ -27,12 +71,132 @@ static void put(char *dst, size_t cap, const char *src)
     dst[n] = '\0';
 }
 
-static int call(scoreai_t c, int cmd, void *msg, size_t len)
+/* Transport errors that mean the service is gone (it died or is restarting). */
+static int gone(int e)
+{
+    switch (e) {
+    case EPIPE: case ECONNRESET: case ENOTCONN: case ECONNREFUSED:
+    case ENOENT: case ESRCH: case EBADF:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+static int map_err(scoreai_t c, aipc_t *t, int rc)
+{
+    if (!rc) return SCOREAI_EOK;
+    if (gone(rc)) {
+        pthread_mutex_lock(&c->lk);
+        if (c->t == t) c->broken = 1;              /* not if another thread already reconnected */
+        pthread_mutex_unlock(&c->lk);
+        return SCOREAI_EUNAVAIL;
+    }
+    if (rc == EPERM || rc == EACCES) return SCOREAI_EDENIED;
+    if (rc == ENOSYS) return SCOREAI_ENOSYS;
+    return SCOREAI_EINTERNAL;
+}
+
+/* One request on the current transport, no reconnect. Called with lk held
+ * only from reconnect_locked(). */
+static int raw_locked(scoreai_t c, int cmd, void *msg, size_t len)
 {
     int rc = aipc_call(c->t, cmd, msg, len, len, 0, -1);
+    if (rc && gone(rc)) { c->broken = 1; return SCOREAI_EUNAVAIL; }
     if (rc == EPERM || rc == EACCES) return SCOREAI_EDENIED;
     if (rc == ENOSYS) return SCOREAI_ENOSYS;
     return rc ? SCOREAI_EINTERNAL : SCOREAI_EOK;
+}
+
+/* The handshake, on a transport nobody else uses yet: both sides check that
+ * they speak the same protocol. A service older than v0.3 does not know the
+ * command at all, which is the same answer. */
+static int hello(aipc_t *t, int32_t *pid, char *ver, size_t vlen)
+{
+    aip_msg_hello_t h;
+    memset(&h, 0, sizeof(h));
+    h.client_proto = AIP_PROTO_VERSION;
+    put(h.client_version, sizeof(h.client_version), SCOREAI_VERSION_STRING);
+    int rc = aipc_call(t, AIP_C_HELLO, &h, sizeof(h), sizeof(h), 0, -1);
+    if (rc) {
+        if (gone(rc)) return SCOREAI_EUNAVAIL;
+        if (rc == EPERM || rc == EACCES) return SCOREAI_EDENIED;
+        return SCOREAI_EVERSION;                    /* unknown command: an older service */
+    }
+    char sv[sizeof(h.server_version) + 1];
+    memcpy(sv, h.server_version, sizeof(h.server_version));
+    sv[sizeof(h.server_version)] = '\0';
+    put(ver, vlen, sv);
+    if (h.result == SCOREAI_EVERSION || h.server_proto != AIP_PROTO_VERSION) return SCOREAI_EVERSION;
+    if (h.result) return h.result;
+    *pid = h.server_pid;
+    return SCOREAI_EOK;
+}
+
+/* Reopen the service and restore every session. Fails fast (EUNAVAIL)
+ * while the service is not back yet, and with EVERSION if what came back
+ * speaks another protocol (an update that does not match this client). */
+static int reconnect_locked(scoreai_t c)
+{
+    int err = 0;
+    aipc_t *t = aipc_open(c->has_path ? c->path : NULL, &err);
+    if (!t) return SCOREAI_EUNAVAIL;
+    int32_t pid = 0;
+    int hr = hello(t, &pid, c->server_version, sizeof(c->server_version));
+    if (hr) { aipc_close(t); return hr; }
+    retired_t *r = malloc(sizeof(*r));
+    if (!r) { aipc_close(t); return SCOREAI_EINTERNAL; }
+    r->t = c->t;
+    r->next = c->retired;
+    c->retired = r;
+    c->t = t;
+    c->broken = 0;
+    c->server_pid = pid;
+    for (size_t i = 0; i < c->nsess && !c->broken; i++) {
+        aip_msg_load_t m = c->sess[i].load;
+        int rc = raw_locked(c, AIP_C_LOAD, &m, sizeof(m));
+        c->sess[i].alive = rc == SCOREAI_EOK && m.result == SCOREAI_EOK;
+        if (c->sess[i].alive) c->sess[i].sid = m.session_id;
+    }
+    if (c->broken) return SCOREAI_EUNAVAIL;      /* gone again while restoring */
+    c->reconnects++;
+    return SCOREAI_EOK;
+}
+
+/* The transport to use for the next request, after reconnecting if needed. */
+static int take(scoreai_t c, aipc_t **t)
+{
+    pthread_mutex_lock(&c->lk);
+    int rc = c->broken ? reconnect_locked(c) : SCOREAI_EOK;
+    *t = c->t;
+    pthread_mutex_unlock(&c->lk);
+    return rc;
+}
+
+static int call(scoreai_t c, int cmd, void *msg, size_t len)
+{
+    aipc_t *t;
+    int rc = take(c, &t);
+    if (rc) return rc;
+    return map_err(c, t, aipc_call(t, cmd, msg, len, len, 0, -1));
+}
+
+static csess_t *find_locked(scoreai_t c, scoreai_session_t h)
+{
+    for (size_t i = 0; i < c->nsess; i++)
+        if (c->sess[i].handle == h) return &c->sess[i];
+    return NULL;
+}
+
+/* The service's id for a session handle, or 0 if it has none (unknown, or
+ * not restored after a restart). */
+static uint32_t sid_of(scoreai_t c, scoreai_session_t h)
+{
+    pthread_mutex_lock(&c->lk);
+    csess_t *s = find_locked(c, h);
+    uint32_t sid = s && s->alive ? s->sid : 0;
+    pthread_mutex_unlock(&c->lk);
+    return sid;
 }
 
 int scoreai_open(scoreai_t *conn, const char *path)
@@ -45,20 +209,57 @@ int scoreai_open(scoreai_t *conn, const char *path)
     c->t = aipc_open(path, &err);
     if (!c->t) {
         free(c);
-        return (err == EACCES || err == EPERM) ? SCOREAI_EDENIED : SCOREAI_EINTERNAL;
+        if (err == EACCES || err == EPERM) return SCOREAI_EDENIED;
+        return gone(err) ? SCOREAI_EUNAVAIL : SCOREAI_EINTERNAL;
     }
-    aip_msg_status_t st;
-    memset(&st, 0, sizeof(st));
-    if (call(c, AIP_C_STATUS, &st, sizeof(st)) == SCOREAI_EOK) c->server_pid = st.server_pid;
+    int hr = hello(c->t, &c->server_pid, c->server_version, sizeof(c->server_version));
+    if (hr) {
+        aipc_close(c->t);
+        free(c);
+        return hr;
+    }
+    pthread_mutex_init(&c->lk, NULL);
+    if (path) {
+        put(c->path, sizeof(c->path), path);
+        c->has_path = 1;
+    }
     *conn = c;
     return SCOREAI_EOK;
+}
+
+const char *scoreai_version(void)
+{
+    return SCOREAI_VERSION_STRING;
+}
+
+const char *scoreai_server_version(scoreai_t c)
+{
+    return c ? c->server_version : "";
 }
 
 void scoreai_close(scoreai_t c)
 {
     if (!c) return;
     aipc_close(c->t);
+    for (retired_t *r = c->retired, *n; r; r = n) {
+        n = r->next;
+        aipc_close(r->t);
+        free(r);
+    }
+    for (size_t i = 0; i < c->npend; i++) aipc_event_unregister(c->t, c->pend[i].event);
+    free(c->pend);
+    free(c->sess);
+    pthread_mutex_destroy(&c->lk);
     free(c);
+}
+
+uint32_t scoreai_reconnects(scoreai_t c)
+{
+    if (!c) return 0;
+    pthread_mutex_lock(&c->lk);
+    uint32_t n = c->reconnects;
+    pthread_mutex_unlock(&c->lk);
+    return n;
 }
 
 int scoreai_status(scoreai_t c, scoreai_status_t *out)
@@ -89,17 +290,43 @@ int scoreai_status(scoreai_t c, scoreai_status_t *out)
     put(out->backends, sizeof(out->backends), st.backends);
     put(out->qm_sched, sizeof(out->qm_sched), st.qm_sched);
     put(out->access, sizeof(out->access), st.access);
+    out->supervised = st.supervised;
+    out->restarts = st.restarts;
+    out->abilities_locked = st.abilities_locked;
+    put(out->version, sizeof(out->version), st.version);
+    put(out->safety_gate, sizeof(out->safety_gate), st.safety_gate);
+    put(out->last_crash, sizeof(out->last_crash), st.last_crash);
     return st.result;
 }
 
 static int do_load(scoreai_t c, aip_msg_load_t *m, scoreai_session_t *sess,
                    scoreai_model_info_t *info, int *pkg_err)
 {
+    aip_msg_load_t req = *m;                        /* kept to replay after a restart */
     int rc = call(c, AIP_C_LOAD, m, sizeof(*m));
     if (rc) return rc;
     if (pkg_err) *pkg_err = m->pkg_error;
     if (m->result != SCOREAI_EOK) return m->result;
-    *sess = m->session_id;
+    pthread_mutex_lock(&c->lk);
+    if (c->nsess == c->capsess) {
+        size_t cap = c->capsess ? c->capsess * 2 : 4;
+        csess_t *n = realloc(c->sess, cap * sizeof(*n));
+        if (!n) {
+            pthread_mutex_unlock(&c->lk);
+            aip_msg_unload_t u = { .session_id = m->session_id };
+            call(c, AIP_C_UNLOAD, &u, sizeof(u));
+            return SCOREAI_EINTERNAL;
+        }
+        c->sess = n;
+        c->capsess = cap;
+    }
+    csess_t *e = &c->sess[c->nsess++];
+    e->handle = ++c->next_handle;
+    e->sid = m->session_id;
+    e->alive = 1;
+    e->load = req;
+    *sess = e->handle;
+    pthread_mutex_unlock(&c->lk);
     if (info) {
         memset(info, 0, sizeof(*info));
         put(info->version, sizeof(info->version), m->version);
@@ -138,9 +365,16 @@ int scoreai_load_dev(scoreai_t c, const char *runtime, const char *path, const c
 int scoreai_unload(scoreai_t c, scoreai_session_t sess)
 {
     if (!c) return SCOREAI_EINVAL;
-    aip_msg_unload_t m = { .session_id = sess };
+    pthread_mutex_lock(&c->lk);
+    csess_t *e = find_locked(c, sess);
+    if (!e) { pthread_mutex_unlock(&c->lk); return SCOREAI_ENOMODEL; }
+    uint32_t sid = e->alive ? e->sid : 0;
+    *e = c->sess[--c->nsess];                       /* forget it whatever the service says */
+    pthread_mutex_unlock(&c->lk);
+    if (!sid) return SCOREAI_EOK;                  /* it did not survive a restart */
+    aip_msg_unload_t m = { .session_id = sid };
     int rc = call(c, AIP_C_UNLOAD, &m, sizeof(m));
-    return rc ? rc : m.result;
+    return rc == SCOREAI_EUNAVAIL ? SCOREAI_EOK : (rc ? rc : m.result);
 }
 
 int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t *req,
@@ -165,9 +399,15 @@ int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t 
                                                                : malloc(len > cap ? len : cap);
     if (!buf) return res->status = SCOREAI_EINTERNAL;
 
+    aipc_t *t;
+    int trc = take(c, &t);
+    if (trc) { if (buf != stackbuf) free(buf); return res->status = trc; }
+    uint32_t sid = sid_of(c, sess);
+    if (!sid) { if (buf != stackbuf) free(buf); return res->status = SCOREAI_ENOMODEL; }
+
     aip_msg_invoke_t m;
     memset(&m, 0, sizeof(m));
-    m.session_id = sess;
+    m.session_id = sid;
     m.flags = (req->flags & SCOREAI_F_PARTIAL_OK) ? AIP_INV_PARTIAL_OK : 0;
     m.deadline_ns = req->deadline_ns;
     m.input_len = (uint32_t)req->input_size;
@@ -175,7 +415,10 @@ int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t 
     int pass_fd = -1;
     if (req->input_buf) {
         m.flags |= AIP_INV_INPUT_SHM;
-        if (aipc_buf_handoff(c->t, req->input_buf, c->server_pid, &m.shm_handle, &pass_fd)) {
+        pthread_mutex_lock(&c->lk);
+        int32_t spid = c->server_pid;
+        pthread_mutex_unlock(&c->lk);
+        if (aipc_buf_handoff(t, req->input_buf, spid, &m.shm_handle, &pass_fd)) {
             if (buf != stackbuf) free(buf);
             return res->status = SCOREAI_EINVAL;
         }
@@ -184,9 +427,11 @@ int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t 
     if (inl) memcpy(buf + hdr, req->input, inl);
 
     uint64_t t0 = scoreai_clock_ns();
-    int rc = aipc_call(c->t, AIP_C_INVOKE, buf, len, cap, req->deadline_ns, pass_fd);
+    int rc = aipc_call(t, AIP_C_INVOKE, buf, len, cap, req->deadline_ns, pass_fd);
     res->total_ns = scoreai_clock_ns() - t0;
-    if (rc == ETIMEDOUT) {
+    if (rc && gone(rc)) {
+        res->status = map_err(c, t, rc);           /* SCOREAI_EUNAVAIL; the next call reconnects */
+    } else if (rc == ETIMEDOUT) {
         res->status = SCOREAI_ETIMEOUT;
     } else if (rc == EPERM || rc == EACCES) {
         res->status = SCOREAI_EDENIED;
@@ -212,10 +457,113 @@ int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t 
     return res->status;
 }
 
+int scoreai_invoke_async(scoreai_t c, scoreai_session_t sess, const scoreai_request_t *req,
+                         const struct sigevent *event, uint32_t *ticket)
+{
+    if (!c || !req || !event || !ticket || req->input_buf) return SCOREAI_EINVAL;
+    if (req->input_size > SCOREAI_INLINE_MAX || req->output_capacity > SCOREAI_INLINE_MAX ||
+        (req->input_size && !req->input))
+        return SCOREAI_EINVAL;
+    aipc_t *t;
+    int rc = take(c, &t);
+    if (rc) return rc;
+    uint32_t sid = sid_of(c, sess);
+    if (!sid) return SCOREAI_ENOMODEL;
+
+    aip_msg_invoke_async_t m;
+    memset(&m, 0, sizeof(m));
+    /* the kernel swaps the event for a handle only this service may deliver */
+    memcpy(m.event, event, AIP_EVENT_SIZE);
+    int er = aipc_event_register(t, m.event);
+    if (er) return er == ENOSYS ? SCOREAI_ENOSYS : SCOREAI_EINTERNAL;
+    m.inv.session_id = sid;
+    m.inv.flags = (req->flags & SCOREAI_F_PARTIAL_OK) ? AIP_INV_PARTIAL_OK : 0;
+    m.inv.deadline_ns = req->deadline_ns;
+    m.inv.input_len = (uint32_t)req->input_size;
+    m.inv.output_cap = (uint32_t)req->output_capacity;
+    size_t len = sizeof(m) + req->input_size;
+    uint8_t *buf = malloc(len);
+    if (!buf) { aipc_event_unregister(t, m.event); return SCOREAI_EINTERNAL; }
+    memcpy(buf, &m, sizeof(m));
+    if (req->input_size) memcpy(buf + sizeof(m), req->input, req->input_size);
+    rc = aipc_call(t, AIP_C_INVOKE_ASYNC, buf, len, sizeof(m), 0, -1);
+    if (rc) {
+        free(buf);
+        aipc_event_unregister(t, m.event);
+        return map_err(c, t, rc);
+    }
+    aip_msg_invoke_async_t r;
+    memcpy(&r, buf, sizeof(r));
+    free(buf);
+    if (r.result != SCOREAI_EOK) { aipc_event_unregister(t, m.event); return r.result; }
+    pthread_mutex_lock(&c->lk);
+    if (c->npend == c->cappend) {
+        size_t cap = c->cappend ? c->cappend * 2 : 4;
+        pend_t *n = realloc(c->pend, cap * sizeof(*n));
+        if (n) { c->pend = n; c->cappend = cap; }
+    }
+    if (c->npend < c->cappend) {
+        c->pend[c->npend].ticket = r.ticket;
+        memcpy(c->pend[c->npend].event, m.event, sizeof(m.event));
+        c->npend++;
+    }
+    pthread_mutex_unlock(&c->lk);
+    *ticket = r.ticket;
+    return SCOREAI_EOK;
+}
+
+int scoreai_collect(scoreai_t c, uint32_t ticket, void *output, size_t cap, scoreai_result_t *res)
+{
+    scoreai_result_t dummy;
+    if (!res) res = &dummy;
+    memset(res, 0, sizeof(*res));
+    if (!c || (cap && !output) || cap > SCOREAI_INLINE_MAX) return res->status = SCOREAI_EINVAL;
+    aipc_t *t;
+    int rc = take(c, &t);
+    if (rc) return res->status = rc;
+    aip_msg_collect_t m;
+    memset(&m, 0, sizeof(m));
+    m.ticket = ticket;
+    m.r.output_cap = (uint32_t)cap;
+    size_t len = sizeof(m) + cap;
+    uint8_t *buf = malloc(len);
+    if (!buf) return res->status = SCOREAI_EINTERNAL;
+    memcpy(buf, &m, sizeof(m));
+    rc = aipc_call(t, AIP_C_COLLECT, buf, sizeof(m), len, 0, -1);
+    if (rc) { free(buf); return res->status = map_err(c, t, rc); }
+    memcpy(&m, buf, sizeof(m));
+    res->status = m.r.result;
+    if (m.r.result != SCOREAI_EBUSY) {
+        res->latency_ns = m.r.latency_ns;
+        res->cpu_ns = m.r.cpu_ns;
+        res->served_prio = m.r.served_prio;
+        res->queue_ns = m.r.queue_ns;
+        res->progress = m.r.progress;
+        res->domain = m.r.domain;
+        size_t out = m.r.output_len < cap ? m.r.output_len : cap;
+        if (out && (m.r.result == SCOREAI_EOK || m.r.result == SCOREAI_EPARTIAL)) {
+            memcpy(output, buf + sizeof(m), out);
+            res->output_size = out;
+        }
+        pthread_mutex_lock(&c->lk);              /* release its registered event */
+        for (size_t i = 0; i < c->npend; i++)
+            if (c->pend[i].ticket == ticket) {
+                aipc_event_unregister(t, c->pend[i].event);
+                c->pend[i] = c->pend[--c->npend];
+                break;
+            }
+        pthread_mutex_unlock(&c->lk);
+    }
+    free(buf);
+    return res->status;
+}
+
 int scoreai_cancel(scoreai_t c, scoreai_session_t sess)
 {
     if (!c) return SCOREAI_EINVAL;
-    aip_msg_cancel_t m = { .session_id = sess, .request_id = 0 };
+    uint32_t sid = sid_of(c, sess);
+    if (!sid) return SCOREAI_ENOMODEL;
+    aip_msg_cancel_t m = { .session_id = sid, .request_id = 0 };
     int rc = call(c, AIP_C_CANCEL, &m, sizeof(m));
     return rc ? rc : m.result;
 }
@@ -379,6 +727,8 @@ const char *scoreai_strerror(int code)
     case SCOREAI_EPARTIAL:  return "deadline reached, partial result";
     case SCOREAI_EVERIFY:   return "package lifecycle refused";
     case SCOREAI_ENOSYS:    return "not supported by this build";
+    case SCOREAI_EUNAVAIL:  return "service unavailable (restarting?); the next call reconnects";
+    case SCOREAI_EVERSION:  return "client and service speak different protocol versions";
     default:                return "unknown error";
     }
 }

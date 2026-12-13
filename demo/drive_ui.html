@@ -297,7 +297,9 @@ function apply(s) {
     ", collisions ", Object.assign(document.createElement("em"), { textContent: String(s.collisions) }),
     ". The 20 ms loop woke at most ", Object.assign(document.createElement("em"), {
       textContent: ((p.jit_max_us || 0) / 1000).toFixed(3) + " ms" }),
-    " late. ", servedText(s, p));
+    " late. ", servedText(s, p),
+    p.ipc_p50_us !== undefined ? " Of a median answer the model takes " + (p.model_p50_us / 1000).toFixed(3) +
+      " ms, the trip through the service " + (p.ipc_p50_us / 1000).toFixed(3) + " ms." : "");
   for (const v of s.lat.slice(-5)) latHist.push(v);
   while (latHist.length > 300) latHist.shift();
   if (pl.n) typePlan(pl.text);
@@ -316,6 +318,9 @@ function apply(s) {
     row("Perception", s.models.perception + ", signed"),
     row("Planner", s.models.planner + ", signed (last-known-good " + s.models.lkg + ")"),
     row("QM scheduling", s.svc.qm_sched), row("Access control", s.svc.access));
+  if (s.svc.restarts > 0)
+    m.append(row("Crash recovery", s.svc.restarts + " restart" + (s.svc.restarts > 1 ? "s" : "") + ", back in " +
+      s.svc.outage_ms.toFixed(0) + " ms; " + p.unavail + " fail-safe frame" + (p.unavail === 1 ? "" : "s")));
   for (const e of s.events) events.set(e.t.toFixed(1) + e.text, e);
   const list = $("events"), all = [...events.values()].sort((a, b) => b.t - a.t);
   if (all.length) {

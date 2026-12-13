@@ -35,6 +35,7 @@
 
 #include "aip_core.h"
 #include "aip_util.h"
+#include "aip_blackbox.h"
 #include "scoreai.h"
 
 typedef struct lconn lconn_t;
@@ -100,6 +101,23 @@ static void access_desc(char *out, size_t len)
     if (rules) snprintf(out, len, "group rules (SECPOL_scoreai_*_GID, like QNX secpol)");
     else if (g_strict) snprintf(out, len, "root only (-s)");
     else snprintf(out, len, "root or uid %u (Linux development default)", (unsigned)g_uid);
+}
+
+/* The safety lane: who may open a session on a safety-domain model. QNX
+ * checks a custom ability (scoreai/safety) the kernel keeps per process.
+ * Linux has no such thing: SECPOL_scoreai_safety_GID names the group a
+ * client needs on top of the load permission; unset, load alone decides. */
+static int safety_allowed(const lconn_t *lc)
+{
+    const char *v = getenv("SECPOL_scoreai_safety_GID");
+    return !v || (gid_t)strtoul(v, NULL, 10) == lc->id.gid;
+}
+
+static void safety_desc(char *out, size_t len)
+{
+    const char *v = getenv("SECPOL_scoreai_safety_GID");
+    if (v) snprintf(out, len, "group %s only (SECPOL_scoreai_safety_GID)", v);
+    else snprintf(out, len, "same rule as load (Linux; QNX checks an ability)");
 }
 
 /* ---- framing ------------------------------------------------------ */
@@ -269,6 +287,14 @@ static void handle(lconn_t *lc, const aip_frame_t *f, uint8_t *p, int rx_fd)
     case AIP_C_INVOKE:
         handle_invoke(lc, f, p, rx_fd);
         return;
+    case AIP_C_HELLO: {
+        aip_msg_hello_t h;
+        if (f->len != sizeof(h)) break;
+        memcpy(&h, p, sizeof(h));
+        aip_core_hello(g_core, &h, &lc->id);
+        send_reply(lc, f->cmd, f->request_id, 0, &h, sizeof(h), NULL, 0);
+        return;
+    }
     case AIP_C_STATUS: {
         aip_msg_status_t st;
         aip_core_status(g_core, &st);
@@ -281,6 +307,14 @@ static void handle(lconn_t *lc, const aip_frame_t *f, uint8_t *p, int rx_fd)
         if (f->len != sizeof(m)) break;
         memcpy(&m, p, sizeof(m));
         if (!allowed(lc, "load") || ((m.flags & AIP_LOAD_DEV) && !allowed(lc, "admin"))) {
+            aip_core_count_denial(g_core);
+            m.result = SCOREAI_EDENIED;
+        } else if (aip_core_domain_of(g_core, &m) == AIP_DOMAIN_SAFETY && !safety_allowed(lc)) {
+            char name[AIP_NAME_MAX];
+            aip_field(name, sizeof(name), m.name, sizeof(m.name));
+            aip_log("safety gate: pid %d (uid %u, gid %u) may not open safety model %s",
+                    (int)lc->id.pid, (unsigned)lc->id.uid, (unsigned)lc->id.gid, name);
+            aip_bb_record(AIP_BB_DENY, (int32_t)lc->id.pid, 0, AIP_DOMAIN_SAFETY, name, SCOREAI_EDENIED, 0, 0);
             aip_core_count_denial(g_core);
             m.result = SCOREAI_EDENIED;
         } else {
@@ -407,8 +441,9 @@ static void usage(const char *p)
 {
     fprintf(stderr,
             "usage: %s [-L socket] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s]\n"
-            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T] [-v]\n"
+            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T,cpu=C] [-v] [-W]\n"
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
+            "  -W  supervise: run the service as a child and restart it if it dies\n"
             "  -s  strict: without SECPOL_*_GID variables only root may call\n", p);
 }
 
@@ -419,6 +454,8 @@ static void parse_qm(const char *s, aip_qm_sched_t *q)
     q->lo_prio = (int)aip_param_long(s, "lo", q->lo_prio);
     q->budget_us = (int)aip_param_long(s, "budget_ms", q->budget_us / 1000) * 1000;
     q->period_us = (int)aip_param_long(s, "period_ms", q->period_us / 1000) * 1000;
+    long cpu = aip_param_long(s, "cpu", -1);            /* cpu=N: pin the QM workers to CPU N */
+    if (cpu >= 0 && cpu < 64) q->cpus = 1ull << cpu;
 }
 
 int main(int argc, char **argv)
@@ -432,7 +469,8 @@ int main(int argc, char **argv)
                                .budget_us = 20000, .period_us = 100000 };
     char qmspec[128];
     int opt;
-    while ((opt = getopt(argc, argv, "L:S:K:c:DsQ:vVh")) != -1) {
+    int supervise = 0;
+    while ((opt = getopt(argc, argv, "L:S:K:c:DsQ:vVWh")) != -1) {
         switch (opt) {
         case 'L': sock = optarg; break;
         case 'S': cfg.store_dir = optarg; break;
@@ -447,10 +485,12 @@ int main(int argc, char **argv)
             parse_qm(qmspec, &cfg.qm);
             break;
         case 'v': aip_verbose = 1; break;
-        case 'V': printf("score-aip 0.2.0 (linux)\n"); return 0;
+        case 'V': printf("score-aip %s (linux, protocol %u)\n", SCOREAI_VERSION_STRING, AIP_PROTO_VERSION); return 0;
+        case 'W': supervise = 1; break;
         default: usage(argv[0]); return opt == 'h' ? 0 : 2;
         }
     }
+    if (supervise) return aip_supervise(argc, argv);
     g_uid = getuid();
     signal(SIGPIPE, SIG_IGN);
     struct sigaction sa = { 0 };
@@ -458,8 +498,12 @@ int main(int argc, char **argv)
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
 
+    cfg.endpoint = sock;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
+    char gate[64];
+    safety_desc(gate, sizeof(gate));
+    aip_core_set_security(g_core, gate, 0);
 
     int ls = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
     struct sockaddr_un addr = { .sun_family = AF_UNIX };

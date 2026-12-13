@@ -8,7 +8,7 @@ score-aip implements the model execution and model lifecycle parts of the
 Eclipse S-CORE AI Platform as a QNX OS 8.0 resource manager
 (`/dev/score/aip`), with a Linux build of the same core for development and
 CI. Hackathon entry, category Automotive & Mobility; team Dhairya Patel and
-Harsh Bhanushali. v0.2 lives on branch `harsh/v0.2-automotive` (PR #57).
+Harsh Bhanushali. v0.2 was merged into `main` from PR #57; new work goes on a branch with its own PR.
 
 ## Map
 
@@ -22,6 +22,8 @@ Harsh Bhanushali. v0.2 lives on branch `harsh/v0.2-automotive` (PR #57).
 | See the numbers | `docs/RESULTS.md`, `results/`, `tools/compare_results.py` |
 | Prove a QNX property on a target | `demo_priority` (inheritance), `demo_budget` (sporadic budget), `cat /dev/score/status` (`PRIO`, `FROM`, `CPU s`) |
 | Know what is protected | `SECURITY.md` |
+| Cut a release, bump the version | `docs/RELEASING.md`, `include/scoreai_version.h`, `tools/check_version.sh` |
+| See why the service died | `scoreai status` ("Last crash"), `scoreai blackbox`, `/tmp/scoreai-postmortem-<pid>.txt` |
 
 ## Rules of the code
 
@@ -37,6 +39,10 @@ Harsh Bhanushali. v0.2 lives on branch `harsh/v0.2-automotive` (PR #57).
   GitHub Actions runs all four.
 - Packages are signed with the development key in `models/keys/` (never
   committed); `tools/build_models.sh` rebuilds them.
+- The version lives only in `include/scoreai_version.h`. A wire change bumps
+  `AIP_PROTO_VERSION` too, and the changelog's `[Unreleased]` section says so.
+- New privileged work in the QNX service goes before `lockdown()` in
+  `main()`; after it, the 30 abilities listed there are gone for good.
 
 ## Commits
 

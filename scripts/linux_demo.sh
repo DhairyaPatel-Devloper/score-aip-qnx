@@ -17,14 +17,15 @@ W=$(mktemp -d /tmp/score-aip-demo.XXXXXX)
 mkdir -p "$W/trust"
 cp models/trust/dev.pub "$W/trust/"
 export SCOREAI_SOCKET="$W/sock"
-build/linux/score-aip -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf \
+build/linux/score-aip -W -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf \
     > "$W/service.log" 2>&1 &
 SRV=$!
 trap 'kill $SRV 2>/dev/null; rm -rf "$W"' EXIT INT TERM
 sleep 0.5
 if [ "${1:-}" = web ]; then
-    echo "open http://localhost:8080 (Ctrl-C to stop)"
+    echo "open http://localhost:8080 (Ctrl-C to stop); in another shell, try a crash:"
+    echo "  SCOREAI_SOCKET=$SCOREAI_SOCKET build/linux/scoreai crash"
     build/linux/demo_drive -P models/packages -l -n 2 -q -H 8080
 else
-    build/linux/demo_drive -P models/packages -t 42 -n 2
+    build/linux/demo_drive -P models/packages -t 42 -n 2 -K 38     # crash test at 38 s
 fi

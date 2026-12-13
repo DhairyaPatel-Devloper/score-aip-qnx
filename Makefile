@@ -7,11 +7,15 @@
 #   make test                                        # Linux unit + end-to-end tests
 #   make sanitize | make tsan                        # tests under ASan+UBSan / TSan
 #   make qnx-check                                   # compile-check QNX sources on Linux
+#   make version | make dist                         # release version; tarballs in build/dist
 #
 # Backends are chosen at build time (S-CORE feat_req__ai_platform__static_backend):
 #   make BACKENDS="stub mlp llm"            (default)
 #   make BACKENDS="stub mlp llm onnx" ORT_DIR=/path/to/onnxruntime
 # QNX without libsecpol or libslog2: make qnx SECPOL=0 SLOG2=0
+
+# The release version lives in include/scoreai_version.h only (docs/RELEASING.md).
+VERSION   := $(shell sed -n 's/^\#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' include/scoreai_version.h)
 
 TARGET    ?= linux
 ARCH      ?= x86_64
@@ -71,6 +75,7 @@ ifneq ($(filter onnx,$(BACKENDS)),)
 endif
 
 CORE_SRCS := core/aip_core.c core/aip_pkg.c core/aip_metrics.c core/aip_sha256.c core/aip_util.c \
+             core/aip_supervise.c core/aip_blackbox.c \
              third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
 SRV_SRCS  := $(CORE_SRCS) $(BE_SRCS) $(wildcard $(OSDIR)/aip_*.c)
 LIB_SRCS  := client/scoreai.c $(OSDIR)/scoreai_transport_$(notdir $(OSDIR)).c
@@ -81,10 +86,10 @@ LIB       := $(BUILD)/libscoreai.a
 SRV       := $(BUILD)/score-aip
 CLI       := $(BUILD)/scoreai
 DEMOS     := demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz demo_stress demo_priority \
-             demo_drive demo_budget
+             demo_drive demo_budget demo_restart demo_async demo_safety_gate
 DEMO_BINS := $(addprefix $(BUILD)/,$(DEMOS))
 
-.PHONY: all linux qnx test sanitize tsan qnx-check models clean
+.PHONY: all linux qnx test sanitize tsan qnx-check models clean version dist
 
 all: $(SRV) $(CLI) $(LIB) $(DEMO_BINS)
 
@@ -142,7 +147,7 @@ tsan:
 #     libsecpol, warnings as errors. A glibc-only call is an error here.
 #  2. No Linux-only call outside os/linux.
 QNX_CHECK_SRCS := $(wildcard os/qnx/*.c) core/aip_core.c core/aip_pkg.c core/aip_metrics.c \
-                  core/aip_sha256.c core/aip_util.c $(wildcard backends/backend_*.c) \
+                  core/aip_sha256.c core/aip_util.c core/aip_supervise.c core/aip_blackbox.c $(wildcard backends/backend_*.c) \
                   backends/aip_backends.c client/scoreai.c tools/scoreai_cli.c $(wildcard demo/*.c)
 GCC_INC        := $(shell gcc -print-file-name=include)
 LINUX_ONLY     := memfd_create|accept4|SO_PEERCRED|F_ADD_SEALS|epoll_|eventfd|signalfd|getrandom|SOCK_SEQPACKET
@@ -161,6 +166,28 @@ qnx-check:
 
 models:
 	tools/build_models.sh
+
+# ---- releases ------------------------------------------------------------
+version:
+	@echo $(VERSION)
+
+# build/dist/score-aip-qnx-<version>-src.tar.gz: the tagged source (git archive)
+# build/dist/score-aip-qnx-<version>-<target>-<arch>.tar.gz: binaries of the
+#   current TARGET (make dist after make, or after make qnx with TARGET=qnx),
+#   the signed model packages, the deployment config and the public key
+DIST_NAME := score-aip-qnx-$(VERSION)
+DIST_BIN  := $(DIST_NAME)-$(TARGET)-$(ARCH)
+dist: all
+	@rm -rf build/dist/$(DIST_BIN) && mkdir -p build/dist/$(DIST_BIN)/bin build/dist/$(DIST_BIN)/models/trust
+	git archive --format=tar.gz --prefix=$(DIST_NAME)/ -o build/dist/$(DIST_NAME)-src.tar.gz HEAD
+	cp $(SRV) $(CLI) $(DEMO_BINS) build/dist/$(DIST_BIN)/bin/
+	cp -r include $(LIB) LICENSE README.md docs/CHANGELOG.md build/dist/$(DIST_BIN)/
+	cp -r models/packages models/deploy.conf build/dist/$(DIST_BIN)/models/
+	cp models/trust/dev.pub build/dist/$(DIST_BIN)/models/trust/
+	tar -C build/dist -czf build/dist/$(DIST_BIN).tar.gz $(DIST_BIN)
+	rm -rf build/dist/$(DIST_BIN)
+	cd build/dist && sha256sum $(DIST_NAME)-*.tar.gz > $(DIST_NAME)-SHA256SUMS
+	@ls -l build/dist
 
 clean:
 	rm -rf build/

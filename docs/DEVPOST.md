@@ -51,6 +51,29 @@ model on the machine. Applications call it through `libscoreai`.
 - **Least privilege per operation:** `load`, `invoke`, `lifecycle` and
   `admin` are permissions of a custom secpol class, checked against the
   kernel's `_msg_info` for every message.
+- **Only trusted apps get the safety lane:** the service creates its own
+  QNX ability, `scoreai/safety` (`procmgr_ability_create()`), and asks the
+  kernel on every safety-model load whether the sender holds it
+  (`ConnectClientInfoAble()`). An infotainment app without it is refused the
+  brake model but still gets the LLM, and cannot give itself the ability
+  back once its launcher locked it out.
+- **A hijacked service can do little:** once running, the service denies
+  and locks 30 abilities it never needs again (spawn, fork, physical memory,
+  I/O, interrupts, new paths, setuid...). Not even root can give them back.
+- **Crash recovery:** kill the AI service with SIGKILL mid-drive and the car
+  keeps braking safely. A supervisor (`score-aip -W`) restarts it, the
+  client library reconnects and reloads the verified models on the next
+  call, and calls fail fast in the gap so the safety loop runs its
+  fail-safe. QNX cleans up a dead resource manager at once, which is what
+  makes the gap short.
+- **A black box:** the service records every request in a lock-free ring in
+  shared memory that outlives the process. The restarted service reads the
+  dead one's ring and reports what it was doing: "killed by signal 9; in
+  flight: planner for pid 4419", plus a post-mortem with every event.
+  `scoreai blackbox` reads it at any time.
+- **Real versioned releases:** SemVer with one version source, a handshake
+  that refuses a client and a service from different protocols, and a
+  release workflow that tests and publishes every tag.
 
 The demo drives a simulated car at 50 Hz: perception drives the brakes, the
 LLM advises, two assistant clients hammer the same LLM, and a timeline pushes
@@ -107,7 +130,7 @@ every lifecycle decision.
 - Nine concrete findings for the S-CORE package draft, each implemented and
   tested (docs/UPSTREAM.md).
 - A codelab that takes a developer from a model file to a signed, deadline-
-  bound, access-controlled service in 45 minutes.
+  bound, access-controlled service in 50 minutes.
 
 ## What we learned
 
@@ -147,6 +170,12 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 | `TimerTimeout()` deadlines, `devctlv()`, `shm_open(SHM_ANON)` + `shm_create_handle()` | `os/qnx/scoreai_transport_qnx.c` (`aipc_call`, `aipc_buf_alloc`, `aipc_buf_handoff`) |
 | `SCHED_SPORADIC` QM workers, `trace_logi()` user events, `sched_curpriority` | `os/qnx/aip_platform_qnx.c` (`aip_platform_start_qm_worker`, `aip_platform_trace`, `aip_platform_cur_prio`) |
 | Per-thread CPU time per request and per model | `core/aip_core.c` (`run_job`) |
+| Asynchronous requests: `MsgRegisterEvent()` secure events, `MsgDeliverEvent()` with the ticket in an updateable pulse, `_NTO_CHF_FIXED_PRIORITY` channel | `os/qnx/aip_server_qnx.c` (`do_invoke_async`, `async_finish`, `do_collect`), `os/qnx/scoreai_transport_qnx.c`, `demo/demo_async.c`; `results/qnx-*/async.txt` |
+| QM workers confined to one CPU with a runmask | `os/qnx/aip_platform_qnx.c` (`qm_trampoline`, `ThreadCtl(_NTO_TCTL_RUNMASK)`) |
+| Crash recovery: supervisor, kernel clean-up of a dead resource manager (`ESRCH`/`EBADF`), client reconnect | `core/aip_supervise.c`, `client/scoreai.c`, `demo/demo_restart.c`; `results/qnx-*/restart.txt`, the drive's crash test |
+| Safety lane: custom ability created by the service, checked per load against the kernel's record of the sender | `os/qnx/aip_server_qnx.c` (`safety_gate_init`: `procmgr_ability_create()`; `safety_allowed`: `ConnectClientInfoAble()`), `demo/demo_safety_gate.c` (`procmgr_ability_lookup()`, deny + lock in a child); `results/qnx-*/safety_gate.txt` |
+| Lockdown: 30 abilities denied and locked for root and non-root after start-up | `os/qnx/aip_server_qnx.c` (`lockdown`: `procmgr_ability(... PROCMGR_AOP_DENY \| PROCMGR_AOP_LOCK ...)`); `scoreai status` "Lockdown" line |
+| Black box in `/dev/shmem` that survives the crash, read by the next instance | `core/aip_blackbox.c`, `include/aip_blackbox.h`, `core/aip_supervise.c`; `results/qnx-*/status_restarted.txt`, `blackbox_live.txt`, `scoreai-postmortem-*.txt` |
 | The LLM's budget under priority-5 hogs on every CPU | `demo/demo_budget.c`; `results/qnx-*/budget.txt` |
 | `/dev/score/status` read handler (`iofunc_read_verify`, `MsgReply`), slog2 logging | `os/qnx/aip_server_qnx.c` (`status_read`, `render_status`, `slog_init`) |
 | libsecpol permissions on `_msg_info` | `os/qnx/aip_access_qnx.c`, `policy/scoreai.policy` |
@@ -158,5 +187,6 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 
 - Repository: https://github.com/DhairyaPatel-Devloper/score-aip-qnx
 - Codelab: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/CODELAB.md
+- Our review on the S-CORE package draft: https://github.com/eclipse-score/ai_platform/pull/19#issuecomment-7667372559
 - Video: (YouTube link)
 - Replay of a recorded run: (GitHub Pages link, once enabled)

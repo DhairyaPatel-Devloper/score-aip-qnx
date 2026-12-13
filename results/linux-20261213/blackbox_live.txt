@@ -1,0 +1,66 @@
+black box /scoreai-bb_tmp_aip-ref_fAQy_sock: score-aip 0.3.0, pid 4188, running
+        ms  EVENT   MODEL             PID      SESSION  DOMAIN  DETAIL
+  -158.037  start   perception        4182     1        safety  prio 0
+  -158.023  end     perception        4182     1        safety  success, 13 us
+  -152.946  start   perception        4182     1        safety  prio 0
+  -152.930  end     perception        4182     1        safety  success, 14 us
+  -147.841  start   perception        4182     1        safety  prio 0
+  -147.825  end     perception        4182     1        safety  success, 14 us
+  -142.746  start   perception        4182     1        safety  prio 0
+  -142.724  end     perception        4182     1        safety  success, 21 us
+  -137.640  start   perception        4182     1        safety  prio 0
+  -137.625  end     perception        4182     1        safety  success, 13 us
+  -132.543  start   perception        4182     1        safety  prio 0
+  -132.527  end     perception        4182     1        safety  success, 14 us
+  -127.448  start   perception        4182     1        safety  prio 0
+  -127.432  end     perception        4182     1        safety  success, 14 us
+  -122.354  start   perception        4182     1        safety  prio 0
+  -122.338  end     perception        4182     1        safety  success, 14 us
+  -117.255  start   perception        4182     1        safety  prio 0
+  -117.213  end     perception        4182     1        safety  success, 41 us
+  -112.138  start   perception        4182     1        safety  prio 0
+  -112.123  end     perception        4182     1        safety  success, 14 us
+  -107.036  start   perception        4182     1        safety  prio 0
+  -107.019  end     perception        4182     1        safety  success, 15 us
+  -101.940  start   perception        4182     1        safety  prio 0
+  -101.925  end     perception        4182     1        safety  success, 13 us
+   -96.828  start   perception        4182     1        safety  prio 0
+   -96.814  end     perception        4182     1        safety  success, 13 us
+   -91.734  start   perception        4182     1        safety  prio 0
+   -91.719  end     perception        4182     1        safety  success, 14 us
+   -86.642  start   perception        4182     1        safety  prio 0
+   -86.627  end     perception        4182     1        safety  success, 13 us
+   -81.544  start   perception        4182     1        safety  prio 0
+   -81.528  end     perception        4182     1        safety  success, 14 us
+   -76.447  start   perception        4182     1        safety  prio 0
+   -76.433  end     perception        4182     1        safety  success, 13 us
+   -71.354  start   perception        4182     1        safety  prio 0
+   -71.340  end     perception        4182     1        safety  success, 13 us
+   -66.260  start   perception        4182     1        safety  prio 0
+   -66.245  end     perception        4182     1        safety  success, 13 us
+   -61.163  start   perception        4182     1        safety  prio 0
+   -61.149  end     perception        4182     1        safety  success, 13 us
+   -56.068  start   perception        4182     1        safety  prio 0
+   -56.054  end     perception        4182     1        safety  success, 13 us
+   -50.977  start   perception        4182     1        safety  prio 0
+   -50.962  end     perception        4182     1        safety  success, 14 us
+   -45.864  start   perception        4182     1        safety  prio 0
+   -45.849  end     perception        4182     1        safety  success, 14 us
+   -40.766  start   perception        4182     1        safety  prio 0
+   -40.752  end     perception        4182     1        safety  success, 13 us
+   -35.675  start   perception        4182     1        safety  prio 0
+   -35.661  end     perception        4182     1        safety  success, 13 us
+   -30.584  start   perception        4182     1        safety  prio 0
+   -30.570  end     perception        4182     1        safety  success, 13 us
+   -25.489  start   perception        4182     1        safety  prio 0
+   -25.475  end     perception        4182     1        safety  success, 13 us
+   -20.401  start   perception        4182     1        safety  prio 0
+   -20.386  end     perception        4182     1        safety  success, 14 us
+   -15.292  start   perception        4182     1        safety  prio 0
+   -15.272  end     perception        4182     1        safety  success, 18 us
+   -10.196  start   perception        4182     1        safety  prio 0
+   -10.182  end     perception        4182     1        safety  success, 13 us
+    -5.100  start   perception        4182     1        safety  prio 0
+    -5.087  end     perception        4182     1        safety  success, 13 us
+    -0.014  start   perception        4182     1        safety  prio 0
+    -0.000  end     perception        4182     1        safety  success, 12 us

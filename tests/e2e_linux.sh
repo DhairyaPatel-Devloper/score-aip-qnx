@@ -8,13 +8,18 @@ BUILD=${BUILD:-build/linux}
 W=$(mktemp -d /tmp/aip-e2e.XXXXXX)
 export SCOREAI_SOCKET="$W/sock" SCOREAI_PKGS="$PWD/models/packages"
 mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
-"$BUILD/score-aip" -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf -D \
-    -Q workers=1 > "$W/server.log" 2>&1 &
+"$BUILD/score-aip" -W -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf -D \
+    -Q workers=1,cpu=1 > "$W/server.log" 2>&1 &
 SRV=$!
-trap 'kill $SRV 2>/dev/null; rm -rf "$W"' EXIT
+# black boxes live in /dev/shm, named after the endpoint: remove ours at exit
+bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3"; do rm -f "/dev/shm/scoreai-bb$(printf %s "$e" | tr '/.' '__')"; done; }
+trap 'kill $SRV 2>/dev/null; bbclean; rm -rf "$W"' EXIT
 for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SCOREAI_SOCKET" ] && break; sleep 0.2; done
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
+t "$BUILD/scoreai" version
+"$BUILD/scoreai" version | grep -q "service score-aip $(sed -n 's/^#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' include/scoreai_version.h)" \
+    || { echo "FAILED: the service did not report this release's version"; fail=1; }
 t "$BUILD/scoreai" pkg install models/packages/perception-1.0.0
 t "$BUILD/demo_lifecycle" "$SCOREAI_PKGS"
 t "$BUILD/demo_deadline"
@@ -24,11 +29,16 @@ t "$BUILD/demo_stress"
 t "$BUILD/demo_fuzz" 1500
 t "$BUILD/demo_mixed" -t 3 -r 50 -d 10 -n 1 -T linux-e2e
 t "$BUILD/demo_budget" -t 2 -T linux-e2e
+t "$BUILD/demo_restart" -T linux-e2e
+t "$BUILD/demo_async" -T linux-e2e          # QNX only: says so on Linux
 t "$BUILD/scoreai" status
+"$BUILD/scoreai" status | grep -q "^Last crash:   pid .*killed by signal 9" \
+    || { echo "FAILED: status does not report the crash from the black box"; fail=1; }
+t "$BUILD/scoreai" blackbox
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).
-echo "-- $BUILD/demo_drive (36 s scenario)"
-"$BUILD/demo_drive" -P "$SCOREAI_PKGS" -t 36 -n 1 -q -j -T e2e > "$W/drive.jsonl" 2> "$W/drive.err"
+echo "-- $BUILD/demo_drive (38 s scenario, crash test at 36 s)"
+"$BUILD/demo_drive" -P "$SCOREAI_PKGS" -t 38 -n 1 -q -j -K 36 -T e2e > "$W/drive.jsonl" 2> "$W/drive.err"
 case "$BUILD" in *asan*|*tsan*) STRICT="" ;; *) STRICT="--strict-rt" ;; esac
 python3 tests/check_drive.py "$W/drive.jsonl" $STRICT || { cat "$W/drive.err"; echo "FAILED: demo_drive"; fail=1; }
 if [ "$(id -u)" = 0 ]; then
@@ -42,5 +52,16 @@ if [ "$(id -u)" = 0 ]; then
     SCOREAI_SOCKET="$S2" t "$BUILD/demo_secpol"
     kill $S2PID
 fi
+# The safety lane: a third instance where only group 4242 may open
+# safety-domain models (QNX checks the scoreai/safety ability instead).
+S3="$W/sock3"
+SECPOL_scoreai_safety_GID=4242 "$BUILD/score-aip" -L "$S3" -S "$W/store" -K "$W/trust" \
+    -c models/deploy.conf -D > "$W/server3.log" 2>&1 &
+S3PID=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$S3" ] && break; sleep 0.2; done
+[ "$(id -u)" = 0 ] && chmod 777 "$W"
+SCOREAI_SOCKET="$S3" t "$BUILD/demo_safety_gate" -T linux-e2e
+grep -q "safety gate: pid" "$W/server3.log" || { echo "FAILED: the refusal is not in the service log"; fail=1; }
+kill $S3PID
 kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
 [ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }

@@ -59,6 +59,8 @@ static int dcmd_of(int cmd)
     case AIP_C_MODEL_STATS: return AIP_CMD_MODEL_STATS;
     case AIP_C_PKG:         return AIP_CMD_PKG;
     case AIP_C_PKG_LIST:    return AIP_CMD_PKG_LIST;
+    case AIP_C_INVOKE_ASYNC: return AIP_CMD_INVOKE_ASYNC;
+    case AIP_C_COLLECT:     return AIP_CMD_COLLECT;
     default:                return 0;
     }
 }
@@ -152,4 +154,17 @@ int aipc_buf_handoff(aipc_t *t, const scoreai_buf_t *b, int32_t server_pid,
     if (shm_create_handle(b->fd, (pid_t)server_pid, O_RDONLY, &h, 0) != 0) return errno;
     memcpy(handle, &h, sizeof(h));
     return 0;
+}
+
+/* A file descriptor is a connection ID on QNX, so the event is bound to the
+ * service behind this one: no other server can deliver it. */
+int aipc_event_register(aipc_t *t, void *event)
+{
+    return MsgRegisterEvent((struct sigevent *)event, t->fd) == -1 ? errno : 0;
+}
+
+void aipc_event_unregister(aipc_t *t, const void *event)
+{
+    (void)t;
+    (void)MsgUnregisterEvent((const struct sigevent *)event);
 }

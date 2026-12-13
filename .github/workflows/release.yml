@@ -1,0 +1,57 @@
+# Release: for every v* tag, build, run the full test suite, check that the
+# tag, the version header, the changelog and the binaries agree, and publish
+# a GitHub release with the changelog section as notes, the source and Linux
+# binary tarballs and their SHA-256 sums. QNX binaries need the licensed SDP:
+# build them with `make qnx && make dist TARGET=qnx` and attach them by hand
+# (docs/RELEASING.md).
+# SPDX-License-Identifier: Apache-2.0
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "existing tag to (re)publish, e.g. v0.3.0"
+        required: true
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+      - name: tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
+      - name: build
+        run: make -j"$(nproc)"
+      - name: test
+        run: make test
+      - name: tag, header, changelog and binaries agree
+        run: GITHUB_REF_TYPE=tag GITHUB_REF_NAME="$TAG" tools/check_version.sh
+      - name: tarballs
+        run: make dist
+      - name: release notes from the changelog
+        run: |
+          V="${TAG#v}"
+          awk -v v="$V" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on {print}' \
+              docs/CHANGELOG.md > notes.md
+          printf '\n---\nFull changelog: docs/CHANGELOG.md. Protocol: see include/aip_proto.h.\n' >> notes.md
+          test -s notes.md
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${TAG#v}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file notes.md --title "score-aip $V"
+            gh release upload "$TAG" build/dist/* --clobber
+          else
+            gh release create "$TAG" build/dist/* --title "score-aip $V" --notes-file notes.md --verify-tag
+          fi

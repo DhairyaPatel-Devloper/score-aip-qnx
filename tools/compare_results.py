@@ -31,6 +31,10 @@ def results(d):
             kind = "drive"
         elif kv.get("demo") == "budget":
             kind = "budget"
+        elif kv.get("demo") == "restart":
+            kind = "restart"
+        elif kv.get("demo") == "safety_gate":
+            kind = "safety_gate"
         elif "planners" in kv:
             kind = "mixed" if kv["planners"] != "0" else "mixed_idle"
         else:
@@ -103,11 +107,28 @@ def table(dirs):
     row("Drive scenario: collisions, plans (full / partial / timeout)",
         lambda d, r: (f"{r['drive']['collisions']}, {r['drive']['plans']} "
                       f"({r['drive']['full']} / {r['drive']['partial']} / {r['drive']['timeout']})"))
+    row("Median answer: time in the model / trip through the service (IPC, checks, copies)",
+        lambda d, r: f"{ms(r['drive']['model_p50_us'])} / {ms(r['drive']['ipc_p50_us'])} ms")
     row("Priority a request ran at inside the service", served)
     row("LLM CPU share, alone / with a priority-5 hog on every CPU (`demo_budget`)",
         lambda d, r: (f"{float(r['budget']['free_pct']):.0f}% / {float(r['budget']['hogs_pct']):.0f}% of a core"
                       + (f" (budget {float(r['budget']['budget_pct']):.0f}%)"
                          if float(r['budget']['budget_pct']) > 0 else " (no budget)")))
+    row("Crash recovery: SIGKILL the service, time until perception answers again",
+        lambda d, r: "; ".join(x for x in [
+            (f"drive: {float(r['drive']['outage_ms']):.0f} ms, {r['drive']['unavail']} fail-safe frame(s)"
+             if int(r.get('drive', {}).get('restarts', 0)) > 0 else None),
+            (f"`demo_restart`: {float(r['restart']['outage_ms']):.0f} ms" if 'restart' in r else None)] if x))
+    row("Black box after the crash: names the dead service and the request in flight",
+        lambda d, r: ("yes: killed by signal 9, planner in flight"
+                      if r['restart'].get('blackbox') == '1' and r['restart'].get('inflight_planner') == '1'
+                      else "dead service named" if r['restart'].get('blackbox') == '1' else "no report"))
+    row("Safety lane: trusted client / untrusted client on the safety model, untrusted on the QM planner",
+        lambda d, r: (("opens" if r['safety_gate'].get('brake_safety') == '1' else "refused") + " / "
+                      + ("refused" if r['safety_gate'].get('info_safety') == '0' else "OPENS (gate failed)") + ", "
+                      + ("planner opens" if r['safety_gate'].get('info_qm') == '1' else "planner refused")
+                      + (", locked ability not retaken" if r['safety_gate'].get('retake_safety') == '0' else "")
+                      + (" (kernel-checked ability)" if r['safety_gate'].get('os') == 'qnx' else " (group rule)")))
     row("Drive trace checks (`check_drive.txt`)", lambda d, r: check(d))
     head = "| | " + " | ".join(label_of(d, c) for d, c in zip(dirs, cols)) + " |"
     sep = "|---|" + "---|" * len(dirs)

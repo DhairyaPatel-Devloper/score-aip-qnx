@@ -1,11 +1,131 @@
-# Changelog — score-aip-qnx
+# Changelog
 
-All changes in chronological order. Each entry shows the issue, branch,
-PR, what changed, and what was tested.
+All notable changes to score-aip-qnx. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and versions
+follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
----
+The version lives in one place, `include/scoreai_version.h`;
+[RELEASING.md](RELEASING.md) says how a release is cut. Before 1.0.0 a minor
+release may change the wire protocol, so every release says which protocol it
+speaks. A client and a service that speak different protocols refuse each
+other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
-## 2026-12-13: v0.2.0, Automotive & Mobility (branch `harsh/v0.2-automotive`, PR #57)
+## [Unreleased]
+
+Nothing yet.
+
+## [0.3.0] - 2026-12-13
+
+Protocol 3. Theme: survive failures, and keep QM software out of the safety
+path. Merged from `harsh/v0.3-automotive` (PR #58).
+
+### Better than 0.2.0
+
+| | 0.2.0 | 0.3.0 |
+|---|---|---|
+| The service crashes | clients get errors until someone restarts it | its supervisor restarts it; clients reconnect and keep their session handles; answers resume after 6 ms (Linux, `demo_restart`) |
+| Finding out why | nothing left behind | the black box names the dead pid, how it died and the requests in flight; a post-mortem file has every event |
+| Who may open a safety model | any client with the load permission | only clients holding `scoreai/safety`, a custom ability the QNX kernel checks per process |
+| What a compromised service could do | everything its user can | 30 abilities (spawn, fork, physical memory, I/O, interrupts, path space, setuid...) denied and locked after start-up (QNX) |
+| A client and service from different releases | structs silently misread | refused at connect with `SCOREAI_EVERSION` |
+| A 50 Hz loop and the LLM in one thread | not possible | LLM results arrive as pulses on the loop's channel (QNX) |
+| The LLM and the safety path on separate CPUs | no | QM workers pinned with a runmask (`-Q cpu=1`) |
+| Unit checks / demos in the QNX run | 297 / 10 | 322 / 13 |
+
+### Added
+- **Supervisor** (`score-aip -W`, `core/aip_supervise.c`): runs the service
+  as a child and restarts it when it dies; status, the CLI and
+  `/dev/score/status` report supervision and restarts.
+- **Reconnect in the client library**: a call that finds the service gone
+  returns the new `SCOREAI_EUNAVAIL` at once; the next call reopens it and
+  replays every session's load, so handles stay valid.
+  `scoreai_reconnects()` counts it.
+- **`demo_restart`**: SIGKILL the service while perception runs at 200 Hz
+  and measure the gap (Linux: 6 ms).
+- **Crash test in the drive scenario** (`demo_drive -K t`): the dashboard
+  shows the kill, the recovery time and the fail-safe frames (Linux: back in
+  30 ms, one frame, no miss, no collision). `scoreai crash` does the same on
+  demand in the live demo.
+- **Where the time goes**: each answer split into time in the model and the
+  trip through the service (Linux: 14 us and 58 us at the median).
+- **Priority-inheritance mutexes** for the core and the metrics (QNX's
+  default, now asked for explicitly so Linux does it too).
+- **Asynchronous requests (QNX)**: `scoreai_invoke_async()` returns a
+  ticket at once; the end of the request is a pulse of a secure event the
+  library registered with `MsgRegisterEvent()`, with the ticket as its value;
+  `scoreai_collect()` fetches the result. `demo_async` runs a 50 Hz safety
+  loop and two LLM requests on one thread, on a channel with
+  `_NTO_CHF_FIXED_PRIORITY`.
+- **Spatial isolation**: `-Q cpu=N` confines the QM (LLM) workers to CPU N
+  with a `ThreadCtl()` runmask on QNX (thread affinity on Linux); the QNX run
+  and live demo use CPU 1, leaving CPU 0 to the safety path.
+- **Version handshake and one version source**: the version lives only in
+  `include/scoreai_version.h`; every connection starts with a HELLO in which
+  client and service compare protocol versions, also after a reconnect.
+  `scoreai_version()`, `scoreai_server_version()`, `scoreai version`,
+  `score-aip -V` print it.
+- **Black box**: a 64-entry, lock-free ring of the service's events in a
+  named shared-memory object that outlives the process. The next instance
+  reports what a crashed one was doing (`scoreai status`, `/dev/score/status`:
+  "last crash") and writes `/tmp/scoreai-postmortem-<pid>.txt`.
+  `scoreai blackbox` reads the ring at any time, even after a crash.
+- **Safety lane gate**: on QNX a custom ability, `scoreai/safety`, created
+  with `procmgr_ability_create()` and checked on every safety-domain load
+  with `ConnectClientInfoAble()`; on Linux a group
+  (`SECPOL_scoreai_safety_GID`). `demo_safety_gate` shows a child that drops
+  the ability being refused perception while it still gets the planner, and
+  failing to take the ability back.
+- **Lockdown (QNX)**: after start-up one `procmgr_ability()` call denies and
+  locks 30 abilities the running service never needs again.
+- **Releases**: `make version`, `make dist` (source and binary tarballs with
+  SHA-256 sums), `tools/check_version.sh` (header, changelog, binaries and
+  tag agree; part of `make test`), a release workflow that builds, tests and
+  publishes a GitHub release for every `v*` tag, and [RELEASING.md](RELEASING.md).
+
+### Changed
+- e2e, the QNX run, the Linux demo and the QNX live demo start the service
+  supervised. The QNX run saves the live status file mid-drive, crashes the
+  service at 38 s and runs `demo_restart` last.
+- The Pages workflow skips its deploy until Pages is enabled.
+- Protocol 2 to 3: HELLO command; the status message carries the version,
+  the safety lane, the abilities locked and the last crash.
+- The supervisor passes the exit signal or status of a dead service to the
+  next one (`SCOREAI_LAST_EXIT`), for the black box report.
+- `demo_restart` keeps planner requests running on a second connection when
+  it kills the service and checks that the black box names the one cut off.
+- The changelog follows Keep a Changelog, with compare links per release.
+
+### Fixed
+- `score-aip -V`, the status file header and `scoreai status` printed
+  `0.2.0` from three hard-coded strings; they read the version source now.
+- Black box (found by ThreadSanitizer in CI before release): when the ring
+  went round while a writer was preempted, a second writer could fill the
+  same slot. A busy flag per slot makes the later writer drop its event.
+
+### Security
+- QM clients can no longer open safety-domain models without the safety
+  ability (QNX) or group (Linux): an infotainment app could otherwise take
+  the safety model's sessions or hold its runtime.
+- The QNX service runs with 30 abilities denied and locked after start-up.
+
+### Upgrade notes
+- Client and service must both be 0.3.x. A 0.3 client refuses a 0.2 service
+  at `scoreai_open()` with `SCOREAI_EVERSION`; a 0.2 client against a 0.3
+  service fails at its first status call. Rebuild against the new headers:
+  the status structs grew.
+- On QNX, a non-root client that opens safety-domain models needs
+  `scoreai/safety`: grant it in the security policy, or keep it across
+  `setuid()` with `procmgr_ability()` (see `demo_secpol`).
+
+### Tested
+- `make test` (322 unit checks, end-to-end with every demo, the drive
+  scenario with its crash test), `make sanitize`, `make tsan`,
+  `make qnx-check`, locally and in GitHub Actions.
+
+## [0.2.0] - 2026-12-13
+
+Protocol 2. Merged from `harsh/v0.2-automotive` (PR #57).
+
 
 A rewrite around the Eclipse S-CORE AI Platform: real models, the package
 lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
@@ -78,16 +198,19 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   green locally and in GitHub Actions.
 - QNX: `scripts/qnx_run.sh test` on QEMU, results under `results/qnx-*`.
 
----
+## [0.1.0] - 2026-12-12
 
-## 2026-12-12 (Build Day)
+No protocol version yet. Build Day: Dhairya's first implementation, a
+single-threaded resource manager that became the thread-pooled service
+below. Entries in the order they were merged.
 
-### 1. Initial commit
+
+#### 1. Initial commit
 - **Commit:** 1e5c054
 - **What:** Empty repo with Apache-2.0 license and README
 - **Created by:** Dhairya (manual on GitHub)
 
-### 2. Core AI Platform service
+#### 2. Core AI Platform service
 - **Issues:** #1–#8 (API, resmgr, model manager, stub, secpol, client, demos, build)
 - **Commit:** fb46850
 - **PR:** First push (all issues closed together)
@@ -103,7 +226,7 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   - Makefile for qcc (x86_64 + aarch64le)
 - **Issue:** Service crashed on first connect (SIGSEGV) → see #15
 
-### 3. Fix SIGSEGV — flatten resmgr
+#### 3. Fix SIGSEGV — flatten resmgr
 - **Issue:** #15
 - **Branch:** (direct fix)
 - **PR:** #15, merged
@@ -117,7 +240,7 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
 - **Bug found:** Deadline takes 2.2s instead of 200ms (single-threaded server
   can't process unblock pulse while invoke is running)
 
-### 4. Thread pool + real deadline cancellation
+#### 4. Thread pool + real deadline cancellation
 - **Issue:** #13
 - **Branch:** issue-13/real-deadline-cancel
 - **PR:** #16, merged (squash)
@@ -133,7 +256,7 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
 - **Result:** 2000ms model with 200ms deadline → cancelled at 208ms (was 2.2s)
 - **Tested:** QEMU x86_64, demo_deadline all tests pass
 
-### 5. Red-team pass 1 — input validation, ownership, secpol
+#### 5. Red-team pass 1 — input validation, ownership, secpol
 - **Issue:** #17
 - **Branch:** issue-17/red-team-1
 - **PR:** #18, merged (squash)
@@ -154,7 +277,7 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   Workaround: return EPERM directly from the devctl handler.
 - **Tested:** QEMU x86_64, all 7 fuzz checks pass
 
-### 6. Sealed shared memory
+#### 6. Sealed shared memory
 - **Issue:** #10
 - **Branch:** issue-10/sealed-shm
 - **PR:** #19, merged (squash)
@@ -167,7 +290,7 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   - Max buffer 64 MiB
 - **Tested:** QEMU x86_64, demo passes, data integrity verified after seal
 
-### 7. QPLMS crash recovery
+#### 7. QPLMS crash recovery
 - **Issue:** #11
 - **Branch:** issue-11/qplms
 - **PR:** #20, merged (squash)
@@ -178,7 +301,7 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   - Graceful fallback when QPLMS absent
 - **Tested:** QEMU x86_64, service logs "QPLMS not available" and runs fine
 
-### 8. README update with real output
+#### 8. README update with real output
 - **Issue:** #14 (partial)
 - **Branch:** issue-14/readme-update
 - **PR:** #41, merged (squash)
@@ -188,7 +311,7 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   Full 26-file project structure. qemu_test.sh usage.
 - **Tested:** N/A (documentation only)
 
-### 9. STATUS counters + version flag
+#### 9. STATUS counters + version flag
 - **Issue:** #42
 - **Branch:** issue-42/red-team-2
 - **PR:** #43, merged (squash)
@@ -198,14 +321,14 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   - -V flag prints version
 - **Tested:** Build only (small change)
 
-### 10. Architecture doc update
+#### 10. Architecture doc update
 - **Branch:** issue-14/arch-update
 - **PR:** #44, merged (squash)
 - **Commit:** 25e1aca
 - **What:** Full rewrite of ARCHITECTURE.md with deadline cancel sequence,
   thread pool config, 3-layer security, sealed SHM, threat model.
 
-### 11. Devpost text + video script
+#### 11. Devpost text + video script
 - **Issue:** #14
 - **Branch:** issue-14/devpost-text
 - **PR:** #51, merged (squash)
@@ -213,7 +336,7 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
 - **What:** docs/DEVPOST.md (full submission text) and docs/VIDEO_SCRIPT.md
   (3-minute video script with terminal demo flow)
 
-### 12. ONNX Runtime backend + hardening + CLI
+#### 12. ONNX Runtime backend + hardening + CLI
 - **Issue:** #9
 - **Branch:** issue-9/onnx-backend
 - **PR:** #52, merged (squash)
@@ -226,7 +349,7 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   - Makefile fixed after scheduled task corruption
 - **Tested:** QEMU x86_64, all demos pass
 
-### 13. Blue-team stress test + devctl direction fix
+#### 13. Blue-team stress test + devctl direction fix
 - **Issue:** #53
 - **Branch:** issue-53/stress-test
 - **PR:** #54, merged (squash)
@@ -239,3 +362,8 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
     field back to the client. Every unload and cancel silently returned
     success regardless of the actual result.
 - **Tested:** QEMU x86_64, stress 11/11, fuzz 7/7, deadline 3/3 — ALL PASS
+
+[Unreleased]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/releases/tag/v0.1.0

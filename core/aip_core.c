@@ -19,6 +19,7 @@
 #include "aip_metrics.h"
 #include "aip_pkg.h"
 #include "aip_util.h"
+#include "aip_blackbox.h"
 #include "scoreai.h"
 
 #define MAX_RULES 32
@@ -72,6 +73,9 @@ enum { JS_QUEUED = 1, JS_RUNNING = 2 };
 struct aip_core {
     pthread_mutex_t mtx;
     pthread_cond_t  qcv;
+    int      supervised;             /* started by score-aip -W */
+    uint32_t restarts;               /* restarts so far, from the supervisor */
+    char     last_crash[128];        /* black box summary of the previous instance */
     aip_core_config_t cfg;
     aip_pkg_store_t *store;
     deploy_rule_t rules[MAX_RULES];
@@ -89,6 +93,8 @@ struct aip_core {
     uint64_t t_start;
     uint64_t invokes, ok, timeouts, partials, cancels, denials, errors;
     uint32_t qdepth;
+    char     safety_gate[64];        /* set by the OS layer */
+    uint32_t abilities_locked;
 };
 
 /* ---------------------------------------------------------------- */
@@ -136,6 +142,23 @@ static const deploy_rule_t *rule_for(aip_core_t *c, const char *name)
     return NULL;
 }
 
+int aip_core_domain_of(aip_core_t *c, const aip_msg_load_t *m)
+{
+    if (m->flags & AIP_LOAD_DEV) return (m->flags & AIP_LOAD_DEV_SAFETY) ? AIP_DOMAIN_SAFETY : AIP_DOMAIN_QM;
+    char name[AIP_NAME_MAX];
+    aip_field(name, sizeof(name), m->name, sizeof(m->name));
+    const deploy_rule_t *r = rule_for(c, name);      /* rules never change after start-up */
+    return r ? r->domain : AIP_DOMAIN_QM;
+}
+
+void aip_core_set_security(aip_core_t *c, const char *safety_gate, uint32_t abilities_locked)
+{
+    pthread_mutex_lock(&c->mtx);
+    if (safety_gate) aip_strlcpy(c->safety_gate, safety_gate, sizeof(c->safety_gate));
+    c->abilities_locked = abilities_locked;
+    pthread_mutex_unlock(&c->mtx);
+}
+
 /* ---------------------------------------------------------------- */
 /* lifetime                                                          */
 /* ---------------------------------------------------------------- */
@@ -148,14 +171,19 @@ aip_core_t *aip_core_create(const aip_core_config_t *cfg)
     if (!c) return NULL;
     c->cfg = *cfg;
     if (c->cfg.max_sessions_per_conn <= 0) c->cfg.max_sessions_per_conn = 8;
-    pthread_mutex_init(&c->mtx, NULL);
+    aip_mutex_init_pi(&c->mtx);
     pthread_cond_init(&c->qcv, NULL);
     c->next_session = 1;
     c->next_model = 1;
     c->t_start = aip_now_ns();
+    const char *sup = getenv("SCOREAI_SUPERVISED"), *rs = getenv("SCOREAI_RESTARTS");
+    c->supervised = sup && sup[0] == '1';
+    c->restarts = rs ? (uint32_t)strtoul(rs, NULL, 10) : 0;
+    aip_strlcpy(c->safety_gate, "every client allowed to load", sizeof(c->safety_gate));
     load_deploy(c, cfg->deploy_conf);
     c->store = aip_pkg_open(cfg->store_dir, cfg->trust_dir);
     if (!c->store) { free(c); return NULL; }
+    if (cfg->endpoint) aip_bb_open(cfg->endpoint, c->last_crash, sizeof(c->last_crash));
     snprintf(c->qm_desc, sizeof(c->qm_desc), "inline (no QM workers)");
     if (cfg->qm.workers > 0) {
         c->workers = calloc((size_t)cfg->qm.workers, sizeof(pthread_t));
@@ -190,6 +218,7 @@ void aip_core_destroy(aip_core_t *c)
     while (c->conns) { aip_conn_t *n = c->conns->next; free(c->conns); c->conns = n; }
     pthread_mutex_unlock(&c->mtx);
     aip_pkg_close(c->store);
+    aip_bb_close();
     pthread_cond_destroy(&c->qcv);
     pthread_mutex_destroy(&c->mtx);
     free(c);
@@ -354,7 +383,19 @@ static int session_new_locked(aip_core_t *c, aip_conn_t *k, aip_model_t *mod, ai
     return SCOREAI_EOK;
 }
 
+static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m);
+
 int aip_core_load(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
+{
+    int r = load_impl(c, k, m);
+    char name[AIP_NAME_MAX];
+    aip_field(name, sizeof(name), m->name, sizeof(m->name));
+    aip_bb_record(AIP_BB_LOAD, k ? (int32_t)k->id.pid : 0, r == SCOREAI_EOK ? m->session_id : 0,
+                  r == SCOREAI_EOK ? m->domain : 0, name, r, 0, 0);
+    return r;
+}
+
+static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
 {
     char name[AIP_NAME_MAX], constraint[AIP_VER_MAX];
     aip_field(name, sizeof(name), m->name, sizeof(m->name));
@@ -478,6 +519,7 @@ int aip_core_unload(aip_core_t *c, aip_conn_t *k, uint32_t id)
     else if (s->busy) rc = SCOREAI_EBUSY;
     else free_session_locked(c, s);
     pthread_mutex_unlock(&c->mtx);
+    if (rc == SCOREAI_EOK) aip_bb_record(AIP_BB_UNLOAD, (int32_t)k->id.pid, id, 0, "", rc, 0, 0);
     return rc;
 }
 
@@ -548,6 +590,8 @@ static void run_job(aip_job_t *j)
      * second shows what a model really costs, whatever it waited for. */
     struct timespec c0, c1;
     j->served_prio = aip_platform_cur_prio();
+    int32_t cpid = j->conn ? (int32_t)j->conn->id.pid : 0;
+    aip_bb_record(AIP_BB_START, cpid, s->id, j->domain, s->model->name, 0, j->served_prio, 0);
     int cpu_ok = clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c0) == 0;
     uint64_t t0 = aip_now_ns();
     int rc = s->model->be->invoke(s->be_sess, &ctx);
@@ -585,6 +629,7 @@ static void run_job(aip_job_t *j)
         break;
     }
     aip_platform_trace(AIP_TR_DONE, s->id, (uint32_t)(j->latency_ns / 1000));
+    aip_bb_record(AIP_BB_END, cpid, s->id, j->domain, s->model->name, j->result, j->served_prio, j->latency_ns);
 }
 
 static void queue_insert_locked(aip_core_t *c, aip_job_t *j)
@@ -735,6 +780,24 @@ void aip_core_count_denial(aip_core_t *c)
     pthread_mutex_unlock(&c->mtx);
 }
 
+void aip_core_hello(aip_core_t *c, aip_msg_hello_t *h, const aip_client_id_t *id)
+{
+    (void)c;
+    char cv[sizeof(h->client_version) + 1];
+    aip_field(cv, sizeof(cv), h->client_version, sizeof(h->client_version));
+    uint32_t cp = h->client_proto;
+    memset(h->server_version, 0, sizeof(h->server_version));
+    aip_strlcpy(h->server_version, SCOREAI_VERSION_STRING, sizeof(h->server_version));
+    h->server_proto = AIP_PROTO_VERSION;
+    h->server_pid = (int32_t)getpid();
+    h->result = SCOREAI_EOK;
+    if (cp != AIP_PROTO_VERSION) {
+        h->result = SCOREAI_EVERSION;
+        aip_log("client pid %d (library %s) speaks protocol %u, this service (%s) speaks %u: refused",
+                id ? (int)id->pid : -1, cv[0] ? cv : "?", cp, SCOREAI_VERSION_STRING, AIP_PROTO_VERSION);
+    }
+}
+
 void aip_core_status(aip_core_t *c, aip_msg_status_t *st)
 {
     memset(st, 0, sizeof(*st));
@@ -748,6 +811,8 @@ void aip_core_status(aip_core_t *c, aip_msg_status_t *st)
     st->qm_workers = (uint32_t)c->n_workers;
     st->dev_mode = (uint32_t)c->cfg.dev_mode;
     st->uptime_ns = aip_now_ns() - c->t_start;
+    st->supervised = (uint32_t)c->supervised;
+    st->restarts = c->restarts;
     st->invokes = c->invokes;
     st->ok = c->ok;
     st->timeouts = c->timeouts;
@@ -755,8 +820,12 @@ void aip_core_status(aip_core_t *c, aip_msg_status_t *st)
     st->cancels = c->cancels;
     st->denials = c->denials;
     st->errors = c->errors;
+    aip_strlcpy(st->last_crash, c->last_crash, sizeof(st->last_crash));
     aip_strlcpy(st->qm_sched, c->qm_desc, sizeof(st->qm_sched));
+    aip_strlcpy(st->safety_gate, c->safety_gate, sizeof(st->safety_gate));
+    st->abilities_locked = c->abilities_locked;
     pthread_mutex_unlock(&c->mtx);
+    aip_strlcpy(st->version, SCOREAI_VERSION_STRING, sizeof(st->version));
     aip_strlcpy(st->os, aip_platform_os(), sizeof(st->os));
     aip_backend_list(st->backends, sizeof(st->backends));
     st->result = SCOREAI_EOK;
