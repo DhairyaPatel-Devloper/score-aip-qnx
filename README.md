@@ -74,6 +74,18 @@ QNX message passing:
   `scoreai freeze` at 200 Hz, perception back 0.55 s later, and the black box
   says `hung, no heartbeat for 550 ms`. (Before: a frozen service held its
   clients forever.)
+- **A model too slow for this computer is refused before it can miss a
+  deadline.** A signature says who made a model, not whether it fits the
+  ECU. Activation runs the new version here first and refuses it if its p99
+  is over the integrator's budget: `activate: BUDGET_EXCEEDED (refused: p99
+  9.3 ms over the 2.0 ms budget; p50 7.6 ms, 20 runs)` for an
+  8.5-million-parameter perception network, while perception 1.0.0 is
+  admitted at 30 us. The active version stays.
+- **The safety loop learns the moment the service dies.** On QNX a
+  `_PULSE_CODE_COIDDEATH` pulse names the dead connection as soon as the
+  service's channel is destroyed, so the loop can brake gently before its
+  next frame is even due (`demo_death`; Linux reference: told within 2 ms by
+  `POLLHUP`).
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -117,7 +129,7 @@ results come from `scripts/qnx_run.sh test` into [`results/`](results/) and
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 322 unit checks, end-to-end suite
+make && make test                   # build, 339 unit checks, end-to-end suite
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
 ```
@@ -196,6 +208,7 @@ answered later from a budgeted worker. Models come only from signed packages.
 | Know what a crashed service was doing | A lock-free ring in a named shared-memory object (`/dev/shmem`) that outlives the process; the supervisor passes the exit signal on; the next instance writes a post-mortem, `scoreai blackbox` reads the ring | `core/aip_blackbox.c`, `core/aip_supervise.c` |
 | Survive a crash of the AI service | The kernel drops a dead resource manager's pathname and fails its clients' messages at once (`ESRCH`); a `posix_spawn()` supervisor restarts it, and the client library reconnects and restores sessions | `core/aip_supervise.c`, `client/scoreai.c` (`reconnect_locked()`), `demo/demo_restart.c` |
 | Survive a hang of the AI service | A frozen server keeps reply-blocked clients waiting (`_NTO_CHF_UNBLOCK`); the service beats into a shared-memory object every 50 ms after a `pthread_mutex_trylock()` of its core lock, and the supervisor kills it after 500 ms without a beat, which releases every client | `core/aip_heartbeat.c`, `core/aip_supervise.c` |
+| Know the instant the service dies | A channel created with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse carrying the connection ID when the service's channel is destroyed; `scoreai_connection_fd()` gives the library's connection to match | `demo/demo_death.c` |
 | No priority inversion inside the service | The core's locks use `PTHREAD_PRIO_INHERIT`, QNX's default for mutexes | `core/aip_util.c`: `aip_mutex_init_pi()` |
 | Clients must not serialise | Attribute lock released around inference | `qnx_devctl()` |
 | Reclaim a client that dies | `close_ocb` callout | `qnx_close_ocb()` |
@@ -245,7 +258,7 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.4.0**, protocol 3 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.5.0**, protocol 4 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.

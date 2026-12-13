@@ -76,6 +76,15 @@ model on the machine. Applications call it through `libscoreai`.
   dead one's ring and reports what it was doing: "killed by signal 9; in
   flight: planner for pid 4419", plus a post-mortem with every event.
   `scoreai blackbox` reads it at any time.
+- **A model too slow for the car's computer is refused:** activation runs
+  a new version on the target first and refuses it if its p99 is over the
+  integrator's budget. An 8.5-million-parameter perception network is
+  refused at 8 to 16 ms against a 2 ms budget; the real one is admitted at
+  30 us. The active version stays.
+- **The safety loop learns at once that the service died:** a QNX channel
+  with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse the
+  moment the service's channel is destroyed, before the loop's next frame
+  is due.
 - **The kernel checks our numbers:** the service writes each request's
   client, start, end and deadline unblocks into the QNX kernel trace; a
   2 s `tracelogger` capture is read back by `tools/kernel_trace.py`, which
@@ -111,7 +120,7 @@ every lifecycle decision.
   JSON schema in our tests.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 322 unit checks, end-to-end tests of every demo,
+- **Verification:** 339 unit checks, end-to-end tests of every demo,
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
   for both transports, and a compile check of every QNX source against a stub
   sysroot written from the QNX 8.0 docs, all in GitHub Actions. An audit
@@ -186,6 +195,8 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 | `SCHED_SPORADIC` QM workers, `trace_logi()` / `trace_logf()` user events, `sched_curpriority` | `os/qnx/aip_platform_qnx.c` (`aip_platform_start_qm_worker`, `aip_platform_trace`, `aip_platform_trace_str`, `aip_platform_cur_prio`) |
 | The kernel's trace read back: client blocked time, preemptions, LLM CPU placement | `tools/kernel_trace.py`; capture in `scripts/guest/run_all.sh`; results in `results/qnx-*/kernel_trace.md` |
 | Alive supervision: heartbeat in shared memory, kill and restart of a hung service | `core/aip_heartbeat.c`, `core/aip_supervise.c`; `demo_restart` (hang phase) |
+| Death notice: `_NTO_CHF_COID_DISCONNECT` channel, `_PULSE_CODE_COIDDEATH` pulse | `demo/demo_death.c`; results in `results/qnx-*/death.txt` |
+| Timing admission at activation (measured on the target) | `core/aip_core.c` (`admit`); results in `results/qnx-*/admission.txt` |
 | Per-thread CPU time per request and per model | `core/aip_core.c` (`run_job`) |
 | Asynchronous requests: `MsgRegisterEvent()` secure events, `MsgDeliverEvent()` with the ticket in an updateable pulse, `_NTO_CHF_FIXED_PRIORITY` channel | `os/qnx/aip_server_qnx.c` (`do_invoke_async`, `async_finish`, `do_collect`), `os/qnx/scoreai_transport_qnx.c`, `demo/demo_async.c`; `results/qnx-*/async.txt` |
 | QM workers confined to one CPU with a runmask | `os/qnx/aip_platform_qnx.c` (`qm_trampoline`, `ThreadCtl(_NTO_TCTL_RUNMASK)`) |

@@ -103,6 +103,14 @@ What good looks like:
 - `status.txt`: `Lockdown: 30 abilities denied and locked after start-up`.
   `Lockdown: none` means `procmgr_ability()` refused the list; the reason is
   in `service.log` (the service keeps running either way).
+- `admission.txt` (when the host had python3-cryptography to sign
+  perception-xl): `activate: BUDGET_EXCEEDED (refused: p99 ... over the
+  2.0 ms budget ...)`, `install rc=3`, perception-xl `verified` but not
+  active, and the status file's `admission:` line. perception 1.0.0's own
+  admission (`admitted: p99 ...`) is in `service.log`.
+- `death.txt`: `demo_death: PASS`; the loop was told by a
+  `_PULSE_CODE_COIDDEATH` pulse a fraction of a millisecond after the kill,
+  naming the library's own connection.
 - `kernel_trace.md`: perception requests found (`safety_jobs` in the
   RESULT line well above 0), `No preemption` (or a short list of who
   preempted), and `The service confined them to CPU 1 ... the kernel kept

@@ -232,6 +232,20 @@ So the supervisor also checks that the service is alive:
 - A hang kill does not count as a start-up failure: beats that stopped for
   the hang limit mean the service was up.
 
+### Knowing the moment the service dies
+
+A loop that finds out about a dead service only when its next call fails
+can lose a whole period. On QNX a client can be told at once: a channel
+created with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse
+for each of the process's connections whose server channel is destroyed,
+with the connection ID as the value. `scoreai_connection_fd()` gives the
+library's connection ID to match it against (Linux: the socket, which
+`poll()` reports with `POLLHUP`). `demo_death` runs a 50 Hz perception loop
+that waits for its next tick in `MsgReceivePulse()` on such a channel,
+kills the service between two ticks and checks that the pulse arrives
+before the next tick is due and names the library's connection. Linux
+reference: told within 2 ms by `POLLHUP`, answering again after 40 ms.
+
 `scoreai freeze` stops the service with SIGSTOP to show it; `demo_restart`
 freezes the service after its crash test and checks that the same session
 answers again (Linux: about 0.55 s with the 500 ms limit). The heartbeat
@@ -338,10 +352,39 @@ model files and an AI bill of materials. The service keeps its own store:
 |---|---|
 | register | schema, sorted unique paths, no traversal; same name and version with other bytes is `IDENTITY_CONFLICT`; staged in `.staging.*`, published by `rename()` |
 | verify | signature by a trusted key, every file's SHA-256, the aggregate hash, the BOM is a listed file, runtime constraint met; writes `.verified` |
-| activate | requires `.verified`, re-verifies, writes `ACTIVE` and `HISTORY` atomically |
+| activate | requires `.verified`, re-verifies, passes the timing admission if the deployment config sets a budget (below), writes `ACTIVE` and `HISTORY` atomically |
 | approve | marks a verified version last-known-good |
 | rollback | newest approved, verified predecessor; refuses to go below the signed `rollback.min_version` (`ROLLBACK_FORBIDDEN`) |
 | load | resolves name + constraint (`*`, `=`, `>=`, `^`) to the active version and returns its verified bytes |
+
+### Timing admission
+
+A signature says who made a model, not whether it is fast enough for the
+computer it lands on. A perception network that takes 8 ms where the
+frame allows 2 would miss deadlines from its first frame. So a deployment
+rule can give a model a time budget (`budget_us`, models/deploy.conf), and
+activating a version of it first runs it here:
+
+- the verified bytes of that exact version (active or not) are loaded into
+  a separate model instance;
+- 3 warm-up runs, then up to 300 timed runs on a zero input of the size the
+  manifest declares, stopping after 1 s but never before 20 runs, and
+  stopping at 20 when the median is already over the budget;
+- if the p99 run time is over the budget, activation is refused with
+  `BUDGET_EXCEEDED` (a score-aip extension of the PR #19 error set) and the
+  active version stays; the reply's detail says what was measured.
+
+It runs in the calling thread, outside the core lock, so it cannot stall
+other requests or the heartbeat. A budget that cannot be checked (the input
+size is not fixed) fails closed. A refused version is never in `HISTORY`,
+so no rollback can reach it, and `scoreai pkg install` approves only after
+a successful activation. Budgets belong to the integrator, like domains
+(the package draft keeps scheduling out of the package), and they are only
+true for the computer they were set for: the same model can pass on one ECU
+and fail on a slower one. On this repository's reference machine,
+perception 1.0.0 is admitted at a p99 of about 30 us of its 2 ms budget and
+`perception-xl`, an 8.5-million-parameter network made by
+`tools/make_xl_package.py` for the purpose, is refused at 8 to 16 ms.
 
 Signed models stay resident after their last session closes, so the next
 load does not re-read and re-hash them. Loading another version of the same
@@ -390,7 +433,9 @@ library version, and the service answers with its protocol, version and pid.
 Different protocols are refused on both sides with `SCOREAI_EVERSION`, and a
 v0.2 service, which does not know HELLO, is refused the same way. The client
 says hello again after every reconnect, so a restarted service from another
-release is caught before any session is replayed into it.
+release is caught before any session is replayed into it. Protocol 4
+(release 0.5.0) adds a detail to package replies, such as what the timing
+admission measured; a 0.4 client is refused at its first request.
 
 ## QNX and Linux side by side
 

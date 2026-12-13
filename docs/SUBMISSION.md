@@ -8,14 +8,14 @@ from a phone.
 
 ## 1. Merge and tag (Harsh or Dhairya, 5 minutes)
 
-- Merge PR #60 (release 0.4.0). It contains PR #59, so #59 closes with it.
-- Tag `v0.4.0` on the merge commit: Releases → Draft a new release → Choose
-  a tag → type `v0.4.0` → Create new tag on publish, target `main` → Publish.
+- Merge PR #61 (release 0.5.0). It contains PR #60 (0.4.0) and PR #59, so both close with it.
+- Tag `v0.5.0` on the merge commit: Releases → Draft a new release → Choose
+  a tag → type `v0.5.0` → Create new tag on publish, target `main` → Publish.
   The release workflow then runs the tests and attaches the changelog notes,
   the source and Linux tarballs and their SHA-256 sums. If it does not start:
-  Actions → release → Run workflow → `v0.4.0`.
+  Actions → release → Run workflow → `v0.5.0`.
 - Optional, from a laptop, the earlier releases:
-  `git tag -a v0.1.0 9df4c97 -m "score-aip 0.1.0" && git tag -a v0.2.0 50cc899 -m "score-aip 0.2.0" && git tag -a v0.3.0 5fa9f59 -m "score-aip 0.3.0" && git push origin v0.1.0 v0.2.0 v0.3.0`
+  `git tag -a v0.1.0 9df4c97 -m "score-aip 0.1.0" && git tag -a v0.2.0 50cc899 -m "score-aip 0.2.0" && git tag -a v0.3.0 5fa9f59 -m "score-aip 0.3.0" && git tag -a v0.4.0 872d133 -m "score-aip 0.4.0" && git push origin v0.1.0 v0.2.0 v0.3.0 v0.4.0`
 
 ## 2. The QNX run (Dhairya, 30 to 40 minutes)
 
@@ -32,6 +32,8 @@ Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
 - `kernel_trace.md`: perception requests found, "No preemption" (or a short
   list), and the LLM workers kept on CPU 1.
 - `restart.txt`: the crash and the hang, each "back after ... ms".
+- `admission.txt`: perception-xl refused with `BUDGET_EXCEEDED`.
+  `death.txt`: `demo_death: PASS`.
 - `safety_gate.txt`: PASS. `status.txt`: the `Lockdown` line.
 
 Then:
@@ -46,7 +48,7 @@ git push -u origin dhairya/qnx-results     # open a PR and merge it
 If anything fails, send `console.log`, `build.log` and `summary.txt`.
 
 Optional: `make qnx && make dist TARGET=qnx`, then attach `build/dist/*qnx*`
-to the v0.4.0 release.
+to the v0.5.0 release.
 
 ## 3. The video (Dhairya and Harsh, 1 to 2 hours)
 

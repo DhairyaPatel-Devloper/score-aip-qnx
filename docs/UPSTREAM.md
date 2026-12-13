@@ -5,7 +5,8 @@ While building it we read the upstream specs closely. This page lists the
 upstream items we build on, the gaps we found while implementing them, and
 what we sent back.
 
-**Status, 13 Dec 2026.** All nine findings are posted on ai_platform PR #19.
+**Status, 13 Dec 2026.** Findings F1 to F9 are posted on ai_platform PR #19
+(F10, from release 0.5.0, is not posted yet).
 Fixes for three of them (F1, F7 and F9) are open as
 [ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34). Our
 codelab is open in QNX's official codelabs as
@@ -163,6 +164,29 @@ Proposed fix:
 [ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34) puts
 this rule into the register text, the `IDENTITY_CONFLICT` error and the
 manifest requirement.
+
+### F10. Activation cannot refuse a model that is too slow for the target (medium, proposal)
+
+Not posted yet. A signed, verified version can still be wrong for the
+computer it lands on: a bigger perception network that needs 8 ms per frame
+where the integrator budgeted 2 ms passes every check in the draft and then
+misses deadlines from its first frame. The draft rightly keeps scheduling
+out of the package, so the budget has to come from the integrator's side,
+but `Activate()` has no way to say no for this reason.
+
+Suggested text: "An implementation MAY run deployment-defined admission
+checks on the version being activated before it becomes active, for
+example a timing check against an integrator-defined budget on the target.
+If a check fails, activation fails with a dedicated error (for example
+`BUDGET_EXCEEDED`), the previously active version stays active, and the
+version is not recorded in the activation history, so a rollback cannot
+reach it."
+
+Our implementation: `budget_us` in the deployment config; activation runs
+the candidate on the target (p99 over up to 300 runs) and refuses it with
+`BUDGET_EXCEEDED`, the reply's detail naming what was measured
+(docs/ARCHITECTURE.md, "Timing admission"; tests in `tests/test_core.c`
+and `tests/e2e_linux.sh`).
 
 ### Answers to the draft's open questions, from our build
 

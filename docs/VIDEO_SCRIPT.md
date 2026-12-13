@@ -23,23 +23,23 @@ or that is licensed for it.
 |---|---|---|
 | 0:00–0:12 | Dashboard, car braking for a pedestrian, beams turning red | "A car runs its braking AI and an AI co-pilot on the same computer. One must answer in milliseconds, every time. The other can wait. This is score-aip, on QNX." |
 | 0:12–0:27 | QNX console: `cat /dev/score/status` | "One QNX resource manager owns every model, and like everything on QNX it is a file you can read. Safety models run at the caller's priority; the language model runs on sporadic-scheduled workers with a CPU budget." Point at `qnx`, `SCHED_SPORADIC`, `heartbeat`, the model table. |
-| 0:27–0:50 | Dashboard: perception panel, latency chart against the 10 ms line, planner text typing | "Fifty times a second, the perception model gets 64 range beams and decides: clear, caution, brake. Its deadline is 10 milliseconds. Meanwhile the co-pilot writes advice, and two assistant apps hammer the same language model. Deadline misses: zero." |
-| 0:50–1:12 | Dashboard decisions list at 8 to 17 s | "Now someone pushes a forged planner under a released version: refused. A model edited after signing: refused. A package signed by an unknown key: refused. Then the real 1.1.0 arrives: signature and hashes verified, activated." |
-| 1:12–1:25 | Rollback at 27 s, then sensor fault at 33 s (hatched SENSOR FAULT badge, car slowing) | "Its health check fails, so we roll back to the approved last-known-good. When the sensor is blinded, the model says sensor fault and the car stops safely." |
-| 1:25–1:40 | Crash test at 38 s: the decisions list shows the kill, "service back after N ms" and the "black box:" line | "Now we kill the AI service itself. QNX cleans up the dead server at once, a supervisor starts a new one, and the car's software reconnects on its own. Back in milliseconds. And the new service read the old one's black box: killed by signal 9, and the request it was serving." |
+| 0:27–0:48 | Dashboard: perception panel, latency chart against the 10 ms line, planner text typing | "Fifty times a second, the perception model gets 64 range beams and decides: clear, caution, brake. Its deadline is 10 milliseconds. Meanwhile the co-pilot writes advice, and two assistant apps hammer the same language model. Deadline misses: zero." |
+| 0:48–1:14 | Dashboard decisions list at 8 to 17 s, then the QNX console: `scoreai pkg install /mnt/xl/perception-xl-1.0.0` | "Now someone pushes a forged planner under a released version: refused. A model edited after signing: refused. A package signed by an unknown key: refused. Then the real 1.1.0 arrives: verified, activated. And a perception network five hundred times bigger, properly signed? The service measures it on this computer first: too slow for its two-millisecond budget. Refused, before it could miss a single deadline." |
+| 1:14–1:26 | Rollback at 27 s, then sensor fault at 33 s (hatched SENSOR FAULT badge, car slowing) | "Its health check fails, so we roll back to the approved last-known-good. When the sensor is blinded, the model says sensor fault and the car stops safely." |
+| 1:26–1:40 | Crash test at 38 s: the decisions list shows the kill, "service back after N ms" and the "black box:" line; cut to `death.txt` for two seconds | "Now we kill the AI service itself. QNX tells the car's software at once, with a death pulse, cleans up the dead server, and a supervisor starts a new one. Back in milliseconds. And the new service read the old one's black box: killed by signal 9, and the request it was serving." |
 | 1:40–1:52 | QNX console after the drive: `scoreai freeze`, then `scoreai status`, zoomed on `Last crash: ... hung, no heartbeat for ... ms` | "A frozen service is worse than a dead one: on QNX its clients wait for it even past their deadlines. So it sends a heartbeat every 50 milliseconds. Half a second of silence, and the supervisor replaces it." |
 | 1:52–2:04 | QNX console: `scoreai plan -d 15 "SCENE pedestrian 18m ego 42kmh wet"`, then `-d 5` | "Deadlines are enforced by the QNX kernel: when the timeout fires, the service gets an unblock pulse, stops the model mid-sentence and still answers. Half a plan in 15 milliseconds; with 5, nothing, and no CPU wasted." |
 | 2:04–2:20 | `cat /dev/score/status` zoomed on `PRIO` and `FROM`, then `results/qnx-*/kernel_trace.svg` and `kernel_trace.md` | "Why QNX? The thread serving a request runs at its caller's priority: 30 for the brake model. And we don't just claim it: the QNX kernel's own trace shows every perception request served without being preempted, and the language model confined to its own CPU." Read the numbers from `kernel_trace.md`. |
 | 2:20–2:31 | QNX console: `demo_safety_gate`, then `scoreai status`, zoomed on `Safety lane` and `Lockdown` | "Only apps the system trusts get the safety lane: a QNX ability the kernel checks per process. The service itself locks away thirty abilities once it runs." |
 | 2:31–2:43 | `docs/UPSTREAM.md`, the two upstream pull requests, `docs/AUDIT.md` | "We implemented the Eclipse S-CORE package draft and sent fixes upstream, contributed our codelab to QNX's official codelabs, and audited our own code." |
-| 2:43–2:55 | Dashboard, then the repo URL | "score-aip 0.4: safe AI and fast AI, side by side, on QNX. Open source; one command runs it." |
+| 2:43–2:55 | Dashboard, then the repo URL | "score-aip 0.5: safe AI and fast AI, side by side, on QNX. Open source; one command runs it." |
 
 ## On-screen text (lower thirds)
 
 - 0:12 "QNX resource manager: /dev/score/aip"
 - 0:27 "Safety domain: inline at the client's priority, 10 ms deadline"
-- 0:50 "Signed packages: Ed25519 + SHA-256 (Eclipse S-CORE draft)"
-- 1:25 "SIGKILL → supervisor restart → client reconnect → black box report"
+- 0:48 "Signed packages: Ed25519 + SHA-256 (Eclipse S-CORE draft) + timing admission on the target"
+- 1:26 "SIGKILL → _PULSE_CODE_COIDDEATH → supervisor restart → reconnect → black box report"
 - 1:40 "Heartbeat every 50 ms → 500 ms of silence → kill, restart, black box: hung"
 - 1:52 "TimerTimeout() → unblock pulse → partial result"
 - 2:04 "Kernel trace: tracelogger + trace_logi() events → tools/kernel_trace.py"

@@ -124,11 +124,14 @@ The planner is dim 96, hidden 256, 4 layers, 4 heads, 68 characters,
 sequence length 128 (449,760 parameters). Decoding is greedy; generation stops
 after `\n` or `max_new_tokens`.
 
-## Wire protocol (v3)
+## Wire protocol (v4)
 
 `include/aip_proto.h` defines fixed-layout structs, the same on both
-transports. Protocol 3 (release 0.3.0) adds HELLO and the status fields for
+transports. Protocol 3 (release 0.3.0) added HELLO and the status fields for
 the version, the safety lane, the abilities locked and the last crash.
+Protocol 4 (release 0.5.0) adds `detail[112]` to `aip_msg_pkg_t`: what the
+service measured or found, such as the timing admission at activation
+(`scoreai_pkg_detail()`), and the error code `BUDGET_EXCEEDED` (14).
 
 | Command | Code | Request → reply |
 |---|---|---|
