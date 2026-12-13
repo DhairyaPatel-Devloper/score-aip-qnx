@@ -183,6 +183,17 @@ def main():
     ap.add_argument("dirs", nargs="+")
     ap.add_argument("--write")
     a = ap.parse_args()
+    # A mistyped directory must not pass for an empty run: with --write it
+    # would replace the measured table with "not recorded" everywhere.
+    for d in a.dirs:
+        if not os.path.isdir(d):
+            print("compare_results: no such directory: %s" % d, file=sys.stderr)
+            return 2
+        if not os.path.exists(os.path.join(d, "results.txt")):
+            print("compare_results: no results.txt in %s: is it a run's directory?" % d, file=sys.stderr)
+            if a.write:
+                print("compare_results: %s not written" % a.write, file=sys.stderr)
+                return 2
     t = table(a.dirs)
     if not a.write:
         print(t)

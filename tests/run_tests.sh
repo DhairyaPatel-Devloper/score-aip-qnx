@@ -20,5 +20,6 @@ run python3 tests/test_aipkg_monitor.py "$FX"
 run python3 tests/test_kernel_trace.py
 run env BUILD="$BUILD" tools/check_version.sh
 run python3 tools/check_links.py
+run python3 tests/test_compare_results.py
 run env BUILD="$BUILD" tests/e2e_linux.sh
 [ $fail -eq 0 ] && echo "ALL TESTS PASSED" || { echo "SOME TESTS FAILED"; exit 1; }
