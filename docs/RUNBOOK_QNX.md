@@ -91,11 +91,16 @@ What good looks like:
   refused; keep the result and send it.
 - `secpol.txt`: `demo_secpol: PASS`, with denials counted.
 
-Then commit the results (they are the evidence the judges see):
+Then commit the results (they are the evidence the judges see), with the
+side-by-side table in docs/RESULTS.md filled from them:
 
 ```sh
-git add results/qnx-*/ && git commit -m "results: QNX QEMU run" && git push
+python3 tools/compare_results.py results/linux-20261213 results/qnx-*/ --write docs/RESULTS.md
+git add results/qnx-*/ docs/RESULTS.md && git commit -m "results: QNX QEMU run" && git push
 ```
+
+`compare.md` in the results folder holds the same table; the end of
+`scripts/qnx_run.sh test` prints it.
 
 `score-aip.kev` can be large; if it is over 20 MB, leave it out and keep it
 locally.

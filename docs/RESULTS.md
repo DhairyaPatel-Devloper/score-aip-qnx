@@ -98,19 +98,35 @@ output. Note that QEMU's TCG emulates the CPU in software, so absolute times
 are several times slower than on hardware; the comparison that matters is
 the tail against the median and against the deadline under load.
 
-| | p50 | p99 | Worst | Misses | Wake-up p99 |
-|---|---|---|---|---|---|
-| `demo_mixed`, 2 planners | pending run | | | | |
-| `demo_mixed`, no planner | pending run | | | | |
-| `demo_drive`, 42 s | pending run | | | | |
-
-`demo_budget` on QNX: pending run. Expected: phase 1 near 100% of one core,
-phase 2 near the 20% sporadic budget.
+No QNX run is committed yet. When one is, the table below gains its column
+(`tools/compare_results.py` writes it from the result files). What to expect
+on QNX: perception served at its client's priority (30, where Linux shows
+0), and the LLM near its 20% sporadic budget with a priority-5 hog on every
+CPU (where Linux starves it).
 
 The QNX run also checks the drive trace on the host
-(`results/qnx-*/check_drive.txt`), including that perception ran inside the
-service at its client's priority, and `priority.txt` shows the same for two
-clients at 10 and 30.
+(`results/qnx-*/check_drive.txt`), including that every perception request
+ran inside the service at its client's priority, and `priority.txt` shows
+the same for two clients at 10 and 30.
+
+## Linux and QNX side by side
+
+<!-- compare:start -->
+| | Linux (`linux-20261213`) |
+|---|---|
+| Perception p50 / p99 / worst, 2 LLM clients (`demo_mixed`, 50 Hz, 10 ms deadline) | 0.049 / 0.105 / 0.218 ms, 0 misses |
+| The same with no LLM load | 0.092 / 0.130 / 0.175 ms, 0 misses |
+| Drive scenario: p50 / p99 / worst, misses | 0.025 / 0.070 / 2.268 ms, 0 misses |
+| Drive scenario: 20 ms tick wake-up lateness p99 / worst | 0.087 / 0.108 ms |
+| Drive scenario: collisions, plans (full / partial / timeout) | 0, 42 (42 / 0 / 0) |
+| Priority a request ran at inside the service | 0 for a priority-30 client |
+| LLM CPU share, alone / with a priority-5 hog on every CPU (`demo_budget`) | 99% / 8% of a core (no budget) |
+| Drive trace checks (`check_drive.txt`) | 13 pass, 0 fail |
+<!-- compare:end -->
+
+Written by `python3 tools/compare_results.py results/linux-20261213
+results/qnx-<stamp> --write docs/RESULTS.md` from each run's `results.txt`,
+`drive_trace.jsonl`, `priority.txt` and `check_drive.txt`.
 
 ## Reproduce
 
