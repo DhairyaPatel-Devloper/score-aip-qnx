@@ -52,7 +52,7 @@ system.*
 |---|---|---|
 | A client writes into the service | The service is its own process (A1). Large inputs travel as single-use, read-only `shm_create_handle()` handles that only the service's pid can open; `scoreai_buf_seal()` makes the client's own mapping read-only too | `demo_shm`, `os/qnx/scoreai_transport_qnx.c` |
 | Malformed input corrupts the service | Fixed-layout messages with checked sizes; no backend trusts sizes or offsets found in input data | `demo_fuzz` in every `make test`; 200,000 hostile messages under ASan and UBSan (docs/AUDIT.md) |
-| A compromised service harms the system | After start-up one `procmgr_ability()` call denies and locks 30 abilities (spawn, fork, physical memory, I/O, interrupts, path space, setuid, ...) | `status.txt` (`Lockdown:` line) from the QNX run |
+| A compromised service harms the system | After start-up one `procmgr_ability()` call denies and locks 30 abilities (spawn, fork, physical memory, I/O, interrupts, path space, setuid, ...); with `-X` also `prot_exec` and `prot_write_and_exec`, so no new code can be loaded or created | `status.txt` (`Lockdown:` line) and `nocode.txt` from the QNX run; `tests/test_nocode.c` for the Linux equivalent |
 | Memory errors in our code | ASan, UBSan and TSan builds of every test in CI; gcc and clang static analysers and cppcheck | docs/AUDIT.md (findings A1 to A6) |
 
 ## G3. Exchange of information

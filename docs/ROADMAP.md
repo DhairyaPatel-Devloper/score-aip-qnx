@@ -18,10 +18,9 @@ What comes after the hackathon, in rough order of value.
   its ported inference runtimes (a fork in qnx-ports). Build it for QNX 8.0,
   put `libonnxruntime.so` on the target, and run `perception-onnx` there next
   to the built-in network, with timings in `results/`.
-- **No new code after start-up.** Runtimes open their libraries before the
-  lockdown since 0.6.9, so the lockdown could also deny `prot_exec` and
-  `prot_write_and_exec`: after start-up the service could neither map a file
-  as code nor make memory executable. Needs a run on QNX first.
+- **No new code after start-up, by default.** `-X` (0.6.11) does it on
+  request; once the QNX run's `nocode.txt` shows it serving, make it the
+  default.
 - **Black box to persistent storage.** The next instance already writes a
   crashed one's post-mortem to `SCOREAI_POSTMORTEM_DIR`; a target image
   should point it at persistent storage, and the default could be the store.
@@ -47,6 +46,9 @@ What comes after the hackathon, in rough order of value.
 
 ## Done since this list was first written
 
+- **No new code after start-up** (0.6.11, `-X`): QNX denies and locks
+  `prot_exec` and `prot_write_and_exec`; Linux uses a seccomp filter, which
+  CI tests.
 - **Removing versions** (0.6.10), our upstream finding F6:
   `scoreai pkg remove` refuses the active version and the rollback target,
   and a removed version can only come back with the same bytes.

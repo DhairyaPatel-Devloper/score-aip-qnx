@@ -66,7 +66,10 @@ changes (`docs/RELEASING.md`, `docs/SUBMISSION.md`).
 - The version lives only in `include/scoreai_version.h`. A wire change bumps
   `AIP_PROTO_VERSION` too, and the changelog's `[Unreleased]` section says so.
 - New privileged work in the QNX service goes before `lockdown()` in
-  `main()`; after it, the 30 abilities listed there are gone for good.
+  `main()`; after it, the 30 abilities listed there are gone for good. With
+  `-X` the service also loses every way to new code (QNX: `prot_exec`,
+  `prot_write_and_exec`; Linux: a seccomp filter), so anything that maps
+  code, such as a runtime's library, must happen before that point too.
 
 ## Commits
 
