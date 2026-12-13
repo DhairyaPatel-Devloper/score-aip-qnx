@@ -6,8 +6,9 @@ that the service stops a run that is in progress at the client's deadline.
 The model reads the last value of the scan (the speed, x[64]), multiplies it
 by 100 million and runs a Loop that many times; each pass adds 1 to the four
 scores. Speed 0 finishes at once, so the service's warm-up at load (one run
-on zeros) passes; speed 25 asks for 2.5 billion passes, hours of work, and
-only a stop inside ONNX Runtime can end it early. ONNX Runtime checks its
+on zeros) passes; speed 25 asks for 2.5 billion passes, about 48 minutes of
+work at the 1.15 us a pass that ONNX Runtime 1.29.1 took on GitHub's runner,
+and only a stop inside ONNX Runtime can end it early. ONNX Runtime checks its
 terminate flag (RunOptionsSetTerminate) before each node it runs, the nodes
 of a Loop body included, so the stop lands within one pass.
 

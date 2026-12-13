@@ -121,7 +121,7 @@ QNX message passing:
   while it runs. `perception-onnx` is the brake network exported to ONNX:
   with the real ONNX Runtime 1.29.1 it picks the same class as the
   built-in network for 64 of 64 test vectors, scores within 7.6e-06, and a
-  run that would take hours stops 104 ms after a 100 ms deadline
+  run that would take 48 minutes stops 104 ms after a 100 ms deadline
   (`tests/ort_real.sh`, run in CI on request).
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.

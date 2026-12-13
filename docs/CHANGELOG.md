@@ -28,7 +28,7 @@ inference. Branch `harsh/v0.6.15`.
 |---|---|---|
 | Evidence that the adapter works with the real ONNX Runtime | none: every test loaded the stand-in `tests/fake_ort.c` | ONNX Runtime 1.29.1 on GitHub's Linux runner, 10 of 10 (`tests/ort_real.sh`, `results/onnxruntime-20261214/`) |
 | The same network through both runtimes | not compared | 64 of 64 the same class, scores within 7.6e-06 of each other and of the trainer's (`demo_onnx`) |
-| A run past its client's deadline, with the real library | shown with the stand-in only | a Loop that would run for hours stopped inside ONNX Runtime 104 ms after a 100 ms deadline; ONNX Runtime's own log line says why |
+| A run past its client's deadline, with the real library | shown with the stand-in only | a Loop asked for 2.5 billion passes stopped inside ONNX Runtime 104 ms after a 100 ms deadline; ONNX Runtime's own log line says why (these notes first said the run would take hours; measured in 0.6.16, it would take 48 minutes) |
 | Threads of ONNX Runtime's own | claimed (one intra-op and one inter-op thread, sequential) | counted: 2 threads without the library, 2 with it, 2 after every run |
 | `-X` with the real library | not tried | sessions created and runs served under the lock, and the deadline stop |
 | The warm-up inference of an ONNX model | in `session_create()`, under the core lock, once per session | once in `model_load()`, outside the lock; creating a session runs nothing |
