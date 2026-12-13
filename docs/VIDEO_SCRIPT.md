@@ -31,7 +31,7 @@ or that is licensed for it.
 | 2:03–2:20 | QNX console: `demo_priority`, then `cat /dev/score/status` zoomed on the `CPU s`, `PRIO` and `FROM` columns | "Why QNX? With message passing, the thread serving a request runs at its caller's priority, and the service reports it: 30 for the urgent client, 10 for the slow one. The language model's workers lose their priority once their sporadic budget is spent. A Linux socket server stays at its own priority." |
 | 2:20–2:33 | QNX console: `demo_safety_gate`, then `scoreai status`, zoomed on the `Safety lane` and `Lockdown` lines | "Only apps the system trusts get the safety lane. The service creates its own QNX ability, and the kernel tells it who holds it. An infotainment app without it is refused the brake model, keeps the co-pilot, and cannot take the ability back. The service itself locks away thirty abilities once it runs." |
 | 2:33–2:45 | `docs/UPSTREAM.md` and `docs/CODELAB.md` scrolling | "We implemented the Eclipse S-CORE package draft, found nine gaps, fixed each in code, and wrote a codelab: from a model file to a signed, deadline-bound service in 50 minutes." |
-| 2:45–2:55 | Dashboard, then the repo URL | "score-aip 0.3: safe AI and fast AI, side by side, on QNX. Open source; one command runs it." |
+| 2:45–2:55 | Dashboard, then the repo URL | "score-aip 0.4: safe AI and fast AI, side by side, on QNX. Open source; one command runs it." |
 
 ## On-screen text (lower thirds)
 

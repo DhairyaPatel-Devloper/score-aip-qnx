@@ -245,8 +245,8 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.3.0**, protocol 3 ([changelog](docs/CHANGELOG.md), with a measured
-"better than 0.2.0" table; [how releases are cut](docs/RELEASING.md)). The
+is **0.4.0**, protocol 3 ([changelog](docs/CHANGELOG.md), with a measured
+"better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.
 

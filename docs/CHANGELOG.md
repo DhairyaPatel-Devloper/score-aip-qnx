@@ -12,6 +12,25 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.4.0] - 2026-12-13
+
+Protocol 3, unchanged: 0.3 clients and services work with 0.4 ones. Theme:
+catch the failures a crash test misses, and let the QNX kernel check our
+timing claims. Branch `harsh/v0.4-automotive`.
+
+### Better than 0.3.0
+
+| | 0.3.0 | 0.4.0 |
+|---|---|---|
+| The service hangs (stopped, deadlocked) | its clients stay blocked, on QNX even past their deadlines, until someone notices | the supervisor sees the heartbeat stop and restarts it after 500 ms; the same session answers again after 0.75 s (Linux, `demo_restart`); the black box says it hung |
+| Evidence for the timing claims | the service's own measurements; a kernel trace that could stop early and that nobody read | the kernel's trace of the whole 2 s window, with each request's client named; `kernel_trace.py` reports blocked time, preemptions and LLM CPU placement from kernel timestamps |
+| Known defects from static analysis | not looked for | 5 found and fixed, 1 reviewed as a false positive (docs/AUDIT.md) |
+| Hostile messages the service has survived under ASan and UBSan | 1,500 (`make test`) | 200,000 (audit) plus 1,500 in every `make test` |
+| Upstream | a review comment on S-CORE PR #19 | fixes for three findings in ai_platform#34; the codelab in QNX's official codelabs (qnx/codelabs#146) |
+| Tests | 322 unit checks | 322 unit checks, 8 kernel-trace parser tests, a hang phase in `demo_restart` |
+
 ### Added
 
 - **The kernel's own record** (QNX): the service names each request's client
@@ -397,7 +416,8 @@ below. Entries in the order they were merged.
     success regardless of the actual result.
 - **Tested:** QEMU x86_64, stress 11/11, fuzz 7/7, deadline 3/3 — ALL PASS
 
-[Unreleased]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/releases/tag/v0.1.0
