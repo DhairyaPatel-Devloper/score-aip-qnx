@@ -89,6 +89,10 @@ static int cmd_status(void)
     if (s.supervised)
         printf("Supervisor:   restarts the service if it dies (%u restart%s so far)\n", s.restarts,
                s.restarts == 1 ? "" : "s");
+    if (s.abilities_locked)
+        printf("Lockdown:     %u abilities denied and locked after start-up\n", s.abilities_locked);
+    else
+        printf("Lockdown:     none (QNX procmgr abilities; not on this OS or refused)\n");
     printf("models %u, sessions %u, connections %u, QM queue %u\n", s.models_loaded,
            s.sessions, s.connections, s.qm_queue_depth);
     printf("requests %llu: ok %llu, partial %llu, timeout %llu, cancelled %llu, denied %llu, errors %llu\n",

@@ -744,7 +744,8 @@ static size_t render_status(void)
                     (unsigned long long)st.invokes, (unsigned long long)st.ok, (unsigned long long)st.partials,
                     (unsigned long long)st.timeouts, (unsigned long long)st.cancels,
                     (unsigned long long)st.denials, (unsigned long long)st.errors);
-    o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n\n", st.connections, st.sessions,
+    o = snap_printf(o, "lockdown:   %u abilities denied and locked after start-up\n", st.abilities_locked);
+    o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n", st.connections, st.sessions,
                     st.models_loaded, st.qm_queue_depth);
     if (st.last_crash[0]) o = snap_printf(o, "last crash: %s\n", st.last_crash);
     o = snap_printf(o, "\n");
@@ -857,6 +858,37 @@ static void usage(const char *p)
             "      cpu=C confines them to CPU C (a ThreadCtl runmask)\n", p);
 }
 
+/* ---- give up what start-up needed ----------------------------------- */
+/* Once the paths are attached and the workers run, the service never again
+ * spawns, forks, maps physical memory, touches I/O ports or interrupts,
+ * adds to the path space, changes its identity or creates abilities. Deny
+ * all of that for root and non-root and lock it: even a compromised service
+ * running as root cannot take any of it back. Returns how many it locked. */
+static unsigned lockdown(void)
+{
+#define LD (PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK)
+    int rc = procmgr_ability(0,
+        LD | PROCMGR_AID_SPAWN, LD | PROCMGR_AID_FORK, LD | PROCMGR_AID_SPAWN_SETUID,
+        LD | PROCMGR_AID_SPAWN_SETGID, LD | PROCMGR_AID_SETUID, LD | PROCMGR_AID_SETGID,
+        LD | PROCMGR_AID_SETTYPEID, LD | PROCMGR_AID_CHILD_NEWAPP, LD | PROCMGR_AID_MEM_PHYS,
+        LD | PROCMGR_AID_MEM_ADD, LD | PROCMGR_AID_MEM_SPECIAL, LD | PROCMGR_AID_IO,
+        LD | PROCMGR_AID_INTERRUPT, LD | PROCMGR_AID_PATHSPACE, LD | PROCMGR_AID_ABLE_CREATE,
+        LD | PROCMGR_AID_ABLE_PRIV, LD | PROCMGR_AID_XPROCESS_ABLE, LD | PROCMGR_AID_XPROCESS_DEBUG,
+        LD | PROCMGR_AID_XPROCESS_MEM_READ, LD | PROCMGR_AID_REBOOT, LD | PROCMGR_AID_CLOCKSET,
+        LD | PROCMGR_AID_CONFSET, LD | PROCMGR_AID_MAC_POLICY, LD | PROCMGR_AID_MOUNTIFS,
+        LD | PROCMGR_AID_PATH_TRUST, LD | PROCMGR_AID_CHROOT, LD | PROCMGR_AID_RLIMIT,
+        LD | PROCMGR_AID_PRIVREG, LD | PROCMGR_AID_SWAP, LD | PROCMGR_AID_RSRCDBMGR,
+        PROCMGR_AID_EOL);
+#undef LD
+    if (rc != EOK) {
+        aip_log("lockdown: procmgr_ability: %s (the service keeps its start-up abilities)", strerror(rc));
+        return 0;
+    }
+    aip_log("lockdown: 30 abilities denied and locked (spawn, fork, phys mem, I/O, interrupts, "
+            "path space, setuid, able_create...)");
+    return 30;
+}
+
 int main(int argc, char **argv)
 {
     const char *path = AIP_DEVICE_PATH;
@@ -938,6 +970,10 @@ int main(int argc, char **argv)
     iofunc_attr_init(&g_status_attr, S_IFREG | 0444, NULL, NULL);
     if (resmgr_attach(dpp, &rattr, spath, _FTYPE_ANY, 0, &scfuncs, &siofuncs, &g_status_attr) == -1)
         aip_log("status file %s not attached: %s", spath, strerror(errno));
+
+    /* Everything that needed privilege is done: paths attached, workers
+     * running, the safety ability created. Give the rest up for good. */
+    g_locked = lockdown();
 
     char be[96];
     aip_backend_list(be, sizeof(be));
