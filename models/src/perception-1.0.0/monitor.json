@@ -1,0 +1,97 @@
+{
+  "format": "AIPM v1",
+  "file": "monitor/domain.aipm in the package",
+  "bytes": 43536,
+  "training": {
+    "examples": 150000,
+    "seed": 7
+  },
+  "bounds": {
+    "margin_of_span": 0.0025,
+    "speed_m_s": [
+      2.92,
+      35.08
+    ]
+  },
+  "novelty": {
+    "autoencoder": [
+      65,
+      64,
+      16,
+      64,
+      65
+    ],
+    "epochs": 25,
+    "threshold": 1.2042877293825065,
+    "threshold_quantile_on_training": 0.999
+  },
+  "conditions": [
+    {
+      "condition": "in-domain (held out)",
+      "means": "the training distribution, samples the model never saw",
+      "n": 5000,
+      "flagged_bounds": 0.0,
+      "flagged_novelty": 0.1,
+      "flagged_any": 0.1,
+      "model_accuracy": 92.0,
+      "missed_brake": 10.0,
+      "false_brake": 0.9
+    },
+    {
+      "condition": "motorway 36-45 m/s",
+      "means": "faster than any training sample",
+      "n": 5000,
+      "flagged_bounds": 100.0,
+      "flagged_novelty": 0.0,
+      "flagged_any": 100.0,
+      "model_accuracy": 89.8,
+      "missed_brake": 10.1,
+      "false_brake": 1.2
+    },
+    {
+      "condition": "creeping 0.5-2.5 m/s",
+      "means": "slower than any training sample",
+      "n": 5000,
+      "flagged_bounds": 100.0,
+      "flagged_novelty": 0.2,
+      "flagged_any": 100.0,
+      "model_accuracy": 84.1,
+      "missed_brake": 28.1,
+      "false_brake": 0.5
+    },
+    {
+      "condition": "wide road, edges 9-12 m",
+      "means": "road edges farther out than trained (4.5-8 m)",
+      "n": 5000,
+      "flagged_bounds": 96.4,
+      "flagged_novelty": 3.4,
+      "flagged_any": 96.4,
+      "model_accuracy": 79.6,
+      "missed_brake": 13.4,
+      "false_brake": 4.4
+    },
+    {
+      "condition": "tunnel walls 2.2-3.5 m",
+      "means": "walls closer than trained road edges",
+      "n": 5000,
+      "flagged_bounds": 0.0,
+      "flagged_novelty": 0.1,
+      "flagged_any": 0.1,
+      "model_accuracy": 37.7,
+      "missed_brake": 2.2,
+      "false_brake": 19.4
+    },
+    {
+      "condition": "spray 10-30% of beams",
+      "means": "spurious short returns, never in training",
+      "n": 5000,
+      "flagged_bounds": 0.0,
+      "flagged_novelty": 31.4,
+      "flagged_any": 31.5,
+      "model_accuracy": 70.7,
+      "missed_brake": 9.8,
+      "false_brake": 15.4
+    }
+  ],
+  "notes": "percentages are of the samples in each condition; missed brake is of the samples labelled BRAKE"
+}
