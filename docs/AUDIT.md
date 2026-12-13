@@ -87,6 +87,22 @@ misspelled path in step 15, and the post-mortem test fails when the
 reader's domain branch is removed. ASan + UBSan and ThreadSanitizer run all
 of it in CI, clean (PRs #65 and #66).
 
+## Fuzzing the operating-domain monitor (13 December, 0.6.7)
+
+`demo_fuzz` sent its invokes to random session handles, which almost never
+name a real session, so hostile input bytes never reached a model or the
+monitor that checks them first. It now also opens a real perception
+session and sends it random 32-bit patterns with planted NaNs, infinities,
+denormals and the largest finite float, wrong sizes now and then, and the
+in-domain-only flag half the time; every reply must be answered, refused
+as outside the domain, rejected as invalid, or timed out. Against the ASan
++ UBSan build (UBSan stopping at the first error), 100,000 rounds: 224,348
+malformed raw messages, 100,000 random API calls and 100,000 hostile inputs
+to perception (43,851 answered, 43,656 refused, 12,493 rejected, 0 other),
+no sanitizer report, no leak (`results/linux-20261213/fuzz-0.6.7.txt`). The
+end-to-end test runs the same phase with 1,500 rounds in every CI job,
+including the sanitizer ones.
+
 ## Prototype check against the QNX 8.0 documentation (13 December, 0.6.0)
 
 CI compiles the QNX code against stub headers (`tests/qnx_sysroot`), so a

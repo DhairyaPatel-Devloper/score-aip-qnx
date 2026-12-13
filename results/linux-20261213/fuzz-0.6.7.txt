@@ -1,0 +1,14 @@
+# demo_fuzz against the AddressSanitizer + UndefinedBehaviorSanitizer build of the service
+# (perception 1.0.0 installed, so its operating-domain monitor runs), UBSAN_OPTIONS=halt_on_error=1
+# 20,000 rounds (10 s):
+  [PASS] sent 45938 malformed raw messages
+  [PASS] made 20000 random API calls
+  [PASS] 20000 hostile inputs to perception: 8772 answered, 8740 refused outside its domain, 2488 rejected as invalid, 0 timed out, 0 other
+# 100,000 rounds (49 s):
+  [PASS] sent 224348 malformed raw messages
+  [PASS] 100000 hostile inputs to perception: 43851 answered, 43656 refused outside its domain, 12493 rejected as invalid, 0 timed out, 0 other
+  [PASS] service still answers
+  [PASS] no leaked sessions (0)
+  [PASS] no leaked connections (1)
+demo_fuzz: PASS (0 failed checks)
+# sanitizer reports: 0 in the service's log, 0 in the fuzzer's output
