@@ -98,6 +98,8 @@ safety and QM models on score-aip in about 45 minutes.
 | Per-operation least privilege | `secpol_get_permission()`, `secpol_check_permission()` on `_msg_info` | `os/qnx/aip_access_qnx.c` |
 | Large inputs without copies | `shm_open(SHM_ANON)`, `shm_create_handle()` for the service PID, `shm_open_handle()` | `aipc_buf_alloc()`, `aipc_buf_handoff()`, `map_handle()` |
 | See it in the system profiler | `trace_logi()` user events next to kernel scheduling events | `aip_platform_trace()` |
+| Inspect it from any shell | A second resmgr pathname: `cat /dev/score/status` renders live models, latency and packages | `status_read()`, `render_status()` |
+| Log like a QNX service | slogger2 (`slog2_register`, `slog2f`); `slog2info -b score-aip` | `slog_init()` |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design and the two
 rules that keep deferred replies safe when QNX reuses a receive ID.

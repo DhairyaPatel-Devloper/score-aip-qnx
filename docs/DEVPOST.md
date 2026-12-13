@@ -60,7 +60,8 @@ every lifecycle decision.
 
 - **C on QNX's own APIs:** resource manager and thread pool, `devctlv()`,
   `TimerTimeout()`, unblock pulses, deferred `MsgReplyv()`, `SCHED_SPORADIC`,
-  libsecpol, `shm_create_handle()`, `trace_logi()`.
+  libsecpol, `shm_create_handle()`, `trace_logi()`, slog2, and a second
+  pathname (`/dev/score/status`) whose read handler renders live state.
 - **Real models, trained by us:** a perception MLP (16,964 parameters, 0.92
   accuracy, 0.99 fault recall) on synthetic range scans, and a 450k-parameter
   character-level Llama planner. Our C runtimes reproduce PyTorch's greedy
@@ -138,6 +139,7 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 | Resource manager, thread pool, devctl, deferred `MsgReplyv()`, unblock pulse with `MsgInfo()`, attribute unlock, `close_ocb` | `os/qnx/aip_server_qnx.c` (`main`, `qnx_devctl`, `do_invoke`, `qm_complete`, `qnx_unblock`, `qnx_close_ocb`) |
 | `TimerTimeout()` deadlines, `devctlv()`, `shm_open(SHM_ANON)` + `shm_create_handle()` | `os/qnx/scoreai_transport_qnx.c` (`aipc_call`, `aipc_buf_alloc`, `aipc_buf_handoff`) |
 | `SCHED_SPORADIC` QM workers, `trace_logi()` user events | `os/qnx/aip_platform_qnx.c` |
+| `/dev/score/status` read handler (`iofunc_read_verify`, `MsgReply`), slog2 logging | `os/qnx/aip_server_qnx.c` (`status_read`, `render_status`, `slog_init`) |
 | libsecpol permissions on `_msg_info` | `os/qnx/aip_access_qnx.c`, `policy/scoreai.policy` |
 | QNX build and QEMU run | `Makefile` (`TARGET=qnx`), `scripts/qnx_run.sh`, `scripts/guest/run_all.sh` |
 | Output from QNX | `results/qnx-*/`: qcc build log, `scoreai status` (`os qnx`, `SCHED_SPORADIC`), `pidin` thread snapshots, every demo, the drive trace |

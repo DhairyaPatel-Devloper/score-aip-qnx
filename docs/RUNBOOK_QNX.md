@@ -38,6 +38,7 @@ If the build fails:
 |---|---|
 | `cannot find -lsecpol` | `make TARGET=qnx SECPOL=0`: builds without libsecpol (access control then allows everything, `scoreai status` says so). Tell Harsh. |
 | `cannot find -lsocket` | Only `demo_drive` needs it. Remove `-lsocket` from `DEMOLIBS` in the Makefile and report it. |
+| `cannot find -lslog2` or `sys/slog2.h` missing | `make TARGET=qnx SLOG2=0` (logs go to stderr only) and report it. |
 | Any compile error in `os/qnx/*.c` | Send the full error text. These files are compile-checked against stub headers written from the QNX docs; a real-header difference is exactly what this step can reveal. |
 | Stale objects after `git pull` | `make clean` (header dependencies are tracked, but a clean build costs 20 s) |
 
@@ -59,6 +60,8 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `results.txt` | the `RESULT` lines: `mixed`, `mixed_idle`, `drive` |
 | `status.txt`, `status_after.txt` | `scoreai status`: OS `qnx`, QM scheduling (`SCHED_SPORADIC ...`), access control |
 | `pidin_threads.txt` | five thread snapshots during the mixed benchmark |
+| `status_file.txt` | `cat /dev/score/status` after the run: models, latency, packages |
+| `slog2.txt` | the service's log from slogger2, if `slog2info` is in the image |
 | `drive.txt`, `drive_trace.jsonl` | the drive scenario; the trace replays in the dashboard |
 | `lifecycle.txt` ... `secpol.txt` | each demo's output |
 | `service.log`, `service2.log` | the service's own log |
@@ -105,7 +108,9 @@ show next to the browser:
 
 ```sh
 scoreai status            # qnx, SCHED_SPORADIC, access control in force
+cat /dev/score/status     # the same service as a plain file: models, latency, packages
 pidin -p score-aip        # threads, priorities, policies
+slog2info -b score-aip    # the service's log in slogger2
 scoreai top               # per-model latency, timeouts, partial results
 scoreai pkg list          # versions, active, last-known-good
 ```

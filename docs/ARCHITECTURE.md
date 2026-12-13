@@ -213,6 +213,13 @@ force. The Linux server mimics the same group rules with `SO_PEERCRED`.
 
 ## Observability
 
+- `cat /dev/score/status`: the resource manager attaches a second, read-only
+  pathname whose read handler renders a snapshot of the service, every
+  model's p50/p99/max and every package's state. Any shell, script or tool
+  can read it; no client library needed. A second instance on another path
+  uses `<path>.status`.
+- `slog2info -b score-aip`: the service's log in slogger2, next to the rest
+  of the system's.
 - `scoreai status`: totals, QM scheduling, access control in force.
 - `scoreai top` and `scoreai models`: per-model invokes, timeouts, partials,
   p50, p99 and max over the last 512 requests, memory.
