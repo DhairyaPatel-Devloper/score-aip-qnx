@@ -14,6 +14,47 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.6] - 2026-12-13
+
+Protocol 5, unchanged. Theme: rehearse what has never run. The release
+workflow is rehearsed for every tag before anyone pushes one, the
+supervisor's new SIGCHLD wait is checked against QNX's own pages, and a
+crash storm can no longer turn the supervisor into a CPU hog. Branch
+`harsh/v0.6.6`.
+
+### Better than 0.6.5
+
+| | 0.6.5 | 0.6.6 |
+|---|---|---|
+| A client that crashes the service in a tight loop for 5 s | 490 restarts, 0.74 s of CPU for the supervisor and its services | 14 restarts (from the fifth within 10 s, each waits 500 ms), 0.02 s of CPU; rare crashes still back in about 5 ms; never given up on |
+| The release workflow | its first run would have been the tag push at the deadline | rehearsed for all seven tags in docs/SUBMISSION.md: every one ready (`tools/release_dry_run.sh`) |
+| The tag commands in a clone made with `--single-branch` | `origin/harsh/v0.6.1` does not resolve | the release branches are fetched explicitly |
+| A bounds-only domain event in the black box | "novelty 0.00x" (true, but noise) | "outside the trained domain (bounds)"; the novelty only when it is the reason |
+| The codelab and the black box | domain events not shown | step 15 shows the black box keeping each domain change |
+| What `scoreai status` says about the supervisor | "restarts the service if it dies or hangs" | what it does since 0.6.3; QNX's status file also gives the start-up limit |
+| The supervisor's `sigtimedwait()` and `sigprocmask()` on QNX | unchecked | checked against the QNX 8.0 reference pages (docs/AUDIT.md) |
+
+### Added
+
+- `tools/release_dry_run.sh [-t] <tag> <commit>`: the release workflow's
+  steps that need no GitHub, in a throwaway worktree: build, optionally
+  `make test`, the version check, the tarballs and the release notes.
+- The restart-storm limit in the `-W` supervisor: from the fifth restart
+  of a service that was up within 10 s, each start waits 500 ms, logged
+  ("5 restarts in 1.2 s; next start in 500 ms").
+- Codelab step 15 shows `scoreai blackbox | grep " domain "`.
+
+### Changed
+
+- A domain event's description names the reason: `(bounds)`,
+  `(novel, 1.50x the threshold)` or `(bounds; novel, ...)`.
+- `scoreai status`'s supervisor line; the heartbeat line of QNX's
+  `/dev/score/status` gives the start-up limit.
+- `tools/measure_restart.sh` defaults to four crashes and counts storm
+  pauses.
+- docs/SUBMISSION.md: fetch the release branches explicitly, rehearse the
+  tags; docs/RELEASING.md step 6 starts with the rehearsal.
+
 ## [0.6.5] - 2026-12-13
 
 Protocol 5, unchanged. Theme: leave nothing behind. The scripts a judge or

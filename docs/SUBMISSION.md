@@ -11,18 +11,19 @@ from a phone.
 - Done: PR #61 (release 0.5.0) is merged; main was `ba39b8f`, CI green.
 - Open, not merged yet (Harsh decides when): PR #62 (release 0.6.0) and the
   patch releases stacked on it: 0.6.1 in PR #63, 0.6.2 in PR #64, 0.6.3 in
-  PR #65, 0.6.4 in PR #66, 0.6.5 in PR #67. Each later PR contains the
-  earlier ones, so merging the newest (with a merge commit, not a squash)
+  PR #65, 0.6.4 in PR #66, 0.6.5 in PR #67, 0.6.6 in PR #68. Each later PR
+  contains the earlier ones, so merging the newest (with a merge commit, not a squash)
   brings them all in and closes the others.
 - Then tag from a laptop. Each release commit keeps its own tag; push at
   most three tags at once, or GitHub starts no workflow for them:
   `git fetch origin '+refs/heads/harsh/*:refs/remotes/origin/harsh/*' && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git tag -a v0.6.0 db8c071 -m "score-aip 0.6.0" && git tag -a v0.6.1 origin/harsh/v0.6.1 -m "score-aip 0.6.1" && git push origin v0.5.0 v0.6.0 v0.6.1`
   then `git tag -a v0.6.2 origin/harsh/v0.6.2 -m "score-aip 0.6.2" && git tag -a v0.6.3 origin/harsh/v0.6.3 -m "score-aip 0.6.3" && git tag -a v0.6.4 origin/harsh/v0.6.4 -m "score-aip 0.6.4" && git push origin v0.6.2 v0.6.3 v0.6.4`
-  then `git tag -a v0.6.5 origin/harsh/v0.6.5 -m "score-aip 0.6.5" && git push origin v0.6.5`
+  then `git tag -a v0.6.5 origin/harsh/v0.6.5 -m "score-aip 0.6.5" && git tag -a v0.6.6 origin/harsh/v0.6.6 -m "score-aip 0.6.6" && git push origin v0.6.5 v0.6.6`
   (for a later patch release, tag its branch head the same way). The
   explicit fetch also works in a clone made with `--single-branch`. Claude
-  rehearsed all seven tags with `tools/release_dry_run.sh` on 13 Dec (build,
-  version check, tarballs, notes): every one ready. Each tag
+  rehearsed every tag with `tools/release_dry_run.sh` on 13 Dec (build,
+  version check, tarballs, notes): every one ready; rehearse v0.6.6 and any
+  later one the same way before pushing it. Each tag
   starts the release workflow: it runs the tests, checks that the tag, the
   version header and the changelog agree, and publishes the release with
   the changelog notes, the source and Linux tarballs and their SHA-256
@@ -46,7 +47,7 @@ scripts/qnx_run.sh all
 This is the step the judges need most: the rules ask for proof that the
 project genuinely builds for or runs on QNX 8.0, and the video must show it
 running there. Run it on the final main, after the last merge (or, before
-any merge, on the newest release branch: `git checkout harsh/v0.6.5`).
+any merge, on the newest release branch: `git checkout harsh/v0.6.6`).
 
 Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
 

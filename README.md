@@ -63,7 +63,8 @@ QNX message passing:
   makes this quick. The supervisor is woken by the death itself (SIGCHLD),
   so on Linux the service is back about 5 ms after a crash, however soon
   after start-up it came (0.6.2 took 51 ms, and gave up after five quick
-  crashes). The new instance reads the dead one's **black box**, a flight
+  crashes); a crash storm is slowed to two restarts a second, so a model
+  that keeps killing the service cannot take a CPU from the rest of the car. The new instance reads the dead one's **black box**, a flight
   recorder in shared memory that outlives the process, and reports what
   was in flight: `Last crash: pid 31935 (v0.6.3) died after 0.3 s, killed
   by signal 9; in flight: planner for pid 31943`. An orderly stop leaves
@@ -296,7 +297,7 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.6.5**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.6.6**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.
