@@ -17,6 +17,7 @@
 
 #include "aip_blackbox.h"
 #include "aip_core.h"
+#include "aip_pkg.h"
 #include "aip_util.h"
 #include "scoreai.h"
 #include "test_util.h"
@@ -445,9 +446,72 @@ static void test_blackbox_concurrent(void)
     shm_unlink(name);
 }
 
+/* Timing admission: the stub-timed fixture sleeps 5 ms a run. With a 1 ms budget
+ * activation is refused after the first 20 runs and nothing becomes active;
+ * with a 200 ms budget it is admitted. */
+static void test_admission(const char *fx)
+{
+    if (!fx) return;
+    char trust[512], pkg[512];
+    snprintf(trust, sizeof(trust), "%s/trust", fx);
+    snprintf(pkg, sizeof(pkg), "%s/pkgs/stub-timed-1.0.0", fx);
+    for (int pass = 0; pass < 2; pass++) {
+        char store[200], conf[256], cmd[600], last[160];
+        snprintf(store, sizeof(store), "/tmp/aip-adm-test-%d-%d", (int)getpid(), pass);
+        snprintf(conf, sizeof(conf), "%s.conf", store);
+        FILE *f = fopen(conf, "w");
+        CHECK(f != NULL, "write %s", conf);
+        if (!f) return;
+        fprintf(f, "stub-timed safety budget_us=%d\n", pass ? 200000 : 1000);
+        fclose(f);
+        aip_core_config_t cfg = { 0 };
+        cfg.store_dir = store;
+        cfg.trust_dir = trust;
+        cfg.deploy_conf = conf;
+        cfg.max_sessions_per_conn = 4;
+        cfg.qm = (aip_qm_sched_t){ .workers = 1, .hi_prio = 10, .lo_prio = 2, .budget_us = 20000, .period_us = 100000 };
+        aip_core_t *k = aip_core_create(&cfg);
+        CHECK(k != NULL, "core with store %s", store);
+        if (!k) return;
+        aip_msg_pkg_t m;
+        memset(&m, 0, sizeof(m));
+        m.op = AIP_PKG_REGISTER;
+        aip_strlcpy(m.path, pkg, sizeof(m.path));
+        CHECK_EQ(aip_core_pkg(k, &m), SCOREAI_EOK, "register the stub package");
+        char name[AIP_NAME_MAX], ver[AIP_VER_MAX];
+        snprintf(name, sizeof(name), "%s", m.out_name);
+        snprintf(ver, sizeof(ver), "%s", m.out_version);
+        memset(&m, 0, sizeof(m));
+        m.op = AIP_PKG_VERIFY;
+        snprintf(m.name, sizeof(m.name), "%s", name);
+        snprintf(m.version, sizeof(m.version), "%s", ver);
+        CHECK_EQ(aip_core_pkg(k, &m), SCOREAI_EOK, "verify it");
+        m.op = AIP_PKG_ACTIVATE;
+        uint64_t t0 = aip_now_ns();
+        int rc = aip_core_pkg(k, &m);
+        double ms = (double)(aip_now_ns() - t0) / 1e6;
+        aip_core_last_admission(k, last, sizeof(last));
+        if (pass == 0) {
+            CHECK_EQ(rc, SCOREAI_EVERIFY, "a 5 ms model is refused against a 1 ms budget");
+            CHECK_EQ(m.pkg_error, AIP_PKGE_BUDGET_EXCEEDED, "with BUDGET_EXCEEDED");
+            CHECK(strncmp(m.detail, "refused: p99 ", 13) == 0 && strstr(m.detail, ", 20 runs"),
+                  "the detail says refused after the first 20 runs: %s", m.detail);
+            CHECK(ms < 600, "refusing took %.0f ms (the median was clear after 20 runs)", ms);
+            CHECK(strstr(last, "stub-timed 1.0.0 refused") != NULL, "status keeps it: %s", last);
+        } else {
+            CHECK_EQ(rc, SCOREAI_EOK, "admitted against a 200 ms budget");
+            CHECK(strncmp(m.detail, "admitted: p99 ", 14) == 0, "the detail says admitted: %s", m.detail);
+        }
+        aip_core_destroy(k);
+        snprintf(cmd, sizeof(cmd), "rm -rf '%s' '%s'", store, conf);
+        CHECK(system(cmd) == 0, "clean up %s", store);
+    }
+}
+
 int main(int argc, char **argv)
 {
     planner_path = argc > 1 ? argv[1] : "models/src/planner-1.0.0/planner.aipl";
+    const char *fixtures = argc > 2 ? argv[2] : NULL;    /* tests/make_fixtures.py output */
     char store[256];
     snprintf(store, sizeof(store), "/tmp/aip-core-test-%d", (int)getpid());
     aip_core_config_t cfg = { 0 };
@@ -467,6 +531,7 @@ int main(int argc, char **argv)
     test_hello();
     test_domain_of();
     aip_core_destroy(core);
+    test_admission(fixtures);
     test_blackbox();
     test_blackbox_concurrent();
     aip_rmtree(store);
