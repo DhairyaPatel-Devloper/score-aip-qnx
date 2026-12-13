@@ -194,8 +194,10 @@ def main():
             "false_brake": round(float(((y < 2) & (p == 2)).mean()) * 100, 1),
         }
         rows.append(row)
-        # one sample per condition for the C cross-check (flagged where possible)
-        idx = int(np.argmax(b | nv)) if (b | nv).any() else 0
+        # one sample per condition for the C cross-check: a clean one from the
+        # training distribution, a flagged one from every other condition
+        flagged = b | nv
+        idx = int(np.argmin(flagged)) if not cond else (int(np.argmax(flagged)) if flagged.any() else 0)
         examples.append(X[idx])
     hdr = f"{'condition':26s} {'bounds':>7s} {'novelty':>8s} {'either':>7s} | {'model ok':>8s} {'missed brake':>12s} {'false brake':>11s}"
     print(hdr + "\n" + "-" * len(hdr))
