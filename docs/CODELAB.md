@@ -19,7 +19,9 @@ lock the service down with QNX security policy permissions.
   format) and why the service refuses anything else;
 - how a deadline travels from your call to the kernel to the service on QNX;
 - how a safety model and an LLM get different scheduling on one service;
-- how per-operation permissions keep apps away from model installation.
+- how per-operation permissions keep apps away from model installation;
+- how the service survives its own crash without your app noticing more
+  than a few milliseconds.
 
 **You need** a Linux x86-64 machine with `gcc`, `make` and Python 3 with the
 `cryptography` package (`pip install cryptography`). Optional: the QNX SDP 8.0
@@ -301,16 +303,54 @@ scripts/linux_demo.sh web           # then open http://localhost:8080
 > `SCHED_SPORADIC`: priority 10 until its 20 ms per 100 ms budget is spent,
 > then priority 2, whatever the LLM is asked to do.
 
+## 12. Crash the service
+
+A crash of the AI service must not take the safety function with it.
+Restart the service under its supervisor (`-W`), install the shipped
+perception model, and let `demo_restart` kill the service with SIGKILL while
+it calls the model 200 times a second:
+
+```sh
+kill %1                         # the service from step 5
+build/linux/score-aip -W -L $SCOREAI_SOCKET -S /tmp/codelab/store \
+    -K /tmp/codelab/trust -c /tmp/codelab/deploy.conf &
+build/linux/scoreai pkg install models/packages/perception-1.0.0
+build/linux/demo_restart
+```
+
+```
+perception 1.0.0 answering from service pid 4888: 40/40 ok
+killed the service with SIGKILL
+back after 5.9 ms: 1 call failed fast with "service unavailable (restarting?); the next call reconnects", 0 timed out, 0 other errors (0 answered by the old service before it died)
+new service pid 4898, restarts 1, this connection reconnected 1 time
+...
+demo_restart: PASS (0 failed checks)
+```
+
+The supervisor started a new service at once. The client library saw the
+dead connection and returned `SCOREAI_EUNAVAIL` immediately, so a safety
+loop can apply its fail-safe on that very tick instead of waiting. On the
+next call it reopened the service and loaded the session again from the
+verified store; the session handle the program held stayed valid.
+
+> **QNX:** when a resource manager dies, the kernel removes its pathname
+> and fails its clients' pending messages with `ESRCH` at once, so nothing
+> waits for a timeout. In the QNX shell, `scoreai crash` does the same kill
+> by hand while the drive demo runs, and the dashboard reports how fast the
+> service was back.
+
 ## Recap
 
 You signed a model and installed it through the S-CORE lifecycle, called it
 from C with a deadline the kernel enforces on QNX, saw an LLM stopped at its
 deadline with a partial answer, watched modified packages being refused,
-upgraded and rolled back, restricted who may run models, and read what each
-model costs and the priority it ran at.
+upgraded and rolled back, restricted who may run models, read what each
+model costs and the priority it ran at, and crashed the service without
+losing the session.
 
 **Next:** read [ARCHITECTURE.md](ARCHITECTURE.md) for how deferred replies and
 unblock pulses fit together, and train your own perception model with
 `tools/train/train_perception.py` (needs PyTorch).
 
-Clean up: `kill %1 %2; rm -rf /tmp/codelab brake`.
+Clean up: stop the services you started (`jobs`, then `kill %N` for each),
+then `rm -rf /tmp/codelab brake`.
