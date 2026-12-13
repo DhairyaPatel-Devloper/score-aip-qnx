@@ -64,6 +64,11 @@ void aip_platform_trace(int event, uint32_t a, uint32_t b)
     (void)event; (void)a; (void)b;
 }
 
+void aip_platform_trace_str(int event, const char *s)
+{
+    (void)event; (void)s;
+}
+
 const char *aip_platform_os(void) { return "linux"; }
 
 /* A Linux server thread keeps its own priority whatever the client's. */

@@ -131,6 +131,11 @@ void aip_platform_trace(int event, uint32_t a, uint32_t b)
     (void)trace_logi(_NTO_TRACE_USERFIRST + event, a, b);
 }
 
+void aip_platform_trace_str(int event, const char *s)
+{
+    (void)trace_logf(_NTO_TRACE_USERFIRST + event, "%s", s);
+}
+
 const char *aip_platform_os(void) { return "qnx"; }
 
 /* sched_curpriority is the priority the kernel schedules this thread at now.
