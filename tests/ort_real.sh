@@ -13,7 +13,9 @@
 #      Runtime pick the same class for the 64 held-out test vectors, and
 #      their scores agree within 1e-4;
 #   3. a run past its client's 100 ms deadline is stopped inside ONNX Runtime
-#      (RunOptionsSetTerminate): tests/data/loop.onnx would loop for hours;
+#      (RunOptionsSetTerminate): tests/data/loop.onnx, asked for 2.5 billion
+#      passes, with the time that would take worked out from a run that
+#      finishes (100,000 passes);
 #   4. ONNX Runtime starts no threads of its own in the service: one intra-op
 #      and one inter-op thread, sequential, runs it on the QM worker;
 #   5. all of it again under -X (no new executable code after start-up).
@@ -138,6 +140,18 @@ cli perceive -m onnx-loop 40 0 > "$W/out" 2>&1 &&
     ok "it loads (the batch dimension of its input is open and runs as 1; the warm-up on zeros, 0 passes," \
         "finished) and answers at once at speed 0" ||
     bad "the Loop model did not load or did not answer at speed 0"
+# What one pass costs, from a run that finishes: speed 0.001 is 100,000 passes.
+cli perceive -m onnx-loop 40 0.001 > "$W/out" 2>&1
+PASSES=$(sed -n 's/.*(scores \([0-9.]*\) .*/\1/p' "$W/out")
+RT_MS=$(sed -n 's/.* \([0-9.]*\) ms in runtime.*/\1/p' "$W/out")
+PASS_US=$(awk -v ms="${RT_MS:-0}" -v n="${PASSES:-0}" 'BEGIN { if (n > 0) printf "%.2f", ms * 1000 / n }')
+FULL_H=$(awk -v us="${PASS_US:-0}" 'BEGIN { printf "%.1f", us * 2.5e9 / 3.6e9 }')
+if [ "$PASSES" = "100000.00" ] && [ -n "$PASS_US" ]; then
+    ok "a run that finishes: 100,000 passes in $RT_MS ms inside ONNX Runtime, $PASS_US us a pass," \
+        "so the 2.5 billion passes below would take about $FULL_H hours"
+else
+    bad "the 100,000-pass run did not finish as expected"
+fi
 if stopped_run; then
     ok "a run of 2.5 billion passes was stopped inside ONNX Runtime at its client's 100 ms deadline" \
         "(answer after $STOP_MS ms; ONNX Runtime logged: Exiting due to terminate flag being set to true)"
@@ -188,7 +202,8 @@ fi
 
 echo "RESULT test=ort_real ort=$VER checks=$checks failed=$fails agree=$(field agree)/$(field vectors)" \
     "max_diff=$(field max_diff) p50_native_us=$(field p50_native_us) p50_onnx_us=$(field p50_onnx_us)" \
-    "p99_onnx_us=$(field p99_onnx_us) stop_ms=$S1 threads=$T_BASE/$T_START/$T_END nocode=$NOCODE"
+    "p99_onnx_us=$(field p99_onnx_us) pass_us=${PASS_US:-} full_run_h=${FULL_H:-} stop_ms=$S1" \
+    "threads=$T_BASE/$T_START/$T_END nocode=$NOCODE"
 if [ "$fails" -eq 0 ]; then echo "ort_real: PASS"; exit 0; fi
 echo "ort_real: FAIL"
 exit 1
