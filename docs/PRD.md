@@ -126,8 +126,9 @@ service, GPU accelerators, model encryption.
 
 ## 5. Success metrics
 
-Measured on QNX 8.0 in QEMU (x86_64) by `demo/bench_mixed` and recorded in
-`docs/RESULTS.md`. Absolute numbers on emulation are not hardware numbers; the
+Measured on QNX 8.0 in QEMU (x86_64) by the demos the QNX run executes
+(`demo/demo_mixed.c` for latency under load, `demo/demo_drive.c` for the
+drive, the others row by row) and recorded in `docs/RESULTS.md`. Absolute numbers on emulation are not hardware numbers; the
 comparison between configurations is the result.
 
 | Metric | Target |

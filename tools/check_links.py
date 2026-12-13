@@ -8,6 +8,11 @@ heading of the file it points into (GitHub's rule: lower case, punctuation
 dropped except - and _, spaces become -, a repeated heading gets -1, -2).
 Links inside code blocks and inline code are not links.
 
+A path named in inline code, such as `docs/RESULTS.md` or `core/aip_core.c`,
+is checked too when it starts with one of the repository's top-level
+directories; globs and <placeholders> are left alone, and so is build/,
+which the build makes.
+
   python3 tools/check_links.py        exit status 1 if any link is broken
 
 SPDX-License-Identifier: Apache-2.0
@@ -21,6 +26,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = {
     "docs/codelab/claat_head.md": "a template for qnx/codelabs; its image sits next to the codelab there",
 }
+NAMED = re.compile(r"`((?:docs|tools|tests|core|client|os|include|demo|scripts|models|policy|backends"
+                   r"|results|third_party|\.github)/[A-Za-z0-9_./*<>-]+)`")
 LINK = re.compile(r"!?\[(?:[^\]\\]|\\.)*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 
 
@@ -62,7 +69,7 @@ def slugs(path):
 
 def main():
     broken = 0
-    checked = 0
+    checked = named = 0
     for f in files():
         if os.path.relpath(f, ROOT) in SKIP:
             continue
@@ -82,7 +89,16 @@ def main():
                 elif anchor and full.endswith(".md") and anchor not in slugs(full):
                     print("%s:%d: no heading for #%s in %s" % (rel, lineno, anchor, os.path.relpath(full, ROOT)))
                     broken += 1
-    print("check_links: %d relative links, %d broken" % (checked, broken))
+        for lineno, line in enumerate(text.split("\n"), 1):
+            for m in NAMED.finditer(line):
+                p = m.group(1).rstrip(".,;:/")
+                if any(c in p for c in "*<>"):
+                    continue
+                named += 1
+                if not os.path.exists(os.path.join(ROOT, p)):
+                    print("%s:%d: names %s, which does not exist" % (os.path.relpath(f, ROOT), lineno, p))
+                    broken += 1
+    print("check_links: %d relative links and %d named paths, %d broken" % (checked, named, broken))
     return 1 if broken else 0
 
 
