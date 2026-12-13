@@ -186,7 +186,10 @@ A crash of the service must not take the safety function with it.
   failing during start-up, which means dying before its first heartbeat
   (it beats once its endpoint is up), is retried with a growing pause and
   then given up on; one that was serving is restarted at once, however
-  soon it died. The child learns from its environment that it is
+  soon it died, unless it is storming: from the fifth restart within 10 s
+  each start waits 500 ms (a request that kills the service, retried at
+  once, cannot make the supervisor a CPU hog: 14 restarts in a 5 s crash
+  loop instead of 490). A service that does start is never given up on. The child learns from its environment that it is
   supervised and how often it was restarted, and status says so.
 - **What QNX does for us.** When a resource manager dies, the kernel removes
   its pathnames and fails the messages its clients have pending with
