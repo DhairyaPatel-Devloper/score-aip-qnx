@@ -155,9 +155,9 @@ replays it (`?trace=`, or baked in with `tools/make_replay.py`).
 {"t": 12.3, "os": "qnx", "v": 18.3, "obst": 42.0, "kind": "pedestrian", "road": "wet",
  "cls": "BRAKE", "mode": "AEB BRAKE", "fault": 0, "collisions": 0,
  "perc": {"n": 615, "last_us": 52.1, "p50_us": 48.0, "p99_us": 95.2, "max_us": 310.4,
-          "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1},
+          "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1, "served_prio": 30},
  "plan": {"text": "PLAN ...", "status": "partial", "ver": "1.1.0", "ms": 401.2,
-          "queue_ms": 120.5, "cpu_ms": 22.4, "tokens": 23, "n": 12, "full": 9, "partial": 3,
+          "queue_ms": 120.5, "cpu_ms": 22.4, "served_prio": 10, "tokens": 23, "n": 12, "full": 9, "partial": 3,
           "timeout": 0, "deadline_ms": 400},
  "load": {"clients": 2, "reqs": 310, "tokens": 15000, "qm_cpu_pct": 96.0},
  "svc": {"qm_sched": "SCHED_SPORADIC ...", "access": "secpol ..."},
@@ -166,7 +166,10 @@ replays it (`?trace=`, or baked in with `tools/make_replay.py`).
  "events": [{"t": 8.0, "kind": "reject", "text": "refused planner 1.0.0 at register: ..."}]}
 ```
 
-`plan.cpu_ms` is the CPU time of the last plan (per-thread CPU clock);
+`perc.served_prio` and `plan.served_prio` are the priorities the last
+requests ran at inside the service (QNX: equal to `perc.prio` through
+message-driven priority inheritance). `plan.cpu_ms` is the CPU time of the
+last plan (per-thread CPU clock);
 `load.qm_cpu_pct` is the CPU time of all planner and assistant requests so
 far as a share of one core. `lat` holds the last 50 perception round trips in
 microseconds; `events` the last 8 decisions (kinds: `info`, `reject`, `breach`, `upgrade`, `health`,

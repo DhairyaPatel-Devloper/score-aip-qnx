@@ -31,12 +31,16 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   CPU clock, in replies, `scoreai models`, `scoreai plan`,
   `/dev/score/status` and the drive dashboard (QNX 8.0's replacement for
   adaptive partitioning budgets is sporadic scheduling plus these clocks).
+- **Priority proof**: every reply says which priority the request ran at
+  inside the service (`sched_curpriority` on QNX); `/dev/score/status` and
+  `scoreai models` show `PRIO` and `FROM`; `demo_priority` checks on QNX that
+  each request ran at its client's priority.
 - **Linux** (`os/linux/`): development server and transport with the same
   contract.
 - **Demos**: lifecycle, deadline, priority, shared memory, stress, fuzz (both
   transports), mixed benchmark, access control, and the live drive scenario
   with terminal and browser dashboards (served from the target).
-- **Tests and CI**: 294 unit checks, end-to-end suite, drive-scenario checker,
+- **Tests and CI**: 297 unit checks, end-to-end suite, drive-scenario checker,
   sanitizers, stub QNX sysroot with `make qnx-check`, GitHub Actions; Pages
   workflow for a replay page.
 - **Scripts**: `scripts/qnx_run.sh build|test|live|all`, `scripts/linux_demo.sh`.

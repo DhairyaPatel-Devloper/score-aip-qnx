@@ -230,6 +230,13 @@ force. The Linux server mimics the same group rules with `SO_PEERCRED`.
   whatever it waited for. QNX 8.0 dropped adaptive partitioning and points to
   sporadic scheduling and per-thread runtime clocks instead: the QM workers
   use the first, this uses the second.
+- Priority proof: before each runtime call the core reads the thread's
+  current priority (`sched_curpriority` on QNX). Replies carry it as
+  `served_prio`, models keep the last one next to its client's priority, and
+  `cat /dev/score/status` prints both as `PRIO` and `FROM`. On QNX a safety
+  request runs in the thread that received it, so the two match: inheritance
+  you can read, not just a claim. A Linux socket server shows its own
+  priority instead.
 - Trace events (`_NTO_TRACE_USERFIRST` + n): 1 submit, 2 start, 3 done,
   4 cancel, 5 partial. Capture with `tracelogger`, read with `traceprinter`
   or the Momentics System Profiler next to the kernel's scheduling events.

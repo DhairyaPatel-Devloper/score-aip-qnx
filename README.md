@@ -67,7 +67,7 @@ results come from `scripts/qnx_run.sh test` into [`results/`](results/) and
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 294 unit checks, end-to-end suite
+make && make test                   # build, 297 unit checks, end-to-end suite
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
 ```
@@ -89,7 +89,7 @@ safety and QM models on score-aip in about 45 minutes.
 
 | Need | QNX mechanism | Code |
 |---|---|---|
-| Serve a safety request at its client's priority | Message-driven priority inheritance in the resmgr thread pool | `os/qnx/aip_server_qnx.c`: `main()` (`thread_pool_create`), `do_invoke()` |
+| Serve a safety request at its client's priority | Message-driven priority inheritance in the resmgr thread pool, shown by reading `sched_curpriority` while serving (`PRIO`/`FROM` in `cat /dev/score/status`, checked by `demo_priority`) | `os/qnx/aip_server_qnx.c`: `main()` (`thread_pool_create`), `do_invoke()`; `aip_platform_cur_prio()` |
 | Stop a late request and still reply | Client `TimerTimeout(SIGEV_UNBLOCK)`; server `io_unblock` with `MsgInfo()` / `_NTO_MI_UNBLOCK_REQ` | `os/qnx/scoreai_transport_qnx.c`: `aipc_call()`; server: `qnx_unblock()` |
 | Long LLM jobs without holding a server thread | `_RESMGR_NOREPLY` and a later `MsgReplyv()` | `do_invoke()`, `qm_complete()` |
 | Bound the LLM's CPU use | `SCHED_SPORADIC` workers (budget, period, low priority) | `os/qnx/aip_platform_qnx.c`: `aip_platform_start_qm_worker()` |

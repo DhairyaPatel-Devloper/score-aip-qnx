@@ -60,7 +60,7 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `results.txt` | the `RESULT` lines: `mixed`, `mixed_idle`, `drive` |
 | `status.txt`, `status_after.txt` | `scoreai status`: OS `qnx`, QM scheduling (`SCHED_SPORADIC ...`), access control |
 | `pidin_threads.txt` | five thread snapshots during the mixed benchmark |
-| `status_file.txt` | `cat /dev/score/status` after the run: models, latency, packages |
+| `status_file.txt` | `cat /dev/score/status` after the run: models, latency, CPU time, the priority each model's last request ran at, packages |
 | `slog2.txt` | the service's log from slogger2, if `slog2info` is in the image |
 | `drive.txt`, `drive_trace.jsonl` | the drive scenario; the trace replays in the dashboard |
 | `lifecycle.txt` ... `secpol.txt` | each demo's output |
@@ -73,11 +73,17 @@ What good looks like:
 - `status.txt` shows `score-aip on qnx` and `QM workers: 1, SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2`.
   If it says `SCHED_RR ... (sporadic refused: ...)`, keep the result and send it.
 - `results.txt`, line `tag=qnx-qemu demo=drive`: `misses=0 collisions=0`.
+- `priority.txt`: `inside the service: slow request ran at priority 10,
+  urgent at 30` and the check `each request ran at its client's priority
+  (message-driven priority inheritance)` passing. This is the direct proof:
+  the service read its own thread's `sched_curpriority` while serving each
+  request.
+- `status_file.txt`: the `perception` row has `PRIO 30` and `FROM 30`.
 - `pidin_threads.txt`: the QM worker thread with the sporadic policy, at
   priority 10 while it has budget and 2 after. A pool thread shows priority
   30 only if a snapshot happens to catch it serving the perception client
-  (about 50 µs every 20 ms), so do not expect it in every snapshot; the
-  latency numbers in `results.txt` are the real evidence.
+  (about 50 µs every 20 ms), so do not expect it in every snapshot;
+  `priority.txt` and `status_file.txt` above are the real evidence.
 - `secpol.txt`: `demo_secpol: PASS`, with denials counted.
 
 Then commit the results (they are the evidence the judges see):
