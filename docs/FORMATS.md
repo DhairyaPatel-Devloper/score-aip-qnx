@@ -157,15 +157,17 @@ replays it (`?trace=`, or baked in with `tools/make_replay.py`).
  "perc": {"n": 615, "last_us": 52.1, "p50_us": 48.0, "p99_us": 95.2, "max_us": 310.4,
           "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1},
  "plan": {"text": "PLAN ...", "status": "partial", "ver": "1.1.0", "ms": 401.2,
-          "queue_ms": 120.5, "tokens": 23, "n": 12, "full": 9, "partial": 3, "timeout": 0,
-          "deadline_ms": 400},
- "load": {"clients": 2, "reqs": 310, "tokens": 15000},
+          "queue_ms": 120.5, "cpu_ms": 22.4, "tokens": 23, "n": 12, "full": 9, "partial": 3,
+          "timeout": 0, "deadline_ms": 400},
+ "load": {"clients": 2, "reqs": 310, "tokens": 15000, "qm_cpu_pct": 96.0},
  "svc": {"qm_sched": "SCHED_SPORADIC ...", "access": "secpol ..."},
  "models": {"perception": "1.0.0", "planner": "1.1.0", "lkg": "1.0.0"},
  "lat": [48, 51, 47],
  "events": [{"t": 8.0, "kind": "reject", "text": "refused planner 1.0.0 at register: ..."}]}
 ```
 
-`lat` holds the last 50 perception round trips in microseconds; `events` the
-last 8 decisions (kinds: `info`, `reject`, `breach`, `upgrade`, `health`,
+`plan.cpu_ms` is the CPU time of the last plan (per-thread CPU clock);
+`load.qm_cpu_pct` is the CPU time of all planner and assistant requests so
+far as a share of one core. `lat` holds the last 50 perception round trips in
+microseconds; `events` the last 8 decisions (kinds: `info`, `reject`, `breach`, `upgrade`, `health`,
 `rollback`, `fault`). The example values are illustrative.

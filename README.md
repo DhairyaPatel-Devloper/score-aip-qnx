@@ -67,7 +67,7 @@ results come from `scripts/qnx_run.sh test` into [`results/`](results/) and
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 291 unit checks, end-to-end suite
+make && make test                   # build, 294 unit checks, end-to-end suite
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
 ```
@@ -93,6 +93,7 @@ safety and QM models on score-aip in about 45 minutes.
 | Stop a late request and still reply | Client `TimerTimeout(SIGEV_UNBLOCK)`; server `io_unblock` with `MsgInfo()` / `_NTO_MI_UNBLOCK_REQ` | `os/qnx/scoreai_transport_qnx.c`: `aipc_call()`; server: `qnx_unblock()` |
 | Long LLM jobs without holding a server thread | `_RESMGR_NOREPLY` and a later `MsgReplyv()` | `do_invoke()`, `qm_complete()` |
 | Bound the LLM's CPU use | `SCHED_SPORADIC` workers (budget, period, low priority) | `os/qnx/aip_platform_qnx.c`: `aip_platform_start_qm_worker()` |
+| Know what each model really costs | Per-thread CPU clock (`CLOCK_THREAD_CPUTIME_ID`) read around every runtime call; QNX 8.0 has no adaptive partitioning and points to sporadic scheduling plus per-thread runtime clocks instead | `core/aip_core.c`: `run_job()` |
 | Clients must not serialise | Attribute lock released around inference | `qnx_devctl()` |
 | Reclaim a client that dies | `close_ocb` callout | `qnx_close_ocb()` |
 | Per-operation least privilege | `secpol_get_permission()`, `secpol_check_permission()` on `_msg_info` | `os/qnx/aip_access_qnx.c` |
@@ -113,7 +114,7 @@ rules that keep deferred replies safe when QNX reuses a receive ID.
 | `safety_backends`, `agent_execution`: criticality and budgets | Safety domain inline at client priority; QM domain on sporadic workers |
 | `model_verification`, `model_lifecycle` | PR #19 lifecycle: register, verify, activate, rollback, load |
 | `qnx_linux_support` | Same core and API on QNX (resmgr) and Linux (socket) |
-| `observability` | Per-model p50/p99, `scoreai top`, tracelogger events |
+| `observability` | Per-model p50/p99 and CPU time, `cat /dev/score/status`, `scoreai top`, slogger2, tracelogger events |
 | `embedded_efficiency` | No allocation per request in the runtimes; small static models |
 
 Details, tests per requirement and what is out of scope:

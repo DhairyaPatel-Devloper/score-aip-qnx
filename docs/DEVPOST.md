@@ -71,7 +71,7 @@ every lifecycle decision.
   JSON schema in our tests.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 291 unit checks, end-to-end tests of every demo,
+- **Verification:** 294 unit checks, end-to-end tests of every demo,
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
   for both transports, and a compile check of every QNX source against a stub
   sysroot written from the QNX 8.0 docs, all in GitHub Actions.

@@ -25,13 +25,18 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
 - **QNX** (`os/qnx/`): resource manager with deferred `MsgReplyv()`,
   unblock-pulse cancellation, attribute unlock, OCB-to-connection map;
   libsecpol permissions; `SCHED_SPORADIC` QM workers; `trace_logi()` events;
-  `devctlv()` + `TimerTimeout()` client; shared-memory handles.
+  `devctlv()` + `TimerTimeout()` client; shared-memory handles;
+  `/dev/score/status` read handler (`cat` the live service); slogger2 log.
+- **CPU accounting**: CPU time per request and per model from the per-thread
+  CPU clock, in replies, `scoreai models`, `scoreai plan`,
+  `/dev/score/status` and the drive dashboard (QNX 8.0's replacement for
+  adaptive partitioning budgets is sporadic scheduling plus these clocks).
 - **Linux** (`os/linux/`): development server and transport with the same
   contract.
 - **Demos**: lifecycle, deadline, priority, shared memory, stress, fuzz (both
   transports), mixed benchmark, access control, and the live drive scenario
   with terminal and browser dashboards (served from the target).
-- **Tests and CI**: 291 unit checks, end-to-end suite, drive-scenario checker,
+- **Tests and CI**: 294 unit checks, end-to-end suite, drive-scenario checker,
   sanitizers, stub QNX sysroot with `make qnx-check`, GitHub Actions; Pages
   workflow for a replay page.
 - **Scripts**: `scripts/qnx_run.sh build|test|live|all`, `scripts/linux_demo.sh`.

@@ -9,7 +9,7 @@ What has been measured, on what, and how to reproduce it. Raw output lives in
 | Check | Result | Where |
 |---|---|---|
 | Package store (register, verify, activate, approve, rollback, every refusal, poisoning and repair) | 149 checks pass | `tests/test_pkg.c` |
-| Service core (domains, quotas, cancellation, teardown) | 47 checks pass | `tests/test_core.c` |
+| Service core (domains, quotas, cancellation, teardown, CPU clock) | 50 checks pass | `tests/test_core.c` |
 | Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3) | 95 checks pass | `tests/test_backends.c` |
 | Shipped manifests against the S-CORE schema | 5 packages valid | `tests/test_manifest_schema.py` |
 | End to end: lifecycle, deadline, priority, shared memory, stress (SIGKILL), fuzz (1,500 rounds), mixed load, access control, the drive scenario | all pass | `tests/e2e_linux.sh` |

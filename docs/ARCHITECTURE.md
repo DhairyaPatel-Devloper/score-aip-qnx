@@ -222,7 +222,14 @@ force. The Linux server mimics the same group rules with `SO_PEERCRED`.
   of the system's.
 - `scoreai status`: totals, QM scheduling, access control in force.
 - `scoreai top` and `scoreai models`: per-model invokes, timeouts, partials,
-  p50, p99 and max over the last 512 requests, memory.
+  p50, p99 and max over the last 512 requests, memory, and CPU seconds.
+- CPU time: the core reads the per-thread CPU clock
+  (`CLOCK_THREAD_CPUTIME_ID`) before and after every runtime call. Each reply
+  carries `cpu_ns` next to `latency_ns`, and each model keeps a total. Wall
+  time says how long a request took; CPU time says what the model cost,
+  whatever it waited for. QNX 8.0 dropped adaptive partitioning and points to
+  sporadic scheduling and per-thread runtime clocks instead: the QM workers
+  use the first, this uses the second.
 - Trace events (`_NTO_TRACE_USERFIRST` + n): 1 submit, 2 start, 3 done,
   4 cancel, 5 partial. Capture with `tracelogger`, read with `traceprinter`
   or the Momentics System Profiler next to the kernel's scheduling events.
