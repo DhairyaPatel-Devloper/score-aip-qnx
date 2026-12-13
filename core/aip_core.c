@@ -1,0 +1,817 @@
+/*
+ * aip_core.c - OS-independent service core of score-aip
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Locking: one core mutex protects the model, session, connection and job
+ * lists and the QM queue. Backends always run without it. Per-model metrics
+ * have their own mutex. A job holds a reference on its connection and marks
+ * its session busy, so neither can be freed while the job runs.
+ */
+#include "aip_core.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "aip_metrics.h"
+#include "aip_pkg.h"
+#include "aip_util.h"
+#include "scoreai.h"
+
+#define MAX_RULES 32
+
+typedef struct {
+    char pattern[AIP_NAME_MAX];      /* exact name, or prefix ending in '*' */
+    int  domain;
+    int  max_sessions;
+    char params[160];
+} deploy_rule_t;
+
+typedef struct aip_model {
+    uint32_t id;
+    char     name[AIP_NAME_MAX];
+    char     version[AIP_VER_MAX];
+    char     runtime[48];
+    const aip_backend_t *be;
+    void    *be_model;
+    int      domain;
+    int      max_sessions;
+    int      refs;                   /* sessions */
+    uint32_t input_bytes, output_bytes;
+    int      dev;                    /* loaded in developer mode (unsigned) */
+    aip_metrics_t metrics;
+    struct aip_model *next;
+} aip_model_t;
+
+struct aip_session {
+    uint32_t     id;
+    aip_model_t *model;
+    void        *be_sess;
+    aip_conn_t  *conn;
+    int          busy;
+    int          closing;
+    aip_session_t *next;
+};
+
+struct aip_conn {
+    aip_client_id_t id;
+    int  refs;
+    int  closed;
+    int  n_sessions;
+    aip_conn_t *next;
+};
+
+enum { JS_QUEUED = 1, JS_RUNNING = 2 };
+
+struct aip_core {
+    pthread_mutex_t mtx;
+    pthread_cond_t  qcv;
+    aip_core_config_t cfg;
+    aip_pkg_store_t *store;
+    deploy_rule_t rules[MAX_RULES];
+    int n_rules;
+    aip_model_t   *models;
+    aip_session_t *sessions;
+    aip_conn_t    *conns;
+    aip_job_t     *active;           /* queued + running jobs */
+    aip_job_t     *qhead;            /* QM queue, sorted by priority then deadline */
+    uint32_t next_session, next_model;
+    int stopping;
+    pthread_t *workers;
+    int n_workers;
+    char qm_desc[96];
+    uint64_t t_start;
+    uint64_t invokes, ok, timeouts, partials, cancels, denials, errors;
+    uint32_t qdepth;
+};
+
+/* ---------------------------------------------------------------- */
+/* deployment config                                                 */
+/* ---------------------------------------------------------------- */
+
+static void load_deploy(aip_core_t *c, const char *path)
+{
+    c->n_rules = 0;
+    if (!path) return;
+    FILE *f = fopen(path, "r");
+    if (!f) { aip_log("deployment config %s: %s", path, strerror(errno)); return; }
+    char line[256];
+    while (fgets(line, sizeof(line), f) && c->n_rules < MAX_RULES) {
+        char *p = line;
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p == '#' || *p == '\n' || *p == '\0') continue;
+        deploy_rule_t *r = &c->rules[c->n_rules];
+        memset(r, 0, sizeof(*r));
+        char dom[16] = { 0 };
+        int off = 0;
+        if (sscanf(p, "%63s %15s %n", r->pattern, dom, &off) < 2) continue;
+        r->domain = strcmp(dom, "safety") == 0 ? AIP_DOMAIN_SAFETY : AIP_DOMAIN_QM;
+        r->max_sessions = 0;
+        char *rest = p + off;
+        rest[strcspn(rest, "\n")] = '\0';
+        r->max_sessions = (int)aip_param_long(rest, "max_sessions", 0);
+        aip_strlcpy(r->params, rest, sizeof(r->params));
+        c->n_rules++;
+    }
+    fclose(f);
+}
+
+static const deploy_rule_t *rule_for(aip_core_t *c, const char *name)
+{
+    for (int i = 0; i < c->n_rules; i++) {
+        const char *pat = c->rules[i].pattern;
+        size_t n = strlen(pat);
+        if (n && pat[n - 1] == '*') {
+            if (strncmp(name, pat, n - 1) == 0) return &c->rules[i];
+        } else if (strcmp(name, pat) == 0) {
+            return &c->rules[i];
+        }
+    }
+    return NULL;
+}
+
+/* ---------------------------------------------------------------- */
+/* lifetime                                                          */
+/* ---------------------------------------------------------------- */
+
+static void *qm_worker(void *arg);
+
+aip_core_t *aip_core_create(const aip_core_config_t *cfg)
+{
+    aip_core_t *c = calloc(1, sizeof(*c));
+    if (!c) return NULL;
+    c->cfg = *cfg;
+    if (c->cfg.max_sessions_per_conn <= 0) c->cfg.max_sessions_per_conn = 8;
+    pthread_mutex_init(&c->mtx, NULL);
+    pthread_cond_init(&c->qcv, NULL);
+    c->next_session = 1;
+    c->next_model = 1;
+    c->t_start = aip_now_ns();
+    load_deploy(c, cfg->deploy_conf);
+    c->store = aip_pkg_open(cfg->store_dir, cfg->trust_dir);
+    if (!c->store) { free(c); return NULL; }
+    snprintf(c->qm_desc, sizeof(c->qm_desc), "inline (no QM workers)");
+    if (cfg->qm.workers > 0) {
+        c->workers = calloc((size_t)cfg->qm.workers, sizeof(pthread_t));
+        for (int i = 0; c->workers && i < cfg->qm.workers; i++) {
+            char desc[96];
+            if (aip_platform_start_qm_worker(&c->workers[i], qm_worker, c, &cfg->qm,
+                                             desc, sizeof(desc)) == 0) {
+                c->n_workers++;
+                aip_strlcpy(c->qm_desc, desc, sizeof(c->qm_desc));
+            }
+        }
+        if (c->n_workers == 0) aip_log("no QM worker could start; QM jobs run inline");
+    }
+    return c;
+}
+
+static void free_session_locked(aip_core_t *c, aip_session_t *s);
+static void model_free_locked(aip_core_t *c, aip_model_t *m);
+
+void aip_core_destroy(aip_core_t *c)
+{
+    if (!c) return;
+    pthread_mutex_lock(&c->mtx);
+    c->stopping = 1;
+    pthread_cond_broadcast(&c->qcv);
+    pthread_mutex_unlock(&c->mtx);
+    for (int i = 0; i < c->n_workers; i++) pthread_join(c->workers[i], NULL);
+    free(c->workers);
+    pthread_mutex_lock(&c->mtx);
+    while (c->sessions) free_session_locked(c, c->sessions);
+    while (c->models) model_free_locked(c, c->models);
+    while (c->conns) { aip_conn_t *n = c->conns->next; free(c->conns); c->conns = n; }
+    pthread_mutex_unlock(&c->mtx);
+    aip_pkg_close(c->store);
+    pthread_cond_destroy(&c->qcv);
+    pthread_mutex_destroy(&c->mtx);
+    free(c);
+}
+
+const char *aip_core_qm_desc(aip_core_t *c) { return c->qm_desc; }
+
+/* ---------------------------------------------------------------- */
+/* connections                                                       */
+/* ---------------------------------------------------------------- */
+
+aip_conn_t *aip_conn_open(aip_core_t *c, const aip_client_id_t *id)
+{
+    aip_conn_t *k = calloc(1, sizeof(*k));
+    if (!k) return NULL;
+    k->id = *id;
+    k->refs = 1;                     /* the transport's reference */
+    pthread_mutex_lock(&c->mtx);
+    k->next = c->conns;
+    c->conns = k;
+    pthread_mutex_unlock(&c->mtx);
+    return k;
+}
+
+const aip_client_id_t *aip_conn_id(const aip_conn_t *k) { return &k->id; }
+
+static void conn_unref_locked(aip_core_t *c, aip_conn_t *k)
+{
+    if (--k->refs > 0) return;
+    for (aip_conn_t **pp = &c->conns; *pp; pp = &(*pp)->next) {
+        if (*pp == k) { *pp = k->next; break; }
+    }
+    free(k);
+}
+
+static void model_free_locked(aip_core_t *c, aip_model_t *m)
+{
+    for (aip_model_t **pp = &c->models; *pp; pp = &(*pp)->next) {
+        if (*pp == m) { *pp = m->next; break; }
+    }
+    m->be->model_unload(m->be_model);
+    aip_metrics_destroy(&m->metrics);
+    free(m);
+}
+
+/* Signed models stay resident (with their metrics) after the last session
+ * closes, so the next Load does not re-read and re-hash them. Developer-mode
+ * models are freed. A resident model is evicted when another version of the
+ * same package is loaded. */
+static void model_unref_locked(aip_core_t *c, aip_model_t *m)
+{
+    if (--m->refs > 0) return;
+    if (!m->dev) return;
+    for (aip_model_t **pp = &c->models; *pp; pp = &(*pp)->next) {
+        if (*pp == m) { *pp = m->next; break; }
+    }
+    m->be->model_unload(m->be_model);
+    aip_metrics_destroy(&m->metrics);
+    free(m);
+}
+
+static void free_session_locked(aip_core_t *c, aip_session_t *s)
+{
+    for (aip_session_t **pp = &c->sessions; *pp; pp = &(*pp)->next) {
+        if (*pp == s) { *pp = s->next; break; }
+    }
+    s->model->be->session_destroy(s->be_sess);
+    if (s->conn) s->conn->n_sessions--;
+    model_unref_locked(c, s->model);
+    free(s);
+}
+
+static void job_complete_bookkeeping_locked(aip_core_t *c, aip_job_t *j);
+
+void aip_conn_close(aip_core_t *c, aip_conn_t *k)
+{
+    aip_job_t *done = NULL;
+    pthread_mutex_lock(&c->mtx);
+    k->closed = 1;
+    /* queued jobs of this client complete now; running ones are told to stop */
+    for (aip_job_t *j = c->active; j;) {
+        aip_job_t *next = j->anext;
+        if (j->conn == k) {
+            if (j->state == JS_QUEUED) {
+                for (aip_job_t **pp = &c->qhead; *pp; pp = &(*pp)->qnext)
+                    if (*pp == j) { *pp = j->qnext; c->qdepth--; break; }
+                j->result = SCOREAI_ECANCEL;
+                job_complete_bookkeeping_locked(c, j);
+                j->qnext = done;
+                done = j;
+            } else {
+                atomic_store(&j->cancel, AIP_STOP_DISCONNECT);
+                if (j->sess && j->sess->model->be->interrupt)
+                    j->sess->model->be->interrupt(j->sess->be_sess);
+            }
+        }
+        j = next;
+    }
+    for (aip_session_t *s = c->sessions; s;) {
+        aip_session_t *next = s->next;
+        if (s->conn == k) {
+            if (s->busy) s->closing = 1;        /* freed when its job finishes */
+            else free_session_locked(c, s);
+        }
+        s = next;
+    }
+    conn_unref_locked(c, k);
+    pthread_mutex_unlock(&c->mtx);
+    while (done) {
+        aip_job_t *n = done->qnext;
+        done->complete(done);
+        done = n;
+    }
+}
+
+/* ---------------------------------------------------------------- */
+/* models and sessions                                               */
+/* ---------------------------------------------------------------- */
+
+static aip_model_t *find_model_locked(aip_core_t *c, const char *name, const char *version, int dev)
+{
+    for (aip_model_t *m = c->models; m; m = m->next)
+        if (m->dev == dev && strcmp(m->name, name) == 0 && strcmp(m->version, version) == 0) return m;
+    return NULL;
+}
+
+static int count_sessions_locked(aip_core_t *c, aip_model_t *m)
+{
+    int n = 0;
+    for (aip_session_t *s = c->sessions; s; s = s->next) if (s->model == m) n++;
+    return n;
+}
+
+static int session_new_locked(aip_core_t *c, aip_conn_t *k, aip_model_t *mod, aip_msg_load_t *m)
+{
+    if (k->closed) return SCOREAI_ECANCEL;
+    if (k->n_sessions >= c->cfg.max_sessions_per_conn) return SCOREAI_EBUSY;
+    if (mod->max_sessions > 0 && count_sessions_locked(c, mod) >= mod->max_sessions)
+        return SCOREAI_EBUSY;
+    aip_session_t *s = calloc(1, sizeof(*s));
+    if (!s) return SCOREAI_EINTERNAL;
+    if (mod->be->session_create(mod->be_model, &s->be_sess) != 0) {
+        free(s);
+        return SCOREAI_EBACKEND;
+    }
+    mod->refs++;
+    s->id = c->next_session++;
+    if (c->next_session == 0) c->next_session = 1;
+    s->model = mod;
+    s->conn = k;
+    k->n_sessions++;
+    s->next = c->sessions;
+    c->sessions = s;
+    m->session_id = s->id;
+    aip_strlcpy(m->version, mod->version, sizeof(m->version));
+    aip_strlcpy(m->runtime, mod->runtime, sizeof(m->runtime));
+    m->domain = (uint32_t)mod->domain;
+    m->input_bytes = mod->input_bytes;
+    m->output_bytes = mod->output_bytes;
+    AIP_DEBUG("load %s %s -> session %u (%s, %s)", mod->name, mod->version, s->id, mod->runtime,
+              mod->domain == AIP_DOMAIN_SAFETY ? "safety" : "qm");
+    return SCOREAI_EOK;
+}
+
+int aip_core_load(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
+{
+    char name[AIP_NAME_MAX], constraint[AIP_VER_MAX];
+    aip_field(name, sizeof(name), m->name, sizeof(m->name));
+    aip_field(constraint, sizeof(constraint), m->constraint, sizeof(m->constraint));
+    m->session_id = 0;
+    m->pkg_error = 0;
+    m->version[0] = m->runtime[0] = '\0';
+    int dev = (m->flags & AIP_LOAD_DEV) != 0;
+
+    const aip_backend_t *be = NULL;
+    uint8_t *blob = NULL;
+    size_t blob_len = 0;
+    char version[AIP_VER_MAX] = "0.0.0-dev";
+    uint32_t in_bytes = 0, out_bytes = 0;
+
+    if (dev) {
+        if (!c->cfg.dev_mode) return SCOREAI_EDENIED;
+        char rt[24], path[AIP_PATH_MAX];
+        aip_field(rt, sizeof(rt), m->dev_backend, sizeof(m->dev_backend));
+        aip_field(path, sizeof(path), m->dev_path, sizeof(m->dev_path));
+        if (!name[0]) aip_strlcpy(name, "dev", sizeof(name));
+        be = aip_backend_find(rt);
+        if (!be || !path[0]) return SCOREAI_EINVAL;
+        int r = be->dev_blob ? be->dev_blob(path, &blob, &blob_len)
+                             : aip_read_file(path, AIP_MODEL_FILE_MAX, &blob, &blob_len);
+        if (r) return SCOREAI_EBACKEND;
+        snprintf(version, sizeof(version), "0.0.0-dev");
+    } else {
+        /* fast path: the selected version is already in memory */
+        char sel[AIP_VER_MAX];
+        int pe = aip_pkg_resolve_light(c->store, name, constraint, sel);
+        if (pe) { m->pkg_error = pe; return SCOREAI_EVERIFY; }
+        pthread_mutex_lock(&c->mtx);
+        aip_model_t *res_mod = find_model_locked(c, name, sel, 0);
+        if (res_mod) {
+            int r = session_new_locked(c, k, res_mod, m);
+            pthread_mutex_unlock(&c->mtx);
+            return r;
+        }
+        pthread_mutex_unlock(&c->mtx);
+        aip_resolved_t res;
+        pe = aip_pkg_resolve(c->store, name, constraint, &res);
+        if (pe) { m->pkg_error = pe; return SCOREAI_EVERIFY; }
+        be = res.backend;
+        blob = res.blob;            /* the verified bytes */
+        blob_len = res.blob_len;
+        aip_strlcpy(version, res.man.version, sizeof(version));
+        if (res.man.n_inputs == 1) in_bytes = (uint32_t)aip_tensor_bytes(&res.man.inputs[0]);
+        if (res.man.n_outputs == 1) out_bytes = (uint32_t)aip_tensor_bytes(&res.man.outputs[0]);
+    }
+
+    const deploy_rule_t *rule = rule_for(c, name);
+    int domain = rule ? rule->domain : AIP_DOMAIN_QM;    /* unknown workloads get the budget */
+    if (dev) domain = (m->flags & AIP_LOAD_DEV_SAFETY) ? AIP_DOMAIN_SAFETY : AIP_DOMAIN_QM;
+    const char *params = rule ? rule->params : "";
+
+    /* load outside the lock; another thread may race us to the same model */
+    void *be_model = NULL;
+    if (be->model_load(blob, blob_len, params, &be_model) != 0) {
+        free(blob);
+        return SCOREAI_EBACKEND;
+    }
+    free(blob);
+
+    pthread_mutex_lock(&c->mtx);
+    int rc = SCOREAI_EOK;
+    aip_model_t *mod = dev ? NULL : find_model_locked(c, name, version, dev);
+    if (mod) {
+        be->model_unload(be_model);
+        be_model = NULL;
+    } else {
+        mod = calloc(1, sizeof(*mod));
+        if (!mod) { rc = SCOREAI_EINTERNAL; goto fail; }
+        mod->id = c->next_model++;
+        aip_strlcpy(mod->name, name, sizeof(mod->name));
+        aip_strlcpy(mod->version, version, sizeof(mod->version));
+        snprintf(mod->runtime, sizeof(mod->runtime), "%s %s", be->id, be->version());
+        mod->be = be;
+        mod->be_model = be_model;
+        be_model = NULL;
+        mod->domain = domain;
+        mod->max_sessions = rule ? rule->max_sessions : 0;
+        mod->input_bytes = in_bytes;
+        mod->output_bytes = out_bytes;
+        mod->dev = dev;
+        aip_metrics_init(&mod->metrics);
+        mod->next = c->models;
+        c->models = mod;
+    }
+    /* a newer selection replaces older resident versions nobody uses */
+    for (aip_model_t *o = c->models; o;) {
+        aip_model_t *next = o->next;
+        if (o != mod && !o->dev && o->refs == 0 && strcmp(o->name, mod->name) == 0)
+            model_free_locked(c, o);
+        o = next;
+    }
+    rc = session_new_locked(c, k, mod, m);
+    if (rc != SCOREAI_EOK && mod->refs == 0 && mod->dev) model_free_locked(c, mod);
+    pthread_mutex_unlock(&c->mtx);
+    return rc;
+fail:
+    pthread_mutex_unlock(&c->mtx);
+    if (be_model) be->model_unload(be_model);
+    return rc;
+}
+
+static aip_session_t *find_session_locked(aip_core_t *c, uint32_t id)
+{
+    for (aip_session_t *s = c->sessions; s; s = s->next) if (s->id == id) return s;
+    return NULL;
+}
+
+int aip_core_unload(aip_core_t *c, aip_conn_t *k, uint32_t id)
+{
+    pthread_mutex_lock(&c->mtx);
+    aip_session_t *s = find_session_locked(c, id);
+    int rc = SCOREAI_EOK;
+    if (!s || s->closing) rc = SCOREAI_ENOMODEL;
+    else if (s->conn != k) rc = SCOREAI_EDENIED;
+    else if (s->busy) rc = SCOREAI_EBUSY;
+    else free_session_locked(c, s);
+    pthread_mutex_unlock(&c->mtx);
+    return rc;
+}
+
+/* ---------------------------------------------------------------- */
+/* jobs                                                              */
+/* ---------------------------------------------------------------- */
+
+static void active_add_locked(aip_core_t *c, aip_job_t *j)
+{
+    j->aprev = NULL;
+    j->anext = c->active;
+    if (c->active) c->active->aprev = j;
+    c->active = j;
+}
+
+static void active_del_locked(aip_core_t *c, aip_job_t *j)
+{
+    if (j->aprev) j->aprev->anext = j->anext;
+    else c->active = j->anext;
+    if (j->anext) j->anext->aprev = j->aprev;
+    j->anext = j->aprev = NULL;
+}
+
+static void count_result_locked(aip_core_t *c, int r)
+{
+    switch (r) {
+    case SCOREAI_EOK:      c->ok++; break;
+    case SCOREAI_ETIMEOUT: c->timeouts++; break;
+    case SCOREAI_EPARTIAL: c->partials++; break;
+    case SCOREAI_ECANCEL:  c->cancels++; break;
+    default:               c->errors++; break;
+    }
+}
+
+/* Drop the job's references and free a session orphaned by a disconnect. */
+static void job_complete_bookkeeping_locked(aip_core_t *c, aip_job_t *j)
+{
+    active_del_locked(c, j);
+    j->state = 0;
+    count_result_locked(c, j->result);
+    aip_session_t *s = j->sess;
+    if (s) {
+        aip_metrics_record(&s->model->metrics, j->result, j->latency_ns + j->queue_ns);
+        s->busy = 0;
+        if (s->closing) free_session_locked(c, s);
+        j->sess = NULL;
+    }
+    conn_unref_locked(c, j->conn);
+    j->conn = NULL;
+}
+
+static void run_job(aip_job_t *j)
+{
+    aip_session_t *s = j->sess;
+    aip_invoke_ctx_t ctx = {
+        .in = j->in, .in_len = j->in_len,
+        .out = j->out, .out_cap = j->out_cap, .out_len = 0,
+        .progress = 0, .partial_ok = (j->flags & AIP_INV_PARTIAL_OK) != 0,
+        .cancel = &j->cancel, .deadline_ns = j->deadline_ns,
+    };
+    aip_platform_trace(AIP_TR_START, s->id, (uint32_t)(j->queue_ns / 1000));
+    uint64_t t0 = aip_now_ns();
+    int rc = s->model->be->invoke(s->be_sess, &ctx);
+    uint64_t t1 = aip_now_ns();
+    j->latency_ns = t1 - t0;
+    j->progress = ctx.progress;
+    j->out_len = 0;
+    int why = atomic_load(&j->cancel);
+    switch (rc) {
+    case AIP_BE_OK:
+        j->out_len = (uint32_t)ctx.out_len;
+        j->result = SCOREAI_EOK;
+        break;
+    case AIP_BE_STOPPED:
+        if (why == AIP_STOP_CANCEL || why == AIP_STOP_DISCONNECT) {
+            j->result = SCOREAI_ECANCEL;
+        } else if (ctx.partial_ok && ctx.out_len > 0) {
+            j->out_len = (uint32_t)ctx.out_len;
+            j->result = SCOREAI_EPARTIAL;
+        } else {
+            j->result = SCOREAI_ETIMEOUT;
+        }
+        aip_platform_trace(why ? AIP_TR_CANCEL : AIP_TR_PARTIAL, s->id,
+                           why ? (uint32_t)why : ctx.progress);
+        break;
+    case AIP_BE_EINVAL:
+        j->result = SCOREAI_EINVAL;
+        break;
+    default:
+        j->result = SCOREAI_EBACKEND;
+        break;
+    }
+    aip_platform_trace(AIP_TR_DONE, s->id, (uint32_t)(j->latency_ns / 1000));
+}
+
+static void queue_insert_locked(aip_core_t *c, aip_job_t *j)
+{
+    /* higher client priority first; earlier deadline first within a priority */
+    aip_job_t **pp = &c->qhead;
+    while (*pp) {
+        aip_job_t *q = *pp;
+        int before = j->client_prio > q->client_prio ||
+                     (j->client_prio == q->client_prio && j->deadline_ns &&
+                      (!q->deadline_ns || j->deadline_ns < q->deadline_ns));
+        if (before) break;
+        pp = &q->qnext;
+    }
+    j->qnext = *pp;
+    *pp = j;
+    c->qdepth++;
+}
+
+int aip_core_submit(aip_core_t *c, aip_job_t *j)
+{
+    j->result = SCOREAI_EOK;
+    j->out_len = 0;
+    j->latency_ns = j->queue_ns = 0;
+    j->progress = 0;
+    atomic_store(&j->cancel, AIP_STOP_NONE);
+    pthread_mutex_lock(&c->mtx);
+    c->invokes++;
+    aip_session_t *s = find_session_locked(c, j->session_id);
+    int rc = SCOREAI_EOK;
+    if (!s || s->closing) rc = SCOREAI_ENOMODEL;
+    else if (s->conn != j->conn) rc = SCOREAI_EDENIED;
+    else if (s->busy) rc = SCOREAI_EBUSY;
+    else if (j->conn->closed) rc = SCOREAI_ECANCEL;
+    else if (j->deadline_ns && aip_now_ns() >= j->deadline_ns) rc = SCOREAI_ETIMEOUT;
+    if (rc != SCOREAI_EOK) {
+        j->result = rc;
+        count_result_locked(c, rc);
+        if (s && rc == SCOREAI_ETIMEOUT) aip_metrics_record(&s->model->metrics, rc, 0);
+        pthread_mutex_unlock(&c->mtx);
+        return AIP_SUBMIT_DONE;
+    }
+    s->busy = 1;
+    j->sess = s;
+    j->domain = (uint32_t)s->model->domain;
+    j->conn->refs++;
+    j->enq_ns = aip_now_ns();
+    active_add_locked(c, j);
+    aip_platform_trace(AIP_TR_SUBMIT, s->id, j->domain);
+    if (s->model->domain == AIP_DOMAIN_QM && c->n_workers > 0 && j->complete) {
+        j->state = JS_QUEUED;
+        queue_insert_locked(c, j);
+        pthread_cond_signal(&c->qcv);
+        pthread_mutex_unlock(&c->mtx);
+        return AIP_SUBMIT_QUEUED;
+    }
+    j->state = JS_RUNNING;
+    pthread_mutex_unlock(&c->mtx);
+
+    run_job(j);
+
+    pthread_mutex_lock(&c->mtx);
+    job_complete_bookkeeping_locked(c, j);
+    pthread_mutex_unlock(&c->mtx);
+    return AIP_SUBMIT_DONE;
+}
+
+static void *qm_worker(void *arg)
+{
+    aip_core_t *c = arg;
+    pthread_mutex_lock(&c->mtx);
+    for (;;) {
+        while (!c->stopping && !c->qhead) pthread_cond_wait(&c->qcv, &c->mtx);
+        if (c->stopping) break;
+        aip_job_t *j = c->qhead;
+        c->qhead = j->qnext;
+        c->qdepth--;
+        j->state = JS_RUNNING;
+        j->queue_ns = aip_now_ns() - j->enq_ns;
+        pthread_mutex_unlock(&c->mtx);
+
+        run_job(j);
+
+        pthread_mutex_lock(&c->mtx);
+        job_complete_bookkeeping_locked(c, j);
+        pthread_mutex_unlock(&c->mtx);
+        j->complete(j);              /* transport replies and frees the job */
+        pthread_mutex_lock(&c->mtx);
+    }
+    pthread_mutex_unlock(&c->mtx);
+    return NULL;
+}
+
+int aip_core_cancel(aip_core_t *c, uint64_t key, int reason)
+{
+    aip_job_t *done = NULL;
+    int found = 0;
+    pthread_mutex_lock(&c->mtx);
+    for (aip_job_t *j = c->active; j; j = j->anext) {
+        if (j->key != key) continue;
+        found = 1;
+        if (j->state == JS_QUEUED) {
+            for (aip_job_t **pp = &c->qhead; *pp; pp = &(*pp)->qnext)
+                if (*pp == j) { *pp = j->qnext; c->qdepth--; break; }
+            j->queue_ns = aip_now_ns() - j->enq_ns;
+            j->result = reason == AIP_STOP_DEADLINE ? SCOREAI_ETIMEOUT : SCOREAI_ECANCEL;
+            aip_platform_trace(AIP_TR_CANCEL, j->session_id, (uint32_t)reason);
+            job_complete_bookkeeping_locked(c, j);
+            done = j;
+        } else {
+            atomic_store(&j->cancel, reason);
+            if (j->sess && j->sess->model->be->interrupt)
+                j->sess->model->be->interrupt(j->sess->be_sess);
+        }
+        break;
+    }
+    pthread_mutex_unlock(&c->mtx);
+    if (done) done->complete(done);
+    return found;
+}
+
+int aip_core_cancel_session(aip_core_t *c, aip_conn_t *k, uint32_t session_id)
+{
+    uint64_t key = 0;
+    int rc = SCOREAI_ENOMODEL;
+    pthread_mutex_lock(&c->mtx);
+    aip_session_t *s = find_session_locked(c, session_id);
+    if (s && s->conn != k) {
+        rc = SCOREAI_EDENIED;
+    } else if (s) {
+        for (aip_job_t *j = c->active; j; j = j->anext)
+            if (j->sess == s) { key = j->key; rc = SCOREAI_EOK; break; }
+    }
+    pthread_mutex_unlock(&c->mtx);
+    if (rc == SCOREAI_EOK) aip_core_cancel(c, key, AIP_STOP_CANCEL);
+    return rc;
+}
+
+/* ---------------------------------------------------------------- */
+/* status, metrics, lifecycle                                        */
+/* ---------------------------------------------------------------- */
+
+void aip_core_count_denial(aip_core_t *c)
+{
+    pthread_mutex_lock(&c->mtx);
+    c->denials++;
+    pthread_mutex_unlock(&c->mtx);
+}
+
+void aip_core_status(aip_core_t *c, aip_msg_status_t *st)
+{
+    memset(st, 0, sizeof(*st));
+    st->proto_version = AIP_PROTO_VERSION;
+    st->server_pid = (int32_t)getpid();
+    pthread_mutex_lock(&c->mtx);
+    for (aip_model_t *m = c->models; m; m = m->next) st->models_loaded++;
+    for (aip_session_t *s = c->sessions; s; s = s->next) st->sessions++;
+    for (aip_conn_t *k = c->conns; k; k = k->next) if (!k->closed) st->connections++;
+    st->qm_queue_depth = c->qdepth;
+    st->qm_workers = (uint32_t)c->n_workers;
+    st->dev_mode = (uint32_t)c->cfg.dev_mode;
+    st->uptime_ns = aip_now_ns() - c->t_start;
+    st->invokes = c->invokes;
+    st->ok = c->ok;
+    st->timeouts = c->timeouts;
+    st->partials = c->partials;
+    st->cancels = c->cancels;
+    st->denials = c->denials;
+    st->errors = c->errors;
+    aip_strlcpy(st->qm_sched, c->qm_desc, sizeof(st->qm_sched));
+    pthread_mutex_unlock(&c->mtx);
+    aip_strlcpy(st->os, aip_platform_os(), sizeof(st->os));
+    aip_backend_list(st->backends, sizeof(st->backends));
+    st->result = SCOREAI_EOK;
+}
+
+int aip_core_model_stats(aip_core_t *c, aip_msg_model_stats_t *st)
+{
+    uint32_t idx = st->index;
+    pthread_mutex_lock(&c->mtx);
+    uint32_t n = 0;
+    aip_model_t *hit = NULL;
+    for (aip_model_t *m = c->models; m; m = m->next) {
+        if (n == idx) hit = m;
+        n++;
+    }
+    st->count = n;
+    if (!hit) {
+        pthread_mutex_unlock(&c->mtx);
+        return SCOREAI_ENOMODEL;
+    }
+    aip_strlcpy(st->name, hit->name, sizeof(st->name));
+    aip_strlcpy(st->version, hit->version, sizeof(st->version));
+    aip_strlcpy(st->runtime, hit->runtime, sizeof(st->runtime));
+    st->domain = (uint32_t)hit->domain;
+    st->sessions = 0;
+    st->busy = 0;
+    for (aip_session_t *s = c->sessions; s; s = s->next)
+        if (s->model == hit) { st->sessions++; if (s->busy) st->busy++; }
+    st->model_bytes = hit->be->model_bytes ? hit->be->model_bytes(hit->be_model) : 0;
+    aip_metrics_snapshot(&hit->metrics, &st->invokes, &st->ok, &st->timeouts, &st->partials,
+                         &st->cancels, &st->errors, &st->p50_ns, &st->p99_ns, &st->max_ns,
+                         &st->last_ns);
+    pthread_mutex_unlock(&c->mtx);
+    return SCOREAI_EOK;
+}
+
+int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
+{
+    char path[AIP_PATH_MAX], name[AIP_NAME_MAX], version[AIP_VER_MAX];
+    aip_field(path, sizeof(path), m->path, sizeof(m->path));
+    aip_field(name, sizeof(name), m->name, sizeof(m->name));
+    aip_field(version, sizeof(version), m->version, sizeof(m->version));
+    m->out_name[0] = m->out_version[0] = '\0';
+    int pe;
+    switch (m->op) {
+    case AIP_PKG_REGISTER:
+        pe = aip_pkg_register(c->store, path, m->out_name, m->out_version);
+        break;
+    case AIP_PKG_VERIFY:
+        pe = aip_pkg_verify(c->store, name, version);
+        break;
+    case AIP_PKG_ACTIVATE:
+        pe = aip_pkg_activate(c->store, name, version);
+        break;
+    case AIP_PKG_ROLLBACK:
+        pe = aip_pkg_rollback(c->store, name, m->out_version);
+        break;
+    case AIP_PKG_APPROVE:
+        pe = aip_pkg_approve(c->store, name, version);
+        break;
+    default:
+        m->pkg_error = AIP_PKGE_INVALID_ARGUMENT;
+        return SCOREAI_EINVAL;
+    }
+    if (m->op != AIP_PKG_REGISTER) {
+        aip_strlcpy(m->out_name, name, sizeof(m->out_name));
+        if (m->op != AIP_PKG_ROLLBACK) aip_strlcpy(m->out_version, version, sizeof(m->out_version));
+    }
+    m->pkg_error = pe;
+    AIP_DEBUG("pkg op %u %s %s -> %s", m->op, m->out_name, m->out_version, aip_pkg_errname(pe));
+    return pe == AIP_PKGE_OK ? SCOREAI_EOK : SCOREAI_EVERIFY;
+}
+
+int aip_core_pkg_list(aip_core_t *c, aip_msg_pkg_list_t *m)
+{
+    return aip_pkg_list(c->store, m->index, m) == 0 ? SCOREAI_EOK : SCOREAI_ENOMODEL;
+}
