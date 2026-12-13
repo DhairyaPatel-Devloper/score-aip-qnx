@@ -44,6 +44,8 @@ typedef struct {
     int lo_prio;          /* priority after the budget is spent */
     int budget_us;        /* initial budget per replenishment period */
     int period_us;        /* replenishment period */
+    uint64_t cpus;        /* CPUs the workers may run on (bit n = CPU n), 0 = any:
+                           * keeps the LLM off the CPUs the safety path uses */
 } aip_qm_sched_t;
 
 typedef struct {

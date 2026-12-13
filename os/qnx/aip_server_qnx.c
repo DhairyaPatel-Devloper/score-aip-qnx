@@ -576,18 +576,21 @@ static void parse_qm(char *s, aip_qm_sched_t *q)
     q->lo_prio = (int)aip_param_long(s, "lo", q->lo_prio);
     q->budget_us = (int)aip_param_long(s, "budget_ms", q->budget_us / 1000) * 1000;
     q->period_us = (int)aip_param_long(s, "period_ms", q->period_us / 1000) * 1000;
+    long cpu = aip_param_long(s, "cpu", -1);            /* cpu=N: pin the QM workers to CPU N */
+    if (cpu >= 0 && cpu < 64) q->cpus = 1ull << cpu;
 }
 
 static void usage(const char *p)
 {
     fprintf(stderr,
             "usage: %s [-p path] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s]\n"
-            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T] [-t threads] [-v] [-W]\n"
+            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T,cpu=C] [-t threads] [-v] [-W]\n"
             "  -p  device path (default " AIP_DEVICE_PATH ")\n"
             "  -W  supervise: run the service as a child and restart it if it dies\n"
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
             "  -s  strict: require a loaded security policy (deny all without one)\n"
-            "  -Q  QM workers: SCHED_SPORADIC at hi for budget_ms per period_ms, then lo\n", p);
+            "  -Q  QM workers: SCHED_SPORADIC at hi for budget_ms per period_ms, then lo;\n"
+            "      cpu=C confines them to CPU C (a ThreadCtl runmask)\n", p);
 }
 
 int main(int argc, char **argv)

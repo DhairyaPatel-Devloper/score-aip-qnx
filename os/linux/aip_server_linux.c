@@ -407,7 +407,7 @@ static void usage(const char *p)
 {
     fprintf(stderr,
             "usage: %s [-L socket] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s]\n"
-            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T] [-v] [-W]\n"
+            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T,cpu=C] [-v] [-W]\n"
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
             "  -W  supervise: run the service as a child and restart it if it dies\n"
             "  -s  strict: without SECPOL_*_GID variables only root may call\n", p);
@@ -420,6 +420,8 @@ static void parse_qm(const char *s, aip_qm_sched_t *q)
     q->lo_prio = (int)aip_param_long(s, "lo", q->lo_prio);
     q->budget_us = (int)aip_param_long(s, "budget_ms", q->budget_us / 1000) * 1000;
     q->period_us = (int)aip_param_long(s, "period_ms", q->period_us / 1000) * 1000;
+    long cpu = aip_param_long(s, "cpu", -1);            /* cpu=N: pin the QM workers to CPU N */
+    if (cpu >= 0 && cpu < 64) q->cpus = 1ull << cpu;
 }
 
 int main(int argc, char **argv)

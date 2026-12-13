@@ -25,4 +25,6 @@ int MsgInfo(rcvid_t rcvid, struct _msg_info *info);
 int TimerTimeout(clockid_t id, int flags, const struct sigevent *notify, const uint64_t *ntime, uint64_t *otime);
 #define _NTO_TRACE_USERFIRST 0
 #define _NTO_TRACE_USERLAST 1023
+int ThreadCtl(int cmd, void *data);
+#define _NTO_TCTL_RUNMASK 4
 #endif

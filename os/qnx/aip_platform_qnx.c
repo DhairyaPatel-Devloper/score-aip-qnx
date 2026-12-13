@@ -24,12 +24,14 @@
 #include <pthread.h>
 #include <sched.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <sys/neutrino.h>
 #include <sys/trace.h>
 
 #include "aip_core.h"
+#include "aip_util.h"
 
 static void us_to_ts(int us, struct timespec *ts)
 {
@@ -37,17 +39,51 @@ static void us_to_ts(int us, struct timespec *ts)
     ts->tv_nsec = (long)(us % 1000000) * 1000L;
 }
 
-static int start_with(pthread_t *t, void *(*fn)(void *), void *arg, int policy,
+/* Spatial isolation: a worker confines itself to s->cpus before it runs
+ * anything (ThreadCtl() runmasks apply to the calling thread only). */
+typedef struct {
+    void *(*fn)(void *);
+    void    *arg;
+    uint64_t cpus;
+} qm_start_t;
+
+static void *qm_trampoline(void *p)
+{
+    qm_start_t st = *(qm_start_t *)p;
+    free(p);
+    if (st.cpus && ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)st.cpus) == -1)
+        aip_log("QM worker: runmask 0x%llx refused (%s); running on any CPU", (unsigned long long)st.cpus,
+                strerror(errno));
+    return st.fn(st.arg);
+}
+
+static int start_with(pthread_t *t, void *(*fn)(void *), void *arg, uint64_t cpus, int policy,
                       const struct sched_param *sp)
 {
+    qm_start_t *st = malloc(sizeof(*st));
+    if (!st) return ENOMEM;
+    st->fn = fn;
+    st->arg = arg;
+    st->cpus = cpus;
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setinheritsched(&a, PTHREAD_EXPLICIT_SCHED);
     int rc = pthread_attr_setschedpolicy(&a, policy);
     if (rc == 0) rc = pthread_attr_setschedparam(&a, sp);
-    if (rc == 0) rc = pthread_create(t, &a, fn, arg);
+    if (rc == 0) rc = pthread_create(t, &a, qm_trampoline, st);
     pthread_attr_destroy(&a);
+    if (rc != 0) free(st);
     return rc;
+}
+
+static void cpus_desc(char *b, size_t n, uint64_t cpus)
+{
+    size_t o = 0;
+    b[0] = '\0';
+    if (!cpus) return;
+    o += (size_t)snprintf(b + o, n - o, ", on CPU");
+    for (int i = 0; i < 64 && o + 4 < n; i++)
+        if (cpus >> i & 1) o += (size_t)snprintf(b + o, n - o, " %d", i);
 }
 
 int aip_platform_start_qm_worker(pthread_t *t, void *(*fn)(void *), void *arg,
@@ -67,16 +103,18 @@ int aip_platform_start_qm_worker(pthread_t *t, void *(*fn)(void *), void *arg,
 #endif
         us_to_ts(s->period_us, &sp.sched_ss_repl_period);
         us_to_ts(s->budget_us, &sp.sched_ss_init_budget);
-        rc = start_with(t, fn, arg, SCHED_SPORADIC, &sp);
+        rc = start_with(t, fn, arg, s->cpus, SCHED_SPORADIC, &sp);
         if (rc == 0) {
-            snprintf(desc, desc_len, "SCHED_SPORADIC prio %d (budget %d ms / %d ms), then %d",
-                     s->hi_prio, s->budget_us / 1000, s->period_us / 1000, s->lo_prio);
+            char where[48];
+            cpus_desc(where, sizeof(where), s->cpus);
+            snprintf(desc, desc_len, "SCHED_SPORADIC prio %d (budget %d ms / %d ms), then %d%s",
+                     s->hi_prio, s->budget_us / 1000, s->period_us / 1000, s->lo_prio, where);
             return 0;
         }
     }
     memset(&sp, 0, sizeof(sp));
     sp.sched_priority = s->lo_prio;
-    int rc2 = start_with(t, fn, arg, SCHED_RR, &sp);
+    int rc2 = start_with(t, fn, arg, s->cpus, SCHED_RR, &sp);
     if (rc2 == 0) {
         snprintf(desc, desc_len, "SCHED_RR prio %d (sporadic refused: %s)", s->lo_prio,
                  strerror(rc));
