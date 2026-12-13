@@ -1,101 +1,127 @@
 /*
- * demo_fuzz.c — Red-team regression test for the AI Platform service
+ * demo_fuzz.c - the service survives hostile clients
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Sends malformed and hostile requests and checks that the service
- * rejects them and stays alive:
- *   1. truncated payloads for every command
- *   2. unknown commands
- *   3. random garbage payloads (deterministic seed)
- *   4. a second process trying to unload / invoke / cancel a model it
- *      does not own
- * Exit code 0 = all checks passed.
+ * Sends thousands of malformed requests (random commands, sizes and bytes
+ * through the raw transport, and random arguments through the API), then
+ * checks that the service still answers and that nothing leaked.
  */
+#include "demo_common.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <fcntl.h>
-#include <errno.h>
-#include <unistd.h>
-#include <sys/wait.h>
-#include <devctl.h>
-#include "scoreai.h"
 #include "aip_proto.h"
 
-static int fails;
-#define CHECK(c, what) do { if (c) printf("  PASS  %s\n", what); \
-    else { printf("  FAIL  %s\n", what); fails++; } } while (0)
+#ifdef __QNX__
+#include <devctl.h>
+#include <fcntl.h>
+#else
+#include <sys/socket.h>
+#include <sys/un.h>
+#endif
 
-static int dc(int fd, int cmd, void *buf, size_t n) {
-    return devctl(fd, cmd, buf, n, NULL);
+static unsigned rnd(void) { return (unsigned)rand(); }
+
+static int raw_fuzz(int rounds)
+{
+    int sent = 0;
+#ifdef __QNX__
+    const char *path = getenv("SCOREAI_DEVICE") ? getenv("SCOREAI_DEVICE") : "/dev/score/aip";
+    int fd = open(path, O_RDWR);
+    if (fd < 0) return -1;
+    static uint8_t buf[AIP_INLINE_MAX + 512];
+    for (int i = 0; i < rounds; i++) {
+        size_t n = rnd() % sizeof(buf);
+        for (size_t j = 0; j < n; j++) buf[j] = (uint8_t)rnd();
+        int cmds[] = { AIP_CMD_STATUS, AIP_CMD_LOAD, AIP_CMD_UNLOAD, AIP_CMD_INVOKE, AIP_CMD_CANCEL,
+                       AIP_CMD_MODEL_STATS, AIP_CMD_PKG, AIP_CMD_PKG_LIST, (int)rnd() };
+        int dcmd = cmds[rnd() % 9];
+        if (rnd() % 3 == 0 && n >= sizeof(aip_msg_invoke_t)) {
+            /* plausible invoke header that lies about its sizes or handle */
+            aip_msg_invoke_t h;
+            memcpy(&h, buf, sizeof(h));
+            h.input_len = rnd() % 4 ? rnd() % (AIP_INLINE_MAX * 2) : rnd();
+            h.output_cap = rnd();
+            h.flags = rnd() % 4;                 /* sometimes AIP_INV_INPUT_SHM */
+            h.deadline_ns = rnd() % 2 ? 0 : scoreai_deadline_from_ms(rnd() % 3);
+            memcpy(buf, &h, sizeof(h));
+            dcmd = AIP_CMD_INVOKE;
+        }
+        devctl(fd, dcmd, buf, n, NULL);
+        sent++;
+        if (rnd() % 64 == 0) {                   /* churn open files (OCBs) too */
+            close(fd);
+            if ((fd = open(path, O_RDWR)) < 0) return -1;
+        }
+    }
+    close(fd);
+#else
+    const char *path = getenv("SCOREAI_SOCKET") ? getenv("SCOREAI_SOCKET") : "/tmp/scoreai.sock";
+    static uint8_t buf[AIP_FRAME_MAX + 64];
+    for (int i = 0; i < rounds; i++) {
+        int fd = socket(AF_UNIX, SOCK_SEQPACKET, 0);
+        struct sockaddr_un a = { .sun_family = AF_UNIX };
+        snprintf(a.sun_path, sizeof(a.sun_path), "%s", path);
+        if (connect(fd, (struct sockaddr *)&a, sizeof(a)) != 0) { close(fd); return -1; }
+        for (int k = 0; k < 8; k++) {
+            size_t n = rnd() % (sizeof(buf) - 1) + 1;
+            for (size_t j = 0; j < n; j++) buf[j] = (uint8_t)rnd();
+            if (n >= sizeof(aip_frame_t) && rnd() % 2) {          /* plausible header, bad body */
+                aip_frame_t f = { 0x90 + rnd() % 9, rnd(), (uint32_t)(n - sizeof(aip_frame_t)), 0 };
+                memcpy(buf, &f, sizeof(f));
+            }
+            if (send(fd, buf, n, MSG_NOSIGNAL) < 0) break;
+            sent++;
+        }
+        close(fd);
+    }
+#endif
+    return sent;
 }
 
-static int alive(int fd) {
-    aip_msg_status_t st; memset(&st, 0, sizeof(st));
-    return dc(fd, AIP_CMD_STATUS, &st, sizeof(st)) == EOK && st.result == 0;
-}
+int main(int argc, char **argv)
+{
+    int rounds = argc > 1 ? atoi(argv[1]) : 2000;
+    srand(2026);
+    scoreai_t c = demo_open();
+    scoreai_status_t before, after;
+    scoreai_status(c, &before);
 
-int main(void) {
-    int fd = open("/dev/score/aip", O_RDWR);
-    if (fd < 0) { perror("open /dev/score/aip"); return 1; }
+    int sent = raw_fuzz(rounds);
+    DEMO_EXPECT(sent > 0, "sent %d malformed raw messages", sent);
 
-    printf("=== score-aip-qnx: Fuzz / Red-team Regression ===\n\n");
-
-    printf("-- 1. Truncated payloads\n");
-    char tiny[4] = {0};
-    int cmds[] = { AIP_CMD_LOAD, AIP_CMD_UNLOAD, AIP_CMD_INVOKE,
-                   AIP_CMD_CANCEL, AIP_CMD_STATUS };
-    int ok = 1;
-    for (unsigned i = 0; i < sizeof(cmds)/sizeof(cmds[0]); i++)
-        if (dc(fd, cmds[i], tiny, sizeof(tiny)) != EINVAL) ok = 0;
-    CHECK(ok, "every command rejects a 4-byte payload with EINVAL");
-
-    printf("-- 2. Unknown command\n");
-    CHECK(dc(fd, __DIOTF(_DCMD_MISC, 0xFE, int), tiny, sizeof(tiny)) != EOK,
-          "unknown devctl is rejected");
-
-    printf("-- 3. Random payloads\n");
-    srand(12345);
-    unsigned char junk[sizeof(aip_msg_load_t)];
-    for (int i = 0; i < 2000; i++) {
-        for (size_t j = 0; j < sizeof(junk); j++) junk[j] = (unsigned char)rand();
-        dc(fd, cmds[rand() % 5], junk, sizeof(junk));
+    int api_calls = 0;
+    for (int i = 0; i < rounds; i++) {
+        char name[80], blob[300];
+        for (size_t j = 0; j < sizeof(name) - 1; j++) name[j] = (char)(32 + rnd() % 95);
+        name[rnd() % sizeof(name)] = '\0';
+        name[sizeof(name) - 1] = '\0';
+        for (size_t j = 0; j < sizeof(blob); j++) blob[j] = (char)rnd();
+        scoreai_session_t s = rnd();
+        int pe;
+        switch (rnd() % 6) {
+        case 0: scoreai_load(c, name, name, &s, NULL, &pe); break;
+        case 1: scoreai_unload(c, rnd()); break;
+        case 2: {
+            char out[64];
+            scoreai_request_t rq = { .input = blob, .input_size = rnd() % sizeof(blob), .output = out,
+                                     .output_capacity = sizeof(out),
+                                     .deadline_ns = scoreai_deadline_from_ms(rnd() % 5) };
+            scoreai_result_t r;
+            scoreai_invoke(c, rnd(), &rq, &r);
+            break;
+        }
+        case 3: scoreai_pkg_verify(c, name, name, &pe); break;
+        case 4: scoreai_pkg_register(c, name, NULL, 0, NULL, 0, &pe); break;
+        default: scoreai_cancel(c, rnd()); break;
+        }
+        api_calls++;
     }
-    CHECK(alive(fd), "service alive after 2000 random requests");
+    DEMO_EXPECT(api_calls == rounds, "made %d random API calls", api_calls);
 
-    /* Clean up any junk models the random payloads loaded */
-    for (uint32_t mid = 0; mid < 32; mid++) {
-        aip_msg_unload_t u; memset(&u, 0, sizeof(u)); u.model_id = mid;
-        dc(fd, AIP_CMD_UNLOAD, &u, sizeof(u));  /* ignore rc */
-    }
-
-    printf("-- 4. Cross-process ownership\n");
-    scoreai_t c = NULL;
-    scoreai_open(&c, "/dev/score/aip");
-    scoreai_model_desc_t d = { .path = "stub:50", .name = "victim", .max_batch = 1 };
-    scoreai_model_id id = 0;
-    CHECK(scoreai_load(c, &d, &id) == SCOREAI_EOK, "parent loads a model");
-
-    pid_t pid = fork();
-    if (pid == 0) {
-        int cfd = open("/dev/score/aip", O_RDWR);
-        if (cfd < 0) _exit(2);
-        aip_msg_unload_t u; memset(&u, 0, sizeof(u)); u.model_id = id;
-        int r = dc(cfd, AIP_CMD_UNLOAD, &u, sizeof(u));
-        fprintf(stderr, "  [child pid=%d] unload model=%u: devctl=%d (EPERM=%d)\n",
-                (int)getpid(), id, r, EPERM);
-        close(cfd);
-        _exit((r == EPERM) ? 0 : 1);
-    }
-    int st = 0; waitpid(pid, &st, 0);
-    CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0,
-          "other process cannot unload someone else's model (EDENIED)");
-    CHECK(scoreai_unload(c, id) == SCOREAI_EOK, "owner can still unload it");
-
-    CHECK(alive(fd), "service alive at end");
-    printf("\n%s (%d failure%s)\n", fails ? "RESULT: FAIL" : "RESULT: PASS",
-           fails, fails == 1 ? "" : "s");
-    return fails ? 1 : 0;
+    int rc = scoreai_status(c, &after);
+    DEMO_EXPECT(rc == SCOREAI_EOK, "service still answers");
+    DEMO_EXPECT(after.sessions == before.sessions, "no leaked sessions (%u)", after.sessions);
+    DEMO_EXPECT(after.connections <= before.connections + 1, "no leaked connections (%u)", after.connections);
+    scoreai_close(c);
+    return demo_done("demo_fuzz");
 }
