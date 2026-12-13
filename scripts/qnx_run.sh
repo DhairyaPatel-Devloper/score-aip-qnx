@@ -39,9 +39,16 @@ sdp() {
 
 do_build() {
     sdp
-    say "building for QNX OS 8.0 x86_64 ($(qcc -V 2>&1 | head -1))"
-    make TARGET=qnx ARCH=x86_64 -j2 || die "QNX build failed"
-    file "$BUILD/score-aip" 2>/dev/null || true
+    mkdir -p "$BUILD"
+    say "building for QNX OS 8.0 x86_64"
+    {
+        echo "# QNX build of score-aip, $(date -u '+%Y-%m-%d %H:%M UTC'), commit $(git rev-parse --short HEAD 2>/dev/null)"
+        echo "# QNX_HOST=${QNX_HOST:-?}  QNX_TARGET=${QNX_TARGET:-?}"
+        echo "# qcc -V:"; qcc -V 2>&1 | sed 's/^/#   /'
+    } > "$BUILD/build.log"
+    make TARGET=qnx ARCH=x86_64 -j2 2>&1 | tee -a "$BUILD/build.log"
+    [ "${PIPESTATUS[0]}" -eq 0 ] || die "QNX build failed (log: $BUILD/build.log)"
+    file "$BUILD"/score-aip "$BUILD"/scoreai "$BUILD"/demo_* 2>/dev/null | tee "$BUILD/file.txt"
 }
 
 payload() {
@@ -104,6 +111,7 @@ do_test() {
     mkdir -p "$out"
     MTOOLS_SKIP_CHECK=1 mcopy -i "$EXTRA" -s -n ::/results/* "$out/" 2>/dev/null
     tr -d '\r' < "$log" > "$out/console.log"
+    cp "$BUILD/build.log" "$BUILD/file.txt" "$out/" 2>/dev/null   # the qcc build that produced these binaries
     [ -f "$out/drive.txt" ] && grep '^{' "$out/drive.txt" > "$out/drive_trace.jsonl"
     say "results in $out"
     [ -f "$out/summary.txt" ] && cat "$out/summary.txt"
