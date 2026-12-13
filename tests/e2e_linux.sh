@@ -24,6 +24,12 @@ t "$BUILD/demo_stress"
 t "$BUILD/demo_fuzz" 1500
 t "$BUILD/demo_mixed" -t 3 -r 50 -d 10 -n 1 -T linux-e2e
 t "$BUILD/scoreai" status
+# The live drive demo: every scripted decision must happen. Deadline misses
+# only count in plain builds (sanitizers slow everything down several times).
+echo "-- $BUILD/demo_drive (36 s scenario)"
+"$BUILD/demo_drive" -P "$SCOREAI_PKGS" -t 36 -n 1 -q -j -T e2e > "$W/drive.jsonl" 2> "$W/drive.err"
+case "$BUILD" in *asan*|*tsan*) STRICT="" ;; *) STRICT="--strict-rt" ;; esac
+python3 tests/check_drive.py "$W/drive.jsonl" $STRICT || { cat "$W/drive.err"; echo "FAILED: demo_drive"; fail=1; }
 if [ "$(id -u)" = 0 ]; then
     # second instance with per-operation group rules for the access-control demo
     S2="$W/sock2"
