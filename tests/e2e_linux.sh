@@ -20,7 +20,7 @@ fi
     -Q workers=1,cpu=1 > "$W/server.log" 2>&1 &
 SRV=$!
 # black boxes live in /dev/shm, named after the endpoint: remove ours at exit
-bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3"; do rm -f "/dev/shm/scoreai-bb$(printf %s "$e" | tr '/.' '__')"; done; }
+bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3" "$W/sock4" "$W/sock6"; do rm -f "/dev/shm/scoreai-bb$(printf %s "$e" | tr '/.' '__')"; done; }
 trap 'kill $SRV 2>/dev/null; bbclean; rm -rf "$W"' EXIT
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
@@ -123,5 +123,25 @@ tail -n 1 "$W/server5.log"
 [ $rc -eq 1 ] && grep -q "failed 5 times during start-up; giving up" "$W/server5.log" \
     && grep -q "start-up failure 4 in a row; next start in 800 ms" "$W/server5.log" \
     || { cat "$W/server5.log"; echo "FAILED ($rc): a start-up crash loop was not slowed and given up on"; fail=1; }
+# An orderly stop is not a crash: after SIGTERM the next instance on the
+# same endpoint finds the black box marked clean and reports nothing.
+S6="$W/sock6"
+"$BUILD/score-aip" -L "$S6" -S "$W/store" -K "$W/trust" -c models/deploy.conf > "$W/server6.log" 2>&1 &
+S6PID=$!
+SCOREAI_SOCKET="$S6" "$BUILD/scoreai" wait > /dev/null
+SCOREAI_SOCKET="$S6" "$BUILD/scoreai" perceive 25 20 > /dev/null
+kill $S6PID; wait $S6PID 2>/dev/null
+OLD6=$S6PID
+"$BUILD/score-aip" -L "$S6" -S "$W/store" -K "$W/trust" -c models/deploy.conf > "$W/server6b.log" 2>&1 &
+S6PID=$!
+SCOREAI_SOCKET="$S6" "$BUILD/scoreai" wait > /dev/null
+echo "-- an orderly stop, then a new instance on the same endpoint"
+if grep -q "previous instance" "$W/server6b.log" || [ -e "/tmp/scoreai-postmortem-$OLD6.txt" ] ||
+   SCOREAI_SOCKET="$S6" "$BUILD/scoreai" status | grep -q "^Last crash"; then
+    grep "previous instance" "$W/server6b.log"
+    echo "FAILED: an orderly stop (SIGTERM) was reported as a crash"; fail=1
+fi
+kill $S6PID; wait $S6PID 2>/dev/null
+rm -f "/tmp/scoreai-postmortem-$OLD6.txt"
 kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
 [ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }

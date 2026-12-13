@@ -576,6 +576,7 @@ int main(int argc, char **argv)
         }
     }
     aip_log("shutting down");
+    aip_bb_close();             /* an orderly stop: the next instance has no crash to report */
     close(ls);
     unlink(sock);
     return 0;

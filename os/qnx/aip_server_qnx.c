@@ -865,6 +865,10 @@ static void on_signal(int s)
     static const char m[] = "score-aip: shutting down\n";
     (void)s;
     (void)!write(2, m, sizeof(m) - 1);
+    /* An orderly stop (slay, SIGTERM): mark the black box clean so the next
+     * instance reports no crash. Async-signal-safe: one store into the
+     * shared ring through a global pointer, no lock, no allocation. */
+    aip_bb_close();
     _exit(0);
 }
 
