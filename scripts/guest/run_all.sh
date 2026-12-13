@@ -16,7 +16,7 @@ export PATH
 . /mnt/libs.sh > $R/libs.txt 2>&1
 : > $R/summary.txt
 
-{ echo "commit: $(cat /mnt/commit.txt 2>/dev/null)"; uname -a; date; } > $R/target.txt
+{ echo "commit: $(cat /mnt/commit.txt 2>/dev/null)"; echo "qemu accel: $(cat /mnt/accel.txt 2>/dev/null)"; uname -a; date; } > $R/target.txt
 pidin info >> $R/target.txt 2>&1
 
 # -W: a supervisor restarts the service if it dies (demo_restart and the
