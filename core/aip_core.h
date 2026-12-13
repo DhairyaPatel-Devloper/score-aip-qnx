@@ -55,6 +55,7 @@ typedef struct {
     int            dev_mode;         /* allow unsigned raw-path loads (admin only) */
     int            max_sessions_per_conn;
     aip_qm_sched_t qm;
+    const char    *endpoint;         /* service path or socket: names the black box, may be NULL */
 } aip_core_config_t;
 
 struct aip_job {
@@ -143,5 +144,12 @@ enum {
     AIP_TR_CANCEL = 4,   /* a = session, b = reason */
     AIP_TR_PARTIAL = 5   /* a = session, b = progress */
 };
+
+/* Black box (core/aip_blackbox.c): open the endpoint's recorder, report what
+ * a crashed previous instance was doing into last_crash ("" if nothing). */
+int  aip_bb_open(const char *endpoint, char *last_crash, size_t len);
+void aip_bb_record(uint32_t event, int32_t client_pid, uint32_t session, uint32_t domain,
+                   const char *model, int32_t status, int32_t prio, uint64_t dur_ns);
+void aip_bb_close(void);
 
 #endif

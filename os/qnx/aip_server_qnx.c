@@ -695,6 +695,8 @@ static size_t render_status(void)
                     (unsigned long long)st.denials, (unsigned long long)st.errors);
     o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n\n", st.connections, st.sessions,
                     st.models_loaded, st.qm_queue_depth);
+    if (st.last_crash[0]) o = snap_printf(o, "last crash: %s\n", st.last_crash);
+    o = snap_printf(o, "\n");
     o = snap_printf(o, "%-14s %-9s %-7s %5s %9s %8s %8s %9s %9s %9s %8s %5s %5s\n", "MODEL", "VERSION", "DOMAIN",
                     "SESS", "REQUESTS", "TIMEOUT", "PARTIAL", "P50 ms", "P99 ms", "MAX ms", "CPU s", "PRIO", "FROM");
     aip_msg_model_stats_t ms;
@@ -845,6 +847,7 @@ int main(int argc, char **argv)
 #endif
 
     aip_access_init(strict, g_access, sizeof(g_access));
+    cfg.endpoint = path;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
 

@@ -16,14 +16,55 @@
  * On QNX the kernel fails the dead server's pending messages at once and
  * drops its pathname, so the outage is the time to start a process and
  * attach /dev/score/aip again.
+ *
+ * A second thread keeps a planner request running when the service dies.
+ * The new instance reads the dead one's black box (a shared-memory flight
+ * recorder) and reports in `scoreai status` what was in flight and how it
+ * died; the demo checks that report.
  */
 #include "demo_common.h"
 
+#include <pthread.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <unistd.h>
 
 #define PERIOD_MS 5
 #define DEADLINE_MS 10
+
+/* Planner requests back to back on their own connection (one per thread on
+ * Linux), so one is running when the service is killed. */
+static atomic_int g_plan_state;      /* 0 idle, 1 running requests, 2 stopped */
+static int g_plan_rc = 1;            /* the last request's result */
+
+static void *planner_thread(void *arg)
+{
+    (void)arg;
+    scoreai_t c;
+    if (scoreai_open(&c, getenv("SCOREAI_PATH")) != SCOREAI_EOK) { atomic_store(&g_plan_state, 2); return NULL; }
+    scoreai_session_t s;
+    int pe = 0;
+    if (scoreai_load(c, "planner", "^1.0.0", &s, NULL, &pe) != SCOREAI_EOK) {
+        scoreai_close(c);
+        atomic_store(&g_plan_state, 2);
+        return NULL;
+    }
+    static const char scene[] = "SCENE pedestrian 30m ego 72kmh wet\n";   /* the planner's prompt format */
+    char out[512];
+    scoreai_request_t rq = { .input = scene, .input_size = sizeof(scene) - 1, .output = out,
+                             .output_capacity = sizeof(out), .deadline_ns = scoreai_deadline_from_ms(4000),
+                             .flags = SCOREAI_F_PARTIAL_OK };
+    scoreai_result_t r;
+    atomic_store(&g_plan_state, 1);
+    for (int i = 0; i < 2000; i++) {                 /* at most ~1 minute */
+        rq.deadline_ns = scoreai_deadline_from_ms(4000);
+        g_plan_rc = scoreai_invoke(c, s, &rq, &r);
+        if (g_plan_rc != SCOREAI_EOK && g_plan_rc != SCOREAI_EPARTIAL) break;   /* cut by the crash */
+    }
+    atomic_store(&g_plan_state, 2);
+    scoreai_close(c);
+    return NULL;
+}
 
 int main(int argc, char **argv)
 {
@@ -63,6 +104,16 @@ int main(int argc, char **argv)
     uint32_t old_restarts = st.restarts;
     printf("perception %s answering from service pid %d: %u/40 ok\n", info.version, old_pid, before);
 
+    pthread_t pt;
+    int have_planner = pthread_create(&pt, NULL, planner_thread, NULL) == 0;
+    for (int i = 0; have_planner && i < 200 && atomic_load(&g_plan_state) == 0; i++) demo_sleep_ms(5);
+    int plan_running = have_planner && atomic_load(&g_plan_state) == 1;
+    if (plan_running) {
+        demo_sleep_ms(50);                                /* a few plans in */
+        plan_running = atomic_load(&g_plan_state) == 1;
+    }
+    printf("planner requests %s when the service is killed\n", plan_running ? "running back to back" : "not running");
+
     uint64_t t_kill = scoreai_clock_ns();
     if (kill((pid_t)old_pid, SIGKILL) != 0) {
         perror("kill");
@@ -94,6 +145,14 @@ int main(int argc, char **argv)
            scoreai_strerror(SCOREAI_EUNAVAIL), late, other, early);
     printf("new service pid %d, restarts %u, this connection reconnected %u time%s\n", st2.server_pid,
            st2.restarts, scoreai_reconnects(c), scoreai_reconnects(c) == 1 ? "" : "s");
+    if (have_planner) pthread_join(pt, NULL);
+    printf("black box: %s\n", st2.last_crash[0] ? st2.last_crash : "(no report)");
+    char dead[32];
+    snprintf(dead, sizeof(dead), "pid %d ", old_pid);
+    int bb_found = strncmp(st2.last_crash, dead, strlen(dead)) == 0;
+    int bb_signal = strstr(st2.last_crash, "signal 9") != NULL;
+    int bb_planner = strstr(st2.last_crash, "planner for pid") != NULL;
+    int plan_cut = plan_running && g_plan_rc == SCOREAI_EUNAVAIL;
     unsigned after = 0;
     for (int i = 0; i < 40; i++) {
         rq.deadline_ns = scoreai_deadline_from_ms(DEADLINE_MS);
@@ -101,13 +160,17 @@ int main(int argc, char **argv)
         demo_sleep_ms(PERIOD_MS);
     }
     printf("RESULT tag=%s os=%s demo=restart outage_ms=%.1f unavail=%u late=%u other=%u reconnects=%u "
-           "old_pid=%d new_pid=%d ok_before=%u ok_after=%u\n",
-           tag, st.os, outage_ms, unavail, late, other, scoreai_reconnects(c), old_pid, st2.server_pid, before, after);
+           "old_pid=%d new_pid=%d ok_before=%u ok_after=%u blackbox=%d inflight_planner=%d\n",
+           tag, st.os, outage_ms, unavail, late, other, scoreai_reconnects(c), old_pid, st2.server_pid, before,
+           after, bb_found, bb_planner);
     DEMO_EXPECT(t_back != 0, "the same session handle answered again after the restart (%.1f ms)", outage_ms);
     DEMO_EXPECT(st2.server_pid != old_pid && st2.restarts == old_restarts + 1,
                 "a new service process took over (pid %d, restart %u)", st2.server_pid, st2.restarts);
     DEMO_EXPECT(other == 0, "no call during the outage failed with anything but 'unavailable' or a timeout");
     DEMO_EXPECT(after == 40, "all 40 requests after the restart succeeded (%u)", after);
+    DEMO_EXPECT(bb_found && bb_signal, "the new instance read the dead one's black box: killed by signal 9");
+    if (plan_cut)
+        DEMO_EXPECT(bb_planner, "the black box names the planner request that was in flight");
     scoreai_close(c);
     return demo_done("demo_restart");
 }

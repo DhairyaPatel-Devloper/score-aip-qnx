@@ -18,7 +18,10 @@
  *   scoreai perceive [-d ms] <obstacle_m> <speed_mps>   run the perception model
  *   scoreai crash [-f]                     SIGKILL the service, as a crash would (a
  *                                          supervised one, score-aip -W, comes back)
+ *   scoreai blackbox                       the service's flight recorder: its last
+ *                                          64 events, readable even after it died
  */
+#include <fcntl.h>
 #include <math.h>
 #include <signal.h>
 #include <stdio.h>
@@ -26,7 +29,9 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/mman.h>
 
+#include "aip_blackbox.h"
 #include "scoreai.h"
 #include "aip_proto.h"
 
@@ -89,6 +94,7 @@ static int cmd_status(void)
            (unsigned long long)s.invokes, (unsigned long long)s.ok, (unsigned long long)s.partials,
            (unsigned long long)s.timeouts, (unsigned long long)s.cancels,
            (unsigned long long)s.denials, (unsigned long long)s.errors);
+    if (s.last_crash[0]) printf("Last crash:   %s\n", s.last_crash);
     scoreai_close(c);
     return 0;
 }
@@ -293,11 +299,66 @@ static int cmd_crash(int argc, char **argv)
     return 0;
 }
 
+static const char *bb_event(uint32_t e)
+{
+    static const char *const n[] = { "?", "start", "end", "load", "unload", "denied" };
+    return e < sizeof(n) / sizeof(n[0]) ? n[e] : "?";
+}
+
+/* Read the flight recorder straight from shared memory: works while the
+ * service runs, and after it died, until the next instance starts. */
+static int cmd_blackbox(void)
+{
+    const char *ep = g_path;
+#ifdef __QNX__
+    if (!ep) ep = "/dev/score/aip";
+#else
+    if (!ep) ep = getenv("SCOREAI_SOCKET") ? getenv("SCOREAI_SOCKET") : "/tmp/scoreai.sock";
+#endif
+    char name[128];
+    aip_bb_name(ep, name, sizeof(name));
+    int fd = shm_open(name, O_RDONLY, 0);
+    if (fd < 0) { fprintf(stderr, "scoreai: no black box for %s (%s)\n", ep, name); return 1; }
+    void *p = mmap(NULL, sizeof(aip_bb_t), PROT_READ, MAP_SHARED, fd, 0);
+    close(fd);
+    if (p == MAP_FAILED) { perror("scoreai: mmap"); return 1; }
+    const aip_bb_t *bb = p;
+    if (bb->magic != AIP_BB_MAGIC || bb->layout != AIP_BB_LAYOUT) {
+        fprintf(stderr, "scoreai: %s is not a black box this version can read\n", name);
+        return 1;
+    }
+    static aip_bb_entry_t ev[AIP_BB_SLOTS];
+    size_t n = aip_bb_snapshot(bb, ev, AIP_BB_SLOTS);
+    int alive = bb->pid > 0 && kill(bb->pid, 0) == 0;
+    char ver[sizeof(bb->version) + 1];
+    memcpy(ver, bb->version, sizeof(bb->version));
+    ver[sizeof(bb->version)] = '\0';
+    printf("black box %s: score-aip %s, pid %d, %s\n", name, ver, (int)bb->pid,
+           alive ? "running" : bb->clean_exit ? "stopped cleanly" : "DIED (the next start writes a post-mortem)");
+    uint64_t end = n ? ev[n - 1].t_ns : 0;
+    printf("%10s  %-6s  %-16s  %-7s  %-7s  %-6s  %s\n", "ms", "EVENT", "MODEL", "PID", "SESSION", "DOMAIN", "DETAIL");
+    for (size_t i = 0; i < n; i++) {
+        char m[sizeof(ev[i].model) + 1];
+        memcpy(m, ev[i].model, sizeof(ev[i].model));
+        m[sizeof(ev[i].model)] = '\0';
+        char d[64] = "";
+        if (ev[i].event == AIP_BB_START) snprintf(d, sizeof(d), "prio %d", (int)ev[i].prio);
+        else if (ev[i].event == AIP_BB_END) snprintf(d, sizeof(d), "%s, %u us", scoreai_strerror(ev[i].status), ev[i].dur_us);
+        else if (ev[i].event != AIP_BB_UNLOAD) snprintf(d, sizeof(d), "%s", scoreai_strerror(ev[i].status));
+        printf("%10.3f  %-6s  %-16s  %-7d  %-7u  %-6s  %s\n", -(double)(end - ev[i].t_ns) / 1e6,
+               bb_event(ev[i].event), m, (int)ev[i].client_pid, ev[i].session,
+               ev[i].domain == SCOREAI_DOMAIN_SAFETY ? "safety" : ev[i].domain ? "qm" : "-", d);
+    }
+    if (!n) printf("(no events yet)\n");
+    munmap(p, sizeof(aip_bb_t));
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "-p")) { g_path = argv[2]; argc -= 2; argv += 2; }
     if (argc < 2) {
-        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash ...\n");
+        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash|blackbox|version ...\n");
         return 2;
     }
     const char *cmd = argv[1];
@@ -309,6 +370,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "plan")) return cmd_plan(argc - 1, argv + 1);
     if (!strcmp(cmd, "perceive")) return cmd_perceive(argc - 1, argv + 1);
     if (!strcmp(cmd, "crash")) return cmd_crash(argc - 1, argv + 1);
+    if (!strcmp(cmd, "blackbox")) return cmd_blackbox();
     fprintf(stderr, "scoreai: unknown command %s\n", cmd);
     return 2;
 }

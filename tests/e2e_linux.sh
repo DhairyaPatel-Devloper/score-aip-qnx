@@ -11,7 +11,9 @@ mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
 "$BUILD/score-aip" -W -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf -D \
     -Q workers=1,cpu=1 > "$W/server.log" 2>&1 &
 SRV=$!
-trap 'kill $SRV 2>/dev/null; rm -rf "$W"' EXIT
+# black boxes live in /dev/shm, named after the endpoint: remove ours at exit
+bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3"; do rm -f "/dev/shm/scoreai-bb$(printf %s "$e" | tr '/.' '__')"; done; }
+trap 'kill $SRV 2>/dev/null; bbclean; rm -rf "$W"' EXIT
 for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SCOREAI_SOCKET" ] && break; sleep 0.2; done
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
@@ -30,6 +32,9 @@ t "$BUILD/demo_budget" -t 2 -T linux-e2e
 t "$BUILD/demo_restart" -T linux-e2e
 t "$BUILD/demo_async" -T linux-e2e          # QNX only: says so on Linux
 t "$BUILD/scoreai" status
+"$BUILD/scoreai" status | grep -q "^Last crash:   pid .*killed by signal 9" \
+    || { echo "FAILED: status does not report the crash from the black box"; fail=1; }
+t "$BUILD/scoreai" blackbox
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).
 echo "-- $BUILD/demo_drive (38 s scenario, crash test at 36 s)"

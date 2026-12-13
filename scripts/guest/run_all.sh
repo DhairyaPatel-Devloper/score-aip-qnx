@@ -62,6 +62,7 @@ run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -K 38 -T qnx-qemu
 run status_after  scoreai status
 run models        scoreai models
 run status_file   cat /dev/score/status            # the resource manager's text view
+run blackbox_live scoreai blackbox                 # the flight recorder, read from shared memory
 if command -v slog2info >/dev/null 2>&1; then
     run slog2     slog2info -b score-aip            # the service's own log in slogger2
 fi
@@ -85,7 +86,8 @@ run async         demo_async -t 6 -T qnx-qemu
 # SIGKILL the service mid-use; the supervisor restarts it and the client
 # library reconnects and restores its session by itself.
 run restart       demo_restart -T qnx-qemu
-run status_restarted scoreai status
+run status_restarted scoreai status                # "Last crash": the new instance read the black box
+cp /tmp/scoreai-postmortem-*.txt $R/ 2>/dev/null  # the post-mortem it wrote
 
 grep -h "^RESULT" $R/*.txt > $R/results.txt 2>/dev/null
 slay -f score-aip > /dev/null 2>&1

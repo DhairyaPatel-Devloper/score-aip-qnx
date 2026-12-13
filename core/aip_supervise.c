@@ -89,12 +89,17 @@ int aip_supervise(int argc, char **argv)
             break;
         }
         uint64_t up = aip_now_ns() - t0;
-        if (WIFSIGNALED(status))
+        char how[48];                               /* for the next instance's black box report */
+        if (WIFSIGNALED(status)) {
             aip_log("supervisor: service pid %d killed by signal %d after %.1f s; restarting", (int)pid,
                     WTERMSIG(status), (double)up / 1e9);
-        else
+            snprintf(how, sizeof(how), "killed by signal %d", WTERMSIG(status));
+        } else {
             aip_log("supervisor: service pid %d exited with status %d after %.1f s; restarting", (int)pid,
                     WEXITSTATUS(status), (double)up / 1e9);
+            snprintf(how, sizeof(how), "exit status %d", WEXITSTATUS(status));
+        }
+        setenv("SCOREAI_LAST_EXIT", how, 1);
         restarts++;
         fast = up < FAST_FAIL_NS ? fast + 1 : 0;
         if (fast >= FAST_FAIL_MAX) {
