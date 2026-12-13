@@ -157,14 +157,14 @@ answered later from a budgeted worker. Models come only from signed packages.
 
 | Need | QNX mechanism | Code |
 |---|---|---|
-| One thread for a safety loop and the LLM | `scoreai_invoke_async()`: the answer is a pulse (`MsgDeliverEvent()`) of a secure event the client registered with `MsgRegisterEvent()`, ticket in the value (`SIGEV_MAKE_UPDATEABLE`); the app's channel has `_NTO_CHF_FIXED_PRIORITY` so a low-priority pulse cannot lower its loop | `os/qnx/aip_server_qnx.c`: `do_invoke_async()`, `async_finish()`; `demo/demo_async.c` |
-| Survive a crash of the AI service | The kernel drops a dead resource manager's pathname and fails its clients' messages at once (`ESRCH`); a `posix_spawn()` supervisor restarts it, and the client library reconnects and restores sessions | `core/aip_supervise.c`, `client/scoreai.c` (`reconnect_locked()`), `demo/demo_restart.c` |
-| No priority inversion inside the service | The core's locks use `PTHREAD_PRIO_INHERIT`, QNX's default for mutexes | `core/aip_util.c`: `aip_mutex_init_pi()` |
 | Serve a safety request at its client's priority | Message-driven priority inheritance in the resmgr thread pool, shown by reading `sched_curpriority` while serving (`PRIO`/`FROM` in `cat /dev/score/status`, checked by `demo_priority`) | `os/qnx/aip_server_qnx.c`: `main()` (`thread_pool_create`), `do_invoke()`; `aip_platform_cur_prio()` |
 | Stop a late request and still reply | Client `TimerTimeout(SIGEV_UNBLOCK)`; server `io_unblock` with `MsgInfo()` / `_NTO_MI_UNBLOCK_REQ` | `os/qnx/scoreai_transport_qnx.c`: `aipc_call()`; server: `qnx_unblock()` |
 | Long LLM jobs without holding a server thread | `_RESMGR_NOREPLY` and a later `MsgReplyv()` | `do_invoke()`, `qm_complete()` |
 | Bound the LLM's CPU use | `SCHED_SPORADIC` workers (budget, period, low priority), confined to their own CPU with a `ThreadCtl()` runmask (`-Q cpu=1`); `demo_budget` measures the LLM's share with a priority-5 hog on every CPU | `os/qnx/aip_platform_qnx.c`: `aip_platform_start_qm_worker()`; `demo/demo_budget.c` |
 | Know what each model really costs | Per-thread CPU clock (`CLOCK_THREAD_CPUTIME_ID`) read around every runtime call; QNX 8.0 has no adaptive partitioning and points to sporadic scheduling plus per-thread runtime clocks instead | `core/aip_core.c`: `run_job()` |
+| One thread for a safety loop and the LLM | `scoreai_invoke_async()`: the answer is a pulse (`MsgDeliverEvent()`) of a secure event the client registered with `MsgRegisterEvent()`, ticket in the value (`SIGEV_MAKE_UPDATEABLE`); the app's channel has `_NTO_CHF_FIXED_PRIORITY` so a low-priority pulse cannot lower its loop | `os/qnx/aip_server_qnx.c`: `do_invoke_async()`, `async_finish()`; `demo/demo_async.c` |
+| Survive a crash of the AI service | The kernel drops a dead resource manager's pathname and fails its clients' messages at once (`ESRCH`); a `posix_spawn()` supervisor restarts it, and the client library reconnects and restores sessions | `core/aip_supervise.c`, `client/scoreai.c` (`reconnect_locked()`), `demo/demo_restart.c` |
+| No priority inversion inside the service | The core's locks use `PTHREAD_PRIO_INHERIT`, QNX's default for mutexes | `core/aip_util.c`: `aip_mutex_init_pi()` |
 | Clients must not serialise | Attribute lock released around inference | `qnx_devctl()` |
 | Reclaim a client that dies | `close_ocb` callout | `qnx_close_ocb()` |
 | Per-operation least privilege | `secpol_get_permission()`, `secpol_check_permission()` on `_msg_info` | `os/qnx/aip_access_qnx.c` |
