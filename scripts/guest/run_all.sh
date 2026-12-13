@@ -1,0 +1,79 @@
+#!/bin/sh
+# run_all.sh - runs ON THE QNX TARGET (from the payload disk mounted at /mnt).
+# Installs score-aip, runs every demo and the benchmark, writes all output to
+# /mnt/results, then unmounts so the host can copy the results out.
+#
+# SPDX-License-Identifier: Apache-2.0
+R=/mnt/results
+D=/data/scoreai
+mkdir -p $R $D/store $D/trust /data/bin
+cp /mnt/bin/* /data/bin/ && chmod 755 /data/bin/*
+cp /mnt/trust/dev.pub $D/trust/
+cp -R /mnt/packages $D/
+cp /mnt/deploy.conf $D/
+PATH=/data/bin:$PATH
+export PATH
+. /mnt/libs.sh > $R/libs.txt 2>&1
+: > $R/summary.txt
+
+{ echo "commit: $(cat /mnt/commit.txt 2>/dev/null)"; uname -a; date; } > $R/target.txt
+pidin info >> $R/target.txt 2>&1
+
+score-aip -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
+sleep 2
+
+run() {
+    name=$1; shift
+    echo "== $name: $*"
+    "$@" > $R/$name.txt 2>&1
+    rc=$?
+    tail -n 2 $R/$name.txt
+    echo "$name rc=$rc" >> $R/summary.txt
+}
+
+run status        scoreai status
+run lifecycle     demo_lifecycle $D/packages
+run deadline      demo_deadline
+run priority      demo_priority
+run shm           demo_shm
+run stress        demo_stress
+run fuzz          demo_fuzz 1500
+
+# Thread priorities and policies while the mixed benchmark runs: the service
+# threads serving the priority-30 perception client run at 30 (inherited),
+# the QM workers under SCHED_SPORADIC.
+( sleep 4; for i in 1 2 3 4 5; do echo "--- snapshot $i"; pidin -p score-aip; sleep 1; done ) \
+    > $R/pidin_threads.txt 2>&1 &
+if command -v tracelogger >/dev/null 2>&1; then
+    ( sleep 6; tracelogger -s 2 -f $R/score-aip.kev > $R/tracelogger.txt 2>&1 ) &
+fi
+run mixed         demo_mixed -t 15 -r 50 -d 10 -n 2 -T qnx-qemu
+run mixed_idle    demo_mixed -t 10 -r 50 -d 10 -n 0 -T qnx-qemu-no-planner
+# The LLM's CPU share alone, then with a priority-5 hog on every CPU: under
+# SCHED_SPORADIC it should get about its budget (20 ms per 100 ms) in phase 2.
+run budget        demo_budget -t 5 -T qnx-qemu
+run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -T qnx-qemu
+run status_after  scoreai status
+run models        scoreai models
+run status_file   cat /dev/score/status            # the resource manager's text view
+if command -v slog2info >/dev/null 2>&1; then
+    run slog2     slog2info -b score-aip            # the service's own log in slogger2
+fi
+
+# Access control on the real libsecpol path: a second instance whose
+# environment holds group rules (secpol's documented no-policy fallback).
+SECPOL_scoreai_load_GID=2000 SECPOL_scoreai_invoke_GID=2000 \
+SECPOL_scoreai_lifecycle_GID=3000 SECPOL_scoreai_admin_GID=3000 \
+    score-aip -p /dev/score/aip2 -S $D/store -K $D/trust -c $D/deploy.conf > $R/service2.log 2>&1 &
+sleep 2
+SCOREAI_DEVICE=/dev/score/aip2
+export SCOREAI_DEVICE
+run secpol        demo_secpol
+unset SCOREAI_DEVICE
+
+grep -h "^RESULT" $R/*.txt > $R/results.txt 2>/dev/null
+slay -f score-aip > /dev/null 2>&1
+sleep 1
+cd /
+umount /mnt
+echo "===ALL_DONE==="

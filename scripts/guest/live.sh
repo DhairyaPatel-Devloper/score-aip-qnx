@@ -1,0 +1,38 @@
+#!/bin/sh
+# live.sh - runs ON THE QNX TARGET: install score-aip and start the live
+# drive demo with its dashboard served on port 8080 (QEMU forwards it to the
+# host).
+#
+#   sh /mnt/live.sh        demo in the background, this shell stays free for
+#                          pidin -p score-aip, scoreai top, scoreai models ...
+#   sh /mnt/live.sh tty    terminal dashboard in the foreground (Ctrl-C stops)
+#
+# SPDX-License-Identifier: Apache-2.0
+D=/data/scoreai
+mkdir -p $D/store $D/trust /data/bin
+cp /mnt/bin/* /data/bin/ && chmod 755 /data/bin/*
+cp /mnt/trust/dev.pub $D/trust/
+cp -R /mnt/packages $D/
+cp /mnt/deploy.conf $D/
+PATH=/data/bin:$PATH
+export PATH
+. /mnt/libs.sh
+slay -f demo_drive > /dev/null 2>&1
+slay -f score-aip > /dev/null 2>&1
+score-aip -S $D/store -K $D/trust -c $D/deploy.conf -D > /data/score-aip.log 2>&1 &
+sleep 2
+scoreai status
+echo
+echo "dashboard: http://localhost:8080 on the host (QEMU forwards it to this target)"
+if [ "${1:-}" = tty ]; then
+    echo "terminal view refreshes at 2 Hz over the serial console; Ctrl-C to stop"
+    demo_drive -P $D/packages -l -n 2 -H 8080 -R 2
+else
+    demo_drive -P $D/packages -l -n 2 -H 8080 -q > /data/demo_drive.log 2>&1 &
+    echo "demo_drive runs in the background (log: /data/demo_drive.log). Try:"
+    echo "  cat /dev/score/status   live state as a plain file (models, latency, packages)"
+    echo "  pidin -p score-aip      threads, priorities and policies"
+    echo "  scoreai top             per-model latency, timeouts, partial results"
+    echo "  scoreai pkg list        package states, last-known-good"
+    echo "  slay demo_drive         stop the demo"
+fi

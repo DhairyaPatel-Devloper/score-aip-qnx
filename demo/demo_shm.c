@@ -1,65 +1,54 @@
 /*
- * demo_shm.c — Sealed shared memory zero-copy demo
+ * demo_shm.c - large inputs through shared memory instead of the message
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Demonstrates the lifecycle:
- *   1. Allocate a shared memory buffer
- *   2. Write input data into it
- *   3. Seal it (read-only) so the service cannot tamper
- *   4. Pass the handle to the AI service
- *   5. Verify the data is intact
- *   6. Revoke and free
+ * QNX:   the client fills an anonymous shared-memory object (SHM_ANON) and,
+ *        per request, makes a single-use, read-only handle for the service's
+ *        PID with shm_create_handle(). The service opens it with
+ *        shm_open_handle(); no buffer has a public name.
+ * Linux: a memfd sealed against writes and resizing is passed with
+ *        SCM_RIGHTS; the service refuses a buffer that is not sealed.
  */
+#include "demo_common.h"
 
-#include <stdio.h>
-#include <string.h>
-#include <signal.h>
-#include "aip_shm.h"
+int main(void)
+{
+    scoreai_t c = demo_open();
+    scoreai_status_t st;
+    scoreai_status(c, &st);
+    scoreai_session_t s;
+    scoreai_model_info_t info;
+    if (demo_load(c, "perception", NULL, NULL, 0, &s, &info) != SCOREAI_EOK) return 2;
 
-int main(void) {
-    printf("=== score-aip-qnx: Sealed Shared Memory Demo ===\n\n");
+    scoreai_buf_t buf;
+    int rc = scoreai_buf_alloc(c, 4096, &buf);
+    DEMO_EXPECT(rc == SCOREAI_EOK, "allocated a 4 KiB shared buffer");
+    if (rc) return demo_done("demo_shm");
+    demo_scan((float *)buf.base, 9.0, 22.0);
 
-    /* 1. Allocate */
-    aip_shm_buf_t buf;
-    int rc = aip_shm_alloc(4096, &buf);
-    if (rc != 0) {
-        fprintf(stderr, "shm_alloc failed\n");
-        return 1;
+    float out[4];
+    scoreai_request_t rq = { .input_buf = &buf, .input_size = 65 * sizeof(float), .output = out,
+                             .output_capacity = sizeof(out), .deadline_ns = scoreai_deadline_from_ms(20) };
+    scoreai_result_t r;
+    if (!strcmp(st.os, "linux")) {
+        rc = scoreai_invoke(c, s, &rq, &r);
+        DEMO_EXPECT(rc == SCOREAI_EINVAL, "unsealed buffer refused: %s", scoreai_strerror(rc));
     }
-    printf("  Allocated 4096-byte buffer (fd=%d, handle=0x%llx)\n",
-           buf.fd, (unsigned long long)buf.handle);
-
-    /* 2. Write input data */
-    const char *input = "{\"image\": \"frame_001.raw\", \"width\": 640, \"height\": 480}";
-    memcpy(buf.ptr, input, strlen(input) + 1);
-    printf("  Wrote %zu bytes of input data\n", strlen(input) + 1);
-
-    /* 3. Seal — buffer is now read-only */
-    rc = aip_shm_seal(&buf);
-    printf("  Seal: %s\n", rc == 0 ? "OK (buffer is now read-only)" : "FAILED");
-
-    /* 4. Verify seal: writing should SIGSEGV (we catch it) */
-    /* On QNX, writing to sealed memory triggers SIGSEGV */
-    /* We just verify the data is still readable */
-    int intact = (memcmp(buf.ptr, input, strlen(input) + 1) == 0);
-    printf("  Data integrity after seal: %s\n",
-           intact ? "PASS (unchanged)" : "FAIL (corrupted)");
-
-    /* 5. The handle (buf.handle) would be passed to the AI service
-     *    via devctl AIP_CMD_INVOKE with input_shm = buf.handle.
-     *    The service maps it read-only and reads the input. */
-    printf("  Handle 0x%llx ready for IPC transfer\n",
-           (unsigned long long)buf.handle);
-
-    /* 6. Revoke — no further mapping possible */
-    aip_shm_revoke(&buf);
-    printf("  Revoked handle\n");
-
-    /* 7. Free */
-    aip_shm_free(&buf);
-    printf("  Freed buffer\n");
-
-    printf("\n=== Sealed SHM Demo complete ===\n");
-    return 0;
+    rc = scoreai_buf_seal(c, &buf);
+    DEMO_EXPECT(rc == SCOREAI_EOK || strcmp(st.os, "linux"), "sealed the buffer (%s)",
+                buf.sealed ? "contents and size can no longer change" : "best effort on this OS");
+    rq.deadline_ns = scoreai_deadline_from_ms(20);
+    rc = scoreai_invoke(c, s, &rq, &r);
+    DEMO_EXPECT(rc == SCOREAI_EOK && demo_argmax4(out) == 2,
+                "inference read the input from shared memory: %s, class %s, %.3f ms",
+                scoreai_strerror(rc), rc == SCOREAI_EOK ? demo_classes[demo_argmax4(out)] : "-",
+                demo_ms(r.total_ns));
+    /* a request larger than the buffer is refused before it is sent */
+    rq.input_size = buf.size + 1;
+    rc = scoreai_invoke(c, s, &rq, &r);
+    DEMO_EXPECT(rc == SCOREAI_EINVAL, "request larger than the buffer refused");
+    scoreai_buf_free(c, &buf);
+    scoreai_close(c);
+    return demo_done("demo_shm");
 }

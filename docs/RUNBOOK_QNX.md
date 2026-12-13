@@ -1,0 +1,165 @@
+# QNX runbook
+
+Everything needed to build score-aip with the QNX SDP, run it in QEMU,
+collect results for the submission and drive the live demo for the video.
+Time: about 15 minutes of work plus 10 minutes of waiting.
+
+## 0. Prerequisites (once)
+
+- QNX SDP 8.0 installed, usually `~/qnx800` (`qnxsdp-env.sh` inside).
+- `qemu-system-x86_64`, `mtools`, `dosfstools` (`sudo apt install qemu-system-x86 mtools dosfstools`).
+- A QNX QEMU image:
+
+```sh
+source ~/qnx800/qnxsdp-env.sh
+mkdir -p /tmp/qimg && cd /tmp/qimg
+mkqnximage --type=qemu --arch=x86_64 --build
+ls output/ifs.bin output/disk-qemu        # both must exist
+```
+
+If your image lives elsewhere, set `IMAGE_DIR=/path/to/output` for the
+commands below.
+
+## 1. Build with qcc
+
+```sh
+cd score-aip-qnx
+git checkout harsh/v0.2-automotive && git pull
+scripts/qnx_run.sh build
+```
+
+Expected: `build/qnx-x86_64/` holds `score-aip`, `scoreai`, `libscoreai.a`
+and the `demo_*` programs, and `file build/qnx-x86_64/score-aip` reports an
+x86-64 ELF for QNX.
+
+If the build fails:
+
+| Symptom | Fix |
+|---|---|
+| `cannot find -lsecpol` | `make TARGET=qnx SECPOL=0`: builds without libsecpol (access control then allows everything, `scoreai status` says so). Tell Harsh. |
+| `cannot find -lsocket` | Only `demo_drive` needs it. Remove `-lsocket` from `DEMOLIBS` in the Makefile and report it. |
+| `cannot find -lslog2` or `sys/slog2.h` missing | `make TARGET=qnx SLOG2=0` (logs go to stderr only) and report it. |
+| Any compile error in `os/qnx/*.c` | Send the full error text. These files are compile-checked against stub headers written from the QNX docs; a real-header difference is exactly what this step can reveal. |
+| Stale objects after `git pull` | `make clean` (header dependencies are tracked, but a clean build costs 20 s) |
+
+## 2. Run everything and collect results
+
+```sh
+scripts/qnx_run.sh test          # or: scripts/qnx_run.sh all   (build + test)
+```
+
+The script packs the binaries, the signed packages and two guest scripts on
+a FAT disk, boots QNX headless (TCG, 2 vCPUs), mounts the disk and runs
+`scripts/guest/run_all.sh` on the target. Progress lines (`== lifecycle`,
+`== deadline`, ...) appear as the demos run; the whole run takes 5 to 8
+minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
+
+| File | Content |
+|---|---|
+| `summary.txt` | every step with its exit code (all `rc=0` is the goal) |
+| `results.txt` | the `RESULT` lines: `mixed`, `mixed_idle`, `drive` |
+| `status.txt`, `status_after.txt` | `scoreai status`: OS `qnx`, QM scheduling (`SCHED_SPORADIC ...`), access control |
+| `pidin_threads.txt` | five thread snapshots during the mixed benchmark |
+| `status_file.txt` | `cat /dev/score/status` after the run: models, latency, CPU time, the priority each model's last request ran at, packages |
+| `slog2.txt` | the service's log from slogger2, if `slog2info` is in the image |
+| `drive.txt`, `drive_trace.jsonl` | the drive scenario; the trace replays in the dashboard |
+| `budget.txt` | the LLM's CPU share alone and with a priority-5 hog on every CPU |
+| `lifecycle.txt` ... `secpol.txt` | each demo's output |
+| `service.log`, `service2.log` | the service's own log |
+| `score-aip.kev` | a 2 s tracelogger capture, if the image has `tracelogger` |
+| `libs.txt` | which shared libraries came from the payload because the image lacked them (usually empty) |
+| `console.log` | the whole serial console |
+
+What good looks like:
+
+- `status.txt` shows `score-aip on qnx` and `QM workers: 1, SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2`.
+  If it says `SCHED_RR ... (sporadic refused: ...)`, keep the result and send it.
+- `results.txt`, line `tag=qnx-qemu demo=drive`: `misses=0 collisions=0`.
+- `priority.txt`: `inside the service: slow request ran at priority 10,
+  urgent at 30` and the check `each request ran at its client's priority
+  (message-driven priority inheritance)` passing. This is the direct proof:
+  the service read its own thread's `sched_curpriority` while serving each
+  request.
+- `status_file.txt`: the `perception` row has `PRIO 30` and `FROM 30`.
+- `pidin_threads.txt`: the QM worker thread with the sporadic policy, at
+  priority 10 while it has budget and 2 after. A pool thread shows priority
+  30 only if a snapshot happens to catch it serving the perception client
+  (about 50 µs every 20 ms), so do not expect it in every snapshot;
+  `priority.txt` and `status_file.txt` above are the real evidence.
+- `budget.txt`: phase 1 near 100% of one core, phase 2 (priority-5 hogs on
+  every CPU) near the 20% budget, and both checks passing. If it says
+  `budget check skipped`, the sporadic policy or real-time priorities were
+  refused; keep the result and send it.
+- `secpol.txt`: `demo_secpol: PASS`, with denials counted.
+
+Then commit the results (they are the evidence the judges see), with the
+side-by-side table in docs/RESULTS.md filled from them:
+
+```sh
+python3 tools/compare_results.py results/linux-20261213 results/qnx-*/ --write docs/RESULTS.md
+git add results/qnx-*/ docs/RESULTS.md && git commit -m "results: QNX QEMU run" && git push
+```
+
+`compare.md` in the results folder holds the same table; the end of
+`scripts/qnx_run.sh test` prints it.
+
+`score-aip.kev` can be large; if it is over 20 MB, leave it out and keep it
+locally.
+
+## 3. Live demo (for the video)
+
+```sh
+scripts/qnx_run.sh live
+```
+
+QEMU boots with the console in your terminal and port 8080 forwarded. At the
+QNX prompt type:
+
+```sh
+mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; sh /mnt/live.sh
+```
+
+Open `http://localhost:8080` in a browser on the host: the dashboard is
+served by `demo_drive` on QNX, live. The shell stays free; good things to
+show next to the browser:
+
+```sh
+scoreai status            # qnx, SCHED_SPORADIC, access control in force
+cat /dev/score/status     # the same service as a plain file: models, latency, packages
+pidin -p score-aip        # threads, priorities, policies
+slog2info -b score-aip    # the service's log in slogger2
+scoreai top               # per-model latency, timeouts, partial results
+scoreai pkg list          # versions, active, last-known-good
+```
+
+`sh /mnt/live.sh tty` runs the terminal dashboard in the foreground instead
+(refreshes at 2 Hz over the serial line). Quit QEMU with `Ctrl-A x`.
+
+If the browser cannot connect, check inside QNX that networking is up
+(`ifconfig`; the address should be 10.0.2.15). The demo itself does not need
+the network; only the browser view does.
+
+## 4. Raspberry Pi 5 or other aarch64 targets
+
+```sh
+make TARGET=qnx ARCH=aarch64le
+```
+
+Copy `build/qnx-aarch64le/` (binaries), `models/packages`,
+`models/trust/dev.pub`, `models/deploy.conf` and `scripts/guest/run_all.sh`
+to the target, adjust the paths at the top of `run_all.sh` (it expects the
+payload at `/mnt` and writes to `/data`), and run it.
+
+## 5. If something fails on the target
+
+Boot with `scripts/qnx_run.sh live`, run the steps of `run_all.sh` by hand
+and collect:
+
+```sh
+cat /data/score-aip.log
+scoreai status
+pidin -p score-aip
+```
+
+The service logs every refused request with `-v`. Restart it with
+`slay score-aip` and the command from `live.sh` plus `-v`.

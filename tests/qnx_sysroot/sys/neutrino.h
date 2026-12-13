@@ -1,0 +1,28 @@
+#ifndef _QNXSTUB_SYS_NEUTRINO_H
+#define _QNXSTUB_SYS_NEUTRINO_H
+#include <sys/types.h>
+#include <signal.h>
+#include <time.h>
+typedef long rcvid_t;
+typedef struct iovec { void *iov_base; size_t iov_len; } iov_t;
+#define SETIOV(_iov, _addr, _len) ((_iov)->iov_base = (void *)(_addr), (_iov)->iov_len = (_len))
+struct _msg_info {
+    uint32_t nd, srcnd;
+    pid_t pid;
+    int32_t tid, chid, scoid, coid;
+    int16_t priority;
+    int16_t flags;
+    size_t msglen, srcmsglen, dstmsglen;
+    uint32_t type_id;
+};
+#define _NTO_MI_UNBLOCK_REQ 0x0100
+#define _NTO_TIMEOUT_SEND  (1 << 3)
+#define _NTO_TIMEOUT_REPLY (1 << 4)
+int MsgReply(rcvid_t rcvid, long status, const void *msg, size_t bytes);
+int MsgReplyv(rcvid_t rcvid, long status, const iov_t *riov, size_t rparts);
+int MsgError(rcvid_t rcvid, int error);
+int MsgInfo(rcvid_t rcvid, struct _msg_info *info);
+int TimerTimeout(clockid_t id, int flags, const struct sigevent *notify, const uint64_t *ntime, uint64_t *otime);
+#define _NTO_TRACE_USERFIRST 0
+#define _NTO_TRACE_USERLAST 1023
+#endif

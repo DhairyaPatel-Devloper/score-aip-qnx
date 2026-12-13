@@ -1,0 +1,143 @@
+# SCORE-AIP for QNX: Product Requirements (v0.2)
+
+| | |
+|---|---|
+| Product | `score-aip-qnx`: an AI inference service for QNX OS 8.0, built on the Eclipse S-CORE AI Platform draft |
+| Hackathon | QNX Global Hackathon 2026, category **Automotive & Mobility** (software-defined vehicle) |
+| Owners | Dhairya Patel (repo owner), Harsh Bhanushali (contributor) |
+| Status | v0.2 in progress, submission deadline 15 Dec 2026, 14:00 ET |
+| Upstream specs | [S-CORE AI Platform feature request](https://eclipse-score.github.io/score/main/features/ai_platform/index.html), [AI Platform requirements](https://eclipse-score.github.io/score/main/features/ai_platform/requirements/index.html), [AI Model Package draft: eclipse-score/ai_platform#2](https://github.com/eclipse-score/ai_platform/issues/2) and [PR #19](https://github.com/eclipse-score/ai_platform/pull/19) |
+
+## 1. Problem
+
+Carmakers are moving perception, driver monitoring and LLM copilots onto the same
+central computer. On one ECU, a 50 ms emergency-braking classifier now shares the
+CPU with a planner model that can take seconds to answer. Three things go wrong
+when they share it naively:
+
+1. **Head-of-line blocking.** The urgent request waits behind the slow one.
+2. **No bounded answer time.** A model that runs long holds its caller hostage;
+   the caller has no way to get *some* answer by its deadline.
+3. **Untrusted models.** A model file is executable behaviour. Loading one
+   that was swapped, corrupted or downgraded is a safety and security event.
+
+Eclipse S-CORE, the open SDV middleware that runs on QNX, has an AI Platform
+feature request for exactly this. It lists QNX as priority 1. Its requirements
+cover signed model verification, build-time backend selection, model lifecycle
+with rollback, resource budgets per criticality domain, and metrics. The
+upstream `ai_platform` repository holds only template code today, and the
+model-package draft (issue #2, PR #19) says it is "a contract, not an
+implementation".
+
+## 2. What we build
+
+A QNX 8.0 **resource manager** at `/dev/score/aip` that:
+
+- runs real models (a perception network and a small Llama-style planner), and
+  can run ONNX models through an ONNX Runtime adapter;
+- gives every request a **kernel-enforced deadline**: the client arms
+  `TimerTimeout()`, the kernel sends the service an unblock pulse, and the
+  service cancels the job. The planner returns the **text it produced so far**
+  when its deadline hits (anytime inference);
+- serves **safety work at the caller's priority** through QNX message-driven
+  priority inheritance. QM work (the planner) goes to worker threads under a
+  **`SCHED_SPORADIC` CPU budget**, so it cannot starve the safety domain, even
+  when a high-priority client calls it;
+- **implements the S-CORE AI Model Package draft**: register, verify, activate
+  and rollback; Ed25519 detached signatures; SHA-256 per-file and aggregate
+  hashes; atomic activation that survives a restart. `Load()` resolves only to
+  the active, verified version;
+- checks every operation against a **secpol custom permission class**
+  (`scoreai { load invoke lifecycle admin }`), and falls back to QNX's
+  documented group checks when no policy is loaded;
+- takes large inputs through **single-use shared-memory handles** bound to
+  the service's PID, so no buffer needs a public name;
+- reclaims a client's sessions and queued jobs when it disconnects or dies;
+- exposes metrics (p50/p99/max latency, deadline misses, cancellations, partial
+  answers) through `scoreai top`, and writes tracelogger user events;
+- builds the same core on **Linux** (S-CORE says every QNX feature must also run
+  on Linux), which is how CI tests it.
+
+## 3. Users
+
+| Persona | Needs |
+|---|---|
+| Perception developer | A classifier answer within 10 ms, every time, whatever else runs |
+| Copilot / planner developer | The best answer available by the deadline, not a timeout with nothing |
+| OTA / integration engineer | Install, verify, activate and roll back model versions atomically, with signatures |
+| Security engineer | Least privilege per operation; no model loads from arbitrary paths |
+| Platform integrator | Budgets per criticality domain; metrics; same API on QNX and Linux |
+
+## 4. Requirements, traced to S-CORE
+
+IDs in the first column are this project's. The S-CORE column gives the
+upstream requirement each one derives from (`feat_req__ai_platform__*` from the
+AI Platform requirements page, `comp_req__model_package__*` from
+ai_platform PR #19).
+
+| ID | Requirement | S-CORE trace | QNX mechanism | Target |
+|---|---|---|---|---|
+| R1 | Execute real ML models (classifier and a small language model) | `feat_req__ai_platform__workloads_execution` | Native C backends, no heap allocation per request | v0.2 |
+| R2 | Optional ONNX Runtime backend for QM models | AI Platform backends section (ONNX Runtime for non-safety use) | ORT C API; `RunOptionsSetTerminate()` for cancellation | v0.2 (Linux tested; QNX needs the qnx-ports ORT build) |
+| R3 | Mock adapter for testing without hardware | AI Platform backends section | `stub` backend | v0.1 (kept) |
+| R4 | Backends chosen at build time | `feat_req__ai_platform__static_backend` | `make BACKENDS="stub mlp llm"`; no runtime `-b` flag | v0.2 |
+| R5 | Deadline-bound requests with clean cancellation | AI Platform safety section (bounded latency) | `TimerTimeout(SIGEV_UNBLOCK)` in the client, `_NTO_CHF_UNBLOCK` unblock pulse in the server, plus a server-side deadline check | v0.1 (cancel) → v0.2 (partial answers, queued-job cancel) |
+| R6 | Budgets per criticality domain | `feat_req__ai_platform__agent_execution` | Safety domain at the client's priority; QM domain on `SCHED_SPORADIC` workers with deferred `MsgReplyv()` | v0.2 |
+| R7 | Concurrent clients without head-of-line blocking | Safety section (freedom from interference) | Attribute lock released around inference; per-session state | v0.2 (fixes a v0.1 bug) |
+| R8 | Package identity, staging, verification, activation, rollback | `feat_req__ai_platform__model_lifecycle`, `comp_req__model_package__{manifest,stage,activate,rollback}` | Store on the target filesystem; `rename()`-based atomic selection | v0.2 |
+| R9 | Signed model verification before load | `feat_req__ai_platform__model_verification`, `comp_req__model_package__{verify,signature,load}` | Ed25519 (Monocypher), SHA-256 | v0.2 |
+| R10 | Load resolves only the active verified version | `comp_req__model_package__load` | Load by package name and version constraint | v0.2 |
+| R11 | Least-privilege access control per operation | AI Platform security section | `secpol_get_permission()` / `secpol_check_permission()` with a custom class | v0.2 (v0.1 called it with the wrong signature) |
+| R12 | Secure buffer handoff for large inputs | Data pipeline investigation (shared memory) | `shm_open(SHM_ANON)`, `shm_create_handle()` for the server PID, `shm_open_handle()` | v0.2 (v0.1 code was not wired) |
+| R13 | Reclaim resources of disconnected clients | Freedom from interference | `close_ocb` callout | v0.2 (v0.1 leaked slots) |
+| R14 | Metrics: latency, memory, errors | `feat_req__ai_platform__observability` | Histograms, `scoreai top`, tracelogger user events, `cat /dev/score/status` (second resmgr pathname), slogger2 | v0.2 |
+| R17 | CPU cost per request and per model | `feat_req__ai_platform__observability`, `feat_req__ai_platform__agent_execution` | Per-thread CPU clock (`CLOCK_THREAD_CPUTIME_ID`) around every runtime call; QNX 8.0 recommends it with sporadic scheduling in place of adaptive partitioning | v0.2 |
+| R18 | Show which priority each request ran at inside the service | Safety section (freedom from interference) | `sched_curpriority` read in the serving thread; `PRIO`/`FROM` in the status file; `demo_priority` checks inheritance on QNX | v0.2 |
+| R19 | Demonstrate the QM budget under contention | `feat_req__ai_platform__agent_execution` | `demo_budget`: the LLM's share with a priority-5 hog on every CPU should stay near the sporadic budget | v0.2 |
+| R15 | Portable core, same API on Linux | `feat_req__ai_platform__qnx_linux_support` | UNIX socket transport, `SO_PEERCRED`, sealed `memfd` | v0.2 |
+| R16 | Efficient embedded runtime | `feat_req__ai_platform__embedded_efficiency` | Preallocated sessions, small models, measured footprint | v0.2 |
+
+Out of scope, as in upstream: ASIL-B qualification, OTA backend, model store
+service, GPU accelerators, model encryption.
+
+## 5. Success metrics
+
+Measured on QNX 8.0 in QEMU (x86_64) by `demo/bench_mixed` and recorded in
+`docs/RESULTS.md`. Absolute numbers on emulation are not hardware numbers; the
+comparison between configurations is the result.
+
+| Metric | Target |
+|---|---|
+| Perception p99 latency while the planner runs flat out, safety domain | ≤ 2× its idle p99 |
+| Perception deadline misses over 1,000 periodic requests at 20 Hz with a 20 ms deadline | 0 |
+| Same test with the v0.1 behaviour (serialised attribute lock) | Misses expected; recorded as the baseline |
+| Planner cancellation latency after its deadline | ≤ one token's compute time |
+| Tampered package (one byte changed in the model, the manifest or the signature) | Refused by verify, 100% of test cases |
+| Rollback below `rollback.min_version` | Refused with `ROLLBACK_FORBIDDEN` |
+| Client killed mid-request | Its sessions freed, the service keeps serving |
+| Linux CI | Unit and end-to-end tests green under ASan, UBSan and TSan |
+| Safety request priority inside the service (QNX) | Equal to the client's priority for every perception request in the drive run |
+| LLM CPU share with a priority-5 hog on every CPU (QNX) | Within 0.5× to 1.6× of the sporadic budget (20% of a core), never starved |
+
+## 6. Milestones
+
+| When (IST) | Milestone |
+|---|---|
+| 13 Dec | PRD, honest README, upstream review; core refactor with Linux CI; real backends; lifecycle |
+| 14 Dec | QNX glue built and run on QEMU by Dhairya (runbook in `docs/RUNBOOK_QNX.md`); benchmark numbers in `docs/RESULTS.md` |
+| 15 Dec | Video (under 3 min), Devpost text, submission before 15 Dec 14:00 ET (16 Dec 00:30 IST) |
+
+## 7. Risks
+
+| Risk | Mitigation |
+|---|---|
+| QNX code cannot be compiled in the cloud workspace (no SDP licence there) | Core is portable and tested on Linux; QNX glue is compile-checked against stub headers that copy the QNX 8.0 signatures; runbook for a build on a licensed machine |
+| `SCHED_SPORADIC` needs privileges or fails on the image | Service falls back to `SCHED_RR` at a low priority and says so at start-up |
+| libsecpol missing on the image | `make SECPOL=0` builds without it and logs that access control is off |
+| QEMU timing noise | Many runs, percentiles, and comparisons between configurations rather than absolute claims |
+| Over-claiming | Every claim in README and Devpost points to a file and a test; status table marks what is verified on QNX and what is verified on Linux only |
+
+## 8. Open questions
+
+- Should the planner run under an ONNX model instead of the native backend for the video? Native is deterministic and has no dependencies; ONNX shows ecosystem fit.
+- Post the upstream review (docs/UPSTREAM.md) on ai_platform PR #19 now, or after the hackathon?

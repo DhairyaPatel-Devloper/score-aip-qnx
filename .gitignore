@@ -3,3 +3,7 @@ build/
 *.a
 *.img
 /tmp/
+models/keys/
+__pycache__/
+*.pt
+/brake          # built by the codelab

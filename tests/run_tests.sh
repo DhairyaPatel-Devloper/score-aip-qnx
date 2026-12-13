@@ -1,0 +1,20 @@
+#!/bin/sh
+# Linux test suite: unit tests, schema conformance, end-to-end demos.
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+cd "$(dirname "$0")/.."
+BUILD=${BUILD:-build/linux}
+FX=$(mktemp -d /tmp/aip-fx.XXXXXX)
+trap 'rm -rf "$FX"' EXIT
+fail=0
+run() { echo "== $*"; "$@" || { echo "FAILED: $*"; fail=1; }; }
+
+python3 tests/make_fixtures.py "$FX" models/src/perception-1.0.0/perception.aipw \
+    models/src/planner-1.0.0/planner.aipl models/src/planner-1.1.0/planner.aipl >/dev/null
+run "$BUILD/test_pkg" "$FX"
+run "$BUILD/test_core" models/src/planner-1.0.0/planner.aipl
+run "$BUILD/test_backends" models/src/perception-1.0.0/perception.aipw \
+    models/src/planner-1.0.0/planner.aipl tests/golden
+run python3 tests/test_manifest_schema.py
+run env BUILD="$BUILD" tests/e2e_linux.sh
+[ $fail -eq 0 ] && echo "ALL TESTS PASSED" || { echo "SOME TESTS FAILED"; exit 1; }

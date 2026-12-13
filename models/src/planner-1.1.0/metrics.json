@@ -1,0 +1,19 @@
+{
+  "params": 449760,
+  "config": {
+    "vocab": 68,
+    "dim": 96,
+    "n_layers": 4,
+    "n_heads": 4,
+    "hidden": 256,
+    "seq_len": 128
+  },
+  "train_examples": 120000,
+  "eval_examples": 1000,
+  "steps": 2000,
+  "final_loss": 0.00118,
+  "eval_action_accuracy": 0.986,
+  "eval_exact_match": 0.986,
+  "train_seconds": 513.3,
+  "seed": 2027
+}

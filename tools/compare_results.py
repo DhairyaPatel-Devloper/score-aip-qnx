@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Compare recorded runs side by side: the Linux reference and a QNX run.
+
+  compare_results.py results/linux-20261213 results/qnx-<stamp> [--write docs/RESULTS.md]
+
+Reads each directory's results.txt (RESULT lines), plus, when present,
+priority.txt, status_file.txt and check_drive.txt from a QNX run, and prints
+one Markdown table. With --write, the table replaces the block between
+<!-- compare:start --> and <!-- compare:end --> in the given file.
+
+SPDX-License-Identifier: Apache-2.0
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+
+def results(d):
+    """Parse RESULT lines; the first line of each kind wins (the reference)."""
+    out = {}
+    path = os.path.join(d, "results.txt")
+    if not os.path.exists(path):
+        return out
+    for line in open(path):
+        if not line.startswith("RESULT "):
+            continue
+        kv = dict(p.split("=", 1) for p in line.split()[1:] if "=" in p)
+        if kv.get("demo") == "drive":
+            kind = "drive"
+        elif kv.get("demo") == "budget":
+            kind = "budget"
+        elif "planners" in kv:
+            kind = "mixed" if kv["planners"] != "0" else "mixed_idle"
+        else:
+            continue
+        out.setdefault(kind, kv)
+    return out
+
+
+def text(d, name):
+    p = os.path.join(d, name)
+    return open(p, errors="replace").read() if os.path.exists(p) else ""
+
+
+def ms(us):
+    v = float(us) / 1000.0
+    return f"{v:.3f}" if v < 10 else f"{v:.1f}"
+
+
+def served(d, r):
+    """Priority perception requests ran at inside the service, from the drive
+    trace, plus demo_priority's two clients when a run recorded them."""
+    parts = []
+    trace = os.path.join(d, "drive_trace.jsonl")
+    if os.path.exists(trace):
+        last = None
+        for line in open(trace):
+            if line.startswith("{"):
+                p = json.loads(line).get("perc", {})
+                if p.get("served_prio", -1) >= 0:
+                    last = p
+        if last:
+            parts.append(f"{last['served_prio']} for a priority-{last['prio']} client")
+    m = re.search(r"slow request ran at priority (-?\d+), urgent at (-?\d+)", text(d, "priority.txt"))
+    if m:
+        parts.append(f"`demo_priority`: {m.group(2)} for 30, {m.group(1)} for 10")
+    return "; ".join(parts) or None
+
+
+def check(d):
+    t = text(d, "check_drive.txt")
+    if not t:
+        return None
+    ok, bad = t.count("[PASS]"), t.count("[FAIL]")
+    return f"{ok} pass, {bad} fail"
+
+
+def table(dirs):
+    rows = []
+    cols = [results(d) for d in dirs]
+
+    def row(label, fn):
+        cells = []
+        for d, r in zip(dirs, cols):
+            try:
+                v = fn(d, r)
+            except (KeyError, ValueError):
+                v = None
+            cells.append(v if v else "not recorded")
+        rows.append(f"| {label} | " + " | ".join(cells) + " |")
+
+    def mixed(kind):
+        return lambda d, r: (f"{ms(r[kind]['p50_us'])} / {ms(r[kind]['p99_us'])} / {ms(r[kind]['max_us'])} ms, "
+                             f"{r[kind]['misses']} misses")
+
+    row("Perception p50 / p99 / worst, 2 LLM clients (`demo_mixed`, 50 Hz, 10 ms deadline)", mixed("mixed"))
+    row("The same with no LLM load", mixed("mixed_idle"))
+    row("Drive scenario: p50 / p99 / worst, misses", mixed("drive"))
+    row("Drive scenario: 20 ms tick wake-up lateness p99 / worst",
+        lambda d, r: f"{ms(r['drive']['jitter_p99_us'])} / {ms(r['drive']['jitter_max_us'])} ms")
+    row("Drive scenario: collisions, plans (full / partial / timeout)",
+        lambda d, r: (f"{r['drive']['collisions']}, {r['drive']['plans']} "
+                      f"({r['drive']['full']} / {r['drive']['partial']} / {r['drive']['timeout']})"))
+    row("Priority a request ran at inside the service", served)
+    row("LLM CPU share, alone / with a priority-5 hog on every CPU (`demo_budget`)",
+        lambda d, r: (f"{float(r['budget']['free_pct']):.0f}% / {float(r['budget']['hogs_pct']):.0f}% of a core"
+                      + (f" (budget {float(r['budget']['budget_pct']):.0f}%)"
+                         if float(r['budget']['budget_pct']) > 0 else " (no budget)")))
+    row("Drive trace checks (`check_drive.txt`)", lambda d, r: check(d))
+    head = "| | " + " | ".join(label_of(d, c) for d, c in zip(dirs, cols)) + " |"
+    sep = "|---|" + "---|" * len(dirs)
+    return "\n".join([head, sep] + rows)
+
+
+def label_of(d, r):
+    any_kv = next(iter(r.values()), {})
+    os_name = any_kv.get("os", "?")
+    name = {"qnx": "QNX OS 8.0", "linux": "Linux"}.get(os_name, os_name)
+    return f"{name} (`{os.path.basename(os.path.normpath(d))}`)"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dirs", nargs="+")
+    ap.add_argument("--write")
+    a = ap.parse_args()
+    t = table(a.dirs)
+    if not a.write:
+        print(t)
+        return 0
+    s = open(a.write).read()
+    start, end = "<!-- compare:start -->", "<!-- compare:end -->"
+    if start not in s or end not in s:
+        sys.exit(f"{a.write}: no {start} ... {end} block")
+    s = s[: s.index(start) + len(start)] + "\n" + t + "\n" + s[s.index(end):]
+    open(a.write, "w").write(s)
+    print(f"updated {a.write}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

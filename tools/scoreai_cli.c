@@ -1,0 +1,269 @@
+/*
+ * scoreai_cli.c - "scoreai" command-line tool
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ *   scoreai status                         service status
+ *   scoreai top [-i ms] [-n count]         live per-model metrics
+ *   scoreai models                         loaded models, one line each
+ *   scoreai pkg list                       packages in the store
+ *   scoreai pkg register <dir>             S-CORE lifecycle calls (PR #19)
+ *   scoreai pkg verify <name> <version>
+ *   scoreai pkg activate <name> <version>
+ *   scoreai pkg approve <name> <version>   record last-known-good approval
+ *   scoreai pkg rollback <name>
+ *   scoreai pkg install <dir>              register + verify + approve + activate
+ *   scoreai plan [-d ms] "<scene>"         ask the planner, with a deadline
+ *   scoreai perceive [-d ms] <obstacle_m> <speed_mps>   run the perception model
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "scoreai.h"
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+static const char *g_path = NULL;
+
+static int die(const char *what, int rc)
+{
+    fprintf(stderr, "scoreai: %s: %s\n", what, scoreai_strerror(rc));
+    return 1;
+}
+
+static scoreai_t open_or_die(void)
+{
+    scoreai_t c;
+    int rc = scoreai_open(&c, g_path);
+    if (rc) {
+        fprintf(stderr, "scoreai: cannot reach the service: %s\n", scoreai_strerror(rc));
+        exit(1);
+    }
+    return c;
+}
+
+static double ms(uint64_t ns) { return (double)ns / 1e6; }
+
+static int cmd_status(void)
+{
+    scoreai_t c = open_or_die();
+    scoreai_status_t s;
+    int rc = scoreai_status(c, &s);
+    if (rc) return die("status", rc);
+    printf("score-aip on %s, pid %d, protocol v%u, up %.1f s%s\n", s.os, s.server_pid,
+           s.proto_version, (double)s.uptime_ns / 1e9, s.dev_mode ? ", developer mode" : "");
+    printf("runtimes:     %s\n", s.backends);
+    printf("QM workers:   %u, %s\n", s.qm_workers, s.qm_sched);
+    printf("Access:       %s\n", s.access);
+    printf("models %u, sessions %u, connections %u, QM queue %u\n", s.models_loaded,
+           s.sessions, s.connections, s.qm_queue_depth);
+    printf("requests %llu: ok %llu, partial %llu, timeout %llu, cancelled %llu, denied %llu, errors %llu\n",
+           (unsigned long long)s.invokes, (unsigned long long)s.ok, (unsigned long long)s.partials,
+           (unsigned long long)s.timeouts, (unsigned long long)s.cancels,
+           (unsigned long long)s.denials, (unsigned long long)s.errors);
+    scoreai_close(c);
+    return 0;
+}
+
+static void print_models(scoreai_t c, int header)
+{
+    uint32_t n = 0;
+    scoreai_model_stats_t st;
+    if (header)
+        printf("%-14s %-10s %-22s %-6s %4s %8s %7s %7s %7s %9s %9s %9s %8s %5s %5s\n", "MODEL", "VERSION",
+               "RUNTIME", "DOMAIN", "SESS", "REQS", "PARTIAL", "TIMEOUT", "CANCEL", "P50 ms",
+               "P99 ms", "MAX ms", "CPU s", "PRIO", "FROM");
+    for (uint32_t i = 0; scoreai_model_stats(c, i, &st, &n) == SCOREAI_EOK && i < n; i++) {
+        char pr[12] = "-", fr[12] = "-";
+        if (st.last_prio >= 0) {
+            snprintf(pr, sizeof(pr), "%d", st.last_prio);
+            snprintf(fr, sizeof(fr), "%d", st.last_client_prio);
+        }
+        printf("%-14s %-10s %-22s %-6s %4u %8llu %7llu %7llu %7llu %9.3f %9.3f %9.3f %8.2f %5s %5s\n", st.name,
+               st.version, st.runtime, st.domain == SCOREAI_DOMAIN_SAFETY ? "safety" : "qm",
+               st.sessions, (unsigned long long)st.invokes, (unsigned long long)st.partials,
+               (unsigned long long)st.timeouts, (unsigned long long)st.cancels, ms(st.p50_ns),
+               ms(st.p99_ns), ms(st.max_ns), (double)st.cpu_ns / 1e9, pr, fr);
+    }
+    if (n == 0) printf("(no models loaded)\n");
+}
+
+static int cmd_top(int argc, char **argv)
+{
+    int interval = 500, count = 0, opt;
+    optind = 1;
+    while ((opt = getopt(argc, argv, "i:n:")) != -1) {
+        if (opt == 'i') interval = atoi(optarg);
+        else if (opt == 'n') count = atoi(optarg);
+    }
+    scoreai_t c = open_or_die();
+    for (int it = 0; count == 0 || it < count; it++) {
+        scoreai_status_t s;
+        if (scoreai_status(c, &s)) break;
+        printf("\033[H\033[2J");
+        printf("score-aip top  (%s, pid %d, up %.0f s)   QM: %u worker(s), queue %u, %s\n\n", s.os,
+               s.server_pid, (double)s.uptime_ns / 1e9, s.qm_workers, s.qm_queue_depth, s.qm_sched);
+        print_models(c, 1);
+        printf("\nrequests %llu  ok %llu  partial %llu  timeout %llu  cancelled %llu  denied %llu  errors %llu\n",
+               (unsigned long long)s.invokes, (unsigned long long)s.ok,
+               (unsigned long long)s.partials, (unsigned long long)s.timeouts,
+               (unsigned long long)s.cancels, (unsigned long long)s.denials,
+               (unsigned long long)s.errors);
+        fflush(stdout);
+        struct timespec ts = { interval / 1000, (long)(interval % 1000) * 1000000L };
+        nanosleep(&ts, NULL);
+    }
+    scoreai_close(c);
+    return 0;
+}
+
+static int pkg_result(const char *what, int rc, int pe)
+{
+    if (rc == SCOREAI_EOK) { printf("%s: OK\n", what); return 0; }
+    if (rc == SCOREAI_EVERIFY) { printf("%s: %s\n", what, scoreai_pkg_strerror(pe)); return 3; }
+    return die(what, rc);
+}
+
+static int cmd_pkg(int argc, char **argv)
+{
+    if (argc < 2) { fprintf(stderr, "scoreai pkg list|register|verify|activate|approve|rollback|install\n"); return 2; }
+    scoreai_t c = open_or_die();
+    const char *op = argv[1];
+    int pe = 0, rc = 0;
+    char name[64] = "", ver[32] = "";
+    if (!strcmp(op, "list")) {
+        uint32_t n = 0;
+        scoreai_pkg_info_t p;
+        printf("%-14s %-12s %-11s %-4s %-24s %s\n", "NAME", "VERSION", "STATE", "LKG", "RUNTIME", "KEY");
+        for (uint32_t i = 0; scoreai_pkg_list(c, i, &p, &n) == SCOREAI_EOK && i < n; i++)
+            printf("%-14s %-12s %-11s %-4s %-24s %s\n", p.name, p.version,
+                   scoreai_pkg_state_name(p.state), p.lkg ? "yes" : "", p.runtime, p.key_id);
+        if (n == 0) printf("(store is empty)\n");
+    } else if (!strcmp(op, "register") && argc >= 3) {
+        rc = scoreai_pkg_register(c, argv[2], name, sizeof(name), ver, sizeof(ver), &pe);
+        if (rc == SCOREAI_EOK) printf("registered %s %s\n", name, ver);
+        else return pkg_result("register", rc, pe);
+    } else if (!strcmp(op, "verify") && argc >= 4) {
+        return pkg_result("verify", scoreai_pkg_verify(c, argv[2], argv[3], &pe), pe);
+    } else if (!strcmp(op, "activate") && argc >= 4) {
+        return pkg_result("activate", scoreai_pkg_activate(c, argv[2], argv[3], &pe), pe);
+    } else if (!strcmp(op, "approve") && argc >= 4) {
+        return pkg_result("approve", scoreai_pkg_approve(c, argv[2], argv[3], &pe), pe);
+    } else if (!strcmp(op, "rollback") && argc >= 3) {
+        rc = scoreai_pkg_rollback(c, argv[2], ver, sizeof(ver), &pe);
+        if (rc == SCOREAI_EOK) printf("rolled back %s to %s\n", argv[2], ver);
+        else return pkg_result("rollback", rc, pe);
+    } else if (!strcmp(op, "install") && argc >= 3) {
+        rc = scoreai_pkg_register(c, argv[2], name, sizeof(name), ver, sizeof(ver), &pe);
+        if (rc) return pkg_result("register", rc, pe);
+        if ((rc = scoreai_pkg_verify(c, name, ver, &pe))) return pkg_result("verify", rc, pe);
+        if ((rc = scoreai_pkg_approve(c, name, ver, &pe))) return pkg_result("approve", rc, pe);
+        if ((rc = scoreai_pkg_activate(c, name, ver, &pe))) return pkg_result("activate", rc, pe);
+        printf("installed %s %s (registered, verified, approved, active)\n", name, ver);
+    } else {
+        fprintf(stderr, "scoreai pkg: bad arguments\n");
+        return 2;
+    }
+    scoreai_close(c);
+    return 0;
+}
+
+static int cmd_plan(int argc, char **argv)
+{
+    int deadline_ms = 0, opt;
+    optind = 1;
+    while ((opt = getopt(argc, argv, "d:")) != -1) if (opt == 'd') deadline_ms = atoi(optarg);
+    if (optind >= argc) { fprintf(stderr, "scoreai plan [-d ms] \"SCENE pedestrian 18m ego 42kmh wet\"\n"); return 2; }
+    char prompt[256];
+    snprintf(prompt, sizeof(prompt), "%s\n", argv[optind]);
+    scoreai_t c = open_or_die();
+    scoreai_session_t s;
+    scoreai_model_info_t info;
+    int pe = 0, rc = scoreai_load(c, "planner", "^1.0.0", &s, &info, &pe);
+    if (rc) { if (rc == SCOREAI_EVERIFY) fprintf(stderr, "load planner: %s\n", scoreai_pkg_strerror(pe)); return die("load planner", rc); }
+    char out[512];
+    scoreai_request_t rq = { .input = prompt, .input_size = strlen(prompt), .output = out,
+                             .output_capacity = sizeof(out) - 1,
+                             .deadline_ns = deadline_ms ? scoreai_deadline_from_ms((uint32_t)deadline_ms) : 0,
+                             .flags = SCOREAI_F_PARTIAL_OK };
+    scoreai_result_t r;
+    rc = scoreai_invoke(c, s, &rq, &r);
+    out[r.output_size] = '\0';
+    printf("planner %s (%s): %s, %u tokens, %.2f ms in runtime (%.2f ms CPU, priority %d), %.2f ms queued, "
+           "%.2f ms total\n", info.version, info.runtime, scoreai_strerror(rc), r.progress, ms(r.latency_ns),
+           ms(r.cpu_ns), r.served_prio, ms(r.queue_ns), ms(r.total_ns));
+    if (r.output_size)                   /* the text so far; a partial plan ends without a newline */
+        printf("%s%s", out, out[r.output_size - 1] == '\n' ? "" : " ...\n");
+    scoreai_close(c);
+    return rc == SCOREAI_EOK || rc == SCOREAI_EPARTIAL ? 0 : 1;
+}
+
+/* Synthetic forward scan with one stationary obstacle in the ego lane, using
+ * the same geometry as tools/train/perception_data.py (64 beams, +-30 deg). */
+static void make_scan(float *x, double obstacle_m, double speed)
+{
+    for (int i = 0; i < 64; i++) {
+        double a = (-30.0 + 60.0 * i / 63.0) * M_PI / 180.0;
+        double c = cos(a), s = sin(a), r = 0.0;
+        double edge = s > 0 ? 6.0 / s : (s < 0 ? -6.0 / s : 1e9);
+        r = edge;
+        if (obstacle_m > 0 && c > 1e-6) {
+            double t = obstacle_m / c, y = t * s;
+            if (fabs(y) <= 0.95 && t < r) r = t;
+        }
+        x[i] = (float)(r > 100.0 ? 0.0 : r);
+    }
+    x[64] = (float)speed;
+}
+
+static int cmd_perceive(int argc, char **argv)
+{
+    static const char *cls[] = { "CLEAR", "CAUTION", "BRAKE", "SENSOR_FAULT" };
+    int deadline_ms = 0, opt;
+    optind = 1;
+    while ((opt = getopt(argc, argv, "d:")) != -1) if (opt == 'd') deadline_ms = atoi(optarg);
+    if (optind + 1 >= argc) { fprintf(stderr, "scoreai perceive [-d ms] <obstacle_m|0> <speed_mps>\n"); return 2; }
+    float in[65], out[4];
+    make_scan(in, atof(argv[optind]), atof(argv[optind + 1]));
+    scoreai_t c = open_or_die();
+    scoreai_session_t s;
+    scoreai_model_info_t info;
+    int pe = 0, rc = scoreai_load(c, "perception", "^1.0.0", &s, &info, &pe);
+    if (rc) { if (rc == SCOREAI_EVERIFY) fprintf(stderr, "load perception: %s\n", scoreai_pkg_strerror(pe)); return die("load perception", rc); }
+    scoreai_request_t rq = { .input = in, .input_size = sizeof(in), .output = out,
+                             .output_capacity = sizeof(out),
+                             .deadline_ns = deadline_ms ? scoreai_deadline_from_ms((uint32_t)deadline_ms) : 0 };
+    scoreai_result_t r;
+    rc = scoreai_invoke(c, s, &rq, &r);
+    if (rc) return die("invoke", rc);
+    int best = 0;
+    for (int i = 1; i < 4; i++) if (out[i] > out[best]) best = i;
+    printf("perception %s: %s  (scores %.2f %.2f %.2f %.2f)  %.3f ms in runtime, %.3f ms total\n",
+           info.version, cls[best], out[0], out[1], out[2], out[3], ms(r.latency_ns), ms(r.total_ns));
+    scoreai_close(c);
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc >= 3 && !strcmp(argv[1], "-p")) { g_path = argv[2]; argc -= 2; argv += 2; }
+    if (argc < 2) {
+        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive ...\n");
+        return 2;
+    }
+    const char *cmd = argv[1];
+    if (!strcmp(cmd, "status")) return cmd_status();
+    if (!strcmp(cmd, "top")) return cmd_top(argc - 1, argv + 1);
+    if (!strcmp(cmd, "models")) { scoreai_t c = open_or_die(); print_models(c, 1); scoreai_close(c); return 0; }
+    if (!strcmp(cmd, "pkg")) return cmd_pkg(argc - 1, argv + 1);
+    if (!strcmp(cmd, "plan")) return cmd_plan(argc - 1, argv + 1);
+    if (!strcmp(cmd, "perceive")) return cmd_perceive(argc - 1, argv + 1);
+    fprintf(stderr, "scoreai: unknown command %s\n", cmd);
+    return 2;
+}

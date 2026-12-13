@@ -1,0 +1,46 @@
+#!/bin/sh
+# End-to-end on Linux: start the service, install the signed packages, run
+# the demos against it. Same demos the QNX runbook runs on QEMU.
+# SPDX-License-Identifier: Apache-2.0
+set -u
+cd "$(dirname "$0")/.."
+BUILD=${BUILD:-build/linux}
+W=$(mktemp -d /tmp/aip-e2e.XXXXXX)
+export SCOREAI_SOCKET="$W/sock" SCOREAI_PKGS="$PWD/models/packages"
+mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
+"$BUILD/score-aip" -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf -D \
+    -Q workers=1 > "$W/server.log" 2>&1 &
+SRV=$!
+trap 'kill $SRV 2>/dev/null; rm -rf "$W"' EXIT
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SCOREAI_SOCKET" ] && break; sleep 0.2; done
+fail=0
+t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
+t "$BUILD/scoreai" pkg install models/packages/perception-1.0.0
+t "$BUILD/demo_lifecycle" "$SCOREAI_PKGS"
+t "$BUILD/demo_deadline"
+t "$BUILD/demo_priority"
+t "$BUILD/demo_shm"
+t "$BUILD/demo_stress"
+t "$BUILD/demo_fuzz" 1500
+t "$BUILD/demo_mixed" -t 3 -r 50 -d 10 -n 1 -T linux-e2e
+t "$BUILD/demo_budget" -t 2 -T linux-e2e
+t "$BUILD/scoreai" status
+# The live drive demo: every scripted decision must happen. Deadline misses
+# only count in plain builds (sanitizers slow everything down several times).
+echo "-- $BUILD/demo_drive (36 s scenario)"
+"$BUILD/demo_drive" -P "$SCOREAI_PKGS" -t 36 -n 1 -q -j -T e2e > "$W/drive.jsonl" 2> "$W/drive.err"
+case "$BUILD" in *asan*|*tsan*) STRICT="" ;; *) STRICT="--strict-rt" ;; esac
+python3 tests/check_drive.py "$W/drive.jsonl" $STRICT || { cat "$W/drive.err"; echo "FAILED: demo_drive"; fail=1; }
+if [ "$(id -u)" = 0 ]; then
+    # second instance with per-operation group rules for the access-control demo
+    S2="$W/sock2"
+    SECPOL_scoreai_load_GID=2000 SECPOL_scoreai_invoke_GID=2000 SECPOL_scoreai_lifecycle_GID=3000 \
+    SECPOL_scoreai_admin_GID=3000 "$BUILD/score-aip" -L "$S2" -S "$W/store" -K "$W/trust" \
+        -c models/deploy.conf > "$W/server2.log" 2>&1 &
+    S2PID=$!
+    sleep 0.5; chmod 777 "$W"
+    SCOREAI_SOCKET="$S2" t "$BUILD/demo_secpol"
+    kill $S2PID
+fi
+kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
+[ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }

@@ -5,6 +5,81 @@ PR, what changed, and what was tested.
 
 ---
 
+## 2026-12-13: v0.2.0, Automotive & Mobility (branch `harsh/v0.2-automotive`, PR #57)
+
+A rewrite around the Eclipse S-CORE AI Platform: real models, the package
+lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
+
+### Added
+- **Core** (`core/`): connections, sessions, signed models, jobs; safety jobs
+  inline at the client's priority, QM jobs on budgeted workers; cancellation
+  by key; per-model metrics.
+- **Package store** (`core/aip_pkg.c`): S-CORE PR #19 manifest and lifecycle
+  (register, verify, activate, approve, rollback, load), Ed25519 + SHA-256,
+  BOM coverage, signed rollback floor.
+- **Runtimes**: native MLP (AIPW v1) and native tiny Llama (AIPL v1) with
+  deadline checks per layer and per token and partial results.
+- **Models**: perception classifier (0.9215 accuracy) and planner LLM
+  (0.984 action accuracy), training scripts, signed packages, hostile test
+  packages.
+- **QNX** (`os/qnx/`): resource manager with deferred `MsgReplyv()`,
+  unblock-pulse cancellation, attribute unlock, OCB-to-connection map;
+  libsecpol permissions; `SCHED_SPORADIC` QM workers; `trace_logi()` events;
+  `devctlv()` + `TimerTimeout()` client; shared-memory handles;
+  `/dev/score/status` read handler (`cat` the live service); slogger2 log.
+- **CPU accounting**: CPU time per request and per model from the per-thread
+  CPU clock, in replies, `scoreai models`, `scoreai plan`,
+  `/dev/score/status` and the drive dashboard (QNX 8.0's replacement for
+  adaptive partitioning budgets is sporadic scheduling plus these clocks).
+- **demo_budget**: the LLM's CPU share, alone and with a priority-5 hog on
+  every CPU, from the per-thread CPU clocks. On QNX it checks that the share
+  under the hogs is close to the sporadic budget; on Linux it shows the LLM
+  starved instead (8% of a core, the real-time throttling remainder).
+- **Drive demo decisions**: fast attack, slow release. A more severe class
+  acts on the first frame, a milder one after 500 ms of agreement, and the
+  car resumes speed only 2 s after a warning (like ACC). Decision changes in
+  the 42 s run fell from 63 to 20; the trace records both `cls` and `raw`.
+- **Priority proof**: every reply says which priority the request ran at
+  inside the service (`sched_curpriority` on QNX); `/dev/score/status` and
+  `scoreai models` show `PRIO` and `FROM`; `demo_priority` checks on QNX that
+  each request ran at its client's priority.
+- **Linux** (`os/linux/`): development server and transport with the same
+  contract.
+- **Demos**: lifecycle, deadline, priority, shared memory, stress, fuzz (both
+  transports), mixed benchmark, access control, and the live drive scenario
+  with terminal and browser dashboards (served from the target).
+- **Tests and CI**: 297 unit checks, end-to-end suite, drive-scenario checker,
+  sanitizers, stub QNX sysroot with `make qnx-check`, GitHub Actions; Pages
+  workflow for a replay page.
+- **Scripts**: `scripts/qnx_run.sh build|test|live|all`, `scripts/linux_demo.sh`.
+- **Docs**: README, architecture, S-CORE mapping, QNX runbook, codelab,
+  formats, results, security, policy example, Devpost text, video script,
+  roadmap, upstream review with nine findings.
+
+### Fixed (found during this work)
+- Linux server: use-after-free when a client disconnects at once, and a
+  non-atomic shutdown flag (both found by ThreadSanitizer); a connection leak
+  when the executor thread cannot start.
+- demo_mixed: non-atomic stop flag (ThreadSanitizer).
+- Package registration: a tampered or unverifiable first upload could block
+  the genuine package (store poisoning, squatting); identity now binds to an
+  authentic copy only, and re-registering repairs a damaged store.
+- Build: header dependencies are tracked, so a changed struct can no longer
+  leave stale objects.
+- `scoreai plan` printed a stray ` ...` line when the deadline left no text
+  (found while re-running the codelab).
+
+### Removed
+- v0.1 sources: single-model manager, placeholder ONNX backend, the secpol
+  call with the wrong signature, unwired shared-memory code, the QPLMS stub.
+
+### Tested
+- Linux: `make test`, `make sanitize`, `make tsan`, `make qnx-check`, all
+  green locally and in GitHub Actions.
+- QNX: `scripts/qnx_run.sh test` on QEMU, results under `results/qnx-*`.
+
+---
+
 ## 2026-12-12 (Build Day)
 
 ### 1. Initial commit

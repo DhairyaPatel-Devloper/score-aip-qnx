@@ -1,0 +1,137 @@
+# Results
+
+What has been measured, on what, and how to reproduce it. Raw output lives in
+[`results/`](../results/): `results/linux-20261213/` for the Linux reference,
+`results/qnx-*` for QNX runs made with `scripts/qnx_run.sh test`.
+
+## Correctness
+
+| Check | Result | Where |
+|---|---|---|
+| Package store (register, verify, activate, approve, rollback, every refusal, poisoning and repair) | 149 checks pass | `tests/test_pkg.c` |
+| Service core (domains, quotas, cancellation, teardown, CPU clock, priority) | 53 checks pass | `tests/test_core.c` |
+| Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3) | 95 checks pass | `tests/test_backends.c` |
+| Shipped manifests against the S-CORE schema | 5 packages valid | `tests/test_manifest_schema.py` |
+| End to end: lifecycle, deadline, priority, shared memory, stress (SIGKILL), fuzz (1,500 rounds), mixed load, access control, the drive scenario | all pass | `tests/e2e_linux.sh` |
+| AddressSanitizer + UndefinedBehaviorSanitizer, ThreadSanitizer over all of the above | clean | `make sanitize`, `make tsan` |
+| Every QNX source against the stub QNX 8.0 sysroot, with and without libsecpol | compiles, no warnings | `make qnx-check` |
+
+All of it runs in GitHub Actions on every push (`.github/workflows/ci.yml`).
+ThreadSanitizer found two real races in the Linux server (a use-after-free
+when a client disconnects at once, and a non-atomic shutdown flag) and one in
+a demo; writing the codelab found a store-poisoning gap in package
+registration. All are fixed, with tests.
+
+## Models
+
+| Model | Parameters | Quality |
+|---|---|---|
+| Perception MLP, 65 → 128 → 64 → 4 | 16,964 | test accuracy 0.9215; BRAKE recall 0.8929; SENSOR_FAULT recall 0.9877 |
+| Planner, tiny Llama (dim 96, 4 layers, 68 characters) | 449,760 | action accuracy 0.984 (1.0.0), 0.986 (1.1.0) |
+
+Both are trained on synthetic data by `tools/train/`. They are small on
+purpose: real compute with real deadlines on a CPU-only target, not driving
+skill.
+
+## Latency, Linux development build
+
+Machine: shared 2-vCPU Intel Xeon VM, Linux 6.18. Client and service on the
+same machine.
+
+| Request | Result |
+|---|---|
+| Perception, one request, round trip | 0.07 ms (0.018 ms of it in the runtime) |
+| Planner, full plan (57 tokens) | 20.5 ms |
+| Planner, 15 ms deadline, partial allowed | stopped at 15.2 ms with 36 tokens |
+| Planner, 5 ms deadline | stopped at 5.2 ms, no tokens yet (still reading the prompt) |
+
+Perception at 50 Hz with a 10 ms deadline at real-time priority 30, while the
+planner is loaded:
+
+| Run | Requests | p50 | p99 | Worst | Misses |
+|---|---|---|---|---|---|
+| `demo_mixed`, 2 planner clients, 15 s | 750 | 0.049 ms | 0.105 ms | 0.218 ms | 0 |
+| `demo_mixed`, no planner, 10 s | 500 | 0.092 ms | 0.130 ms | 0.176 ms | 0 |
+| `demo_drive`, 2 assistants + planner + lifecycle, 42 s (seven runs) | 1,800 to 2,100 each | 0.024 to 0.070 ms | 0.070 to 3.8 ms | 1.0 to 7.8 ms | 0 |
+
+The LLM's CPU share (`demo_budget`, one planner client with 100 ms deadlines,
+3 s per phase, from the service's per-thread CPU clocks): 99% of one core
+with nothing else running, 8% with a real-time hog at priority 5 on each of
+the 2 CPUs. Linux
+has no budget to guarantee the LLM a share: real-time hogs starve every
+ordinary thread, which only the kernel's real-time throttling (5% per CPU)
+keeps from reaching zero.
+
+Safety-loop wake-up lateness (the 20 ms tick), latest drive run: p99 0.087 ms,
+worst 0.108 ms. In that run the perception client asked at priority 30 and
+the service reported running its requests at priority 0; all language-model
+work together used about one core.
+
+**What the Linux numbers say.** The median is fine and no deadline was
+missed, but the tail moves from run to run, with worst cases up to 7.8 ms
+against a 10 ms deadline. The client thread runs at real-time priority 30,
+yet the service thread that serves it is an ordinary thread competing with
+the LLM workers, because a socket carries no priority: the service itself
+reports running those requests at priority 0. That is the gap the
+QNX build closes: the resource manager thread that receives the request runs
+at the client's priority, and the LLM workers are capped by
+`SCHED_SPORADIC`.
+
+## Footprint, Linux build
+
+| Item | Size |
+|---|---|
+| `score-aip` code (text) | 129 KB |
+| Resident memory, idle | 2.3 MB |
+| Resident memory, perception and planner loaded | 6.3 MB |
+| Perception model file | 68 KB |
+| Planner model file | 1.8 MB |
+| `libscoreai.a` | 123 KB |
+
+## QNX OS 8.0
+
+Produced by `scripts/qnx_run.sh test` on QEMU (TCG, 2 vCPUs) and committed
+under `results/qnx-*`: the same `demo_mixed` commands as the Linux table
+above, the 42 s drive scenario, thread snapshots (`pidin`), the status line
+showing `SCHED_SPORADIC` and the access control in force, and every demo's
+output. Note that QEMU's TCG emulates the CPU in software, so absolute times
+are several times slower than on hardware; the comparison that matters is
+the tail against the median and against the deadline under load.
+
+No QNX run is committed yet. When one is, the table below gains its column
+(`tools/compare_results.py` writes it from the result files). What to expect
+on QNX: perception served at its client's priority (30, where Linux shows
+0), and the LLM near its 20% sporadic budget with a priority-5 hog on every
+CPU (where Linux starves it).
+
+The QNX run also checks the drive trace on the host
+(`results/qnx-*/check_drive.txt`), including that every perception request
+ran inside the service at its client's priority, and `priority.txt` shows
+the same for two clients at 10 and 30.
+
+## Linux and QNX side by side
+
+<!-- compare:start -->
+| | Linux (`linux-20261213`) |
+|---|---|
+| Perception p50 / p99 / worst, 2 LLM clients (`demo_mixed`, 50 Hz, 10 ms deadline) | 0.049 / 0.105 / 0.218 ms, 0 misses |
+| The same with no LLM load | 0.092 / 0.130 / 0.175 ms, 0 misses |
+| Drive scenario: p50 / p99 / worst, misses | 0.025 / 0.070 / 2.268 ms, 0 misses |
+| Drive scenario: 20 ms tick wake-up lateness p99 / worst | 0.087 / 0.108 ms |
+| Drive scenario: collisions, plans (full / partial / timeout) | 0, 42 (42 / 0 / 0) |
+| Priority a request ran at inside the service | 0 for a priority-30 client |
+| LLM CPU share, alone / with a priority-5 hog on every CPU (`demo_budget`) | 99% / 8% of a core (no budget) |
+| Drive trace checks (`check_drive.txt`) | 13 pass, 0 fail |
+<!-- compare:end -->
+
+Written by `python3 tools/compare_results.py results/linux-20261213
+results/qnx-<stamp> --write docs/RESULTS.md` from each run's `results.txt`,
+`drive_trace.jsonl`, `priority.txt` and `check_drive.txt`.
+
+## Reproduce
+
+```sh
+make test                                   # everything in the correctness table
+scripts/linux_demo.sh                       # the drive scenario
+scripts/qnx_run.sh all                      # the QNX run (docs/RUNBOOK_QNX.md)
+```

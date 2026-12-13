@@ -1,0 +1,180 @@
+# Formats
+
+Every file format score-aip reads or writes. All integers are little-endian;
+all floats are IEEE-754 binary32.
+
+## Model package (S-CORE draft, ai_platform PR #19)
+
+A package is a directory (or a tar of one):
+
+```
+my-perception-1.0.0/
+  manifest.json              what the package is; signed
+  signatures/manifest.sig    Ed25519 signature over the exact bytes of manifest.json
+  model/perception.aipw      the model
+  bom/ai-bom.spdx.json       AI bill of materials (SPDX 3 style)
+```
+
+`manifest.json` (compact JSON, keys in a fixed order, built by `tools/aipkg.py`):
+
+| Field | Example | Meaning |
+|---|---|---|
+| `name` | `my-perception` | package id: lower case, digits, `-`, `_`, `.` |
+| `version` | `1.0.0` | SemVer 2.0 |
+| `hash` | `sha256:9f0e...` | aggregate: SHA-256 over the records `"<path>\0<file hash>\n"` of `files`, in order |
+| `files` | `[{"path": "model/perception.aipw", "hash": "sha256:..."}, ...]` | every payload file, sorted by path, unique, relative, no `.` or `..` segments; must include the BOM |
+| `runtime` | `aip-native-mlp>=1.0.0` | runtime id and lowest version |
+| `interface` | `{"inputs": [{"name": "scan", "dtype": "float32", "shape": [1, 65]}], "outputs": [...]}` | tensor names, types and shapes |
+| `safety` | `QM` | the author's declaration; the deployment decides the domain |
+| `signature` | `signatures/manifest.sig` | path of the detached signature |
+| `rollback` | `{"min_version": "1.0.0"}` | rollback never goes below this version |
+| `bom` | `bom/ai-bom.spdx.json` | path of the AI BOM, also listed in `files` |
+
+The signature is 64 bytes, raw or as 128 hex characters. Trusted public keys
+are 32-byte Ed25519 keys stored as 64 hex characters in `<trust>/*.pub`. A
+key's id is the first 8 bytes of SHA-256 of the key, in hex.
+
+The schema is vendored at `third_party/score_model_package/manifest.schema.json`.
+
+## Store (on the target)
+
+```
+<store>/<name>/<version>/            package copy, published with rename()
+<store>/<name>/<version>/.verified   verification record
+<store>/<name>/<version>/.lkg        approved last-known-good (empty file)
+<store>/<name>/ACTIVE                active version, one line
+<store>/<name>/HISTORY               one line per activation
+<store>/<name>/.staging.*, .old.*    transient, during register
+```
+
+`.verified`:
+
+```
+hash=sha256:<aggregate>
+key_id=<16 hex>
+runtime=<runtime id> <runtime version>
+verified_at=<unix seconds>
+```
+
+Load refuses a version whose record is missing or whose runtime changed, and
+re-hashes the model bytes it hands to the runtime.
+
+## Deployment configuration (`deploy.conf`)
+
+One rule per line: a package name or a prefix ending in `*`, a domain, and
+optional parameters. `#` starts a comment. The first matching rule wins.
+
+```
+perception         safety   max_sessions=32
+planner            qm       max_new_tokens=96 max_sessions=8
+stub-*             safety
+tamper-*           qm
+```
+
+| Parameter | Meaning |
+|---|---|
+| `max_sessions` | sessions on this model across all clients (0: no limit) |
+| `max_new_tokens` | LLM: tokens generated per request at most (default 96) |
+
+## AIPW v1: dense network (runtime `aip-native-mlp`)
+
+```
+offset  size   field
+0       4      "AIPW"
+4       4      version = 1
+8       4      n_layers (1..16)
+12      4      in_dim
+then per layer:
+        4      in   (must equal the previous layer's out; the first: in_dim)
+        4      out
+        4      activation: 0 none, 1 ReLU
+        4*in*out   weights, row major [out][in]
+        4*out      bias
+```
+
+The file must end exactly after the last layer. The perception model is
+65 → 128 → 64 → 4 (16,964 parameters) with the input standardisation folded
+into the first layer.
+
+## AIPL v1: tiny Llama (runtime `aip-native-llm`)
+
+```
+offset  size   field
+0       4      "AIPL"
+4       4      version = 1
+8       4      dim
+12      4      hidden (feed-forward width)
+16      4      n_layers
+20      4      n_heads (dim / n_heads even)
+24      4      vocab (2..255)
+28      4      seq_len
+32      vocab, padded to a multiple of 4: one byte per token (the character)
+then float32 tensors, in this order:
+        tok        vocab x dim      (also the output projection: tied)
+        rms_att    n_layers x dim
+        wq, wk, wv, wo   n_layers x dim x dim each
+        rms_ffn    n_layers x dim
+        w1         n_layers x hidden x dim
+        w2         n_layers x dim x hidden
+        w3         n_layers x hidden x dim
+        rms_final  dim
+```
+
+The planner is dim 96, hidden 256, 4 layers, 4 heads, 68 characters,
+sequence length 128 (449,760 parameters). Decoding is greedy; generation stops
+after `\n` or `max_new_tokens`.
+
+## Wire protocol (v2)
+
+`include/aip_proto.h` defines fixed-layout structs, the same on both
+transports:
+
+| Command | Code | Request → reply |
+|---|---|---|
+| STATUS | 0x90 | → `aip_msg_status_t` |
+| LOAD | 0x91 | `aip_msg_load_t` (name, constraint) → session, version, domain |
+| UNLOAD | 0x92 | session → result |
+| INVOKE | 0x93 | `aip_msg_invoke_t` + input (≤ 16 KiB inline, or a shared-memory handle) → header + output |
+| CANCEL | 0x94 | session → result |
+| MODEL_STATS | 0x95 | index → per-model metrics |
+| PKG | 0x96 | lifecycle operation → result, package error |
+| PKG_LIST | 0x97 | index → package state |
+
+On QNX each command is a `devctl` code in class `_DCMD_MISC` that encodes the
+struct size, so a client and service built from different headers fail with
+`ENOSYS` instead of misreading each other. On Linux one `SOCK_SEQPACKET`
+message carries an `aip_frame_t` (command, request id, length, status) and the
+payload.
+
+## Drive trace (`demo_drive -j`)
+
+One JSON object per line, every 100 ms, then a `RESULT` line. The dashboard
+replays it (`?trace=`, or baked in with `tools/make_replay.py`).
+
+```json
+{"t": 12.3, "os": "qnx", "v": 18.3, "obst": 42.0, "kind": "pedestrian", "road": "wet",
+ "cls": "BRAKE", "raw": "CAUTION", "mode": "AEB BRAKE", "fault": 0, "collisions": 0,
+ "perc": {"n": 615, "last_us": 52.1, "p50_us": 48.0, "p99_us": 95.2, "max_us": 310.4,
+          "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1, "served_prio": 30},
+ "plan": {"text": "PLAN ...", "status": "partial", "ver": "1.1.0", "ms": 401.2,
+          "queue_ms": 120.5, "cpu_ms": 22.4, "served_prio": 10, "tokens": 23, "n": 12, "full": 9, "partial": 3,
+          "timeout": 0, "deadline_ms": 400},
+ "load": {"clients": 2, "reqs": 310, "tokens": 15000, "qm_cpu_pct": 96.0},
+ "svc": {"qm_sched": "SCHED_SPORADIC ...", "access": "secpol ..."},
+ "models": {"perception": "1.0.0", "planner": "1.1.0", "lkg": "1.0.0"},
+ "lat": [48, 51, 47],
+ "events": [{"t": 8.0, "kind": "reject", "text": "refused planner 1.0.0 at register: ..."}]}
+```
+
+`cls` is the decision the car acts on and `raw` the classifier's output in
+that frame (`MISS` when it gave no answer). The decision follows a more
+severe class at once and a milder one only after 25 frames (500 ms) that all
+agree, so one noisy frame can raise caution but never lower it.
+`perc.served_prio` and `plan.served_prio` are the priorities the last
+requests ran at inside the service (QNX: equal to `perc.prio` through
+message-driven priority inheritance). `plan.cpu_ms` is the CPU time of the
+last plan (per-thread CPU clock);
+`load.qm_cpu_pct` is the CPU time of all planner and assistant requests so
+far as a share of one core. `lat` holds the last 50 perception round trips in
+microseconds; `events` the last 8 decisions (kinds: `info`, `reject`, `breach`, `upgrade`, `health`,
+`rollback`, `fault`). The example values are illustrative.

@@ -1,153 +1,80 @@
 /*
- * demo_stress.c — Blue-team stress test for the AI Platform service
+ * demo_stress.c - many clients at once, quotas, and cleanup after crashes
  *
  * SPDX-License-Identifier: Apache-2.0
- *
- * Hammers the service with rapid operations to find races and leaks.
- * All tests should PASS on a correctly implemented service.
  */
+#include "demo_common.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <errno.h>
-#include <devctl.h>
-#include "scoreai.h"
-#include "aip_proto.h"
+#include <signal.h>
+#include <sys/wait.h>
 
-static int fails;
-#define CHECK(c, what) do { if (c) printf("  PASS  %s\n", what); \
-    else { printf("  FAIL  %s\n", what); fails++; } } while (0)
+typedef struct { int id, n, ok; } worker_t;
 
-static int alive(int fd) {
-    aip_msg_status_t st; memset(&st, 0, sizeof(st));
-    return devctl(fd, AIP_CMD_STATUS, &st, sizeof(st), NULL) == EOK;
+static void *worker(void *arg)
+{
+    worker_t *w = arg;
+    scoreai_t c = demo_open();
+    scoreai_session_t s;
+    if (scoreai_load(c, "perception", "^1.0.0", &s, NULL, NULL) == SCOREAI_EOK) {
+        float in[65], out[4];
+        for (int i = 0; i < w->n; i++) {
+            demo_scan(in, (double)(i % 50), 20.0);
+            scoreai_request_t rq = { .input = in, .input_size = sizeof(in), .output = out,
+                                     .output_capacity = sizeof(out), .deadline_ns = scoreai_deadline_from_ms(50) };
+            scoreai_result_t r;
+            w->ok += scoreai_invoke(c, s, &rq, &r) == SCOREAI_EOK;
+        }
+    }
+    scoreai_close(c);
+    return NULL;
 }
 
-int main(void) {
-    printf("=== score-aip-qnx: Blue-team Stress Test ===\n\n");
+int main(void)
+{
+    scoreai_t c = demo_open();
+    scoreai_status_t st0, st;
+    scoreai_status(c, &st0);
 
-    scoreai_t conn = NULL;
-    int rc = scoreai_open(&conn, "/dev/score/aip");
-    if (rc != SCOREAI_EOK) {
-        fprintf(stderr, "Cannot connect: %s\n", scoreai_strerror(rc));
-        return 1;
-    }
+    printf("1. eight clients, 250 requests each\n");
+    pthread_t th[8];
+    worker_t w[8];
+    for (int i = 0; i < 8; i++) { w[i] = (worker_t){ i, 250, 0 }; pthread_create(&th[i], NULL, worker, &w[i]); }
+    int ok = 0;
+    for (int i = 0; i < 8; i++) { pthread_join(th[i], NULL); ok += w[i].ok; }
+    DEMO_EXPECT(ok == 2000, "%d/2000 answered within 50 ms", ok);
 
-    int fd = open("/dev/score/aip", O_RDWR);
-    if (fd < 0) { perror("open"); return 1; }
-
-    /* --- Test 1: Fill all 16 model slots --- */
-    printf("-- 1. Fill all 16 model slots\n");
-    scoreai_model_id ids[16];
-    int loaded = 0;
+    printf("\n2. per-client session quota\n");
+    scoreai_session_t s[16];
+    int got = 0, rc = 0;
     for (int i = 0; i < 16; i++) {
-        char name[32], path[32];
-        snprintf(name, sizeof(name), "model_%d", i);
-        snprintf(path, sizeof(path), "stub:%d", 10 + i);
-        scoreai_model_desc_t d = { .path = path, .name = name, .max_batch = 1 };
-        rc = scoreai_load(conn, &d, &ids[i]);
-        if (rc == SCOREAI_EOK) loaded++;
+        rc = scoreai_load(c, "perception", "^1.0.0", &s[i], NULL, NULL);
+        if (rc != SCOREAI_EOK) break;
+        got++;
     }
-    CHECK(loaded == 16, "loaded 16 models");
+    DEMO_EXPECT(got == 8 && rc == SCOREAI_EBUSY, "client got %d sessions, the next one: %s", got, scoreai_strerror(rc));
+    for (int i = 0; i < got; i++) scoreai_unload(c, s[i]);
 
-    /* Try loading a 17th — should fail */
-    scoreai_model_id extra;
-    scoreai_model_desc_t d17 = { .path = "stub:10", .name = "overflow", .max_batch = 1 };
-    rc = scoreai_load(conn, &d17, &extra);
-    CHECK(rc != SCOREAI_EOK, "17th model rejected (slots full)");
-
-    /* --- Test 2: Unload all and reload --- */
-    printf("-- 2. Unload all and reload\n");
-    for (int i = 0; i < 16; i++)
-        scoreai_unload(conn, ids[i]);
-
-    /* Reload to verify slots are free */
-    scoreai_model_desc_t d_reload = { .path = "stub:10", .name = "reloaded", .max_batch = 1 };
-    scoreai_model_id rid;
-    rc = scoreai_load(conn, &d_reload, &rid);
-    CHECK(rc == SCOREAI_EOK, "can reload after unloading all");
-    if (rc == SCOREAI_EOK) scoreai_unload(conn, rid);
-
-    /* --- Test 3: Rapid deadline cancellations --- */
-    printf("-- 3. Rapid deadline cancellations (10 rounds)\n");
-    int cancel_ok = 0;
-    for (int i = 0; i < 10; i++) {
-        scoreai_model_id mid;
-        scoreai_model_desc_t dd = { .path = "stub:500", .name = "rapid", .max_batch = 1 };
-        rc = scoreai_load(conn, &dd, &mid);
-        if (rc != SCOREAI_EOK) continue;
-
-        scoreai_invoke_t req;
-        memset(&req, 0, sizeof(req));
-        req.model = mid;
-        req.deadline_ns = scoreai_deadline_from_ms(50); /* 50ms deadline on 500ms model */
-
-        scoreai_result_t res;
-        scoreai_invoke(conn, &req, &res);
-        if (res.status == SCOREAI_ETIMEOUT) cancel_ok++;
-
-        scoreai_unload(conn, mid);
+    printf("\n3. a client killed in the middle of requests leaves nothing behind\n");
+    pid_t pid = fork();
+    if (pid == 0) {
+        scoreai_t k = demo_open();
+        scoreai_session_t ks[4];
+        for (int i = 0; i < 4; i++) scoreai_load(k, "perception", "^1.0.0", &ks[i], NULL, NULL);
+        float in[65], out[4];
+        demo_scan(in, 10, 10);
+        for (;;) {
+            scoreai_request_t rq = { .input = in, .input_size = sizeof(in), .output = out, .output_capacity = sizeof(out) };
+            scoreai_result_t r;
+            scoreai_invoke(k, ks[0], &rq, &r);
+        }
     }
-    CHECK(cancel_ok == 10, "all 10 rapid cancellations returned ETIMEOUT");
-
-    /* --- Test 4: Double unload (should fail gracefully) --- */
-    printf("-- 4. Double unload\n");
-    scoreai_model_desc_t dd4 = { .path = "stub:10", .name = "double", .max_batch = 1 };
-    scoreai_model_id mid4;
-    scoreai_load(conn, &dd4, &mid4);
-    rc = scoreai_unload(conn, mid4);
-    CHECK(rc == SCOREAI_EOK, "first unload succeeds");
-    rc = scoreai_unload(conn, mid4);
-    CHECK(rc != SCOREAI_EOK, "second unload fails (already gone)");
-
-    /* --- Test 5: Cancel a model that is not busy --- */
-    printf("-- 5. Cancel non-busy model\n");
-    scoreai_model_desc_t dd5 = { .path = "stub:10", .name = "idle", .max_batch = 1 };
-    scoreai_model_id mid5;
-    scoreai_load(conn, &dd5, &mid5);
-
-    aip_msg_cancel_t cm; memset(&cm, 0, sizeof(cm));
-    cm.model_id = mid5;
-    devctl(fd, AIP_CMD_CANCEL, &cm, sizeof(cm), NULL);
-    /* Should not crash */
-    CHECK(alive(fd), "service alive after cancel-when-idle");
-    scoreai_unload(conn, mid5);
-
-    /* --- Test 6: STATUS counters --- */
-    printf("-- 6. STATUS counters\n");
-    aip_msg_status_t st; memset(&st, 0, sizeof(st));
-    devctl(fd, AIP_CMD_STATUS, &st, sizeof(st), NULL);
-    CHECK(st.total_invokes > 0, "total_invokes > 0");
-    CHECK(st.total_timeouts > 0, "total_timeouts > 0 (from rapid cancels)");
-
-    /* --- Test 7: Invoke with deadline=1 (already expired) --- */
-    printf("-- 7. Already-expired deadline\n");
-    scoreai_model_desc_t dd7 = { .path = "stub:100", .name = "expired", .max_batch = 1 };
-    scoreai_model_id mid7;
-    scoreai_load(conn, &dd7, &mid7);
-    scoreai_invoke_t req7;
-    memset(&req7, 0, sizeof(req7));
-    req7.model = mid7;
-    req7.deadline_ns = 1; /* nanosecond 1 — long expired */
-    scoreai_result_t res7;
-    scoreai_invoke(conn, &req7, &res7);
-    CHECK(res7.status == SCOREAI_ETIMEOUT, "expired deadline returns ETIMEOUT immediately");
-    scoreai_unload(conn, mid7);
-
-    /* --- Final --- */
-    /* Clean up any remaining models */
-    for (uint32_t mid = 0; mid < 100; mid++) {
-        aip_msg_unload_t u; memset(&u, 0, sizeof(u)); u.model_id = mid;
-        devctl(fd, AIP_CMD_UNLOAD, &u, sizeof(u), NULL);
-    }
-    CHECK(alive(fd), "service alive at end");
-    close(fd);
-
-    printf("\n%s (%d failure%s)\n",
-           fails ? "RESULT: FAIL" : "RESULT: ALL PASS",
-           fails, fails == 1 ? "" : "s");
-    return fails ? 1 : 0;
+    demo_sleep_ms(300);
+    kill(pid, SIGKILL);
+    waitpid(pid, NULL, 0);
+    demo_sleep_ms(300);
+    scoreai_status(c, &st);
+    DEMO_EXPECT(st.sessions == st0.sessions, "sessions back to %u after SIGKILL", st.sessions);
+    DEMO_EXPECT(st.connections == st0.connections, "connections back to %u", st.connections);
+    scoreai_close(c);
+    return demo_done("demo_stress");
 }
