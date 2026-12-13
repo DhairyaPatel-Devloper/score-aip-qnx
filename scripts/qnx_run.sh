@@ -112,7 +112,11 @@ do_test() {
     MTOOLS_SKIP_CHECK=1 mcopy -i "$EXTRA" -s -n ::/results/* "$out/" 2>/dev/null
     tr -d '\r' < "$log" > "$out/console.log"
     cp "$BUILD/build.log" "$BUILD/file.txt" "$out/" 2>/dev/null   # the qcc build that produced these binaries
-    [ -f "$out/drive.txt" ] && grep '^{' "$out/drive.txt" > "$out/drive_trace.jsonl"
+    [ -f "$out/drive.txt" ] && grep -E '^(\{|RESULT)' "$out/drive.txt" > "$out/drive_trace.jsonl"
+    if [ -s "$out/drive_trace.jsonl" ] && command -v python3 >/dev/null 2>&1; then
+        say "checking the QNX drive trace"
+        python3 tests/check_drive.py "$out/drive_trace.jsonl" --strict-rt | tee "$out/check_drive.txt" || true
+    fi
     say "results in $out"
     [ -f "$out/summary.txt" ] && cat "$out/summary.txt"
     [ -f "$out/results.txt" ] && cat "$out/results.txt"

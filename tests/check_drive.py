@@ -7,7 +7,10 @@ Fails unless: three forged packages were refused (identity conflict, hash
 mismatch, untrusted signature), the signed upgrade activated, the injected
 health failure rolled back, the blinded sensor was classified SENSOR_FAULT,
 no collision, plans were produced, and (with --strict-rt) no perception
-deadline was missed.
+deadline was missed. Traces that carry them also need the priority each
+request ran at inside the service and the planner's CPU time; on QNX, with
+real-time priorities granted, perception must have run at its client's
+priority (message-driven priority inheritance).
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -37,8 +40,16 @@ def main(path: str, strict: bool) -> int:
         ("no collision", last.get("collisions", 1) == 0),
         ("plans produced", last.get("plan", {}).get("n", 0) > 0),
     ]
+    perc, plan = last.get("perc", {}), last.get("plan", {})
+    if "served_prio" in perc:
+        checks.append(("service reported the priority it ran at", perc["served_prio"] >= 0))
+        if last.get("os") == "qnx" and perc.get("rt"):
+            checks.append(("perception ran at its client's priority (QNX inheritance)",
+                           perc["served_prio"] == perc.get("prio")))
+    if "cpu_ms" in plan:
+        checks.append(("planner CPU time measured", plan["cpu_ms"] > 0))
     if strict:
-        checks.append(("no perception deadline miss", last.get("perc", {}).get("misses", 1) == 0))
+        checks.append(("no perception deadline miss", perc.get("misses", 1) == 0))
     bad = 0
     for name, ok in checks:
         print(f"  [{'PASS' if ok else 'FAIL'}] {name}")
