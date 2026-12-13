@@ -21,7 +21,8 @@ fi
     -Q workers=1,cpu=1 > "$W/server.log" 2>&1 &
 SRV=$!
 # black boxes live in /dev/shm, named after the endpoint: remove ours at exit
-bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3" "$W/sock4" "$W/sock6"; do rm -f "/dev/shm/scoreai-bb$(printf %s "$e" | tr '/.' '__')"; done; }
+# (every endpoint under $W, also those of services that failed to start)
+bbclean() { rm -f "/dev/shm/scoreai-bb$(printf %s "$W" | tr '/.' '__')_"*; }
 trap 'kill $SRV 2>/dev/null; bbclean; rm -rf "$W"' EXIT
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
