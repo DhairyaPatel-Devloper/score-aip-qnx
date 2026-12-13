@@ -257,12 +257,80 @@ static void test_store(const char *fx)
     aip_rmtree(store);
 }
 
+/* ---- register must neither let a bad stored copy block the genuine
+ * package, nor let different bytes replace an authentic one ---------- */
+static void flip(const char *path, long off)
+{
+    FILE *f = fopen(path, "r+b");
+    CHECK(f != NULL, "open %s", path);
+    if (!f) return;
+    fseek(f, off, SEEK_SET);
+    int ch = fgetc(f);
+    fseek(f, off, SEEK_SET);
+    fputc(ch ^ 0x40, f);
+    fclose(f);
+}
+
+static int reg_dir(aip_pkg_store_t *s, const char *dir)
+{
+    char n[AIP_NAME_MAX], v[AIP_VER_MAX];
+    return aip_pkg_register(s, dir, n, v);
+}
+
+static void test_register_repairs(const char *fx)
+{
+    char st[512], up[512], tr[512], pkgs[512], p[1024], cmd[2200];
+    snprintf(st, sizeof(st), "/tmp/aip-test-store2-%d", (int)getpid());
+    snprintf(up, sizeof(up), "/tmp/aip-test-upload-%d", (int)getpid());
+    snprintf(tr, sizeof(tr), "%s/trust", fx);
+    snprintf(pkgs, sizeof(pkgs), "%s/pkgs", fx);
+    aip_rmtree(st);
+    aip_rmtree(up);
+    aip_mkdirs(up, 0755);
+    snprintf(cmd, sizeof(cmd), "cp -R '%s/perception-1.0.0' '%s/poison' && cp -R '%s/planner-1.0.0' '%s/squat'",
+             pkgs, up, pkgs, up);
+    CHECK(system(cmd) == 0, "copy upload fixtures");
+    snprintf(p, sizeof(p), "%s/poison/model/perception.aipw", up);
+    flip(p, 300);                                   /* valid manifest + signature, edited model */
+    snprintf(p, sizeof(p), "%s/squat/signatures/manifest.sig", up);
+    flip(p, 10);                                    /* same manifest, signature nobody trusts */
+    aip_pkg_store_t *s = aip_pkg_open(st, tr);
+    CHECK(s != NULL, "open second store");
+    if (!s) return;
+
+    snprintf(p, sizeof(p), "%s/poison", up);
+    CHECK_EQ(reg_dir(s, p), AIP_PKGE_OK, "poisoned upload registers (register does not authenticate)");
+    CHECK_EQ(aip_pkg_verify(s, "perception", "1.0.0"), AIP_PKGE_HASH_MISMATCH, "poisoned copy fails verify");
+    CHECK_EQ(reg(s, pkgs, "perception-1.0.0"), AIP_PKGE_OK, "genuine package replaces the poisoned copy");
+    CHECK_EQ(aip_pkg_verify(s, "perception", "1.0.0"), AIP_PKGE_OK, "genuine package verifies");
+    CHECK_EQ(reg_dir(s, p), AIP_PKGE_IDENTITY_CONFLICT, "edited bytes cannot replace an authentic copy");
+    CHECK_EQ(aip_pkg_verify(s, "perception", "1.0.0"), AIP_PKGE_OK, "authentic copy intact");
+    CHECK_EQ(reg(s, pkgs, "perception-1.0.0"), AIP_PKGE_OK, "identical upload is idempotent");
+
+    snprintf(p, sizeof(p), "%s/squat", up);
+    CHECK_EQ(reg_dir(s, p), AIP_PKGE_OK, "unverifiable upload registers");
+    CHECK_EQ(aip_pkg_verify(s, "planner", "1.0.0"), AIP_PKGE_SIGNATURE_INVALID, "squatter fails verify");
+    CHECK_EQ(reg(s, pkgs, "planner-1.0.0"), AIP_PKGE_OK, "genuine planner replaces the squatter");
+    CHECK_EQ(aip_pkg_verify(s, "planner", "1.0.0"), AIP_PKGE_OK, "genuine planner verifies");
+    CHECK_EQ(reg(s, pkgs, "planner-1.0.0"), AIP_PKGE_OK, "large identical upload is idempotent");
+
+    snprintf(p, sizeof(p), "%s/perception/1.0.0/model/perception.aipw", st);
+    flip(p, 100);                                   /* tampered inside the store after verify */
+    CHECK_EQ(aip_pkg_verify(s, "perception", "1.0.0"), AIP_PKGE_HASH_MISMATCH, "tampered store copy");
+    CHECK_EQ(reg(s, pkgs, "perception-1.0.0"), AIP_PKGE_OK, "re-registering the genuine package repairs it");
+    CHECK_EQ(aip_pkg_verify(s, "perception", "1.0.0"), AIP_PKGE_OK, "repaired copy verifies");
+    aip_pkg_close(s);
+    aip_rmtree(st);
+    aip_rmtree(up);
+}
+
 int main(int argc, char **argv)
 {
     test_manifest();
     test_semver();
     test_sha256();
     if (argc > 1) test_store(argv[1]);
+    if (argc > 1) test_register_repairs(argv[1]);
     else fprintf(stderr, "test_pkg: no fixture dir, skipping store tests\n");
     return t_done("test_pkg");
 }
