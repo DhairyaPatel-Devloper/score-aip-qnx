@@ -294,6 +294,7 @@ docs/         architecture, spec mapping, runbook, codelab, formats, results
 [PRD](docs/PRD.md) ·
 [Upstream review](docs/UPSTREAM.md) ·
 [Audit](docs/AUDIT.md) ·
+[Safety argument](docs/SAFETY_CASE.md) ·
 [Changelog](docs/CHANGELOG.md) ·
 [Releasing](docs/RELEASING.md)
 
