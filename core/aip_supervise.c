@@ -58,8 +58,12 @@ int aip_supervise(int argc, char **argv)
     if (!cargv) return 1;
     int n = 0;
     for (int i = 0; i < argc; i++)
-        if (strcmp(argv[i], "-W") != 0) cargv[n++] = argv[i];
+        if (argv[i] && strcmp(argv[i], "-W") != 0) cargv[n++] = argv[i];
     cargv[n] = NULL;
+    if (n == 0) {                       /* no program to run (argc 0) */
+        free(cargv);
+        return 1;
+    }
     signal(SIGTERM, on_term);
     signal(SIGINT, on_term);
 

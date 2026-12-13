@@ -120,6 +120,7 @@ int main(int argc, char **argv)
 
     size_t max = (size_t)seconds * (size_t)g_rate + 8, n = 0;
     sample_t *sm = calloc(max, sizeof(sample_t));
+    if (!sm) { fprintf(stderr, "demo_mixed: out of memory\n"); return 1; }
     uint64_t period = 1000000000ull / (uint64_t)g_rate;
     uint64_t start = scoreai_clock_ns(), next = start + period;
     float in[65], out[4];
@@ -144,6 +145,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < planners; i++) pthread_join(th[i], NULL);
 
     uint64_t *lat = calloc(n ? n : 1, sizeof(uint64_t));
+    if (!lat) { fprintf(stderr, "demo_mixed: out of memory\n"); free(sm); return 1; }
     size_t misses = 0;
     for (size_t i = 0; i < n; i++) {
         lat[i] = sm[i].total_ns;

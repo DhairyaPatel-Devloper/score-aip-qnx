@@ -690,11 +690,17 @@ int main(int argc, char **argv)
 
     g_t0_s = (double)scoreai_clock_ns() / 1e9;
     pthread_t ui, plan, ops, kt, as[8];
-    pthread_create(&ui, NULL, ui_thread, NULL);
-    if (g_kill_at > 0) pthread_create(&kt, NULL, kill_thread, NULL);
-    pthread_create(&plan, NULL, planner_thread, NULL);
-    if (g_pkgs) pthread_create(&ops, NULL, ops_thread, NULL);
-    for (int i = 0; i < g_assistants; i++) pthread_create(&as[i], NULL, assistant_thread, (void *)(uintptr_t)(i + 1));
+    /* join only the threads that started (g_kill_at and g_pkgs are globals) */
+    int kt_on = 0, ops_on = 0, n_as = 0;
+    if (pthread_create(&ui, NULL, ui_thread, NULL) != 0 ||
+        pthread_create(&plan, NULL, planner_thread, NULL) != 0) {
+        fprintf(stderr, "demo_drive: cannot start threads\n");
+        return 1;
+    }
+    if (g_kill_at > 0) kt_on = pthread_create(&kt, NULL, kill_thread, NULL) == 0;
+    if (g_pkgs) ops_on = pthread_create(&ops, NULL, ops_thread, NULL) == 0;
+    for (int i = 0; i < g_assistants; i++)
+        if (pthread_create(&as[n_as], NULL, assistant_thread, (void *)(uintptr_t)(i + 1)) == 0) n_as++;
     event("info", "perception %s (safety, prio %d) and planner (QM) loaded; %d assistant client%s",
           G.ver_perc, g_prio, g_assistants, g_assistants == 1 ? "" : "s");
 
@@ -777,10 +783,10 @@ int main(int argc, char **argv)
     }
     atomic_store(&g_stop, 1);
     pthread_join(ui, NULL);
-    if (g_kill_at > 0) pthread_join(kt, NULL);
+    if (kt_on) pthread_join(kt, NULL);
     pthread_join(plan, NULL);
-    if (g_pkgs) pthread_join(ops, NULL);
-    for (int i = 0; i < g_assistants; i++) pthread_join(as[i], NULL);
+    if (ops_on) pthread_join(ops, NULL);
+    for (int i = 0; i < n_as; i++) pthread_join(as[i], NULL);
     drive_http_stop();
 
     pstats_t fs;

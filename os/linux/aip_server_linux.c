@@ -460,7 +460,8 @@ static void parse_qm(const char *s, aip_qm_sched_t *q)
 
 int main(int argc, char **argv)
 {
-    const char *sock = getenv("SCOREAI_SOCKET") ? getenv("SCOREAI_SOCKET") : "/tmp/scoreai.sock";
+    const char *sock_env = getenv("SCOREAI_SOCKET");
+    const char *sock = sock_env ? sock_env : "/tmp/scoreai.sock";
     aip_core_config_t cfg = { 0 };
     cfg.store_dir = "/tmp/scoreai/store";
     cfg.trust_dir = "/tmp/scoreai/trust";

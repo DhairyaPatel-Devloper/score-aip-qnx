@@ -262,7 +262,7 @@ static int cmd_perceive(int argc, char **argv)
     optind = 1;
     while ((opt = getopt(argc, argv, "d:")) != -1) if (opt == 'd') deadline_ms = atoi(optarg);
     if (optind + 1 >= argc) { fprintf(stderr, "scoreai perceive [-d ms] <obstacle_m|0> <speed_mps>\n"); return 2; }
-    float in[65], out[4];
+    float in[65], out[4] = { 0 };
     make_scan(in, atof(argv[optind]), atof(argv[optind + 1]));
     scoreai_t c = open_or_die();
     scoreai_session_t s;
@@ -275,6 +275,11 @@ static int cmd_perceive(int argc, char **argv)
     scoreai_result_t r;
     rc = scoreai_invoke(c, s, &rq, &r);
     if (rc) return die("invoke", rc);
+    if (r.output_size < sizeof(out)) {
+        fprintf(stderr, "perception returned %zu bytes, expected %zu\n", r.output_size, sizeof(out));
+        scoreai_close(c);
+        return 1;
+    }
     int best = 0;
     for (int i = 1; i < 4; i++) if (out[i] > out[best]) best = i;
     printf("perception %s: %s  (scores %.2f %.2f %.2f %.2f)  %.3f ms in runtime, %.3f ms total\n",
