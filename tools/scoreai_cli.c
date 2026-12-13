@@ -98,7 +98,8 @@ static int cmd_wait(int argc, char **argv)
     uint64_t t0 = mono_ns(), limit = (uint64_t)secs * 1000000000u;
     for (;;) {
         scoreai_t c;
-        if (scoreai_open(&c, g_path) == SCOREAI_EOK) {
+        int orc = scoreai_open(&c, g_path);
+        if (orc == SCOREAI_EOK) {
             scoreai_status_t st;
             int rc = scoreai_status(c, &st);
             scoreai_close(c);
@@ -107,6 +108,10 @@ static int cmd_wait(int argc, char **argv)
                        ms(mono_ns() - t0));
                 return 0;
             }
+        } else if (orc != SCOREAI_EUNAVAIL) {     /* it answered, but cannot be used: waiting won't help */
+            fprintf(stderr, "scoreai: a service answered at %s but cannot be used: %s\n", endpoint(),
+                    scoreai_strerror(orc));
+            return 1;
         }
         if (mono_ns() - t0 >= limit) {
             fprintf(stderr, "scoreai: no service answered at %s within %d s\n", endpoint(), secs);

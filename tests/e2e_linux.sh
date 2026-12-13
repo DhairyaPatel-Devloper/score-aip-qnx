@@ -25,6 +25,19 @@ bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3" "$W/sock4" "$W/sock6"; do r
 trap 'kill $SRV 2>/dev/null; bbclean; rm -rf "$W"' EXIT
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
+# wait stops at once when what answers cannot be used (a fake service that
+# refuses the handshake, as one of another protocol does), instead of
+# waiting out its timeout and saying that nothing answered
+python3 tests/fake_old_service.py "$W/oldsock" > /dev/null 2>&1 &
+OLDPID=$!
+echo "-- scoreai wait -t 3 against a service of another protocol (must stop at once)"
+t0=$(date +%s%N)
+SCOREAI_SOCKET="$W/oldsock" "$BUILD/scoreai" wait -t 3 > "$W/out" 2>&1; rc=$?
+ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+kill $OLDPID 2>/dev/null; wait $OLDPID 2>/dev/null
+tail -n 1 "$W/out"
+[ $rc -eq 1 ] && [ $ms -lt 1500 ] && grep -q "different protocol versions" "$W/out" \
+    || { echo "FAILED ($rc, ${ms} ms): wait did not report the protocol mismatch at once"; fail=1; }
 # help: every command the CLI dispatches is listed, and the service's -h
 # names the environment variables an operator sets
 echo "-- scoreai help, score-aip -h"
