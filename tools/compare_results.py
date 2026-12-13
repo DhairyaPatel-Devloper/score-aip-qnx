@@ -37,6 +37,8 @@ def results(d):
             kind = "safety_gate"
         elif kv.get("demo") == "kernel_trace":
             kind = "kernel_trace"
+        elif kv.get("demo") == "death":
+            kind = "death"
         elif "planners" in kv:
             kind = "mixed" if kv["planners"] != "0" else "mixed_idle"
         else:
@@ -129,6 +131,10 @@ def table(dirs):
         lambda d, r: (f"{float(r['restart']['hang_ms']):.0f} ms"
                       + ("; black box: hung, no heartbeat" if r['restart'].get('hang_blackbox') == '1' else "")
                       if float(r['restart'].get('hang_ms', -1)) > 0 else None))
+    row("Death notice: SIGKILL the service between two 20 ms ticks, time until the loop knows "
+        "(QNX: _PULSE_CODE_COIDDEATH; Linux: POLLHUP)",
+        lambda d, r: (f"{float(r['death']['notice_ms']):.3f} ms; answers again after {float(r['death']['back_ms']):.0f} ms"
+                      if float(r['death'].get('notice_ms', -1)) >= 0 else None))
     row("Black box after the crash: names the dead service and the request in flight",
         lambda d, r: ("yes: killed by signal 9, planner in flight"
                       if r['restart'].get('blackbox') == '1' and r['restart'].get('inflight_planner') == '1'

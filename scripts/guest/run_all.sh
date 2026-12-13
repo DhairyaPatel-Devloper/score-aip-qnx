@@ -106,6 +106,9 @@ run safety_gate   demo_safety_gate -T qnx-qemu
 # library reconnects and restores its session by itself.
 run restart       demo_restart -T qnx-qemu
 run status_restarted scoreai status                # "Last crash": the new instance read the black box
+# kill it once more between two ticks of a 50 Hz loop: a _PULSE_CODE_COIDDEATH
+# pulse tells the loop at once (a channel with _NTO_CHF_COID_DISCONNECT)
+run death         demo_death -T qnx-qemu
 cp /tmp/scoreai-postmortem-*.txt $R/ 2>/dev/null  # the post-mortem it wrote
 
 grep -h "^RESULT" $R/*.txt > $R/results.txt 2>/dev/null

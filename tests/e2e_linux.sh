@@ -59,6 +59,7 @@ t "$BUILD/scoreai" status
 "$BUILD/scoreai" status | grep -q "^Last crash:   pid .*hung, no heartbeat for [0-9]* ms" \
     || { echo "FAILED: status does not report the hang from the black box"; fail=1; }
 t "$BUILD/scoreai" blackbox
+t "$BUILD/demo_death" -T linux-e2e          # SIGKILL between two ticks; POLLHUP tells the loop
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).
 echo "-- $BUILD/demo_drive (38 s scenario, crash test at 36 s)"
