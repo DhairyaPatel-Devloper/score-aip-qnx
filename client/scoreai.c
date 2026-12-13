@@ -49,6 +49,7 @@ struct scoreai_conn {
     pthread_mutex_t lk;            /* guards everything below; never held across a call */
     aipc_t   *t;
     int32_t   server_pid;
+    char      server_version[16];  /* from the handshake */
     char      path[AIP_PATH_MAX];
     int       has_path;
     int       broken;              /* the service went away: reopen on the next call */
@@ -107,13 +108,42 @@ static int raw_locked(scoreai_t c, int cmd, void *msg, size_t len)
     return rc ? SCOREAI_EINTERNAL : SCOREAI_EOK;
 }
 
+/* The handshake, on a transport nobody else uses yet: both sides check that
+ * they speak the same protocol. A service older than v0.3 does not know the
+ * command at all, which is the same answer. */
+static int hello(aipc_t *t, int32_t *pid, char *ver, size_t vlen)
+{
+    aip_msg_hello_t h;
+    memset(&h, 0, sizeof(h));
+    h.client_proto = AIP_PROTO_VERSION;
+    put(h.client_version, sizeof(h.client_version), SCOREAI_VERSION_STRING);
+    int rc = aipc_call(t, AIP_C_HELLO, &h, sizeof(h), sizeof(h), 0, -1);
+    if (rc) {
+        if (gone(rc)) return SCOREAI_EUNAVAIL;
+        if (rc == EPERM || rc == EACCES) return SCOREAI_EDENIED;
+        return SCOREAI_EVERSION;                    /* unknown command: an older service */
+    }
+    char sv[sizeof(h.server_version) + 1];
+    memcpy(sv, h.server_version, sizeof(h.server_version));
+    sv[sizeof(h.server_version)] = '\0';
+    put(ver, vlen, sv);
+    if (h.result == SCOREAI_EVERSION || h.server_proto != AIP_PROTO_VERSION) return SCOREAI_EVERSION;
+    if (h.result) return h.result;
+    *pid = h.server_pid;
+    return SCOREAI_EOK;
+}
+
 /* Reopen the service and restore every session. Fails fast (EUNAVAIL)
- * while the service is not back yet. */
+ * while the service is not back yet, and with EVERSION if what came back
+ * speaks another protocol (an update that does not match this client). */
 static int reconnect_locked(scoreai_t c)
 {
     int err = 0;
     aipc_t *t = aipc_open(c->has_path ? c->path : NULL, &err);
     if (!t) return SCOREAI_EUNAVAIL;
+    int32_t pid = 0;
+    int hr = hello(t, &pid, c->server_version, sizeof(c->server_version));
+    if (hr) { aipc_close(t); return hr; }
     retired_t *r = malloc(sizeof(*r));
     if (!r) { aipc_close(t); return SCOREAI_EINTERNAL; }
     r->t = c->t;
@@ -121,9 +151,7 @@ static int reconnect_locked(scoreai_t c)
     c->retired = r;
     c->t = t;
     c->broken = 0;
-    aip_msg_status_t st;
-    memset(&st, 0, sizeof(st));
-    if (raw_locked(c, AIP_C_STATUS, &st, sizeof(st)) == SCOREAI_EOK) c->server_pid = st.server_pid;
+    c->server_pid = pid;
     for (size_t i = 0; i < c->nsess && !c->broken; i++) {
         aip_msg_load_t m = c->sess[i].load;
         int rc = raw_locked(c, AIP_C_LOAD, &m, sizeof(m));
@@ -184,16 +212,29 @@ int scoreai_open(scoreai_t *conn, const char *path)
         if (err == EACCES || err == EPERM) return SCOREAI_EDENIED;
         return gone(err) ? SCOREAI_EUNAVAIL : SCOREAI_EINTERNAL;
     }
+    int hr = hello(c->t, &c->server_pid, c->server_version, sizeof(c->server_version));
+    if (hr) {
+        aipc_close(c->t);
+        free(c);
+        return hr;
+    }
     pthread_mutex_init(&c->lk, NULL);
     if (path) {
         put(c->path, sizeof(c->path), path);
         c->has_path = 1;
     }
-    aip_msg_status_t st;
-    memset(&st, 0, sizeof(st));
-    if (call(c, AIP_C_STATUS, &st, sizeof(st)) == SCOREAI_EOK) c->server_pid = st.server_pid;
     *conn = c;
     return SCOREAI_EOK;
+}
+
+const char *scoreai_version(void)
+{
+    return SCOREAI_VERSION_STRING;
+}
+
+const char *scoreai_server_version(scoreai_t c)
+{
+    return c ? c->server_version : "";
 }
 
 void scoreai_close(scoreai_t c)
@@ -251,6 +292,10 @@ int scoreai_status(scoreai_t c, scoreai_status_t *out)
     put(out->access, sizeof(out->access), st.access);
     out->supervised = st.supervised;
     out->restarts = st.restarts;
+    out->abilities_locked = st.abilities_locked;
+    put(out->version, sizeof(out->version), st.version);
+    put(out->safety_gate, sizeof(out->safety_gate), st.safety_gate);
+    put(out->last_crash, sizeof(out->last_crash), st.last_crash);
     return st.result;
 }
 
@@ -683,6 +728,7 @@ const char *scoreai_strerror(int code)
     case SCOREAI_EVERIFY:   return "package lifecycle refused";
     case SCOREAI_ENOSYS:    return "not supported by this build";
     case SCOREAI_EUNAVAIL:  return "service unavailable (restarting?); the next call reconnects";
+    case SCOREAI_EVERSION:  return "client and service speak different protocol versions";
     default:                return "unknown error";
     }
 }

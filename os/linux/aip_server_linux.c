@@ -269,6 +269,14 @@ static void handle(lconn_t *lc, const aip_frame_t *f, uint8_t *p, int rx_fd)
     case AIP_C_INVOKE:
         handle_invoke(lc, f, p, rx_fd);
         return;
+    case AIP_C_HELLO: {
+        aip_msg_hello_t h;
+        if (f->len != sizeof(h)) break;
+        memcpy(&h, p, sizeof(h));
+        aip_core_hello(g_core, &h, &lc->id);
+        send_reply(lc, f->cmd, f->request_id, 0, &h, sizeof(h), NULL, 0);
+        return;
+    }
     case AIP_C_STATUS: {
         aip_msg_status_t st;
         aip_core_status(g_core, &st);
@@ -451,7 +459,7 @@ int main(int argc, char **argv)
             parse_qm(qmspec, &cfg.qm);
             break;
         case 'v': aip_verbose = 1; break;
-        case 'V': printf("score-aip 0.2.0 (linux)\n"); return 0;
+        case 'V': printf("score-aip %s (linux, protocol %u)\n", SCOREAI_VERSION_STRING, AIP_PROTO_VERSION); return 0;
         case 'W': supervise = 1; break;
         default: usage(argv[0]); return opt == 'h' ? 0 : 2;
         }

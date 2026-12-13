@@ -527,6 +527,7 @@ static int cmd_of(int dcmd)
     case (unsigned)AIP_CMD_PKG_LIST:    return AIP_C_PKG_LIST;
     case (unsigned)AIP_CMD_INVOKE_ASYNC: return AIP_C_INVOKE_ASYNC;
     case (unsigned)AIP_CMD_COLLECT:     return AIP_C_COLLECT;
+    case (unsigned)AIP_CMD_HELLO:       return AIP_C_HELLO;
     default:                            return -1;   /* also: struct size mismatch */
     }
 }
@@ -540,6 +541,13 @@ static int handle(resmgr_context_t *ctp, ocb_ent_t *e, int cmd)
         return do_invoke_async(ctp, e);
     case AIP_C_COLLECT:
         return do_collect(ctp, e);
+    case AIP_C_HELLO: {
+        aip_msg_hello_t h;
+        if (!read_req(ctp, &h, sizeof(h))) return EINVAL;
+        aip_core_hello(g_core, &h, aip_conn_id(e->conn));
+        reply_devctl(ctp->rcvid, &h, sizeof(h), NULL, 0);
+        return _RESMGR_NOREPLY;
+    }
     case AIP_C_STATUS: {
         aip_msg_status_t st;
         if (payload_len((long long)ctp->info.dstmsglen, sizeof(struct _io_devctl_reply)) < sizeof(st))
@@ -677,8 +685,8 @@ static size_t render_status(void)
     char sup[48] = "";
     if (st.supervised)
         snprintf(sup, sizeof(sup), ", supervised (%u restart%s)", st.restarts, st.restarts == 1 ? "" : "s");
-    o = snap_printf(o, "score-aip 0.2.0 on %s, pid %d, up %.1f s, protocol v%u%s\n", st.os, (int)st.server_pid,
-                    (double)st.uptime_ns / 1e9, st.proto_version, sup);
+    o = snap_printf(o, "score-aip %s on %s, pid %d, up %.1f s, protocol v%u%s\n", st.version, st.os,
+                    (int)st.server_pid, (double)st.uptime_ns / 1e9, st.proto_version, sup);
     o = snap_printf(o, "runtimes:   %s\nQM workers: %u, %s\naccess:     %s%s\n", st.backends, st.qm_workers,
                     st.qm_sched, g_access, st.dev_mode ? "; developer mode ON" : "");
     o = snap_printf(o, "requests %llu: ok %llu, partial %llu, timeout %llu, cancelled %llu, denied %llu, errors %llu\n",
@@ -823,7 +831,7 @@ int main(int argc, char **argv)
             break;
         case 't': max_threads = atoi(optarg) < 2 ? 2 : atoi(optarg); break;
         case 'v': aip_verbose = 1; break;
-        case 'V': printf("score-aip 0.2.0 (qnx)\n"); return 0;
+        case 'V': printf("score-aip %s (qnx, protocol %u)\n", SCOREAI_VERSION_STRING, AIP_PROTO_VERSION); return 0;
         case 'W': supervise = 1; break;
         default: usage(argv[0]); return opt == 'h' ? 0 : 2;
         }
@@ -877,8 +885,9 @@ int main(int argc, char **argv)
 
     char be[96];
     aip_backend_list(be, sizeof(be));
-    aip_log("listening on %s (status: %s; runtimes: %s; QM: %s; access: %s%s)", path, spath, be,
-            aip_core_qm_desc(g_core), g_access, cfg.dev_mode ? "; developer mode" : "");
+    aip_log("score-aip %s listening on %s (status: %s; runtimes: %s; QM: %s; access: %s%s)",
+            SCOREAI_VERSION_STRING, path, spath, be, aip_core_qm_desc(g_core), g_access,
+            cfg.dev_mode ? "; developer mode" : "");
 
     /* Several receiving threads: one can be busy inside a safety inference
      * (at its client's priority) while another takes the unblock pulse that

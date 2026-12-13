@@ -115,6 +115,8 @@ int  aip_core_cancel(aip_core_t *core, uint64_t key, int reason);
 int  aip_core_cancel_session(aip_core_t *core, aip_conn_t *conn, uint32_t session_id);
 
 void aip_core_status(aip_core_t *core, aip_msg_status_t *st);
+/* Handshake: fill the service's side of a HELLO, refuse another protocol. */
+void aip_core_hello(aip_core_t *core, aip_msg_hello_t *h, const aip_client_id_t *id);
 int  aip_core_model_stats(aip_core_t *core, aip_msg_model_stats_t *st);
 int  aip_core_pkg(aip_core_t *core, aip_msg_pkg_t *m);
 int  aip_core_pkg_list(aip_core_t *core, aip_msg_pkg_list_t *m);

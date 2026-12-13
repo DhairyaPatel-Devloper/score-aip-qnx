@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  *   scoreai status                         service status
+ *   scoreai version                        library, protocol and service versions
  *   scoreai top [-i ms] [-n count]         live per-model metrics
  *   scoreai models                         loaded models, one line each
  *   scoreai pkg list                       packages in the store
@@ -27,6 +28,7 @@
 #include <unistd.h>
 
 #include "scoreai.h"
+#include "aip_proto.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -53,13 +55,27 @@ static scoreai_t open_or_die(void)
 
 static double ms(uint64_t ns) { return (double)ns / 1e6; }
 
+static int cmd_version(void)
+{
+    printf("scoreai %s (protocol %u)\n", scoreai_version(), AIP_PROTO_VERSION);
+    scoreai_t c;
+    int rc = scoreai_open(&c, g_path);
+    if (rc == SCOREAI_EOK) {
+        printf("service score-aip %s\n", scoreai_server_version(c));
+        scoreai_close(c);
+    } else {
+        printf("service: %s\n", scoreai_strerror(rc));
+    }
+    return 0;
+}
+
 static int cmd_status(void)
 {
     scoreai_t c = open_or_die();
     scoreai_status_t s;
     int rc = scoreai_status(c, &s);
     if (rc) return die("status", rc);
-    printf("score-aip on %s, pid %d, protocol v%u, up %.1f s%s\n", s.os, s.server_pid,
+    printf("score-aip %s on %s, pid %d, protocol v%u, up %.1f s%s\n", s.version, s.os, s.server_pid,
            s.proto_version, (double)s.uptime_ns / 1e9, s.dev_mode ? ", developer mode" : "");
     printf("runtimes:     %s\n", s.backends);
     printf("QM workers:   %u, %s\n", s.qm_workers, s.qm_sched);
@@ -285,6 +301,7 @@ int main(int argc, char **argv)
         return 2;
     }
     const char *cmd = argv[1];
+    if (!strcmp(cmd, "version") || !strcmp(cmd, "--version")) return cmd_version();
     if (!strcmp(cmd, "status")) return cmd_status();
     if (!strcmp(cmd, "top")) return cmd_top(argc - 1, argv + 1);
     if (!strcmp(cmd, "models")) { scoreai_t c = open_or_die(); print_models(c, 1); scoreai_close(c); return 0; }

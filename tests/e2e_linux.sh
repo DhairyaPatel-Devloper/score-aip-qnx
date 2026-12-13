@@ -15,6 +15,9 @@ trap 'kill $SRV 2>/dev/null; rm -rf "$W"' EXIT
 for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SCOREAI_SOCKET" ] && break; sleep 0.2; done
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
+t "$BUILD/scoreai" version
+"$BUILD/scoreai" version | grep -q "service score-aip $(sed -n 's/^#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' include/scoreai_version.h)" \
+    || { echo "FAILED: the service did not report this release's version"; fail=1; }
 t "$BUILD/scoreai" pkg install models/packages/perception-1.0.0
 t "$BUILD/demo_lifecycle" "$SCOREAI_PKGS"
 t "$BUILD/demo_deadline"

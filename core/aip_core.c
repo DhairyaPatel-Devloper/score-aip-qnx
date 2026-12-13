@@ -740,6 +740,24 @@ void aip_core_count_denial(aip_core_t *c)
     pthread_mutex_unlock(&c->mtx);
 }
 
+void aip_core_hello(aip_core_t *c, aip_msg_hello_t *h, const aip_client_id_t *id)
+{
+    (void)c;
+    char cv[sizeof(h->client_version) + 1];
+    aip_field(cv, sizeof(cv), h->client_version, sizeof(h->client_version));
+    uint32_t cp = h->client_proto;
+    memset(h->server_version, 0, sizeof(h->server_version));
+    aip_strlcpy(h->server_version, SCOREAI_VERSION_STRING, sizeof(h->server_version));
+    h->server_proto = AIP_PROTO_VERSION;
+    h->server_pid = (int32_t)getpid();
+    h->result = SCOREAI_EOK;
+    if (cp != AIP_PROTO_VERSION) {
+        h->result = SCOREAI_EVERSION;
+        aip_log("client pid %d (library %s) speaks protocol %u, this service (%s) speaks %u: refused",
+                id ? (int)id->pid : -1, cv[0] ? cv : "?", cp, SCOREAI_VERSION_STRING, AIP_PROTO_VERSION);
+    }
+}
+
 void aip_core_status(aip_core_t *c, aip_msg_status_t *st)
 {
     memset(st, 0, sizeof(*st));
@@ -764,6 +782,7 @@ void aip_core_status(aip_core_t *c, aip_msg_status_t *st)
     st->errors = c->errors;
     aip_strlcpy(st->qm_sched, c->qm_desc, sizeof(st->qm_sched));
     pthread_mutex_unlock(&c->mtx);
+    aip_strlcpy(st->version, SCOREAI_VERSION_STRING, sizeof(st->version));
     aip_strlcpy(st->os, aip_platform_os(), sizeof(st->os));
     aip_backend_list(st->backends, sizeof(st->backends));
     st->result = SCOREAI_EOK;

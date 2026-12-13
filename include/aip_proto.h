@@ -16,7 +16,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define AIP_PROTO_VERSION   2u
+/* Protocol version. 3 (v0.3.0): HELLO handshake, status fields for the
+ * version, the safety-lane gate, the ability lockdown and the black box.
+ * A client and a service that speak different versions refuse each other. */
+#define AIP_PROTO_VERSION   3u
 
 #define AIP_NAME_MAX        64
 #define AIP_VER_MAX         32
@@ -35,7 +38,8 @@ enum aip_cmd {
     AIP_C_PKG         = 0x96,
     AIP_C_PKG_LIST    = 0x97,
     AIP_C_INVOKE_ASYNC = 0x98,    /* QNX: start a request; its end is a pulse */
-    AIP_C_COLLECT     = 0x99      /* QNX: fetch the result of a finished one */
+    AIP_C_COLLECT     = 0x99,     /* QNX: fetch the result of a finished one */
+    AIP_C_HELLO       = 0x9A      /* first request on a connection: versions */
 };
 
 /* Criticality domains (deployment configuration decides per model). */
@@ -71,6 +75,19 @@ enum aip_pkg_state {
 
 /* ---- message structs ------------------------------------------------- */
 
+/* The first request on every connection, and again after a reconnect: the
+ * client and the service check that they speak the same protocol. A service
+ * older than v0.3 does not know this command, which the client reports as
+ * SCOREAI_EVERSION too. */
+typedef struct {
+    uint32_t client_proto;        /* in: AIP_PROTO_VERSION of the client */
+    uint32_t server_proto;        /* out */
+    int32_t  server_pid;          /* out: needed for shared-memory handles */
+    int32_t  result;              /* out: SCOREAI_EOK or SCOREAI_EVERSION */
+    char     client_version[16];  /* in: library version, e.g. "0.3.0" (logged) */
+    char     server_version[16];  /* out: service version */
+} aip_msg_hello_t;
+
 typedef struct {
     uint32_t proto_version;       /* out */
     int32_t  server_pid;          /* out: needed for shared-memory handles */
@@ -95,7 +112,11 @@ typedef struct {
     int32_t  result;              /* out: SCOREAI_E* */
     uint32_t restarts;            /* out: times the supervisor restarted the service */
     uint32_t supervised;          /* out: 1 when started by score-aip -W */
-    uint32_t reserved;
+    uint32_t abilities_locked;    /* out: abilities the service gave up for good (QNX) */
+    char     version[16];         /* out: service version, e.g. "0.3.0" */
+    char     safety_gate[64];     /* out: who may open safety-domain sessions */
+    char     last_crash[128];     /* out: what the previous instance was doing when
+                                   *      it died (black box), "" if it did not */
 } aip_msg_status_t;
 
 typedef struct {
@@ -230,6 +251,7 @@ typedef struct {
 #define AIP_CMD_PKG_LIST    AIP_DCMD(AIP_C_PKG_LIST, aip_msg_pkg_list_t)
 #define AIP_CMD_INVOKE_ASYNC AIP_DCMD(AIP_C_INVOKE_ASYNC, aip_msg_invoke_async_t)
 #define AIP_CMD_COLLECT     AIP_DCMD(AIP_C_COLLECT, aip_msg_collect_t)
+#define AIP_CMD_HELLO       AIP_DCMD(AIP_C_HELLO, aip_msg_hello_t)
 #endif
 
 /* ---- Linux socket framing -------------------------------------------- */
