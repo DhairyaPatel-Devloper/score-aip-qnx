@@ -196,6 +196,14 @@ int  scoreai_pkg_activate(scoreai_t conn, const char *name, const char *version,
  * e.g. activation's timing admission: "p99 41 us of a 2000 us budget, 300 runs"
  * (empty if nothing). Valid until the next package call on the connection. */
 const char *scoreai_pkg_detail(scoreai_t conn);
+
+/* The descriptor of the connection to the service, to learn at once that the
+ * service died: on QNX a connection ID, which a channel created with
+ * _NTO_CHF_COID_DISCONNECT receives in a _PULSE_CODE_COIDDEATH pulse when
+ * the service's channel is destroyed; on Linux a UNIX socket that poll()
+ * reports with POLLHUP or POLLRDHUP. It changes when the library reconnects;
+ * -1 if not connected. Do not read, write or close it. */
+int  scoreai_connection_fd(scoreai_t conn);
 int  scoreai_pkg_rollback(scoreai_t conn, const char *name,
                           char *version, size_t ver_len, int *pkg_err);
 int  scoreai_pkg_approve(scoreai_t conn, const char *name, const char *version, int *pkg_err);

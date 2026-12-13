@@ -30,6 +30,8 @@ int ThreadCtl(int cmd, void *data);
 /* channels, pulses and secure events (QNX 7.1+ / 8.0) */
 #define _NTO_SIDE_CHANNEL 0x40000000
 #define _NTO_CHF_FIXED_PRIORITY 0x0001
+#define _NTO_CHF_COID_DISCONNECT 0x0040
+#define _PULSE_CODE_COIDDEATH (-35)
 #define _NTO_TIMEOUT_RECEIVE (1 << 2)
 struct _pulse {
     uint16_t type;

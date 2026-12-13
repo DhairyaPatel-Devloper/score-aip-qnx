@@ -18,6 +18,8 @@ typedef struct aipc aipc_t;
 
 aipc_t *aipc_open(const char *path, int *err);
 void    aipc_close(aipc_t *t);
+/* The connection's descriptor: a QNX connection ID, a Linux UNIX socket */
+int     aipc_fd(aipc_t *t);
 
 /* Send cmd with the request in buf[0..len) and receive the reply into
  * buf[0..cap). deadline_ns 0 = none. pass_fd >= 0: Linux shm fd to send.

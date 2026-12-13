@@ -606,6 +606,15 @@ const char *scoreai_pkg_detail(scoreai_t c)
     return c ? c->pkg_detail : "";
 }
 
+int scoreai_connection_fd(scoreai_t c)
+{
+    if (!c) return -1;
+    pthread_mutex_lock(&c->lk);
+    int fd = c->t ? aipc_fd(c->t) : -1;
+    pthread_mutex_unlock(&c->lk);
+    return fd;
+}
+
 int scoreai_pkg_register(scoreai_t c, const char *dir, char *name, size_t nl,
                          char *version, size_t vl, int *pkg_err)
 {

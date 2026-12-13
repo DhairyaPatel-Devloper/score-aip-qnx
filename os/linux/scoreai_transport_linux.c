@@ -39,6 +39,11 @@ static uint64_t now_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
+int aipc_fd(aipc_t *t)
+{
+    return t ? t->fd : -1;
+}
+
 aipc_t *aipc_open(const char *path, int *err)
 {
     if (!path) path = getenv("SCOREAI_SOCKET");
