@@ -35,6 +35,8 @@ def results(d):
             kind = "restart"
         elif kv.get("demo") == "safety_gate":
             kind = "safety_gate"
+        elif kv.get("demo") == "kernel_trace":
+            kind = "kernel_trace"
         elif "planners" in kv:
             kind = "mixed" if kv["planners"] != "0" else "mixed_idle"
         else:
@@ -129,6 +131,11 @@ def table(dirs):
                       + ("planner opens" if r['safety_gate'].get('info_qm') == '1' else "planner refused")
                       + (", locked ability not retaken" if r['safety_gate'].get('retake_safety') == '0' else "")
                       + (" (kernel-checked ability)" if r['safety_gate'].get('os') == 'qnx' else " (group rule)")))
+    row("Kernel trace (QNX tracelogger): perception requests preempted / client blocked p50, p99 / "
+        "CPUs the LLM workers ran on",
+        lambda d, r: (f"{r['kernel_trace']['preempted']} of {r['kernel_trace']['safety_jobs']} preempted, "
+                      f"blocked {r['kernel_trace']['blocked_p50_us']} / {r['kernel_trace']['blocked_p99_us']} us, "
+                      f"LLM on CPU {r['kernel_trace']['qm_cpus']}"))
     row("Drive trace checks (`check_drive.txt`)", lambda d, r: check(d))
     head = "| | " + " | ".join(label_of(d, c) for d, c in zip(dirs, cols)) + " |"
     sep = "|---|" + "---|" * len(dirs)
