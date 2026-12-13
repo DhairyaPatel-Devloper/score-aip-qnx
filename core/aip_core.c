@@ -9,6 +9,7 @@
  * its session busy, so neither can be freed while the job runs.
  */
 #include "aip_core.h"
+#include "aip_heartbeat.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -905,4 +906,13 @@ int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
 int aip_core_pkg_list(aip_core_t *c, aip_msg_pkg_list_t *m)
 {
     return aip_pkg_list(c->store, m->index, m) == 0 ? SCOREAI_EOK : SCOREAI_ENOMODEL;
+}
+
+/* Alive supervision (core/aip_heartbeat.c): can the core's lock be taken
+ * right now? Never waits. */
+int aip_core_lock_probe(aip_core_t *c)
+{
+    if (pthread_mutex_trylock(&c->mtx) != 0) return 0;
+    pthread_mutex_unlock(&c->mtx);
+    return 1;
 }

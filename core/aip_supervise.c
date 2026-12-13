@@ -11,6 +11,10 @@
  * (status 0), or SIGTERM / SIGINT to the supervisor, ends both. A child that
  * keeps failing during start-up is retried with a growing pause and then given
  * up on, so a broken configuration cannot spin.
+ * A service that hangs instead of dying (stopped, deadlocked) is caught by
+ * alive supervision: it beats into a shared object every 50 ms, and a beat
+ * older than SCOREAI_HANG_MS (default 500) gets it killed and restarted
+ * (core/aip_heartbeat.h explains why this matters most on QNX).
  *
  * Why this is cheap on QNX: when a resource manager dies, the kernel removes
  * its pathnames and fails its clients' pending messages at once (ESRCH), so
@@ -30,6 +34,7 @@
 #include <unistd.h>
 
 #include "aip_core.h"
+#include "aip_heartbeat.h"
 #include "aip_util.h"
 
 extern char **environ;
@@ -67,6 +72,15 @@ int aip_supervise(int argc, char **argv)
     signal(SIGTERM, on_term);
     signal(SIGINT, on_term);
 
+    /* Alive supervision: the service beats into a shared object we own */
+    char hb_name[64] = "";
+    unsigned hang_ms = aip_hb_hang_ms();
+    aip_hb_t *hb = aip_hb_create(hb_name, sizeof(hb_name));
+    if (!hb)
+        aip_log("supervisor: no heartbeat object (%s): a crash is caught, a hang is not", strerror(errno));
+    else if (hang_ms)
+        aip_log("supervisor: alive supervision on: a beat every %u ms, hang limit %u ms", AIP_HB_PERIOD_MS, hang_ms);
+
     unsigned restarts = 0, fast = 0;
     while (!g_stop) {
         char num[16];
@@ -75,9 +89,11 @@ int aip_supervise(int argc, char **argv)
         setenv("SCOREAI_RESTARTS", num, 1);
         pid_t pid;
         uint64_t t0 = aip_now_ns();
+        if (hb) atomic_store(&hb->beat_ns, 0);     /* no beat until the new service starts beating */
         int rc = posix_spawnp(&pid, cargv[0], NULL, NULL, cargv, environ);
         if (rc != 0) {
             aip_log("supervisor: cannot start %s: %s", cargv[0], strerror(rc));
+            aip_hb_destroy(hb, hb_name);
             free(cargv);
             return 1;
         }
@@ -85,7 +101,25 @@ int aip_supervise(int argc, char **argv)
         if (restarts) aip_log("supervisor: service restarted as pid %d (restart %u)", (int)pid, restarts);
         else aip_log("supervisor: service started as pid %d", (int)pid);
         int status = 0;
-        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+        unsigned hung_ms = 0;
+        for (;;) {
+            /* poll while watching the beat; block once there is nothing to watch */
+            int watch = hb && hang_ms && !hung_ms && !g_stop;
+            pid_t w = waitpid(pid, &status, watch ? WNOHANG : 0);
+            if (w == pid) break;
+            if (w < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            pause_ms(AIP_HB_PERIOD_MS);
+            uint64_t beat = atomic_load(&hb->beat_ns), now = aip_now_ns();
+            if (!g_stop && beat && now > beat && now - beat > (uint64_t)hang_ms * 1000000ull) {
+                hung_ms = (unsigned)((now - beat) / 1000000ull);
+                aip_log("supervisor: service pid %d stopped answering: no heartbeat for %u ms; killing it",
+                        (int)pid, hung_ms);
+                kill(pid, SIGKILL);               /* also ends a stopped (SIGSTOP) process */
+            }
+        }
         g_child = 0;
         if (g_stop) break;
         if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
@@ -93,8 +127,11 @@ int aip_supervise(int argc, char **argv)
             break;
         }
         uint64_t up = aip_now_ns() - t0;
-        char how[48];                               /* for the next instance's black box report */
-        if (WIFSIGNALED(status)) {
+        char how[64];                               /* for the next instance's black box report */
+        if (hung_ms) {
+            aip_log("supervisor: service pid %d hung after %.1f s; restarting", (int)pid, (double)up / 1e9);
+            snprintf(how, sizeof(how), "hung, no heartbeat for %u ms", hung_ms);
+        } else if (WIFSIGNALED(status)) {
             aip_log("supervisor: service pid %d killed by signal %d after %.1f s; restarting", (int)pid,
                     WTERMSIG(status), (double)up / 1e9);
             snprintf(how, sizeof(how), "killed by signal %d", WTERMSIG(status));
@@ -105,14 +142,18 @@ int aip_supervise(int argc, char **argv)
         }
         setenv("SCOREAI_LAST_EXIT", how, 1);
         restarts++;
-        fast = up < FAST_FAIL_NS ? fast + 1 : 0;
+        /* a hang kill needs beats that then stopped for the hang limit, so the
+         * service was up: not a start-up failure, no back-off */
+        fast = !hung_ms && up < FAST_FAIL_NS ? fast + 1 : 0;
         if (fast >= FAST_FAIL_MAX) {
             aip_log("supervisor: the service failed %u times during start-up; giving up", fast);
+            aip_hb_destroy(hb, hb_name);
             free(cargv);
             return 1;
         }
         if (fast) pause_ms(200u * fast);           /* a crash loop slows down */
     }
+    aip_hb_destroy(hb, hb_name);
     free(cargv);
     return 0;
 }

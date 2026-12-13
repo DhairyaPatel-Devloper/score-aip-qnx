@@ -67,6 +67,7 @@
 #include "aip_access_qnx.h"
 #include "aip_blackbox.h"
 #include "aip_core.h"
+#include "aip_heartbeat.h"
 #include "aip_util.h"
 #include "scoreai.h"
 
@@ -762,6 +763,9 @@ static size_t render_status(void)
                     (unsigned long long)st.timeouts, (unsigned long long)st.cancels,
                     (unsigned long long)st.denials, (unsigned long long)st.errors);
     o = snap_printf(o, "lockdown:   %u abilities denied and locked after start-up\n", st.abilities_locked);
+    char hb[128];
+    aip_hb_desc(hb, sizeof(hb));
+    o = snap_printf(o, "heartbeat:  %s\n", hb);
     o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n", st.connections, st.sessions,
                     st.models_loaded, st.qm_queue_depth);
     if (st.last_crash[0]) o = snap_printf(o, "last crash: %s\n", st.last_crash);
@@ -952,6 +956,7 @@ int main(int argc, char **argv)
     cfg.endpoint = path;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
+    if (aip_hb_start(g_core) > 0) aip_log("heartbeat: alive supervision by the -W supervisor");
     char gate[64];
     safety_gate_init(gate, sizeof(gate));
 
