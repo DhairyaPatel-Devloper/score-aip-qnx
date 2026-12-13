@@ -5,6 +5,7 @@
  *
  *   scoreai status                         service status
  *   scoreai version                        library, protocol and service versions
+ *   scoreai wait [-t s]                    block until the service answers (default 5 s)
  *   scoreai top [-i ms] [-n count]         live per-model metrics
  *   scoreai models                         loaded models, one line each
  *   scoreai pkg list                       packages in the store
@@ -61,6 +62,57 @@ static scoreai_t open_or_die(void)
 }
 
 static double ms(uint64_t ns) { return (double)ns / 1e6; }
+
+/* The endpoint scoreai_open() uses for g_path, for messages. */
+static const char *endpoint(void)
+{
+    const char *p = g_path;
+#ifdef __QNXNTO__
+    if (!p) p = getenv("SCOREAI_DEVICE");
+    if (!p) p = "/dev/score/aip";
+#else
+    if (!p) p = getenv("SCOREAI_SOCKET");
+    if (!p) p = "/tmp/scoreai.sock";
+#endif
+    return p;
+}
+
+static uint64_t mono_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+}
+
+/* Block until a service answers, for a script that has just started one in
+ * the background: the counterpart of QNX's "waitfor /dev/score/aip", but it
+ * waits for an answer, not only for the name to exist. */
+static int cmd_wait(int argc, char **argv)
+{
+    int secs = 5, opt;
+    optind = 1;
+    while ((opt = getopt(argc, argv, "t:")) != -1)
+        if (opt == 't') secs = atoi(optarg) > 0 ? atoi(optarg) : 1;
+    uint64_t t0 = mono_ns(), limit = (uint64_t)secs * 1000000000u;
+    for (;;) {
+        scoreai_t c;
+        if (scoreai_open(&c, g_path) == SCOREAI_EOK) {
+            scoreai_status_t st;
+            int rc = scoreai_status(c, &st);
+            scoreai_close(c);
+            if (rc == SCOREAI_EOK) {
+                printf("score-aip %s is up (pid %d) after %.1f ms\n", st.version, (int)st.server_pid,
+                       ms(mono_ns() - t0));
+                return 0;
+            }
+        }
+        if (mono_ns() - t0 >= limit) {
+            fprintf(stderr, "scoreai: no service answered at %s within %d s\n", endpoint(), secs);
+            return 1;
+        }
+        nanosleep(&(struct timespec){ .tv_nsec = 20 * 1000000 }, NULL);
+    }
+}
 
 static int cmd_version(void)
 {
@@ -442,12 +494,13 @@ int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "-p")) { g_path = argv[2]; argc -= 2; argv += 2; }
     if (argc < 2) {
-        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash|freeze|blackbox|version ...\n");
+        fprintf(stderr, "usage: scoreai [-p path] status|wait|top|models|pkg|plan|perceive|crash|freeze|blackbox|version ...\n");
         return 2;
     }
     const char *cmd = argv[1];
     if (!strcmp(cmd, "version") || !strcmp(cmd, "--version")) return cmd_version();
     if (!strcmp(cmd, "status")) return cmd_status();
+    if (!strcmp(cmd, "wait")) return cmd_wait(argc - 1, argv + 1);
     if (!strcmp(cmd, "top")) return cmd_top(argc - 1, argv + 1);
     if (!strcmp(cmd, "models")) { scoreai_t c = open_or_die(); print_models(c, 1); scoreai_close(c); return 0; }
     if (!strcmp(cmd, "pkg")) return cmd_pkg(argc - 1, argv + 1);

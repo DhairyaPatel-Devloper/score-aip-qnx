@@ -22,9 +22,17 @@ SRV=$!
 # black boxes live in /dev/shm, named after the endpoint: remove ours at exit
 bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3"; do rm -f "/dev/shm/scoreai-bb$(printf %s "$e" | tr '/.' '__')"; done; }
 trap 'kill $SRV 2>/dev/null; bbclean; rm -rf "$W"' EXIT
-for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SCOREAI_SOCKET" ] && break; sleep 0.2; done
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
+# scoreai wait: returns once the service just started answers (QNX: waitfor)
+t "$BUILD/scoreai" wait
+grep -q "^score-aip .* is up (pid [0-9]*) after [0-9.]* ms$" "$W/out" \
+    || { echo "FAILED: scoreai wait did not report the service up"; fail=1; }
+echo "-- scoreai wait -t 1 on an endpoint with no service (must fail)"
+SCOREAI_SOCKET="$W/nobody" "$BUILD/scoreai" wait -t 1 > "$W/out" 2>&1; rc=$?
+tail -n 1 "$W/out"
+[ $rc -eq 1 ] && grep -q "^scoreai: no service answered at $W/nobody within 1 s" "$W/out" \
+    || { echo "FAILED ($rc): scoreai wait -t 1 did not time out cleanly"; fail=1; }
 t "$BUILD/scoreai" version
 "$BUILD/scoreai" version | grep -q "service score-aip $(sed -n 's/^#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' include/scoreai_version.h)" \
     || { echo "FAILED: the service did not report this release's version"; fail=1; }
@@ -74,7 +82,7 @@ if [ "$(id -u)" = 0 ]; then
     SECPOL_scoreai_admin_GID=3000 "$BUILD/score-aip" -L "$S2" -S "$W/store" -K "$W/trust" \
         -c models/deploy.conf > "$W/server2.log" 2>&1 &
     S2PID=$!
-    sleep 0.5; chmod 777 "$W"
+    SCOREAI_SOCKET="$S2" "$BUILD/scoreai" wait > /dev/null; chmod 777 "$W"
     SCOREAI_SOCKET="$S2" t "$BUILD/demo_secpol"
     kill $S2PID
 fi
@@ -84,7 +92,7 @@ S3="$W/sock3"
 SECPOL_scoreai_safety_GID=4242 "$BUILD/score-aip" -L "$S3" -S "$W/store" -K "$W/trust" \
     -c models/deploy.conf -D > "$W/server3.log" 2>&1 &
 S3PID=$!
-for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$S3" ] && break; sleep 0.2; done
+SCOREAI_SOCKET="$S3" "$BUILD/scoreai" wait > /dev/null
 [ "$(id -u)" = 0 ] && chmod 777 "$W"
 SCOREAI_SOCKET="$S3" t "$BUILD/demo_safety_gate" -T linux-e2e
 grep -q "safety gate: pid" "$W/server3.log" || { echo "FAILED: the refusal is not in the service log"; fail=1; }
