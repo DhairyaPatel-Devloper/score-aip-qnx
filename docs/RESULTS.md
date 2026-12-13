@@ -10,19 +10,22 @@ What has been measured, on what, and how to reproduce it. Raw output lives in
 |---|---|---|
 | Package store (register, verify, activate, approve, rollback, remove, every refusal, poisoning and repair, identity kept after a removal, an interrupted removal finished, the monitor shipped and verified) | 182 checks pass | `tests/test_pkg.c` |
 | Service core (domains, quotas, cancellation, teardown, CPU clock, priority, black box, timing admission, the operating-domain monitor against its Python reference and inside the service) | 201 checks pass | `tests/test_core.c` |
-| Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3; the ONNX Runtime adapter against a stand-in library: refusals at load, a dynamic batch dimension served as one, data path, one thread, stops before a run and in one) | 132 checks pass | `tests/test_backends.c`, `tests/fake_ort.c` |
+| Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3; the ONNX Runtime adapter against a stand-in library: refusals at load, a dynamic batch dimension served as one, data path, one thread, stops before a run and in one; the warm-up at load) | 134 checks pass | `tests/test_backends.c`, `tests/fake_ort.c` |
 | No new code after start-up (`-X`, Linux seccomp): once locked, mprotect and mmap with PROT_EXEC, a file mapped as code, dlopen and execve fail with EPERM, also from a thread started before the lock; ordinary memory works | 10 checks pass | `tests/test_nocode.c` |
 | What `-X` costs a request (Linux seccomp; perception alone at 500 Hz, 2,500 requests a run, runs alternating without and with it) | p50 92 to 115 µs and p99 158 to 242 µs either way: below the run-to-run spread. On QNX abilities are checked when memory is mapped, never per request | `results/linux-20261213/nocode-0.6.11.txt` |
 | Shipped manifests against the S-CORE schema | 8 packages valid | `tests/test_manifest_schema.py` |
 | End to end: lifecycle, deadline, priority, shared memory, stress (SIGKILL), fuzz (1,500 rounds), mixed load, access control, the drive scenario, restarts after crashes, an orderly stop | all pass | `tests/e2e_linux.sh` |
-| End to end, ONNX Runtime adapter (stand-in library): install and answer, a run stopped at its client's 100 ms deadline (answer after 103 ms), refused in the safety domain at activation and at load, missing and too-old libraries refused while every other model runs; under `-X`, the filter in force (Seccomp 2), the runtime opened before it, requests and a new install still served | 17 of 17 | `tests/e2e_onnx.sh` |
+| End to end, ONNX Runtime adapter (stand-in library): install and answer, a run stopped at its client's 100 ms deadline (answer after 103 ms), refused in the safety domain at activation and at load, missing and too-old libraries refused while every other model runs; under `-X`, the filter in force (Seccomp 2), the runtime opened before it, requests and a new install still served; `demo_onnx` reports a runtime that answers differently, and a missing one | 19 of 19 | `tests/e2e_onnx.sh` |
+| The ONNX Runtime adapter against the real ONNX Runtime 1.29.1 (Linux, GitHub's runner; the onnx-check workflow, run on request) | 10 of 10: 64 of 64 the same class as the built-in runtime, scores within 7.6e-06 of it and of the trainer's; a Loop that would run for hours stopped inside ONNX Runtime 104 ms after a 100 ms deadline; no thread of its own (2 threads without the library, with it, and after the runs); the same under `-X`. Round trip p50 49.1 µs on a QM worker against 51.1 µs for the built-in runtime inline | `tests/ort_real.sh`, `demo/demo_onnx.c`, `results/onnxruntime-20261214/` |
 | The codelab, run as a reader runs it: every command block in one shell, every output it shows | 18 blocks run, 16 of 16 outputs as shown | `make codelab-check`, `results/linux-20261213/codelab-0.6.12.txt` |
 | Hostile inputs to perception through its domain monitor, ASan + UBSan build | 100,000: every reply answered, refused, rejected or timed out; no sanitizer report | `demo/demo_fuzz.c`, `results/linux-20261213/fuzz-0.6.7.txt` |
-| Links, anchors and repository paths named in the docs | 69 links and 341 paths, none broken | `tools/check_links.py` (in `make test`) |
+| Links, anchors and repository paths named in the docs | 70 links and 372 paths, none broken | `tools/check_links.py` (in `make test`) |
 | AddressSanitizer + UndefinedBehaviorSanitizer, ThreadSanitizer over all of the above | clean | `make sanitize`, `make tsan` |
 | Every QNX source against the stub QNX 8.0 sysroot, with and without libsecpol | compiles, no warnings | `make qnx-check` |
 
-All of it runs in GitHub Actions on every push (`.github/workflows/ci.yml`).
+All of it runs in GitHub Actions on every push (`.github/workflows/ci.yml`),
+except the check against the real ONNX Runtime, which downloads the library
+and runs only when asked (`.github/workflows/onnx-check.yml`).
 ThreadSanitizer found two real races in the Linux server (a use-after-free
 when a client disconnects at once, and a non-atomic shutdown flag) and one in
 a demo; writing the codelab found a store-poisoning gap in package

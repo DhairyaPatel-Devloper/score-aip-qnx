@@ -134,14 +134,17 @@ every lifecycle decision.
   on (the version QNX's port can build), opened before the service gives up
   its privileges, run on one thread inside the QM allowance, stopped at the
   client's deadline with `RunOptionsSetTerminate()`, and refused in the
-  safety lane because it allocates while it runs.
+  safety lane because it allocates while it runs. Against the real ONNX
+  Runtime 1.29.1 it picks the same class as our built-in network for 64 of
+  64 test vectors, and a run that would take hours stops 104 ms after a
+  100 ms deadline.
 - **The S-CORE package draft** (ai_platform PR #19): manifest, aggregate
   hash, register/verify/activate/rollback/load, the same error codes, and its
   JSON schema in our tests; plus remove, our finding F6, which frees space
   on a small target without losing the way back or a version's meaning.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 525 unit checks, 100,000 hostile inputs to the
+- **Verification:** 527 unit checks, 100,000 hostile inputs to the
   perception model and its domain monitor under the sanitizers, end-to-end tests of every demo, the
   codelab run in CI exactly as written (every command, every output shown),
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer

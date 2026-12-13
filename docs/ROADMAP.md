@@ -55,7 +55,8 @@ What comes after the hackathon, in rough order of value.
 - **ONNX Runtime for QM models** (0.6.9): `backends/backend_onnx.c`, opened
   with `dlopen()` before the lockdown, one thread on the QM worker,
   `RunOptionsSetTerminate()` for cancel and deadlines, refused in the safety
-  domain.
+  domain. Checked against the real ONNX Runtime 1.29.1 in 0.6.15
+  (`tests/ort_real.sh`, `results/onnxruntime-20261214/`).
 - **Knowing the moment the service dies** (0.5.0): a channel with
   `_NTO_CHF_COID_DISCONNECT` gets `_PULSE_CODE_COIDDEATH` when the service's
   channel goes away (`demo/demo_death.c`).

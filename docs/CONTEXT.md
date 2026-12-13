@@ -30,7 +30,7 @@ changes (`docs/RELEASING.md`, `docs/SUBMISSION.md`).
 | See why the service died | `scoreai status` ("Last crash"), `scoreai blackbox`, `scoreai-postmortem-<pid>.txt` in `$SCOREAI_POSTMORTEM_DIR` (default `/tmp`) |
 | Time restarts, or a crash storm | `tools/measure_restart.sh`, `results/linux-20261213/storm-0.6.6.txt` |
 | Know every command | `scoreai help`, `score-aip -h` (with the environment it reads) |
-| Run ONNX models | `backends/backend_onnx.c` (QM only), `SCOREAI_ORT_LIB`, `models/packages/perception-onnx-1.1.0`; tests against `tests/fake_ort.c`, a stand-in library (`tests/e2e_onnx.sh`) |
+| Run ONNX models | `backends/backend_onnx.c` (QM only), `SCOREAI_ORT_LIB`, `models/packages/perception-onnx-1.1.0`; tests against `tests/fake_ort.c`, a stand-in library (`tests/e2e_onnx.sh`); against the real one: `tests/ort_real.sh`, `demo_onnx`, `.github/workflows/onnx-check.yml` (run on request) |
 | Change what CI installs | `scripts/ci_tools.sh` (a down package source of the runner image does not fail the job) |
 | Free space on a target | `scoreai pkg remove`, `aip_pkg_remove()` (refuses the active version and the rollback target; keeps the removed version's hash) |
 
@@ -61,8 +61,9 @@ changes (`docs/RELEASING.md`, `docs/SUBMISSION.md`).
 - A runtime that allocates inside `invoke()` or runs code we cannot bound
   sets `qm_only`; the core keeps it out of the safety domain. A runtime
   that opens a library does it when `version()` is first called, which the
-  QNX service does before `lockdown()`. ONNX Runtime's tests use a stand-in
-  library; say so wherever a result needs the real one.
+  QNX service does before `lockdown()`. `make test` uses a stand-in ONNX
+  Runtime; a result that needs the real one comes from `tests/ort_real.sh`
+  (the onnx-check workflow, run on request) and says so.
 - The version lives only in `include/scoreai_version.h`. A wire change bumps
   `AIP_PROTO_VERSION` too, and the changelog's `[Unreleased]` section says so.
 - New privileged work in the QNX service goes before `lockdown()` in

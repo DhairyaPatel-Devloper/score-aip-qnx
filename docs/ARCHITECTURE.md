@@ -530,14 +530,20 @@ of one because a request carries one sample. Each rule has a reason:
 | The library is opened with `dlopen()` at start-up: `SCOREAI_ORT_LIB`, else `libonnxruntime.so.1` or `.so` on the loader path. A library named in the variable that fails is not replaced by another | Nothing from ONNX Runtime is needed to build. On QNX the service opens it before the lockdown, so loading never depends on the abilities left after start-up. No package or client can choose the library |
 | No library, or one without C API 14: the runtime is listed "unavailable" and ONNX packages fail verification (`RUNTIME_INCOMPATIBLE`) | A missing QM runtime never stops the safety model or any other |
 | The model goes in as the verified bytes (`CreateSessionFromArray`), never as a path | What ONNX Runtime runs is what was hashed, and a model cannot reach files in the store through external-data references |
-| One intra-op thread, one inter-op thread, sequential execution, no spinning | Inference runs on the QM worker thread that took the request, under its `SCHED_SPORADIC` budget. ONNX Runtime starts no threads of its own that would compete with the safety lane at a priority nobody chose |
-| `interrupt()` calls `RunOptionsSetTerminate()` | Cancel, the client's deadline (QNX unblock pulse, Linux CANCEL) and client death stop a run in progress. A run past a 100 ms deadline is answered after 103 ms (`tests/e2e_onnx.sh`) |
-| The input is copied into a session buffer, the output tensor is bound to another, and `session_create()` runs one warm-up inference | The client may still be writing a shared-memory input; the arena reaches its working size before the first request |
+| One intra-op thread, one inter-op thread, sequential execution, no spinning | Inference runs on the QM worker thread that took the request, under its `SCHED_SPORADIC` budget. ONNX Runtime starts no threads of its own that would compete with the safety lane at a priority nobody chose. Checked with ONNX Runtime 1.29.1: the service has 2 threads without the library, 2 with it, 2 after every run |
+| `interrupt()` calls `RunOptionsSetTerminate()` | Cancel, the client's deadline (QNX unblock pulse, Linux CANCEL) and client death stop a run in progress. A run past a 100 ms deadline is answered after 103 ms (`tests/e2e_onnx.sh`); with ONNX Runtime 1.29.1, a Loop that would run for hours is stopped inside it, answer after 104 ms (`tests/ort_real.sh`) |
+| The input is copied into a session buffer, the output tensor is bound to another, and `model_load()` runs one warm-up inference, outside the core lock | The client may still be writing a shared-memory input; the arena reaches its working size before the first request; creating a session, which the core does under its lock, runs nothing |
 | `qm_only`: activation and load refuse the runtime when the deployment config puts the package in the safety domain | ONNX Runtime allocates inside `Run()`, which breaks the rule the safety lane's runtimes keep |
 
-Its log lines go to the service log (slogger2 on QNX). The tests load
+Its log lines go to the service log (slogger2 on QNX). `make test` loads
 `tests/fake_ort.c`, a stand-in library with the same C API signatures, the
-way the real one is loaded; a run with the real library is pending.
+way the real one is loaded. `tests/ort_real.sh` loads the real one, and the
+onnx-check workflow runs it with ONNX Runtime 1.29.1 when asked
+(`.github/workflows/onnx-check.yml`): the same class as the built-in
+runtime for 64 of 64 test vectors with scores within 7.6e-06, a run
+stopped inside ONNX Runtime at its client's deadline, no thread of its
+own, and the same under `-X` (`results/onnxruntime-20261214/`).
+`demo_onnx` is that comparison, for anyone with ONNX Runtime installed.
 
 ## Access control
 

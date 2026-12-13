@@ -118,7 +118,11 @@ QNX message passing:
   path, and runs it on one thread inside the QM allowance. A run that
   passes its client's deadline is stopped inside the runtime. An ONNX model
   in the safety lane is refused, because ONNX Runtime allocates memory
-  while it runs. `perception-onnx` is the brake network exported to ONNX.
+  while it runs. `perception-onnx` is the brake network exported to ONNX:
+  with the real ONNX Runtime 1.29.1 it picks the same class as the
+  built-in network for 64 of 64 test vectors, scores within 7.6e-06, and a
+  run that would take hours stops 104 ms after a 100 ms deadline
+  (`tests/ort_real.sh`, run in CI on request).
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -169,7 +173,7 @@ behind the pedestrian.*
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 525 unit checks, end-to-end suites
+make && make test                   # build, 527 unit checks, end-to-end suites
 make codelab-check                  # run docs/CODELAB.md as written, check its outputs
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
@@ -297,10 +301,12 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 - On QNX a read-only shared-memory handle stops the service from writing a
   client's buffer, but not the client from changing it mid-read. That can
   only spoil the client's own result. See [SECURITY.md](SECURITY.md).
-- The ONNX Runtime adapter is tested against a stand-in library with the
-  same C API (`tests/fake_ort.c`): loading, refusals, threads, deadlines
-  and the safety-lane rule. A run with the real ONNX Runtime is pending,
-  and the QNX image has no ONNX Runtime until QNX's port is built for it.
+- `make test` checks the ONNX Runtime adapter against a stand-in library
+  with the same C API (`tests/fake_ort.c`). The real library is checked
+  only on request, in CI (`.github/workflows/onnx-check.yml`): ONNX
+  Runtime 1.29.1 on Linux passed all 10 checks
+  (`results/onnxruntime-20261214/`). The QNX image has no ONNX Runtime
+  until QNX's port is built for it.
 - The operating-domain monitor's rates are measured on the synthetic
   generator the model was trained on. It does not catch tunnel walls (every
   value stays inside its trained range): 0.1%, while the model is wrong on

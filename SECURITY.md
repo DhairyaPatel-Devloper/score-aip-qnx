@@ -36,8 +36,8 @@ finding, `results/linux-20261213/fuzz-0.6.7.txt`), the monitor parser
 against 3,000 mutated files (`tests/test_core.c`), `demo_stress` (SIGKILLed
 clients), the supervisor tests in `tests/e2e_linux.sh`, the ONNX Runtime
 rules in `tests/e2e_onnx.sh` and `tests/test_backends.c` (against the
-stand-in library `tests/fake_ort.c`), and the ASan, UBSan and TSan runs in
-CI.
+stand-in library `tests/fake_ort.c`) and in `tests/ort_real.sh` (against
+ONNX Runtime 1.29.1), and the ASan, UBSan and TSan runs in CI.
 
 ## Known gaps
 
