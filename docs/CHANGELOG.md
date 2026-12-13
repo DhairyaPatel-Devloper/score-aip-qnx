@@ -14,6 +14,29 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.13] - 2026-12-14
+
+Protocol 5, unchanged. Theme: real ONNX models load, and the documents a
+judge reads first say what has shipped. Branch `harsh/v0.6.13`.
+
+### Better than 0.6.12
+
+| | 0.6.12 | 0.6.13 |
+|---|---|---|
+| An ONNX model exported from PyTorch with a dynamic batch axis | refused at load ("not fixed"), like most models from the wild | loads; the dynamic first dimension is served as a batch of one, with a log line saying so. Other dynamic dimensions, and 1-D tensors of dynamic length, are still refused |
+| docs/DEVPOST.md, "What's next" | listed version removal and the no-new-code lockdown, both already shipped | names what is left; the package-draft bullet names remove (finding F6) |
+| docs/SAFETY_CASE.md | no argument for QM-only runtimes or for removal | both, each with its tests |
+| Unit checks | 520 | 525 |
+
+### Changed
+
+- `backends/backend_onnx.c`: a dynamic first dimension of a tensor with
+  more than one axis is bound as 1; the refusal message says a dynamic
+  batch is fine.
+- `tests/test_backends.c`: a [-1,65] to [-1,4] model loads and answers one
+  sample; dynamic non-batch input and output dimensions are refused.
+- docs: ARCHITECTURE, DEVPOST, SAFETY_CASE, RESULTS.
+
 ## [0.6.12] - 2026-12-13
 
 Protocol 5, unchanged. Theme: audited and measured. The code of the last
