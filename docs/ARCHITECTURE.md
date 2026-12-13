@@ -423,8 +423,10 @@ happens next is the integrator's choice, per request or per model:
 
 The service counts per model what it checked, flagged and refused, with the
 latest detail (`scoreai models`, the QNX status file); a refusal is in the
-black box. The monitor costs a 65-element bounds pass and a 10,000-weight
-network, a few microseconds, next to the model's 15 to 20 us.
+black box. The monitor is a 65-element bounds pass and a 10,000-weight
+network: 4.7 us per input on the reference machine (best of 5 x 20,000
+checks), next to the model's 15 to 20 us. The timing admission measures the
+model alone, so a budget should leave room for it.
 
 `tools/train/fit_monitor.py` fits it on the model's own training stream and
 measures it with the real model on conditions the model never saw

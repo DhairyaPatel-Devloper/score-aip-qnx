@@ -10,7 +10,7 @@ from a phone.
 
 - Done: PR #61 (release 0.5.0, with PR #60 and PR #59) is merged; main was
   `ba39b8f`, every CI check green.
-- Merge the 0.6.0 pull request (branch `harsh/v0.6-domain-monitor`) once its
+- Merge PR #62, release 0.6.0 (branch `harsh/v0.6-domain-monitor`), once its
   checks are green.
 - Then tag both releases from a laptop, right after the merge (so
   `origin/main` is the 0.6.0 merge commit):
