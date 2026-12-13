@@ -127,6 +127,8 @@ int  aip_core_pkg_list(aip_core_t *core, aip_msg_pkg_list_t *m);
 void aip_core_count_denial(aip_core_t *core);
 /* What the OS layer enforces, for `scoreai status`. */
 void aip_core_set_security(aip_core_t *core, const char *safety_gate, uint32_t abilities_locked);
+/* The latest timing admission ("perception 1.0.0 admitted: p99 ..."), "" if none */
+void aip_core_last_admission(aip_core_t *core, char *out, size_t len);
 
 
 /* Platform hooks, implemented per OS in os/<os>/aip_platform_*.c */

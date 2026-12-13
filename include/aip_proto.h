@@ -19,7 +19,7 @@
 /* Protocol version. 3 (v0.3.0): HELLO handshake, status fields for the
  * version, the safety-lane gate, the ability lockdown and the black box.
  * A client and a service that speak different versions refuse each other. */
-#define AIP_PROTO_VERSION   3u
+#define AIP_PROTO_VERSION   4u
 
 #define AIP_NAME_MAX        64
 #define AIP_VER_MAX         32
@@ -195,6 +195,7 @@ typedef struct {
     /* reply */
     char     out_name[AIP_NAME_MAX];
     char     out_version[AIP_VER_MAX];
+    char     detail[112];         /* what the service measured or found, e.g. admission */
     int32_t  pkg_error;           /* AIP_PKGE_* */
     int32_t  result;
 } aip_msg_pkg_t;

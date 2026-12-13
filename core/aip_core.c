@@ -29,6 +29,7 @@ typedef struct {
     char pattern[AIP_NAME_MAX];      /* exact name, or prefix ending in '*' */
     int  domain;
     int  max_sessions;
+    long budget_us;                  /* timing admission at activation, 0 = none */
     char params[160];
 } deploy_rule_t;
 
@@ -77,6 +78,8 @@ struct aip_core {
     int      supervised;             /* started by score-aip -W */
     uint32_t restarts;               /* restarts so far, from the supervisor */
     char     last_crash[128];        /* black box summary of the previous instance */
+    pthread_mutex_t adm_mtx;
+    char     last_admission[160];    /* the latest timing admission, for status */
     aip_core_config_t cfg;
     aip_pkg_store_t *store;
     deploy_rule_t rules[MAX_RULES];
@@ -123,6 +126,8 @@ static void load_deploy(aip_core_t *c, const char *path)
         char *rest = p + off;
         rest[strcspn(rest, "\n")] = '\0';
         r->max_sessions = (int)aip_param_long(rest, "max_sessions", 0);
+        r->budget_us = aip_param_long(rest, "budget_us", 0);
+        if (r->budget_us < 0) r->budget_us = 0;
         aip_strlcpy(r->params, rest, sizeof(r->params));
         c->n_rules++;
     }
@@ -173,6 +178,7 @@ aip_core_t *aip_core_create(const aip_core_config_t *cfg)
     c->cfg = *cfg;
     if (c->cfg.max_sessions_per_conn <= 0) c->cfg.max_sessions_per_conn = 8;
     aip_mutex_init_pi(&c->mtx);
+    pthread_mutex_init(&c->adm_mtx, NULL);
     pthread_cond_init(&c->qcv, NULL);
     c->next_session = 1;
     c->next_model = 1;
@@ -222,6 +228,7 @@ void aip_core_destroy(aip_core_t *c)
     aip_bb_close();
     pthread_cond_destroy(&c->qcv);
     pthread_mutex_destroy(&c->mtx);
+    pthread_mutex_destroy(&c->adm_mtx);
     free(c);
 }
 
@@ -866,13 +873,125 @@ int aip_core_model_stats(aip_core_t *c, aip_msg_model_stats_t *st)
     return SCOREAI_EOK;
 }
 
+/* ---- timing admission -------------------------------------------------
+ * The deployment config may give a model a time budget (budget_us). When a
+ * version of it is activated, the service first measures it on this
+ * computer: a few warm-up runs, then up to ADMIT_RUNS timed runs (stopping
+ * after ADMIT_NS, never fewer than ADMIT_MIN) on a zero input of the size the
+ * manifest declares, in the calling thread and outside the core lock. If the
+ * p99 run time is over the budget, activation is refused with
+ * BUDGET_EXCEEDED and the active version stays. Budgets belong to the
+ * integrator, like domains (the S-CORE draft keeps them out of the package),
+ * and a budget only means something on the computer it is measured on: the
+ * same model can pass on one ECU and fail on a slower one. */
+#define ADMIT_WARMUP 3
+#define ADMIT_RUNS   300
+#define ADMIT_MIN    20
+#define ADMIT_NS     1000000000ull
+
+static int cmp_u64(const void *a, const void *b)
+{
+    uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return x < y ? -1 : x > y;
+}
+
+static void fmt_dur(char *o, size_t n, uint64_t ns)
+{
+    if (ns > 999000000000ull) ns = 999000000000ull;     /* keeps the text short */
+    if (ns >= 10000000ull) snprintf(o, n, "%.0f ms", (double)ns / 1e6);
+    else if (ns >= 1000000ull) snprintf(o, n, "%.1f ms", (double)ns / 1e6);
+    else snprintf(o, n, "%.0f us", (double)ns / 1e3);
+}
+
+static int admit(aip_core_t *c, const char *name, const char *version, const deploy_rule_t *rule,
+                 char *detail, size_t dlen)
+{
+    aip_resolved_t res;
+    int pe = aip_pkg_read_verified(c->store, name, version, &res);
+    if (pe != AIP_PKGE_OK) return pe;            /* activation reports the same */
+    size_t in_len = res.man.n_inputs == 1 ? aip_tensor_bytes(&res.man.inputs[0]) : 0;
+    size_t out_cap = res.man.n_outputs == 1 ? aip_tensor_bytes(&res.man.outputs[0]) : 0;
+    if (!out_cap) out_cap = SCOREAI_INLINE_MAX;
+    void *bm = NULL, *sess = NULL;
+    uint8_t *in = NULL, *out = NULL;
+    uint64_t *t = NULL;
+    int n = 0, failed = 0;
+    if (!in_len || in_len > SCOREAI_INLINE_MAX) {
+        /* fail closed: a budget the integrator set but we cannot check */
+        snprintf(detail, dlen, "refused: its input size is not fixed, so the budget cannot be checked");
+        pe = AIP_PKGE_BUDGET_EXCEEDED;
+        goto out;
+    }
+    in = calloc(1, in_len);
+    out = malloc(out_cap);
+    t = malloc(ADMIT_RUNS * sizeof(uint64_t));
+    if (!in || !out || !t || res.backend->model_load(res.blob, res.blob_len, rule->params, &bm) != 0 ||
+        res.backend->session_create(bm, &sess) != 0) {
+        snprintf(detail, dlen, "timing admission could not run the model");
+        pe = AIP_PKGE_RUNTIME_INCOMPATIBLE;
+        goto out;
+    }
+    atomic_int stop = AIP_STOP_NONE;
+    uint64_t t_start = 0;
+    for (int i = 0; i < ADMIT_WARMUP + ADMIT_RUNS; i++) {
+        aip_invoke_ctx_t ctx = { in, in_len, out, out_cap, 0, 0, 0, &stop, 0 };
+        uint64_t a = aip_now_ns();
+        if (res.backend->invoke(sess, &ctx) != 0) failed++;
+        uint64_t b = aip_now_ns();
+        if (i < ADMIT_WARMUP) { t_start = b; continue; }
+        t[n++] = b - a;
+        if (n < ADMIT_MIN) continue;
+        if (b - t_start >= ADMIT_NS) break;
+        if (n == ADMIT_MIN) {           /* clearly over: the median already is */
+            uint64_t tmp[ADMIT_MIN];
+            memcpy(tmp, t, sizeof(tmp));
+            qsort(tmp, ADMIT_MIN, sizeof(uint64_t), cmp_u64);
+            if (tmp[ADMIT_MIN / 2] > (uint64_t)rule->budget_us * 1000ull) break;
+        }
+    }
+    if (failed) {
+        snprintf(detail, dlen, "timing admission: %d of %d runs failed", failed, ADMIT_WARMUP + n);
+        pe = AIP_PKGE_RUNTIME_INCOMPATIBLE;
+        goto out;
+    }
+    qsort(t, (size_t)n, sizeof(uint64_t), cmp_u64);
+    uint64_t p99 = t[(size_t)((n * 99 + 99) / 100) - 1], p50 = t[n / 2];
+    char s99[16], s50[16], sb[16];
+    fmt_dur(s99, sizeof(s99), p99);
+    fmt_dur(s50, sizeof(s50), p50);
+    fmt_dur(sb, sizeof(sb), (uint64_t)rule->budget_us * 1000ull);
+    int ok = p99 <= (uint64_t)rule->budget_us * 1000ull;
+    snprintf(detail, dlen, "%s: p99 %s %s the %s budget; p50 %s, %d runs",
+             ok ? "admitted" : "refused", s99, ok ? "within" : "over", sb, s50, n);
+    pe = ok ? AIP_PKGE_OK : AIP_PKGE_BUDGET_EXCEEDED;
+out:
+    if (sess) res.backend->session_destroy(sess);
+    if (bm) res.backend->model_unload(bm);
+    free(in);
+    free(out);
+    free(t);
+    aip_pkg_resolved_free(&res);
+    aip_log("timing admission %s %s: %s", name, version, detail);
+    pthread_mutex_lock(&c->adm_mtx);
+    snprintf(c->last_admission, sizeof(c->last_admission), "%s %s %s", name, version, detail);
+    pthread_mutex_unlock(&c->adm_mtx);
+    return pe;
+}
+
+void aip_core_last_admission(aip_core_t *c, char *out, size_t len)
+{
+    pthread_mutex_lock(&c->adm_mtx);
+    aip_strlcpy(out, c->last_admission, len);
+    pthread_mutex_unlock(&c->adm_mtx);
+}
+
 int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
 {
     char path[AIP_PATH_MAX], name[AIP_NAME_MAX], version[AIP_VER_MAX];
     aip_field(path, sizeof(path), m->path, sizeof(m->path));
     aip_field(name, sizeof(name), m->name, sizeof(m->name));
     aip_field(version, sizeof(version), m->version, sizeof(m->version));
-    m->out_name[0] = m->out_version[0] = '\0';
+    m->out_name[0] = m->out_version[0] = m->detail[0] = '\0';
     int pe;
     switch (m->op) {
     case AIP_PKG_REGISTER:
@@ -881,9 +1000,14 @@ int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
     case AIP_PKG_VERIFY:
         pe = aip_pkg_verify(c->store, name, version);
         break;
-    case AIP_PKG_ACTIVATE:
-        pe = aip_pkg_activate(c->store, name, version);
+    case AIP_PKG_ACTIVATE: {
+        const deploy_rule_t *rule = rule_for(c, name);
+        pe = AIP_PKGE_OK;
+        if (rule && rule->budget_us > 0)
+            pe = admit(c, name, version, rule, m->detail, sizeof(m->detail));
+        if (pe == AIP_PKGE_OK) pe = aip_pkg_activate(c->store, name, version);
         break;
+    }
     case AIP_PKG_ROLLBACK:
         pe = aip_pkg_rollback(c->store, name, m->out_version);
         break;

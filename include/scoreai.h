@@ -57,7 +57,10 @@ enum {
     SCOREAI_PKG_ROLLBACK_FORBIDDEN,
     SCOREAI_PKG_NO_ACTIVE_VERSION,
     SCOREAI_PKG_VERSION_UNSATISFIED,
-    SCOREAI_PKG_INVALID_ARGUMENT
+    SCOREAI_PKG_INVALID_ARGUMENT,
+    /* score-aip extension: activation measured the model on this computer
+     * and its p99 run time is over the budget_us in the deployment config */
+    SCOREAI_PKG_BUDGET_EXCEEDED
 };
 
 #define SCOREAI_INLINE_MAX   16384u   /* largest inline input or output */
@@ -189,6 +192,10 @@ int  scoreai_pkg_register(scoreai_t conn, const char *pkg_dir,
                           int *pkg_err);
 int  scoreai_pkg_verify(scoreai_t conn, const char *name, const char *version, int *pkg_err);
 int  scoreai_pkg_activate(scoreai_t conn, const char *name, const char *version, int *pkg_err);
+/* What the service said about the last package operation on this connection,
+ * e.g. activation's timing admission: "p99 41 us of a 2000 us budget, 300 runs"
+ * (empty if nothing). Valid until the next package call on the connection. */
+const char *scoreai_pkg_detail(scoreai_t conn);
 int  scoreai_pkg_rollback(scoreai_t conn, const char *name,
                           char *version, size_t ver_len, int *pkg_err);
 int  scoreai_pkg_approve(scoreai_t conn, const char *name, const char *version, int *pkg_err);

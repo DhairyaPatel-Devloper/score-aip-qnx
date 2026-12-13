@@ -158,10 +158,15 @@ static int cmd_top(int argc, char **argv)
     return 0;
 }
 
-static int pkg_result(const char *what, int rc, int pe)
+/* the service's detail, e.g. the timing admission at activation, follows */
+static int pkg_result(scoreai_t c, const char *what, int rc, int pe)
 {
-    if (rc == SCOREAI_EOK) { printf("%s: OK\n", what); return 0; }
-    if (rc == SCOREAI_EVERIFY) { printf("%s: %s\n", what, scoreai_pkg_strerror(pe)); return 3; }
+    const char *d = scoreai_pkg_detail(c);
+    if (rc == SCOREAI_EOK) { printf("%s: OK%s%s\n", what, *d ? ", " : "", d); return 0; }
+    if (rc == SCOREAI_EVERIFY) {
+        printf("%s: %s%s%s%s\n", what, scoreai_pkg_strerror(pe), *d ? " (" : "", d, *d ? ")" : "");
+        return 3;
+    }
     return die(what, rc);
 }
 
@@ -183,24 +188,29 @@ static int cmd_pkg(int argc, char **argv)
     } else if (!strcmp(op, "register") && argc >= 3) {
         rc = scoreai_pkg_register(c, argv[2], name, sizeof(name), ver, sizeof(ver), &pe);
         if (rc == SCOREAI_EOK) printf("registered %s %s\n", name, ver);
-        else return pkg_result("register", rc, pe);
+        else return pkg_result(c, "register", rc, pe);
     } else if (!strcmp(op, "verify") && argc >= 4) {
-        return pkg_result("verify", scoreai_pkg_verify(c, argv[2], argv[3], &pe), pe);
+        return pkg_result(c, "verify", scoreai_pkg_verify(c, argv[2], argv[3], &pe), pe);
     } else if (!strcmp(op, "activate") && argc >= 4) {
-        return pkg_result("activate", scoreai_pkg_activate(c, argv[2], argv[3], &pe), pe);
+        return pkg_result(c, "activate", scoreai_pkg_activate(c, argv[2], argv[3], &pe), pe);
     } else if (!strcmp(op, "approve") && argc >= 4) {
-        return pkg_result("approve", scoreai_pkg_approve(c, argv[2], argv[3], &pe), pe);
+        return pkg_result(c, "approve", scoreai_pkg_approve(c, argv[2], argv[3], &pe), pe);
     } else if (!strcmp(op, "rollback") && argc >= 3) {
         rc = scoreai_pkg_rollback(c, argv[2], ver, sizeof(ver), &pe);
         if (rc == SCOREAI_EOK) printf("rolled back %s to %s\n", argv[2], ver);
-        else return pkg_result("rollback", rc, pe);
+        else return pkg_result(c, "rollback", rc, pe);
     } else if (!strcmp(op, "install") && argc >= 3) {
         rc = scoreai_pkg_register(c, argv[2], name, sizeof(name), ver, sizeof(ver), &pe);
-        if (rc) return pkg_result("register", rc, pe);
-        if ((rc = scoreai_pkg_verify(c, name, ver, &pe))) return pkg_result("verify", rc, pe);
-        if ((rc = scoreai_pkg_approve(c, name, ver, &pe))) return pkg_result("approve", rc, pe);
-        if ((rc = scoreai_pkg_activate(c, name, ver, &pe))) return pkg_result("activate", rc, pe);
+        if (rc) return pkg_result(c, "register", rc, pe);
+        if ((rc = scoreai_pkg_verify(c, name, ver, &pe))) return pkg_result(c, "verify", rc, pe);
+        /* activate before approving: a version refused at activation (timing
+         * admission) must not become a known-good one */
+        if ((rc = scoreai_pkg_activate(c, name, ver, &pe))) return pkg_result(c, "activate", rc, pe);
+        char adm[112];
+        snprintf(adm, sizeof(adm), "%s", scoreai_pkg_detail(c));
+        if ((rc = scoreai_pkg_approve(c, name, ver, &pe))) return pkg_result(c, "approve", rc, pe);
         printf("installed %s %s (registered, verified, approved, active)\n", name, ver);
+        if (adm[0]) printf("timing admission: %s\n", adm);
     } else {
         fprintf(stderr, "scoreai pkg: bad arguments\n");
         return 2;

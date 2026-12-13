@@ -766,6 +766,9 @@ static size_t render_status(void)
     char hb[128];
     aip_hb_desc(hb, sizeof(hb));
     o = snap_printf(o, "heartbeat:  %s\n", hb);
+    char adm[160];
+    aip_core_last_admission(g_core, adm, sizeof(adm));
+    o = snap_printf(o, "admission:  %s\n", adm[0] ? adm : "none yet (budget_us in the deployment config)");
     o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n", st.connections, st.sessions,
                     st.models_loaded, st.qm_queue_depth);
     if (st.last_crash[0]) o = snap_printf(o, "last crash: %s\n", st.last_crash);
