@@ -14,6 +14,9 @@ uint64_t aip_now_ns(void);                         /* CLOCK_MONOTONIC */
 
 extern int aip_verbose;
 void aip_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* Also receives every log line (without prefix and newline) when set; the
+ * QNX build points it at slog2. */
+extern void (*aip_log_sink)(const char *line);
 #define AIP_DEBUG(...) do { if (aip_verbose) aip_log(__VA_ARGS__); } while (0)
 
 /* Copy a NUL-terminated string into a fixed buffer; always terminates.

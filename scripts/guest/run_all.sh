@@ -51,6 +51,10 @@ run mixed_idle    demo_mixed -t 10 -r 50 -d 10 -n 0 -T qnx-qemu-no-planner
 run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -T qnx-qemu
 run status_after  scoreai status
 run models        scoreai models
+run status_file   cat /dev/score/status            # the resource manager's text view
+if command -v slog2info >/dev/null 2>&1; then
+    run slog2     slog2info -b score-aip            # the service's own log in slogger2
+fi
 
 # Access control on the real libsecpol path: a second instance whose
 # environment holds group rules (secpol's documented no-policy fallback).

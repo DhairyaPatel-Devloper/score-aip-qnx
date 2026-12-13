@@ -24,20 +24,28 @@ uint64_t aip_now_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
+void (*aip_log_sink)(const char *line) = NULL;
+
 void aip_log(const char *fmt, ...)
 {
     char buf[512];
+    static const char prefix[] = "score-aip: ";
+    size_t p = sizeof(prefix) - 1;
+    memcpy(buf, prefix, p);
     va_list ap;
     va_start(ap, fmt);
-    int n = vsnprintf(buf, sizeof(buf) - 1, fmt, ap);
+    int n = vsnprintf(buf + p, sizeof(buf) - p - 1, fmt, ap);
     va_end(ap);
     if (n < 0) return;
-    if ((size_t)n > sizeof(buf) - 2) n = (int)sizeof(buf) - 2;
-    buf[n++] = '\n';
-    /* one write() per line so threads do not interleave mid-line */
-    ssize_t w = write(2, "score-aip: ", 11);
-    w = write(2, buf, (size_t)n);
+    size_t len = p + (size_t)n;
+    if (len > sizeof(buf) - 2) len = sizeof(buf) - 2;
+    buf[len++] = '\n';
+    ssize_t w = write(2, buf, len);       /* one write() per line: threads never interleave */
     (void)w;
+    if (aip_log_sink) {                   /* QNX: slog2 (slog2info -b score-aip) */
+        buf[len - 1] = '\0';
+        aip_log_sink(buf + p);
+    }
 }
 
 int aip_strlcpy(char *dst, const char *src, size_t cap)

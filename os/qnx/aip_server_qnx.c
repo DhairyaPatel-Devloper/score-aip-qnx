@@ -23,6 +23,10 @@
  *    against the kernel-filled _msg_info of every message.
  *  - Shared-memory handles (shm_create_handle on the client, bound to this
  *    PID, read-only) for inputs above the 16 KiB inline limit.
+ *  - Everything is a file: /dev/score/status is a second pathname whose read
+ *    handler renders live service, model and package state, so
+ *    `cat /dev/score/status` works from any shell, script or tool.
+ *  - slog2: the service logs to the system logger (slog2info -b score-aip).
  *
  * Two rules keep the transaction bookkeeping honest:
  *  1. Only this file ever replies to an rcvid it received. The unblock
@@ -34,6 +38,7 @@
  *     happens to share a reused rcvid.
  */
 #include <errno.h>
+#include <stdarg.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
@@ -49,6 +54,10 @@
 #include <sys/resmgr.h>
 #include <sys/neutrino.h>
 #include <devctl.h>
+
+#ifdef AIP_HAVE_SLOG2
+#include <sys/slog2.h>
+#endif
 
 #include "aip_access_qnx.h"
 #include "aip_core.h"
@@ -428,6 +437,110 @@ static int qnx_unblock(resmgr_context_t *ctp, io_pulse_t *msg, RESMGR_OCB_T *ocb
     return _RESMGR_NOREPLY;
 }
 
+/* ---- /dev/score/status: state as a text file ---------------------- */
+/* Reads on one attribute are serialised by the resmgr layer's attribute
+ * lock, so one snapshot buffer is enough. A read at offset 0 takes a fresh
+ * snapshot; later reads of the same open continue in it. */
+static iofunc_attr_t g_status_attr;
+static char g_snap[12288];
+static size_t g_snap_len;
+static const void *g_snap_ocb;
+
+static const char *const k_states[] = { "?", "registered", "verified", "active", "inactive" };
+
+static size_t snap_printf(size_t o, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static size_t snap_printf(size_t o, const char *fmt, ...)
+{
+    if (o >= sizeof(g_snap)) return o;
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(g_snap + o, sizeof(g_snap) - o, fmt, ap);
+    va_end(ap);
+    if (n < 0) return o;
+    o += (size_t)n;
+    return o < sizeof(g_snap) ? o : sizeof(g_snap) - 1;
+}
+
+static size_t render_status(void)
+{
+    aip_msg_status_t st;
+    aip_core_status(g_core, &st);
+    size_t o = 0;
+    o = snap_printf(o, "score-aip 0.2.0 on %s, pid %d, up %.1f s, protocol v%u\n", st.os, (int)st.server_pid,
+                    (double)st.uptime_ns / 1e9, st.proto_version);
+    o = snap_printf(o, "runtimes:   %s\nQM workers: %u, %s\naccess:     %s%s\n", st.backends, st.qm_workers,
+                    st.qm_sched, g_access, st.dev_mode ? "; developer mode ON" : "");
+    o = snap_printf(o, "requests %llu: ok %llu, partial %llu, timeout %llu, cancelled %llu, denied %llu, errors %llu\n",
+                    (unsigned long long)st.invokes, (unsigned long long)st.ok, (unsigned long long)st.partials,
+                    (unsigned long long)st.timeouts, (unsigned long long)st.cancels,
+                    (unsigned long long)st.denials, (unsigned long long)st.errors);
+    o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n\n", st.connections, st.sessions,
+                    st.models_loaded, st.qm_queue_depth);
+    o = snap_printf(o, "%-14s %-9s %-7s %5s %9s %8s %8s %9s %9s %9s\n", "MODEL", "VERSION", "DOMAIN", "SESS",
+                    "REQUESTS", "TIMEOUT", "PARTIAL", "P50 ms", "P99 ms", "MAX ms");
+    aip_msg_model_stats_t ms;
+    for (uint32_t i = 0;; i++) {
+        memset(&ms, 0, sizeof(ms));
+        ms.index = i;
+        if (aip_core_model_stats(g_core, &ms) != SCOREAI_EOK || i >= ms.count) break;
+        o = snap_printf(o, "%-14.14s %-9.9s %-7s %5u %9llu %8llu %8llu %9.3f %9.3f %9.3f\n", ms.name, ms.version,
+                        ms.domain == AIP_DOMAIN_SAFETY ? "safety" : "qm", ms.sessions,
+                        (unsigned long long)ms.invokes, (unsigned long long)ms.timeouts,
+                        (unsigned long long)ms.partials, (double)ms.p50_ns / 1e6, (double)ms.p99_ns / 1e6,
+                        (double)ms.max_ns / 1e6);
+    }
+    o = snap_printf(o, "\n%-14s %-9s %-10s %-4s %s\n", "PACKAGE", "VERSION", "STATE", "LKG", "KEY");
+    aip_msg_pkg_list_t pl;
+    for (uint32_t i = 0;; i++) {
+        memset(&pl, 0, sizeof(pl));
+        pl.index = i;
+        if (aip_core_pkg_list(g_core, &pl) != SCOREAI_EOK || i >= pl.count) break;
+        o = snap_printf(o, "%-14.14s %-9.9s %-10s %-4s %s\n", pl.name, pl.version,
+                        pl.state < 5 ? k_states[pl.state] : "?", pl.lkg ? "yes" : "", pl.key_id);
+    }
+    return o;
+}
+
+static int status_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
+{
+    iofunc_ocb_t *io = (iofunc_ocb_t *)ocb;
+    int st = iofunc_read_verify(ctp, msg, io, NULL);
+    if (st != EOK) return st;
+    if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
+    if (io->offset == 0 || g_snap_ocb != (const void *)ocb) {
+        g_snap_len = render_status();
+        g_snap_ocb = ocb;
+    }
+    size_t off = io->offset > 0 ? (size_t)io->offset : 0;
+    size_t want = (size_t)_IO_READ_GET_NBYTES(msg);
+    size_t nb = off < g_snap_len ? g_snap_len - off : 0;
+    if (nb > want) nb = want;
+    MsgReply(ctp->rcvid, (long)nb, g_snap + off, nb);    /* status = bytes read */
+    io->offset += (off_t)nb;
+    return _RESMGR_NOREPLY;
+}
+
+#ifdef AIP_HAVE_SLOG2
+static slog2_buffer_t g_slog;
+
+static void slog_sink(const char *line)
+{
+    slog2f(g_slog, 0, SLOG2_INFO, "%s", line);
+}
+
+static void slog_init(void)
+{
+    slog2_buffer_set_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.num_buffers = 1;
+    cfg.buffer_set_name = "score-aip";
+    cfg.verbosity_level = SLOG2_INFO;
+    cfg.buffer_config[0].buffer_name = "service";
+    cfg.buffer_config[0].num_pages = 8;
+    if (slog2_register(&cfg, &g_slog, 0) == 0) aip_log_sink = slog_sink;
+}
+#endif
+
 /* ---- main ------------------------------------------------------------ */
 
 static void on_signal(int s)
@@ -493,6 +606,9 @@ int main(int argc, char **argv)
     signal(SIGTERM, on_signal);
     signal(SIGINT, on_signal);
     signal(SIGPIPE, SIG_IGN);
+#ifdef AIP_HAVE_SLOG2
+    slog_init();
+#endif
 
     aip_access_init(strict, g_access, sizeof(g_access));
     g_core = aip_core_create(&cfg);
@@ -519,9 +635,23 @@ int main(int argc, char **argv)
         aip_log("resmgr_attach %s: %s", path, strerror(errno));
         return 1;
     }
+    /* the status file: /dev/score/status next to the default device,
+     * <path>.status next to any other (a second instance must not clash) */
+    char spath[AIP_PATH_MAX + 16];
+    if (strcmp(path, AIP_DEVICE_PATH) == 0) snprintf(spath, sizeof(spath), "/dev/score/status");
+    else snprintf(spath, sizeof(spath), "%s.status", path);
+    resmgr_connect_funcs_t scfuncs;
+    resmgr_io_funcs_t siofuncs;
+    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &scfuncs, _RESMGR_IO_NFUNCS, &siofuncs);
+    siofuncs.read = status_read;
+    siofuncs.read64 = status_read;
+    iofunc_attr_init(&g_status_attr, S_IFREG | 0444, NULL, NULL);
+    if (resmgr_attach(dpp, &rattr, spath, _FTYPE_ANY, 0, &scfuncs, &siofuncs, &g_status_attr) == -1)
+        aip_log("status file %s not attached: %s", spath, strerror(errno));
+
     char be[96];
     aip_backend_list(be, sizeof(be));
-    aip_log("listening on %s (runtimes: %s; QM: %s; access: %s%s)", path, be,
+    aip_log("listening on %s (status: %s; runtimes: %s; QM: %s; access: %s%s)", path, spath, be,
             aip_core_qm_desc(g_core), g_access, cfg.dev_mode ? "; developer mode" : "");
 
     /* Several receiving threads: one can be busy inside a safety inference

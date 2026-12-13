@@ -11,12 +11,13 @@
 # Backends are chosen at build time (S-CORE feat_req__ai_platform__static_backend):
 #   make BACKENDS="stub mlp llm"            (default)
 #   make BACKENDS="stub mlp llm onnx" ORT_DIR=/path/to/onnxruntime
-# QNX without libsecpol: make qnx SECPOL=0
+# QNX without libsecpol or libslog2: make qnx SECPOL=0 SLOG2=0
 
 TARGET    ?= linux
 ARCH      ?= x86_64
 BACKENDS  ?= stub mlp llm
 SECPOL    ?= 1
+SLOG2     ?= 1
 ORT_DIR   ?=
 
 ifeq ($(TARGET),qnx)
@@ -30,6 +31,10 @@ ifeq ($(TARGET),qnx)
   ifeq ($(SECPOL),1)
     OSFLAGS += -DAIP_HAVE_SECPOL
     OSLIBS  += -lsecpol
+  endif
+  ifeq ($(SLOG2),1)
+    OSFLAGS += -DAIP_HAVE_SLOG2
+    OSLIBS  += -lslog2
   endif
 else
   CC       ?= gcc
@@ -142,7 +147,7 @@ QNX_CHECK_SRCS := $(wildcard os/qnx/*.c) core/aip_core.c core/aip_pkg.c core/aip
 GCC_INC        := $(shell gcc -print-file-name=include)
 LINUX_ONLY     := memfd_create|accept4|SO_PEERCRED|F_ADD_SEALS|epoll_|eventfd|signalfd|getrandom|SOCK_SEQPACKET
 qnx-check:
-	@for sp in "" "-DAIP_HAVE_SECPOL"; do for f in $(filter-out backends/backend_onnx.c,$(QNX_CHECK_SRCS)); do \
+	@for sp in "" "-DAIP_HAVE_SECPOL -DAIP_HAVE_SLOG2"; do for f in $(filter-out backends/backend_onnx.c,$(QNX_CHECK_SRCS)); do \
 	  printf "  QNX %-34s %s\n" $$f "$$sp"; \
 	  gcc -std=gnu11 -fsyntax-only -ffreestanding -nostdinc -isystem $(GCC_INC) $(WARN) -Werror \
 	      -D__QNX__ -D_QNX_SOURCE $$sp -DAIP_HAVE_STUB -DAIP_HAVE_MLP -DAIP_HAVE_LLM \

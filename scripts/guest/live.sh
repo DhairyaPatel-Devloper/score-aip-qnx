@@ -29,7 +29,8 @@ if [ "${1:-}" = tty ]; then
 else
     demo_drive -P $D/packages -l -n 2 -H 8080 -q > /data/demo_drive.log 2>&1 &
     echo "demo_drive runs in the background (log: /data/demo_drive.log). Try:"
-    echo "  pidin -p score-aip      threads, priorities (30f = inherited), policies"
+    echo "  cat /dev/score/status   live state as a plain file (models, latency, packages)"
+    echo "  pidin -p score-aip      threads, priorities and policies"
     echo "  scoreai top             per-model latency, timeouts, partial results"
     echo "  scoreai pkg list        package states, last-known-good"
     echo "  slay demo_drive         stop the demo"
