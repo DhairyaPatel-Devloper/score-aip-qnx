@@ -1020,12 +1020,16 @@ int main(int argc, char **argv)
     if (resmgr_attach(dpp, &rattr, spath, _FTYPE_ANY, 0, &scfuncs, &siofuncs, &g_status_attr) == -1)
         aip_log("status file %s not attached: %s", spath, strerror(errno));
 
+    /* Listing the runtimes asks each for its version, and a runtime that
+     * opens a library (ONNX Runtime) does it now, with start-up abilities. */
+    char be[160];
+    aip_backend_list(be, sizeof(be));
+
     /* Everything that needed privilege is done: paths attached, workers
-     * running, the safety ability created. Give the rest up for good. */
+     * running, the safety ability created, libraries opened. Give the rest
+     * up for good. */
     g_locked = lockdown();
 
-    char be[96];
-    aip_backend_list(be, sizeof(be));
     aip_log("score-aip %s listening on %s (status: %s; runtimes: %s; QM: %s; access: %s%s)",
             SCOREAI_VERSION_STRING, path, spath, be, aip_core_qm_desc(g_core), g_access,
             cfg.dev_mode ? "; developer mode" : "");

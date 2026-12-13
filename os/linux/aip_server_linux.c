@@ -531,7 +531,7 @@ int main(int argc, char **argv)
      * that has beaten is past its start-up, so its death is a crash to
      * restart at once, not a start-up failure to slow down. */
     if (aip_hb_start(g_core) > 0) aip_log("heartbeat: alive supervision by the -W supervisor");
-    char be[96];
+    char be[160];
     aip_backend_list(be, sizeof(be));
     aip_log("listening on %s (runtimes: %s; QM: %s%s)", sock, be, aip_core_qm_desc(g_core),
             cfg.dev_mode ? "; developer mode" : "");
