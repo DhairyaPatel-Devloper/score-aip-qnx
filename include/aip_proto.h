@@ -89,6 +89,7 @@ typedef struct {
     char     os[16];              /* out: "qnx" or "linux" */
     char     backends[96];        /* out: compiled-in runtimes, comma list */
     char     qm_sched[96];        /* out: how QM workers are scheduled */
+    char     access[64];          /* out: access control in force (secpol, group rules) */
     int32_t  result;              /* out: SCOREAI_E* */
     uint32_t reserved;
 } aip_msg_status_t;

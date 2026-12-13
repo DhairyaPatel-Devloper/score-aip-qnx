@@ -112,6 +112,7 @@ typedef struct {
     char      os[16];
     char      backends[96];
     char      qm_sched[96];
+    char      access[64];      /* access control in force */
 } scoreai_status_t;
 
 typedef struct {

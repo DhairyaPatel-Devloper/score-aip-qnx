@@ -87,6 +87,21 @@ static int allowed(const lconn_t *lc, const char *perm)
     return (gid_t)strtoul(v, NULL, 10) == lc->id.gid;
 }
 
+/* What `scoreai status` reports as the access control in force. */
+static void access_desc(char *out, size_t len)
+{
+    static const char *const perms[] = { "load", "invoke", "lifecycle", "admin" };
+    int rules = getenv("SECPOL_scoreai_GID") || getenv("SECPOL_GID");
+    for (size_t i = 0; !rules && i < sizeof(perms) / sizeof(perms[0]); i++) {
+        char var[64];
+        snprintf(var, sizeof(var), "SECPOL_scoreai_%s_GID", perms[i]);
+        rules = getenv(var) != NULL;
+    }
+    if (rules) snprintf(out, len, "group rules (SECPOL_scoreai_*_GID, like QNX secpol)");
+    else if (g_strict) snprintf(out, len, "root only (-s)");
+    else snprintf(out, len, "root or uid %u (Linux development default)", (unsigned)g_uid);
+}
+
 /* ---- framing ------------------------------------------------------ */
 
 static void lc_unref(lconn_t *lc)
@@ -255,6 +270,7 @@ static void handle(lconn_t *lc, const aip_frame_t *f, uint8_t *p, int rx_fd)
     case AIP_C_STATUS: {
         aip_msg_status_t st;
         aip_core_status(g_core, &st);
+        access_desc(st.access, sizeof(st.access));
         send_reply(lc, f->cmd, f->request_id, 0, &st, sizeof(st), NULL, 0);
         return;
     }
