@@ -40,14 +40,16 @@ def main(path: str, strict: bool) -> int:
         ("no collision", last.get("collisions", 1) == 0),
         ("plans produced", last.get("plan", {}).get("n", 0) > 0),
     ]
-    perc, plan = last.get("perc", {}), last.get("plan", {})
+    perc = last.get("perc", {})
     if "served_prio" in perc:
-        checks.append(("service reported the priority it ran at", perc["served_prio"] >= 0))
+        served = [f["perc"] for f in frames if f["perc"].get("served_prio", -1) >= 0]
+        checks.append(("service reported the priority it ran at", bool(served)))
         if last.get("os") == "qnx" and perc.get("rt"):
             checks.append(("perception ran at its client's priority (QNX inheritance)",
-                           perc["served_prio"] == perc.get("prio")))
-    if "cpu_ms" in plan:
-        checks.append(("planner CPU time measured", plan["cpu_ms"] > 0))
+                           bool(served) and all(p["served_prio"] == p.get("prio") for p in served)))
+    if "cpu_ms" in last.get("plan", {}):
+        # the last plan may have expired in the queue, so look across the run
+        checks.append(("planner CPU time measured", any(f["plan"].get("cpu_ms", 0) > 0 for f in frames)))
     if strict:
         checks.append(("no perception deadline miss", perc.get("misses", 1) == 0))
     bad = 0
