@@ -122,6 +122,19 @@ echo "-- crash right after start-up: first start ${first:-?} ms, back after ${ba
 [ -n "$first" ] && [ -n "$back" ] && [ "$back" -lt $((first + 150)) ] \
     || { cat "$W/server4.log"; echo "FAILED: a crash soon after start-up was held back like a crash loop"; fail=1; }
 grep -q "next start in" "$W/server4.log" && { echo "FAILED: a pause after the crash of a serving service"; fail=1; }
+# A crash is seen the moment it happens (SIGCHLD), not at the supervisor's
+# next 50 ms heartbeat check: the median of eight restarts after a crash is
+# within 10 ms of a first start (polling put it about 35 ms later).
+backs=""
+for i in 1 2 3 4 5 6 7 8; do
+    SCOREAI_SOCKET="$S4" "$BUILD/scoreai" crash > /dev/null
+    SCOREAI_SOCKET="$S4" "$BUILD/scoreai" wait > "$W/out" 2>&1
+    backs="$backs $(sed -n 's/.* after \([0-9]*\)\.[0-9] ms$/\1/p' "$W/out")"
+done
+median=$(printf '%s\n' $backs | sort -n | sed -n 4p)
+echo "-- eight crashes: back after a median ${median:-?} ms (first start ${first:-?} ms; each:$backs)"
+[ -n "$median" ] && [ "$median" -le $((first + 10)) ] \
+    || { echo "FAILED: the supervisor noticed crashes late (median ${median:-?} ms)"; fail=1; }
 kill $S4PID
 # ... while a service that never comes up is retried with a growing pause,
 # then given up on, so a broken configuration cannot spin

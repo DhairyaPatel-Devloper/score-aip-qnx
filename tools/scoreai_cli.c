@@ -85,7 +85,7 @@ static uint64_t mono_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
 }
 
-/* Block until a service answers, for a script that has just started one in
+/* Block until a service answers (asked every 5 ms), for a script that has just started one in
  * the background: the counterpart of QNX's "waitfor /dev/score/aip", but it
  * waits for an answer, not only for the name to exist. */
 static int cmd_wait(int argc, char **argv)
@@ -111,7 +111,7 @@ static int cmd_wait(int argc, char **argv)
             fprintf(stderr, "scoreai: no service answered at %s within %d s\n", endpoint(), secs);
             return 1;
         }
-        nanosleep(&(struct timespec){ .tv_nsec = 20 * 1000000 }, NULL);
+        nanosleep(&(struct timespec){ .tv_nsec = 5 * 1000000 }, NULL);
     }
 }
 

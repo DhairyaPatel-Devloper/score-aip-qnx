@@ -27,7 +27,18 @@ struct sigevent {
         (__e)->sigev_priority = (__p), (__e)->sigev_code = (__c), (__e)->sigev_value.sival_ptr = (void *)(__v))
 #define SIGEV_MAKE_UPDATEABLE(__e) ((__e)->sigev_notify |= SIGEV_FLAG_UPDATEABLE)
 #define SIGKILL 9
+#define SIGCHLD 18
 #define SIGSTOP 23
 #define SIGCONT 25
 int kill(pid_t, int);
+struct timespec;
+typedef struct { long __bits[2]; } sigset_t;
+typedef struct { int si_signo; int si_code; int si_errno; } siginfo_t;
+#define SIG_BLOCK   0
+#define SIG_UNBLOCK 1
+#define SIG_SETMASK 2
+int sigemptyset(sigset_t *);
+int sigaddset(sigset_t *, int);
+int sigprocmask(int, const sigset_t *, sigset_t *);
+int sigtimedwait(const sigset_t *, siginfo_t *, const struct timespec *);
 #endif

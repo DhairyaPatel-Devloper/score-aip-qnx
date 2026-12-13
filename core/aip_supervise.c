@@ -18,6 +18,10 @@
  * older than SCOREAI_HANG_MS (default 500) gets it killed and restarted
  * (core/aip_heartbeat.h explains why this matters most on QNX).
  *
+ * The supervisor sleeps in sigtimedwait() with SIGCHLD blocked, so a death
+ * wakes it at once; the timeout is only for the heartbeat check. (It used to
+ * poll waitpid() every 50 ms, which put up to 50 ms on every restart.)
+ *
  * Why this is cheap on QNX: when a resource manager dies, the kernel removes
  * its pathnames and fails its clients' pending messages at once (ESRCH), so
  * the restarted service attaches /dev/score/aip again within milliseconds and
@@ -83,6 +87,10 @@ int aip_supervise(int argc, char **argv)
     else if (hang_ms)
         aip_log("supervisor: alive supervision on: a beat every %u ms, hang limit %u ms", AIP_HB_PERIOD_MS, hang_ms);
 
+    sigset_t chld;
+    sigemptyset(&chld);
+    sigaddset(&chld, SIGCHLD);
+
     unsigned restarts = 0, fast = 0;
     while (!g_stop) {
         char num[16];
@@ -102,18 +110,21 @@ int aip_supervise(int argc, char **argv)
         g_child = pid;
         if (restarts) aip_log("supervisor: service restarted as pid %d (restart %u)", (int)pid, restarts);
         else aip_log("supervisor: service started as pid %d", (int)pid);
+        /* Block SIGCHLD only now, so the child did not inherit it blocked. A
+         * child that died before this line is still a zombie for waitpid(). */
+        sigprocmask(SIG_BLOCK, &chld, NULL);
         int status = 0;
         unsigned hung_ms = 0;
         for (;;) {
-            /* poll while watching the beat; block once there is nothing to watch */
-            int watch = hb && hang_ms && !hung_ms && !g_stop;
-            pid_t w = waitpid(pid, &status, watch ? WNOHANG : 0);
+            pid_t w = waitpid(pid, &status, WNOHANG);
             if (w == pid) break;
-            if (w < 0) {
-                if (errno == EINTR) continue;
-                break;
-            }
-            pause_ms(AIP_HB_PERIOD_MS);
+            if (w < 0 && errno != EINTR) break;
+            /* Sleep until the child changes state (SIGCHLD wakes us at once)
+             * or, while watching its beat, until the next beat is due. */
+            int watch = hb && hang_ms && !hung_ms && !g_stop;
+            struct timespec ts = { watch ? 0 : 1, watch ? (long)AIP_HB_PERIOD_MS * 1000000L : 0 };
+            (void)sigtimedwait(&chld, NULL, &ts);      /* EINTR (SIGTERM) or EAGAIN (timeout): look again */
+            if (!watch) continue;
             uint64_t beat = atomic_load(&hb->beat_ns), now = aip_now_ns();
             if (!g_stop && beat && now > beat && now - beat > (uint64_t)hang_ms * 1000000ull) {
                 hung_ms = (unsigned)((now - beat) / 1000000ull);
@@ -123,6 +134,7 @@ int aip_supervise(int argc, char **argv)
             }
         }
         g_child = 0;
+        sigprocmask(SIG_UNBLOCK, &chld, NULL);      /* the next child starts with it unblocked */
         if (g_stop) break;
         if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
             aip_log("supervisor: service exited cleanly; stopping");
