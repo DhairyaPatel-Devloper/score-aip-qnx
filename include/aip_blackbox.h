@@ -11,7 +11,9 @@
  * in `scoreai status`. `scoreai blackbox` reads the ring at any time.
  *
  * Writers claim a slot with one atomic add and publish it by writing its
- * sequence number last, so request threads never take a lock for it.
+ * sequence number last, so request threads never take a lock for it. If the
+ * ring laps a writer that was preempted mid-entry, the newer writer finds
+ * the slot busy and drops its event instead of sharing the slot.
  */
 #ifndef AIP_BLACKBOX_H
 #define AIP_BLACKBOX_H
@@ -43,7 +45,7 @@ typedef struct {
     int32_t  status;             /* SCOREAI_E* */
     int32_t  prio;               /* START: priority it runs at */
     uint32_t dur_us;             /* END: time inside the runtime */
-    uint32_t reserved;
+    _Atomic uint32_t busy;       /* 1 while a writer owns the slot */
     char     model[32];
 } aip_bb_entry_t;
 

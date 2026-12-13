@@ -397,6 +397,54 @@ static void test_blackbox(void)
     shm_unlink(name);
 }
 
+/* Eight threads record at once and lap the ring thousands of times: every
+ * entry a reader then gets is whole (no slot written by two threads). Under
+ * TSan this is the regression test for slot sharing. */
+static void *bb_writer(void *arg)
+{
+    uint32_t t = (uint32_t)(uintptr_t)arg;
+    char name[32];
+    snprintf(name, sizeof(name), "model-%u", t);
+    for (uint32_t i = 0; i < 20000; i++)
+        aip_bb_record(AIP_BB_END, (int32_t)t, t * 100000u + i, AIP_DOMAIN_QM, name, 0, (int32_t)t, i);
+    return NULL;
+}
+
+static void test_blackbox_concurrent(void)
+{
+    char ep[64], name[128], last[128];
+    snprintf(ep, sizeof(ep), "/tmp/aip-bb-conc.%d", (int)getpid());
+    aip_bb_name(ep, name, sizeof(name));
+    CHECK_EQ(aip_bb_open(ep, last, sizeof(last)), 0, "open");
+    pthread_t th[8];
+    for (uintptr_t t = 0; t < 8; t++) pthread_create(&th[t], NULL, bb_writer, (void *)t);
+    for (int t = 0; t < 8; t++) pthread_join(th[t], NULL);
+    int fd = shm_open(name, O_RDONLY, 0);
+    CHECK(fd >= 0, "shm_open %s", name);
+    if (fd >= 0) {
+        aip_bb_t *bb = mmap(NULL, sizeof(aip_bb_t), PROT_READ, MAP_SHARED, fd, 0);
+        close(fd);
+        if (bb != MAP_FAILED) {
+            static aip_bb_entry_t ev[AIP_BB_SLOTS];
+            size_t n = aip_bb_snapshot(bb, ev, AIP_BB_SLOTS);
+            int whole = n > 0;
+            for (size_t k = 0; k < n; k++) {
+                char want[32];
+                uint32_t t = (uint32_t)ev[k].client_pid;
+                snprintf(want, sizeof(want), "model-%u", t);
+                whole &= t < 8 && ev[k].prio == (int32_t)t && ev[k].session / 100000u == t &&
+                         !strncmp(ev[k].model, want, sizeof(ev[k].model));
+            }
+            CHECK(whole, "%zu entries after 160000 concurrent records, each written by one thread", n);
+            CHECK(atomic_load(&bb->head) == 160000u, "every record claimed a slot (%llu)",
+                  (unsigned long long)atomic_load(&bb->head));
+            munmap(bb, sizeof(aip_bb_t));
+        }
+    }
+    aip_bb_close();
+    shm_unlink(name);
+}
+
 int main(int argc, char **argv)
 {
     planner_path = argc > 1 ? argv[1] : "models/src/planner-1.0.0/planner.aipl";
@@ -420,6 +468,7 @@ int main(int argc, char **argv)
     test_domain_of();
     aip_core_destroy(core);
     test_blackbox();
+    test_blackbox_concurrent();
     aip_rmtree(store);
     return t_done("test_core");
 }

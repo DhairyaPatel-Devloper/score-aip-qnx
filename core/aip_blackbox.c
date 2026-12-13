@@ -174,6 +174,12 @@ void aip_bb_record(uint32_t event, int32_t client_pid, uint32_t session, uint32_
     if (!bb) return;
     uint64_t i = atomic_fetch_add_explicit(&bb->head, 1, memory_order_relaxed);
     aip_bb_entry_t *e = &bb->e[i % AIP_BB_SLOTS];
+    /* The ring went round while another writer, preempted, still fills this
+     * slot: drop this event rather than write the slot together with it. */
+    uint32_t free_slot = 0;
+    if (!atomic_compare_exchange_strong_explicit(&e->busy, &free_slot, 1, memory_order_acquire,
+                                                 memory_order_relaxed))
+        return;
     atomic_store_explicit(&e->seq, 0, memory_order_relaxed);
     atomic_thread_fence(memory_order_release);
     e->t_ns = aip_now_ns();
@@ -187,6 +193,7 @@ void aip_bb_record(uint32_t event, int32_t client_pid, uint32_t session, uint32_
     memset(e->model, 0, sizeof(e->model));
     if (model) memcpy(e->model, model, strnlen(model, sizeof(e->model) - 1));
     atomic_store_explicit(&e->seq, i + 1, memory_order_release);
+    atomic_store_explicit(&e->busy, 0, memory_order_release);
 }
 
 /* Orderly shutdown: the next instance has nothing to report. The mapping
