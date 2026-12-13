@@ -900,6 +900,8 @@ static void usage(const char *p)
             "  SCOREAI_HANG_MS=500         -W: kill a service whose heartbeat is this old (0: off)\n"
             "  SCOREAI_START_MS=10000      -W: kill a service that has not come up in this long (0: off)\n"
             "  SCOREAI_POSTMORTEM_DIR=/tmp where the next instance writes a crashed one's black box report\n"
+            "  SCOREAI_ORT_LIB=path      the ONNX Runtime library (default libonnxruntime.so.1 or .so on the\n"
+            "                            loader path); without one, ONNX packages are refused\n"
             "  SECPOL_scoreai_<perm>_GID   without a loaded policy, libsecpol lets only this group <perm>\n", p);
 }
 
