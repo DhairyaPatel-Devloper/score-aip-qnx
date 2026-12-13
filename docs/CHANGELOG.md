@@ -14,6 +14,38 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.16] - 2026-12-14
+
+Protocol 5, unchanged. Theme: one number in 0.6.15 was an estimate. It is
+measured now, and the estimate was wrong. Branch `harsh/v0.6.16`.
+
+### Better than 0.6.15
+
+| | 0.6.15 | 0.6.16 |
+|---|---|---|
+| How long the run stopped at its deadline would have taken | "hours", estimated | 48 minutes, measured: a run that finishes did 100,000 passes in 115 ms inside ONNX Runtime 1.29.1, 1.15 µs a pass |
+| Checks against the real library | 10, one run | 11, a second run: 11 of 11 |
+| Round trip, ONNX Runtime against the built-in runtime | one run, which made ONNX Runtime look faster | two runs: about the same (p50 49.1 against 51.1 µs, then 73.1 against 65.1 µs) |
+
+### Added
+
+- `tests/ort_real.sh` times a Loop run that finishes and reports the cost
+  of a pass and of the whole stopped run (`pass_us`, `full_run_h` on the
+  RESULT line).
+- `results/onnxruntime-20261214/`: the second run (2284fde, 11 of 11).
+
+### Fixed
+
+- The README, architecture, results, the Devpost text, the 0.6.15 notes
+  and `tests/make_loop_onnx.py` said the stopped run would have taken
+  hours; it would have taken 48 minutes.
+
+### Verified
+
+- onnx-check run 49151950974 at 2284fde: 11 of 11 against ONNX Runtime
+  1.29.1, under `-X` too.
+- `make test` and the release rehearsal.
+
 ## [0.6.15] - 2026-12-14
 
 Protocol 5, unchanged. Theme: the ONNX Runtime adapter had only ever met a
