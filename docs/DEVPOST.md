@@ -31,12 +31,16 @@ model on the machine. Applications call it through `libscoreai`.
 
 - **Safety models** (domain chosen by the integrator, not the model author)
   are served inline by the resource manager thread that receives the
-  request, which runs at the client's priority. A deadline set with
+  request, which runs at the client's priority. The service reads its own
+  `sched_curpriority` while serving and reports it, so priority inheritance
+  is visible in `cat /dev/score/status` (`PRIO 30`, `FROM 30`). A deadline set with
   `TimerTimeout()` reaches the service as a kernel unblock pulse; the job
   stops at its next layer or token and the client still gets a clean
   `ETIMEOUT`.
 - **QM models** such as the LLM planner run on `SCHED_SPORADIC` workers: a
-  budget per period at one priority, background priority after it. Their
+  budget per period at one priority, background priority after it.
+  Per-thread CPU clocks measure what every model costs, and `demo_budget`
+  shows the LLM keeping its budget with a priority-5 hog on every CPU. Their
   replies are deferred (`_RESMGR_NOREPLY`, later `MsgReplyv()`), so a long
   generation never holds a service thread. With a deadline, the caller gets
   the tokens produced so far.
@@ -60,8 +64,11 @@ every lifecycle decision.
 
 - **C on QNX's own APIs:** resource manager and thread pool, `devctlv()`,
   `TimerTimeout()`, unblock pulses, deferred `MsgReplyv()`, `SCHED_SPORADIC`,
-  libsecpol, `shm_create_handle()`, `trace_logi()`, slog2, and a second
-  pathname (`/dev/score/status`) whose read handler renders live state.
+  libsecpol, `shm_create_handle()`, `trace_logi()`, slog2, a second pathname
+  (`/dev/score/status`) whose read handler renders live state, per-thread
+  CPU clocks (`CLOCK_THREAD_CPUTIME_ID`, QNX 8.0's recommended companion to
+  sporadic scheduling now that adaptive partitioning is gone) and
+  `sched_curpriority` to prove inheritance.
 - **Real models, trained by us:** a perception MLP (16,964 parameters, 0.92
   accuracy, 0.99 fault recall) on synthetic range scans, and a 450k-parameter
   character-level Llama planner. Our C runtimes reproduce PyTorch's greedy
@@ -138,11 +145,13 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 |---|---|
 | Resource manager, thread pool, devctl, deferred `MsgReplyv()`, unblock pulse with `MsgInfo()`, attribute unlock, `close_ocb` | `os/qnx/aip_server_qnx.c` (`main`, `qnx_devctl`, `do_invoke`, `qm_complete`, `qnx_unblock`, `qnx_close_ocb`) |
 | `TimerTimeout()` deadlines, `devctlv()`, `shm_open(SHM_ANON)` + `shm_create_handle()` | `os/qnx/scoreai_transport_qnx.c` (`aipc_call`, `aipc_buf_alloc`, `aipc_buf_handoff`) |
-| `SCHED_SPORADIC` QM workers, `trace_logi()` user events | `os/qnx/aip_platform_qnx.c` |
+| `SCHED_SPORADIC` QM workers, `trace_logi()` user events, `sched_curpriority` | `os/qnx/aip_platform_qnx.c` (`aip_platform_start_qm_worker`, `aip_platform_trace`, `aip_platform_cur_prio`) |
+| Per-thread CPU time per request and per model | `core/aip_core.c` (`run_job`) |
+| The LLM's budget under priority-5 hogs on every CPU | `demo/demo_budget.c`; `results/qnx-*/budget.txt` |
 | `/dev/score/status` read handler (`iofunc_read_verify`, `MsgReply`), slog2 logging | `os/qnx/aip_server_qnx.c` (`status_read`, `render_status`, `slog_init`) |
 | libsecpol permissions on `_msg_info` | `os/qnx/aip_access_qnx.c`, `policy/scoreai.policy` |
 | QNX build and QEMU run | `Makefile` (`TARGET=qnx`), `scripts/qnx_run.sh`, `scripts/guest/run_all.sh` |
-| Output from QNX | `results/qnx-*/`: qcc build log, `scoreai status` (`os qnx`, `SCHED_SPORADIC`), `pidin` thread snapshots, every demo, the drive trace |
+| Output from QNX | `results/qnx-*/`: qcc build log, `scoreai status` (`os qnx`, `SCHED_SPORADIC`), `cat /dev/score/status` (`PRIO`/`FROM`), `priority.txt` (requests at 10 and 30 run at their clients' priorities), `budget.txt`, `pidin` thread snapshots, every demo, the drive trace and its host-side check |
 | Demo on QNX | the video; `scripts/qnx_run.sh live` |
 
 ## Links
