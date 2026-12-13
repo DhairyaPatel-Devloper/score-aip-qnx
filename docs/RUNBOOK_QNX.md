@@ -96,13 +96,14 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `async.txt` | `demo_async`: one thread, a 50 Hz safety loop and LLM answers by pulse |
 | `restart.txt`, `status_restarted.txt` | `demo_restart`: SIGKILL the service mid-use, time until the same session answers again; `status_restarted.txt` has the black box's `Last crash:` line |
 | `safety_gate.txt` | `demo_safety_gate`: a child without `scoreai/safety` is refused perception, keeps the planner, cannot take the ability back |
+| `nocode.txt`, `service3.log` | a third instance started with `-X`: perception and the planner still answer once it can no longer map new code; its status file and log |
 | `blackbox_live.txt` | `scoreai blackbox`: the flight recorder read from `/dev/shmem` after the drive |
 | `scoreai-postmortem-*.txt` | the post-mortems the restarted service wrote (the drive's crash test and `demo_restart`) |
 | `slog2.txt` | the service's log from slogger2, if `slog2info` is in the image |
 | `drive.txt`, `drive_trace.jsonl` | the drive scenario; the trace replays in the dashboard |
 | `budget.txt` | the LLM's CPU share alone and with a priority-5 hog on every CPU |
 | `lifecycle.txt` ... `secpol.txt` | each demo's output |
-| `service.log`, `service2.log` | the service's own log |
+| `service.log`, `service2.log`, `service3.log` | the services' own logs |
 | `wait.txt` | `scoreai wait` for each service the script starts: `score-aip 0.6.3 is up (pid N) after X ms`, the resource manager's start-up time under this QEMU |
 | `score-aip.kev` | a 2 s tracelogger capture of the mixed benchmark (opens in the Momentics System Profiler) |
 | `kernel_trace.txt.gz`, `kernel_trace.md`, `kernel_trace.svg` | the capture as `traceprinter` text, and what `tools/kernel_trace.py` reads in it: perception clients' blocked time and model time from kernel timestamps, preemptions, the CPUs the LLM workers ran on, CPU time by role, and a timeline |
@@ -139,6 +140,14 @@ What good looks like:
 - `status.txt`: `Lockdown: 30 abilities denied and locked after start-up`.
   `Lockdown: none` means `procmgr_ability()` refused the list; the reason is
   in `service.log` (the service keeps running either way).
+- `nocode.txt`: a perception answer, a plan, then the third instance's
+  status file with `lockdown:   32 abilities denied and locked after
+  start-up` and `code:       no new code after start-up (-X: ...)`, and its
+  log line `no new code after start-up (-X): prot_exec and
+  prot_write_and_exec denied and locked`. If `service3.log` says `-X: no new
+  code after start-up could not be put in force`, the third instance
+  refused to serve without it (that is the design); the reason follows,
+  and the other results are not affected.
 - `admission.txt` (when the host had python3-cryptography to sign
   perception-xl): `activate: BUDGET_EXCEEDED (refused: p99 ... over the
   2.0 ms budget ...)`, `install rc=3`, perception-xl `verified` but not
