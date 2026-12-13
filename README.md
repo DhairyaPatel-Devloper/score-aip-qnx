@@ -54,11 +54,12 @@ served by the target itself (`scripts/qnx_run.sh live`).*
 | 27 s | Its health check fails (injected) | Rolled back to the approved last-known-good 1.0.0 |
 | 33 s | The sensor is blinded for 1.5 s | Perception says `SENSOR_FAULT`; minimal-risk stop |
 
-Measured on the Linux development build (2 vCPU): 2,100 perception requests,
-**0 deadline misses, 0 collisions**, p50 47 µs. Its p99 of 3.7 ms shows the
-problem QNX solves: a Linux socket cannot pass the client's priority to the
-service thread, so it competes with the LLM workers. QNX results come from
-`scripts/qnx_run.sh test` into [`results/`](results/) and
+On the Linux development build (2 vCPU) every run so far had **0 deadline
+misses and 0 collisions**, but the latency tail moves from run to run: p99
+between 0.08 and 3.8 ms, worst cases up to 7.8 ms against the 10 ms deadline.
+That is the problem QNX solves: a Linux socket cannot pass the client's
+priority to the service thread, so it competes with the LLM workers. QNX
+results come from `scripts/qnx_run.sh test` into [`results/`](results/) and
 [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Quick start
@@ -66,7 +67,7 @@ service thread, so it competes with the LLM workers. QNX results come from
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 271 unit checks, end-to-end suite
+make && make test                   # build, 291 unit checks, end-to-end suite
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
 ```

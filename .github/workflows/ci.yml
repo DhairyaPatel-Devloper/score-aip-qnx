@@ -23,7 +23,7 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
       - name: build
         run: make -j"$(nproc)"
-      - name: test (271+ unit checks, end-to-end, drive scenario)
+      - name: test (291 unit checks, end-to-end, drive scenario)
         run: make test
       - name: drive scenario trace
         if: always()
