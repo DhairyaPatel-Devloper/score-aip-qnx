@@ -31,6 +31,10 @@ lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
   CPU clock, in replies, `scoreai models`, `scoreai plan`,
   `/dev/score/status` and the drive dashboard (QNX 8.0's replacement for
   adaptive partitioning budgets is sporadic scheduling plus these clocks).
+- **Drive demo decisions**: fast attack, slow release. A more severe class
+  acts on the first frame, a milder one after 500 ms of agreement, and the
+  car resumes speed only 2 s after a warning (like ACC). Decision changes in
+  the 42 s run fell from 63 to 20; the trace records both `cls` and `raw`.
 - **Priority proof**: every reply says which priority the request ran at
   inside the service (`sched_curpriority` on QNX); `/dev/score/status` and
   `scoreai models` show `PRIO` and `FROM`; `demo_priority` checks on QNX that

@@ -153,7 +153,7 @@ replays it (`?trace=`, or baked in with `tools/make_replay.py`).
 
 ```json
 {"t": 12.3, "os": "qnx", "v": 18.3, "obst": 42.0, "kind": "pedestrian", "road": "wet",
- "cls": "BRAKE", "mode": "AEB BRAKE", "fault": 0, "collisions": 0,
+ "cls": "BRAKE", "raw": "CAUTION", "mode": "AEB BRAKE", "fault": 0, "collisions": 0,
  "perc": {"n": 615, "last_us": 52.1, "p50_us": 48.0, "p99_us": 95.2, "max_us": 310.4,
           "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1, "served_prio": 30},
  "plan": {"text": "PLAN ...", "status": "partial", "ver": "1.1.0", "ms": 401.2,
@@ -166,6 +166,10 @@ replays it (`?trace=`, or baked in with `tools/make_replay.py`).
  "events": [{"t": 8.0, "kind": "reject", "text": "refused planner 1.0.0 at register: ..."}]}
 ```
 
+`cls` is the decision the car acts on and `raw` the classifier's output in
+that frame (`MISS` when it gave no answer). The decision follows a more
+severe class at once and a milder one only after 25 frames (500 ms) that all
+agree, so one noisy frame can raise caution but never lower it.
 `perc.served_prio` and `plan.served_prio` are the priorities the last
 requests ran at inside the service (QNX: equal to `perc.prio` through
 message-driven priority inheritance). `plan.cpu_ms` is the CPU time of the

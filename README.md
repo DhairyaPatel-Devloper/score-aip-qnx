@@ -51,7 +51,7 @@ served by the target itself (`scripts/qnx_run.sh live`).*
 
 | Time | What happens | What the platform does |
 |---|---|---|
-| always | Every 20 ms the forward range scan goes to the perception model | Safety domain: served inline at priority 30, 10 ms deadline; the class drives the brakes |
+| always | Every 20 ms the forward range scan goes to the perception model | Safety domain: served inline at priority 30, 10 ms deadline; its class drives the brakes, a more severe one at once, a milder one only after 500 ms of agreement |
 | every 1 s | The LLM planner writes advice for the current scene | QM domain: sporadic workers, 400 ms deadline, partial results allowed |
 | always | Two assistant clients hammer the same planner | Their load stays in the QM budget |
 | 8 s | A forged `planner 1.0.0` with different bytes is pushed | Refused at register: `IDENTITY_CONFLICT` |
