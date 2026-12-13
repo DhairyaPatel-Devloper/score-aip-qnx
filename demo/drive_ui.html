@@ -284,7 +284,9 @@ function apply(s) {
   $("percfacts").append("p50 ", Object.assign(document.createElement("em"), { textContent: (p.p50_us / 1000).toFixed(3) + " ms" }),
     ", worst ", Object.assign(document.createElement("em"), { textContent: (p.max_us / 1000).toFixed(3) + " ms" }),
     ", collisions ", Object.assign(document.createElement("em"), { textContent: String(s.collisions) }),
-    ". Served inline by the receiving thread at the client's priority.");
+    ". The 20 ms loop woke at most ", Object.assign(document.createElement("em"), {
+      textContent: ((p.jit_max_us || 0) / 1000).toFixed(3) + " ms" }),
+    " late. Served inline by the receiving thread at the client's priority.");
   for (const v of s.lat.slice(-5)) latHist.push(v);
   while (latHist.length > 300) latHist.shift();
   if (pl.n) typePlan(pl.text);

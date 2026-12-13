@@ -68,6 +68,8 @@ static struct {
     scene_t  sc;
     uint64_t lat[LAT_RING];          /* perception round trips, ns */
     uint64_t lat_n, misses, lat_max, lat_last;
+    uint64_t jit[LAT_RING];          /* how late each 20 ms tick woke up, ns */
+    uint64_t jit_n, jit_max;
     char     plan_text[176], plan_status[12], plan_ver[32];
     double   plan_ms, plan_queue_ms;
     unsigned plan_tokens, plan_n, plan_full, plan_partial, plan_timeout;
@@ -313,13 +315,23 @@ static void *assistant_thread(void *arg)
 
 /* ---- dashboard ----------------------------------------------------------- */
 
-static void pcts(uint64_t *p50, uint64_t *p99)
+typedef struct { uint64_t p50, p99, jit_p99; } pstats_t;
+
+/* Percentiles of round trips and wake-up lateness. The rings are copied
+ * under the lock and sorted outside it, so the safety loop never waits for a
+ * sort (that matters on a slow, emulated target). */
+static void pstats(pstats_t *o)
 {
-    static uint64_t tmp[LAT_RING];
+    static uint64_t lt[LAT_RING], jt[LAT_RING];
+    pthread_mutex_lock(&G.mtx);
     size_t n = G.lat_n < LAT_RING ? (size_t)G.lat_n : LAT_RING;
-    memcpy(tmp, G.lat, n * sizeof(uint64_t));
-    *p50 = demo_pct(tmp, n, 0.50);
-    *p99 = demo_pct(tmp, n, 0.99);
+    size_t m = G.jit_n < LAT_RING ? (size_t)G.jit_n : LAT_RING;
+    memcpy(lt, G.lat, n * sizeof(uint64_t));
+    memcpy(jt, G.jit, m * sizeof(uint64_t));
+    pthread_mutex_unlock(&G.mtx);
+    o->p50 = demo_pct(lt, n, 0.50);
+    o->p99 = demo_pct(lt, n, 0.99);
+    o->jit_p99 = demo_pct(jt, m, 0.99);
 }
 
 static void json_escape(char *dst, size_t n, const char *s)
@@ -337,24 +349,25 @@ static void json_escape(char *dst, size_t n, const char *s)
 /* State as one JSON object (also the SSE payload and the trace format). */
 static size_t state_json(char *b, size_t n, unsigned *ev_sent)
 {
-    uint64_t p50, p99;
+    pstats_t ps;
     char plan[360], esc[300];
     size_t o = 0;
+    pstats(&ps);
     pthread_mutex_lock(&G.mtx);
-    pcts(&p50, &p99);
     json_escape(plan, sizeof(plan), G.plan_text);
     o += (size_t)snprintf(b + o, n - o,
         "{\"t\":%.2f,\"os\":\"%s\",\"tag\":\"%s\",\"v\":%.2f,\"obst\":%.1f,\"kind\":\"%s\",\"road\":\"%s\","
         "\"cls\":\"%s\",\"mode\":\"%s\",\"fault\":%d,\"collisions\":%u,"
         "\"perc\":{\"n\":%llu,\"last_us\":%.1f,\"p50_us\":%.1f,\"p99_us\":%.1f,\"max_us\":%.1f,"
-        "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d},"
+        "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d,\"jit_p99_us\":%.1f,\"jit_max_us\":%.1f},"
         "\"plan\":{\"text\":\"%s\",\"status\":\"%s\",\"ver\":\"%s\",\"ms\":%.1f,\"queue_ms\":%.1f,"
         "\"tokens\":%u,\"n\":%u,\"full\":%u,\"partial\":%u,\"timeout\":%u,\"deadline_ms\":%d},"
         "\"load\":{\"clients\":%d,\"reqs\":%u,\"tokens\":%llu},",
         G.sc.t, G.os, g_tag, G.sc.v, G.sc.obst, k_kinds[G.sc.kind], k_roads[G.sc.road],
         G.sc.cls >= 0 ? demo_classes[G.sc.cls] : "MISS", k_modes[G.sc.mode], G.sc.fault, G.sc.collisions,
-        (unsigned long long)G.lat_n, (double)G.lat_last / 1e3, (double)p50 / 1e3, (double)p99 / 1e3,
+        (unsigned long long)G.lat_n, (double)G.lat_last / 1e3, (double)ps.p50 / 1e3, (double)ps.p99 / 1e3,
         (double)G.lat_max / 1e3, (unsigned long long)G.misses, PERC_DEADLINE, g_prio, G.prio_ok,
+        (double)ps.jit_p99 / 1e3, (double)G.jit_max / 1e3,
         plan, G.plan_status, G.plan_ver, G.plan_ms, G.plan_queue_ms, G.plan_tokens, G.plan_n,
         G.plan_full, G.plan_partial, G.plan_timeout, g_plan_deadline,
         g_assistants, G.load_reqs, (unsigned long long)G.load_tokens);
@@ -399,11 +412,11 @@ static const char *spark(uint64_t ns)
 
 static void render(void)
 {
-    uint64_t p50, p99;
+    pstats_t ps;
     char road[256];
     size_t o = 0;
+    pstats(&ps);
     pthread_mutex_lock(&G.mtx);
-    pcts(&p50, &p99);
     scene_t s = G.sc;
     const char *col = s.cls == 2 ? "\033[1;31m" : s.cls == 1 ? "\033[1;33m" : s.cls == 3 ? "\033[1;35m"
                     : "\033[1;32m";
@@ -422,8 +435,10 @@ static void render(void)
     printf("\033[K\n \033[1mPERCEPTION\033[0m  safety domain · prio %d%s · 50 Hz · deadline %d ms\033[K\n",
            g_prio, G.prio_ok ? "" : " (no RT permission)", PERC_DEADLINE);
     printf("   last %.3f ms  p50 %.3f  p99 %.3f  max %.3f   misses \033[1m%llu\033[0m / %llu   collisions %u\033[K\n",
-           (double)G.lat_last / 1e6, (double)p50 / 1e6, (double)p99 / 1e6, (double)G.lat_max / 1e6,
+           (double)G.lat_last / 1e6, (double)ps.p50 / 1e6, (double)ps.p99 / 1e6, (double)G.lat_max / 1e6,
            (unsigned long long)G.misses, (unsigned long long)G.lat_n, s.collisions);
+    printf("   tick wake-up lateness: p99 %.3f ms, max %.3f ms\033[K\n", (double)ps.jit_p99 / 1e6,
+           (double)G.jit_max / 1e6);
     printf("   ");
     size_t have = G.lat_n < 60 ? (size_t)G.lat_n : 60;
     for (size_t i = 0; i < have; i++) printf("%s", spark(G.lat[(G.lat_n - have + i) % LAT_RING]));
@@ -586,6 +601,8 @@ int main(int argc, char **argv)
     uint64_t next = scoreai_clock_ns();
     int last_cls = 0;
     while (!atomic_load(&g_stop) && (g_loop || now_s() < g_seconds)) {
+        uint64_t woke = scoreai_clock_ns();
+        uint64_t late = woke > next ? woke - next : 0;      /* next = when this tick was due */
         next += (uint64_t)TICK_MS * 1000000ull;
         scene_t s;
         pthread_mutex_lock(&G.mtx);
@@ -608,6 +625,9 @@ int main(int argc, char **argv)
         pthread_mutex_lock(&G.mtx);
         G.lat[G.lat_n % LAT_RING] = r.total_ns;
         G.lat_n++;
+        G.jit[G.jit_n % LAT_RING] = late;
+        G.jit_n++;
+        if (late > G.jit_max) G.jit_max = late;
         G.lat_last = r.total_ns;
         if (r.total_ns > G.lat_max) G.lat_max = r.total_ns;
         G.misses += (uint64_t)miss;
@@ -629,14 +649,15 @@ int main(int argc, char **argv)
     for (int i = 0; i < g_assistants; i++) pthread_join(as[i], NULL);
     drive_http_stop();
 
-    uint64_t p50, p99;
+    pstats_t fs;
+    pstats(&fs);
     pthread_mutex_lock(&G.mtx);
-    pcts(&p50, &p99);
     printf("\nRESULT tag=%s os=%s demo=drive seconds=%.1f perception_n=%llu p50_us=%.1f p99_us=%.1f max_us=%.1f "
-           "misses=%llu collisions=%u plans=%u full=%u partial=%u timeout=%u assistants=%d assistant_reqs=%u "
-           "rt_prio=%d\n",
-           g_tag, G.os, G.sc.t, (unsigned long long)G.lat_n, (double)p50 / 1e3, (double)p99 / 1e3,
-           (double)G.lat_max / 1e3, (unsigned long long)G.misses, G.sc.collisions, G.plan_n, G.plan_full,
+           "misses=%llu jitter_p99_us=%.1f jitter_max_us=%.1f collisions=%u plans=%u full=%u partial=%u "
+           "timeout=%u assistants=%d assistant_reqs=%u rt_prio=%d\n",
+           g_tag, G.os, G.sc.t, (unsigned long long)G.lat_n, (double)fs.p50 / 1e3, (double)fs.p99 / 1e3,
+           (double)G.lat_max / 1e3, (unsigned long long)G.misses, (double)fs.jit_p99 / 1e3,
+           (double)G.jit_max / 1e3, G.sc.collisions, G.plan_n, G.plan_full,
            G.plan_partial, G.plan_timeout, g_assistants, G.load_reqs, G.prio_ok);
     int ok = G.misses == 0 && G.sc.collisions == 0;
     pthread_mutex_unlock(&G.mtx);
