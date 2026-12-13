@@ -9,6 +9,10 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.1](CHANGELOG.md#061---2026-12-13) | 2026-12-13 | 5 | The monitor checked at verification and timed in the admission; `aipkg domain` |
+| [0.6.0](CHANGELOG.md#060---2026-12-13) | 2026-12-13 | 5 | Operating-domain monitor signed in the package, `SCOREAI_F_IN_DOMAIN`, the drive acts on it, QNX run preflight |
+| [0.5.0](CHANGELOG.md#050---2026-12-13) | 2026-12-13 | 4 | Timing admission, death notice, package detail |
+| [0.4.0](CHANGELOG.md#040---2026-12-13) | 2026-12-13 | 3 | Hang recovery (heartbeat), the kernel's own record, audit |
 | [0.3.0](CHANGELOG.md#030---2026-12-13) | 2026-12-13 | 3 | Crash recovery, black box, the safety-lane gate, ability lockdown, async LLM by pulse, CPU pinning, version handshake |
 | [0.2.0](CHANGELOG.md#020---2026-12-13) | 2026-12-13 | 2 | The S-CORE AI Platform rewrite: signed packages and lifecycle, criticality domains, sporadic QM workers, real models, the drive demo |
 | [0.1.0](CHANGELOG.md#010---2026-12-12) | 2026-12-12 | none | Build Day: first resource manager, deadline cancellation, sealed shared memory |
@@ -22,7 +26,11 @@ Before 1.0.0:
   `include/aip_proto.h`. Clients and services of different protocols refuse
   each other at connect with `SCOREAI_EVERSION`, so say so in the
   changelog's upgrade notes.
-- **PATCH** (0.3.0 to 0.3.1) for fixes that keep the protocol and the API.
+- **PATCH** (0.3.0 to 0.3.1) for fixes and improvements that keep the
+  protocol and the API. From 0.6.0 the team works in patch releases
+  (0.6.1, 0.6.2, ...): each adds tested improvements without changing
+  protocol 5, so any 0.6.x client and service work together. The minor
+  and major numbers change only when the team decides.
 
 From 1.0.0 the public API (`include/scoreai.h`) and the protocol follow the
 usual rules: breaking either one is a MAJOR release.

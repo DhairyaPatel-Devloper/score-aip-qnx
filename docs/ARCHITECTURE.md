@@ -425,8 +425,12 @@ The service counts per model what it checked, flagged and refused, with the
 latest detail (`scoreai models`, the QNX status file); a refusal is in the
 black box. The monitor is a 65-element bounds pass and a 10,000-weight
 network: 4.7 us per input on the reference machine (best of 5 x 20,000
-checks), next to the model's 15 to 20 us. The timing admission measures the
-model alone, so a budget should leave room for it.
+checks), next to the model's 15 to 20 us. The timing admission (0.6.1 on)
+times the monitor and the model together, as every request runs them.
+Verification (0.6.1 on) parses the monitor against the manifest's input, so
+a signed monitor that does not fit is refused with `INVALID_PACKAGE` before
+the package can be activated, not at its first load.
+`tools/aipkg.py domain <package>` prints the trained domain.
 
 `tools/train/fit_monitor.py` fits it on the model's own training stream and
 measures it with the real model on conditions the model never saw
