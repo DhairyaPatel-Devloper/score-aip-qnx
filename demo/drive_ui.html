@@ -293,9 +293,11 @@ function apply(s) {
   $("plansub").textContent = "QM domain, LLM, version " + pl.ver;
   $("planfacts").innerHTML = "";
   const pill = Object.assign(document.createElement("span"), { className: "pill " + pl.status, textContent: pl.status });
-  $("planfacts").append(pill, " " + pl.ms.toFixed(0) + " ms (" + pl.queue_ms.toFixed(0) + " ms queued), " + pl.tokens +
+  $("planfacts").append(pill, " " + pl.ms.toFixed(0) + " ms (" + pl.queue_ms.toFixed(0) + " ms queued" +
+    (pl.cpu_ms !== undefined ? ", " + pl.cpu_ms.toFixed(0) + " ms of CPU" : "") + "), " + pl.tokens +
     " tokens. Deadline " + pl.deadline_ms + " ms with partial results: " + pl.full + " full, " + pl.partial + " partial, " +
-    pl.timeout + " timed out. " + s.load.clients + " assistant clients sent " + s.load.reqs + " requests to the same model.");
+    pl.timeout + " timed out. " + s.load.clients + " assistant clients sent " + s.load.reqs + " requests to the same model" +
+    (s.load.qm_cpu_pct !== undefined ? "; all LLM work used " + s.load.qm_cpu_pct.toFixed(0) + "% of one CPU core." : "."));
   const m = $("models");
   m.innerHTML = "";
   m.append(Object.assign(document.createElement("h2"), { textContent: "Models and policy" }),

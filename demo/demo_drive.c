@@ -71,7 +71,8 @@ static struct {
     uint64_t jit[LAT_RING];          /* how late each 20 ms tick woke up, ns */
     uint64_t jit_n, jit_max;
     char     plan_text[176], plan_status[12], plan_ver[32];
-    double   plan_ms, plan_queue_ms;
+    double   plan_ms, plan_queue_ms, plan_cpu_ms;
+    uint64_t qm_cpu_ns;              /* CPU used by all planner and assistant requests */
     unsigned plan_tokens, plan_n, plan_full, plan_partial, plan_timeout;
     unsigned load_reqs;
     uint64_t load_tokens;
@@ -259,6 +260,8 @@ static void *planner_thread(void *arg)
                                        : rc == SCOREAI_ETIMEOUT ? "timeout" : "error");
             snprintf(G.plan_ver, sizeof(G.plan_ver), "%s", ver);
             G.plan_ms = demo_ms(r.total_ns);
+            G.plan_cpu_ms = demo_ms(r.cpu_ns);
+            G.qm_cpu_ns += r.cpu_ns;
             G.plan_queue_ms = demo_ms(r.queue_ns);
             G.plan_tokens = r.progress;
             G.plan_n++;
@@ -305,6 +308,7 @@ static void *assistant_thread(void *arg)
             pthread_mutex_lock(&G.mtx);
             G.load_reqs++;
             G.load_tokens += r.progress;
+            G.qm_cpu_ns += r.cpu_ns;
             pthread_mutex_unlock(&G.mtx);
         }
     }
@@ -360,17 +364,18 @@ static size_t state_json(char *b, size_t n, unsigned *ev_sent)
         "\"cls\":\"%s\",\"mode\":\"%s\",\"fault\":%d,\"collisions\":%u,"
         "\"perc\":{\"n\":%llu,\"last_us\":%.1f,\"p50_us\":%.1f,\"p99_us\":%.1f,\"max_us\":%.1f,"
         "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d,\"jit_p99_us\":%.1f,\"jit_max_us\":%.1f},"
-        "\"plan\":{\"text\":\"%s\",\"status\":\"%s\",\"ver\":\"%s\",\"ms\":%.1f,\"queue_ms\":%.1f,"
+        "\"plan\":{\"text\":\"%s\",\"status\":\"%s\",\"ver\":\"%s\",\"ms\":%.1f,\"queue_ms\":%.1f,\"cpu_ms\":%.1f,"
         "\"tokens\":%u,\"n\":%u,\"full\":%u,\"partial\":%u,\"timeout\":%u,\"deadline_ms\":%d},"
-        "\"load\":{\"clients\":%d,\"reqs\":%u,\"tokens\":%llu},",
+        "\"load\":{\"clients\":%d,\"reqs\":%u,\"tokens\":%llu,\"qm_cpu_pct\":%.1f},",
         G.sc.t, G.os, g_tag, G.sc.v, G.sc.obst, k_kinds[G.sc.kind], k_roads[G.sc.road],
         G.sc.cls >= 0 ? demo_classes[G.sc.cls] : "MISS", k_modes[G.sc.mode], G.sc.fault, G.sc.collisions,
         (unsigned long long)G.lat_n, (double)G.lat_last / 1e3, (double)ps.p50 / 1e3, (double)ps.p99 / 1e3,
         (double)G.lat_max / 1e3, (unsigned long long)G.misses, PERC_DEADLINE, g_prio, G.prio_ok,
         (double)ps.jit_p99 / 1e3, (double)G.jit_max / 1e3,
-        plan, G.plan_status, G.plan_ver, G.plan_ms, G.plan_queue_ms, G.plan_tokens, G.plan_n,
+        plan, G.plan_status, G.plan_ver, G.plan_ms, G.plan_queue_ms, G.plan_cpu_ms, G.plan_tokens, G.plan_n,
         G.plan_full, G.plan_partial, G.plan_timeout, g_plan_deadline,
-        g_assistants, G.load_reqs, (unsigned long long)G.load_tokens);
+        g_assistants, G.load_reqs, (unsigned long long)G.load_tokens,
+        G.sc.t > 0 ? (double)G.qm_cpu_ns / 1e9 / G.sc.t * 100.0 : 0.0);
     json_escape(esc, sizeof(esc), G.qm_sched);
     o += (size_t)snprintf(b + o, n - o, "\"svc\":{\"qm_sched\":\"%s\",", esc);
     json_escape(esc, sizeof(esc), G.access);
@@ -444,10 +449,12 @@ static void render(void)
     for (size_t i = 0; i < have; i++) printf("%s", spark(G.lat[(G.lat_n - have + i) % LAT_RING]));
     printf("  (10 us .. 10 ms, log)\033[K\n\033[K\n");
     printf(" \033[1mPLANNER\033[0m  QM domain · %s\033[K\n", G.qm_sched);
-    printf("   v%-6s %-7s %6.1f ms (queued %5.1f)  \"%.60s\"\033[K\n", G.plan_ver, G.plan_status,
-           G.plan_ms, G.plan_queue_ms, G.plan_text);
+    printf("   v%-6s %-7s %6.1f ms (queued %5.1f, CPU %5.1f)  \"%.52s\"\033[K\n", G.plan_ver, G.plan_status,
+           G.plan_ms, G.plan_queue_ms, G.plan_cpu_ms, G.plan_text);
     printf("   deadline %d ms, partial ok: %u plans, %u full, %u partial, %u timeout  ·  %d assistants: %u reqs\033[K\n",
            g_plan_deadline, G.plan_n, G.plan_full, G.plan_partial, G.plan_timeout, g_assistants, G.load_reqs);
+    printf("   all LLM work so far used %.0f%% of one CPU core (per-thread CPU clocks)\033[K\n",
+           s.t > 0 ? (double)G.qm_cpu_ns / 1e9 / s.t * 100.0 : 0.0);
     printf("\033[K\n \033[1mMODELS\033[0m  perception %s  ·  planner %s (last-known-good %s)  ·  %s\033[K\n",
            G.ver_perc, G.ver_plan, G.ver_lkg, G.access);
     printf(" \033[1mEVENTS\033[0m\033[K\n");
