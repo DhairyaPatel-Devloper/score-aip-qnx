@@ -30,7 +30,7 @@ path. Merged from `harsh/v0.3-automotive` (PR #58).
 | A client and service from different releases | structs silently misread | refused at connect with `SCOREAI_EVERSION` |
 | A 50 Hz loop and the LLM in one thread | not possible | LLM results arrive as pulses on the loop's channel (QNX) |
 | The LLM and the safety path on separate CPUs | no | QM workers pinned with a runmask (`-Q cpu=1`) |
-| Unit checks / demos in the QNX run | 297 / 10 | 318 / 13 |
+| Unit checks / demos in the QNX run | 297 / 10 | 322 / 13 |
 
 ### Added
 - **Supervisor** (`score-aip -W`, `core/aip_supervise.c`): runs the service
@@ -98,6 +98,9 @@ path. Merged from `harsh/v0.3-automotive` (PR #58).
 ### Fixed
 - `score-aip -V`, the status file header and `scoreai status` printed
   `0.2.0` from three hard-coded strings; they read the version source now.
+- Black box (found by ThreadSanitizer in CI before release): when the ring
+  went round while a writer was preempted, a second writer could fill the
+  same slot. A busy flag per slot makes the later writer drop its event.
 
 ### Security
 - QM clients can no longer open safety-domain models without the safety
@@ -115,7 +118,7 @@ path. Merged from `harsh/v0.3-automotive` (PR #58).
   `setuid()` with `procmgr_ability()` (see `demo_secpol`).
 
 ### Tested
-- `make test` (318 unit checks, end-to-end with every demo, the drive
+- `make test` (322 unit checks, end-to-end with every demo, the drive
   scenario with its crash test), `make sanitize`, `make tsan`,
   `make qnx-check`, locally and in GitHub Actions.
 
