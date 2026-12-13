@@ -35,6 +35,8 @@ jobs:
           path: _site
   deploy:
     needs: build
+    # skip, instead of failing, until the owner turns Pages on
+    if: ${{ github.event.repository.has_pages }}
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
