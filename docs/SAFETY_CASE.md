@@ -42,6 +42,7 @@ Assumptions:
 | A model too slow for this ECU is deployed | Timing admission: activation measures the candidate here and refuses it when its p99 is over the integrator's budget | `tests/test_core.c` (`test_admission`), `tests/e2e_linux.sh` (perception-xl refused), `results/*/admission*.txt` |
 | The service hangs and holds its clients | A heartbeat every 50 ms, gated on the core's lock; the supervisor kills and restarts the service after 500 ms without one, and kills one that never beats within 10 s of its start (a hang during start-up) | `demo_restart` (hang phase), `results/*/restart*.txt`; e2e (start-up hang) |
 | Priority inversion inside the service | Priority-inheritance mutexes around shared state; inference runs outside the core lock | ThreadSanitizer in CI; the kernel trace |
+| A runtime that cannot meet the safety lane's rules serves safety requests (ONNX Runtime allocates and runs code of its own inside a run) | Such a runtime is marked QM only; activation refuses it when the deployment config puts the package in the safety domain, and so does a load of a version activated earlier. It runs on one QM worker thread under the sporadic budget, starts no threads of its own, and is stopped at its client's deadline | `tests/e2e_onnx.sh` (both refusals, the 100 ms deadline), `tests/test_backends.c` |
 
 ## G2. Memory
 
@@ -64,6 +65,7 @@ safety lane; nothing is misread on the way.*
 |---|---|---|
 | A forged, edited or unknown-key model | Ed25519 signature over the manifest, SHA-256 of every file, the aggregate hash and the BOM (S-CORE package draft, with our fixes F1, F7, F9) | `demo_lifecycle`; the drive scenario refuses three tampered packages; `tests/test_pkg.c` |
 | The store is poisoned or a name squatted | An identity binds only to an authentic copy (finding F9) | `tests/test_pkg.c` (poisoning, squatting, repair) |
+| Space runs out on a small target, or freeing it breaks the way back | `remove` refuses the active version and the rollback target; a removed version keeps its hash, so it returns only with the same bytes; one `rename()` takes it out of the store before its files are deleted (finding F6) | `tests/test_pkg.c`, `tests/e2e_linux.sh`, codelab step 16 |
 | A bad update stays active | Health check, then rollback to the approved last-known-good, never below the signed floor | `demo_lifecycle`; the drive scenario rolls back at 27 s |
 | An infotainment app uses the safety lane | A custom ability, `scoreai/safety`, checked for every safety-model load against the kernel's record of the sender (`ConnectClientInfoAble()`) | `demo_safety_gate` |
 | Unauthorised lifecycle operations | secpol permissions `load`, `invoke`, `lifecycle`, `admin`, checked on the message's sender | `demo_secpol` |
