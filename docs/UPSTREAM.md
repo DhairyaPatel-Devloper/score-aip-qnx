@@ -2,11 +2,15 @@
 
 This project implements parts of Eclipse S-CORE's AI Platform on QNX 8.0.
 While building it we read the upstream specs closely. This page lists the
-upstream items we build on, the gaps we found while implementing them, and the
-text we plan to post upstream.
+upstream items we build on, the gaps we found while implementing them, and
+what we sent back.
 
-Nothing on this page has been posted yet. Posting is a decision for the
-team (see "Posting plan" at the end).
+**Status, 13 Dec 2026.** All nine findings are posted on ai_platform PR #19.
+Fixes for three of them (F1, F7 and F9) are open as
+[ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34). Our
+codelab is open in QNX's official codelabs as
+[qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146). Both are
+described at the end of this page.
 
 ## Upstream items this project builds on
 
@@ -39,6 +43,11 @@ Suggestion: either require the BOM to appear in `files`, or turn `bom` into
 
 Our implementation: verify() refuses a package whose BOM is not listed in
 `files` (so its digest is checked). Our packages list it.
+
+Proposed fix:
+[ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34) lists
+the BOM in `files`, leaves the signature as the only object outside them, and
+makes verify treat an uncovered BOM as `INVALID_PACKAGE`.
 
 ### F2. No signature algorithm or key identifier (medium)
 
@@ -109,6 +118,12 @@ schema cannot be applied as-is there. The prose rules (no absolute paths, no
 
 Our implementation: checks the path rules in code (`core/aip_pkg.c`).
 
+Proposed fix:
+[ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34) rewrites
+the pattern without lookaround and adds a test that compares it with the prose
+rule on every path of up to six characters built from `a`, `.`, `_`, `-` and
+`/`.
+
 ### F8. "Verification binds the runtime": the record format is open (low)
 
 The draft says a verification record binds content, runtime and trust policy, and
@@ -144,6 +159,11 @@ damaged in the store: register the genuine package again.
 Our implementation: exactly that (`aip_pkg_register()`), with regression tests
 for poisoning, squatting and repair in `tests/test_pkg.c`.
 
+Proposed fix:
+[ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34) puts
+this rule into the register text, the `IDENTITY_CONFLICT` error and the
+manifest requirement.
+
 ### Answers to the draft's open questions, from our build
 
 | Open question | What we did on QNX |
@@ -158,3 +178,13 @@ Posted on 13 Dec 2026 from Harsh's account:
 [eclipse-score/ai_platform#19 (comment)](https://github.com/eclipse-score/ai_platform/pull/19#issuecomment-7667372559).
 It lists all nine findings above in short form and links back to this page.
 Replies go into this section.
+
+## Pull requests we opened
+
+| Pull request | What it does | State (13 Dec 2026) |
+|---|---|---|
+| [ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34) | Fixes F1, F7 and F9 in the PR #19 draft: three signed-off commits on top of #19's branch, with tests (7 pass; 5 before) | Open, waiting for review |
+| [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146) | Adds our codelab to QNX's official codelabs at qnx.github.io/codelabs, in their format, checked with claat and their landing-page tests | Open, waiting for review |
+
+Eclipse projects also need the Eclipse Contributor Agreement (ECA) on file for
+the email address on each commit before they can merge a contribution.

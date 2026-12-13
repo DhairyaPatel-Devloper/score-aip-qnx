@@ -149,4 +149,5 @@ comparison between configurations is the result.
 ## 8. Open questions
 
 - Should the planner run under an ONNX model instead of the native backend for the video? Native is deterministic and has no dependencies; ONNX shows ecosystem fit.
-- Post the upstream review (docs/UPSTREAM.md) on ai_platform PR #19 now, or after the hackathon?
+- ~~Post the upstream review (docs/UPSTREAM.md) on ai_platform PR #19 now, or after the hackathon?~~
+  Posted on 13 Dec 2026, with fixes for F1, F7 and F9 in ai_platform#34.

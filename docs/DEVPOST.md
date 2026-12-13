@@ -121,16 +121,19 @@ every lifecycle decision.
 - **A gap in the package draft.** Writing our codelab, we found that if the
   first upload of a version is tampered, the draft's rules let it block the
   genuine package forever. We fixed it by binding identity to an authentic
-  copy and wrote it up for upstream (finding F9).
+  copy, wrote it up for upstream (finding F9) and sent the fix to Eclipse
+  S-CORE as ai_platform#34.
 
 ## Accomplishments that we're proud of
 
 - A safety model and an LLM sharing one service with zero deadline misses,
   and a design where the LLM cannot take the CPU no matter what it is asked.
 - Nine concrete findings for the S-CORE package draft, each implemented and
-  tested (docs/UPSTREAM.md).
+  tested (docs/UPSTREAM.md). Fixes for three of them are open upstream as
+  ai_platform#34.
 - A codelab that takes a developer from a model file to a signed, deadline-
-  bound, access-controlled service in 50 minutes.
+  bound, access-controlled service in about 50 minutes, now submitted to
+  QNX's official codelabs (qnx/codelabs#146).
 
 ## What we learned
 
@@ -188,5 +191,7 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 - Repository: https://github.com/DhairyaPatel-Devloper/score-aip-qnx
 - Codelab: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/CODELAB.md
 - Our review on the S-CORE package draft: https://github.com/eclipse-score/ai_platform/pull/19#issuecomment-7667372559
+- Our fixes for the S-CORE package draft: https://github.com/eclipse-score/ai_platform/pull/34
+- The codelab, submitted to QNX's official codelabs: https://github.com/qnx/codelabs/pull/146
 - Video: (YouTube link)
 - Replay of a recorded run: (GitHub Pages link, once enabled)

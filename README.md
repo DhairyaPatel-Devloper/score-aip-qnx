@@ -212,7 +212,9 @@ rules that keep deferred replies safe when QNX reuses a receive ID.
 
 Details, tests per requirement and what is out of scope:
 [docs/SPEC_MAPPING.md](docs/SPEC_MAPPING.md). Our review of the package draft,
-with nine concrete findings, is in [docs/UPSTREAM.md](docs/UPSTREAM.md).
+with nine concrete findings, is in [docs/UPSTREAM.md](docs/UPSTREAM.md). Fixes
+for three of them are open upstream as [eclipse-score/ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34), and the codelab is open in QNX's
+official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146).
 
 ## What is real, and what is not
 

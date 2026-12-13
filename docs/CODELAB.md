@@ -1,5 +1,8 @@
 # Codelab: a safety AI and an LLM on one QNX computer
 
+> This codelab is also submitted to QNX's official codelabs, in their format,
+> as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146).
+
 **Duration:** about 50 minutes. **Level:** you can build a C program from a
 shell.
 

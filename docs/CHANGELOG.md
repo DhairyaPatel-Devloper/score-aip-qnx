@@ -12,6 +12,12 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ## [Unreleased]
 
+### Added
+
+- Upstream contributions, tracked in docs/UPSTREAM.md: fixes for findings F1,
+  F7 and F9 in the Eclipse S-CORE model package draft ([eclipse-score/ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34)), and the
+  codelab in QNX's official codelabs format ([qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146)).
+
 ### Fixed
 
 - README and the Devpost text still gave 0.2.0's unit-check count (297);
