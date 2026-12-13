@@ -26,6 +26,7 @@ ifeq ($(TARGET),qnx)
   BUILD    := build/qnx-$(ARCH)
   OSFLAGS  := -D_QNX_SOURCE
   OSLIBS   := -lm
+  DEMOLIBS := -lsocket
   ifeq ($(SECPOL),1)
     OSFLAGS += -DAIP_HAVE_SECPOL
     OSLIBS  += -lsecpol
@@ -74,7 +75,8 @@ LIB_OBJS  := $(patsubst %.c,$(BUILD)/%.o,$(LIB_SRCS))
 LIB       := $(BUILD)/libscoreai.a
 SRV       := $(BUILD)/score-aip
 CLI       := $(BUILD)/scoreai
-DEMOS     := demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz demo_stress demo_priority
+DEMOS     := demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz demo_stress demo_priority \
+             demo_drive
 DEMO_BINS := $(addprefix $(BUILD)/,$(DEMOS))
 
 .PHONY: all linux qnx test sanitize tsan qnx-check models clean
@@ -98,7 +100,13 @@ $(CLI): $(BUILD)/tools/scoreai_cli.o $(LIB)
 	$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS) $(OSLIBS)
 
 $(BUILD)/demo_%: $(BUILD)/demo/demo_%.o $(LIB)
-	$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS) $(OSLIBS)
+	$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS) $(OSLIBS) $(DEMOLIBS)
+
+$(BUILD)/demo/demo_drive.o: demo/drive_http.h demo/drive_ui.h demo/demo_common.h
+
+# The page is embedded in the binary; the generated header is committed.
+demo/drive_ui.h: demo/drive_ui.html tools/embed_html.py
+	python3 tools/embed_html.py $< $@
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)

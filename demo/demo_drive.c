@@ -1,0 +1,646 @@
+/*
+ * demo_drive.c - live ADAS demo: one ECU, a safety AI and a QM AI, sharing
+ * one score-aip service
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * A simulated car drives at 50 Hz. Every 20 ms its forward range scan goes to
+ * the signed perception model (safety domain: served inline at this thread's
+ * priority 30, 10 ms deadline) and the class it returns drives the brakes:
+ * CLEAR cruise, CAUTION ease off, BRAKE emergency braking, SENSOR_FAULT a
+ * minimal-risk stop. Once a second the LLM planner (QM domain: budgeted
+ * SCHED_SPORADIC workers on QNX) writes advice for the current scene with a
+ * 400 ms deadline and partial results allowed. Assistant clients load the
+ * planner in the background. A timeline then:
+ *     8 s  pushes a forged "planner 1.0.0" (different bytes)  -> refused
+ *    11 s  pushes a package whose model was edited after signing -> refused
+ *    14 s  pushes a package signed by an unknown key            -> refused
+ *    17 s  installs signed planner 1.1.0                     -> active
+ *    27 s  fails a health check (injected for the demo)      -> rollback to
+ *          the approved last-known-good 1.0.0
+ *    33 s  blinds the sensor for 1.5 s                       -> SENSOR_FAULT,
+ *          minimal-risk stop
+ * while the dashboard shows perception latency, deadline misses, plans
+ * (full or partial), model versions and every lifecycle decision.
+ *
+ *   demo_drive [-P pkg_dir] [-t seconds] [-n assistants] [-d plan_deadline_ms]
+ *              [-p perception_prio] [-H port] [-R hz] [-j] [-q] [-a] [-l] [-T tag]
+ *     -P  package directory (installs perception and planner 1.0.0 first)
+ *     -H  serve the dashboard over HTTP from this process (browser view)
+ *     -R  terminal refresh rate (default 10; use 2 on a serial console)
+ *     -j  print one JSON state line every 100 ms (for traces and replays)
+ *     -q  no terminal dashboard       -a  ASCII only (no UTF-8 drawing)
+ *     -l  loop the timeline           -T  tag printed in the summary line
+ */
+#include "demo_common.h"
+
+#include <signal.h>
+#include <stdarg.h>
+#include <stdatomic.h>
+
+#include "drive_http.h"
+
+#define TICK_MS        20
+#define PERC_DEADLINE  10
+#define CRUISE_MS      25.0          /* 90 km/h */
+#define TIMELINE_S     40.0
+#define LAT_RING       4096
+#define EV_RING        16
+
+static const char *const k_kinds[] = { "pedestrian", "cyclist", "car", "truck", "debris", "animal" };
+static const char *const k_roads[] = { "dry", "wet", "icy" };
+static const char *const k_modes[] = { "CRUISE", "CAUTION", "AEB BRAKE", "MRM STOP", "STOPPED" };
+
+typedef struct {
+    double   t, v, obst;             /* s, m/s, m to the obstacle (< 0: none) */
+    int      kind, road, cls, mode, fault;
+    unsigned collisions;
+} scene_t;
+
+typedef struct {
+    double t;
+    char   kind[10];                 /* reject, upgrade, rollback, fault, info */
+    char   text[132];
+} event_t;
+
+static struct {
+    pthread_mutex_t mtx;
+    scene_t  sc;
+    uint64_t lat[LAT_RING];          /* perception round trips, ns */
+    uint64_t lat_n, misses, lat_max, lat_last;
+    char     plan_text[176], plan_status[12], plan_ver[32];
+    double   plan_ms, plan_queue_ms;
+    unsigned plan_tokens, plan_n, plan_full, plan_partial, plan_timeout;
+    unsigned load_reqs;
+    uint64_t load_tokens;
+    event_t  ev[EV_RING];
+    unsigned ev_n;
+    char     ver_perc[32], ver_plan[32], ver_lkg[32];
+    char     os[16], qm_sched[96], access[64];
+    unsigned qm_queue;
+    int      prio_ok;
+} G = { .mtx = PTHREAD_MUTEX_INITIALIZER };
+
+static atomic_int g_stop, g_plan_gen;
+static double g_t0_s;
+static int g_assistants = 2, g_plan_deadline = 400, g_prio = 30, g_seconds = 45;
+static int g_json, g_quiet, g_ascii, g_loop, g_port, g_render_hz = 10;
+static const char *g_pkgs, *g_tag = "drive";
+
+static double now_s(void) { return (double)scoreai_clock_ns() / 1e9 - g_t0_s; }
+
+static void event(const char *kind, const char *fmt, ...)
+{
+    va_list ap;
+    pthread_mutex_lock(&G.mtx);
+    event_t *e = &G.ev[G.ev_n % EV_RING];
+    e->t = G.sc.t;
+    snprintf(e->kind, sizeof(e->kind), "%s", kind);
+    va_start(ap, fmt);
+    vsnprintf(e->text, sizeof(e->text), fmt, ap);
+    va_end(ap);
+    G.ev_n++;
+    pthread_mutex_unlock(&G.mtx);
+}
+
+/* ---- package lifecycle ------------------------------------------------- */
+
+static int install(scoreai_t c, const char *dir, int approve, char *ver, size_t vlen)
+{
+    char name[64], v[32];
+    int pe = 0, rc = scoreai_pkg_register(c, dir, name, sizeof(name), v, sizeof(v), &pe);
+    if (rc == SCOREAI_EOK) rc = scoreai_pkg_verify(c, name, v, &pe);
+    if (rc == SCOREAI_EOK) rc = scoreai_pkg_activate(c, name, v, &pe);
+    if (rc == SCOREAI_EOK && approve) rc = scoreai_pkg_approve(c, name, v, &pe);
+    if (ver) snprintf(ver, vlen, "%s", v);
+    if (rc != SCOREAI_EOK)
+        fprintf(stderr, "install %s: %s (%s)\n", dir, scoreai_strerror(rc), scoreai_pkg_strerror(pe));
+    return rc;
+}
+
+/* Try to install a hostile package; it must be refused at register or verify. */
+static void attack(scoreai_t c, const char *sub, const char *what)
+{
+    char dir[512], name[64] = "?", v[32] = "?";
+    snprintf(dir, sizeof(dir), "%s/bad/%s", g_pkgs, sub);
+    int pe = 0, rc = scoreai_pkg_register(c, dir, name, sizeof(name), v, sizeof(v), &pe);
+    const char *stage = "register";
+    if (rc == SCOREAI_EOK) {
+        stage = "verify";
+        rc = scoreai_pkg_verify(c, name, v, &pe);
+        if (rc == SCOREAI_EOK) rc = scoreai_pkg_activate(c, name, v, &pe), stage = "activate";
+    }
+    if (rc == SCOREAI_EOK)
+        event("breach", "ACCEPTED %s %s (%s): THIS IS A BUG", name, v, what);
+    else
+        event("reject", "refused %s %s at %s: %s (%s)", name, v, stage, scoreai_pkg_strerror(pe), what);
+}
+
+static void sleep_to(double t_s)
+{
+    while (!atomic_load(&g_stop) && now_s() < t_s) demo_sleep_ms(20);
+}
+
+static void *ops_thread(void *arg)
+{
+    (void)arg;
+    scoreai_t c = demo_open();
+    double base = 0;
+    do {
+        sleep_to(base + 8);
+        if (atomic_load(&g_stop)) break;
+        attack(c, "conflict", "forged bytes under a released name and version");
+        sleep_to(base + 11);
+        attack(c, "bad-model", "model edited after signing");
+        sleep_to(base + 14);
+        attack(c, "untrusted", "signed by an unknown key");
+        sleep_to(base + 17);
+        if (atomic_load(&g_stop)) break;
+        char dir[512], v[32] = "";
+        snprintf(dir, sizeof(dir), "%s/planner-1.1.0", g_pkgs);
+        if (install(c, dir, 0, v, sizeof(v)) == SCOREAI_EOK) {
+            event("upgrade", "planner %s: signature and hashes verified, activated", v);
+            atomic_fetch_add(&g_plan_gen, 1);
+        }
+        sleep_to(base + 27);
+        if (atomic_load(&g_stop)) break;
+        char back[32] = "";
+        int pe = 0;
+        event("health", "health check of planner 1.1.0 failed (injected for the demo)");
+        if (scoreai_pkg_rollback(c, "planner", back, sizeof(back), &pe) == SCOREAI_EOK) {
+            event("rollback", "rolled back to planner %s, the approved last-known-good", back);
+            atomic_fetch_add(&g_plan_gen, 1);
+        } else {
+            event("info", "rollback refused: %s", scoreai_pkg_strerror(pe));
+        }
+        sleep_to(base + 33);
+        pthread_mutex_lock(&G.mtx);
+        G.sc.fault = 1;
+        pthread_mutex_unlock(&G.mtx);
+        event("fault", "sensor blinded (injected): 75%% of beams dropped");
+        sleep_to(base + 34.5);
+        pthread_mutex_lock(&G.mtx);
+        G.sc.fault = 0;
+        pthread_mutex_unlock(&G.mtx);
+        sleep_to(base + TIMELINE_S);
+        base += TIMELINE_S;
+    } while (g_loop && !atomic_load(&g_stop));
+    scoreai_close(c);
+    return NULL;
+}
+
+/* ---- planner (QM) and assistant load ------------------------------------- */
+
+static void scene_prompt(const scene_t *s, char *p, size_t n)
+{
+    int kmh = (int)(s->v * 3.6 + 0.5);
+    kmh = kmh < 20 ? 20 : (kmh > 120 ? 120 : kmh);
+    kmh -= kmh % 2;                                   /* training used even speeds */
+    if (s->obst > 0) {
+        int d = (int)(s->obst + 0.5);
+        d = d < 3 ? 3 : (d > 99 ? 99 : d);
+        snprintf(p, n, "SCENE %s %dm ego %dkmh %s\n", k_kinds[s->kind], d, kmh, k_roads[s->road]);
+    } else {
+        snprintf(p, n, "SCENE car 80m left %dkmh %s\n", kmh, k_roads[s->road]);
+    }
+}
+
+static int load_planner(scoreai_t c, scoreai_session_t *s, char *ver, size_t vlen)
+{
+    scoreai_model_info_t info;
+    int pe = 0, rc = scoreai_load(c, "planner", "^1.0.0", s, &info, &pe);
+    if (rc == SCOREAI_EOK) snprintf(ver, vlen, "%s", info.version);
+    else snprintf(ver, vlen, "-");
+    return rc;
+}
+
+static void *planner_thread(void *arg)
+{
+    (void)arg;
+    scoreai_t c = demo_open();
+    scoreai_session_t s = 0;
+    int gen = -1, have = 0;
+    char ver[32] = "-";
+    uint64_t next = scoreai_clock_ns();
+    while (!atomic_load(&g_stop)) {
+        next += 1000000000ull;
+        int g = atomic_load(&g_plan_gen);
+        if (g != gen) {                               /* a new version became active */
+            if (have) scoreai_unload(c, s);
+            have = load_planner(c, &s, ver, sizeof(ver)) == SCOREAI_EOK;
+            gen = g;
+            pthread_mutex_lock(&G.mtx);
+            snprintf(G.ver_plan, sizeof(G.ver_plan), "%s", ver);
+            pthread_mutex_unlock(&G.mtx);
+        }
+        if (have) {
+            scene_t sc;
+            pthread_mutex_lock(&G.mtx);
+            sc = G.sc;
+            pthread_mutex_unlock(&G.mtx);
+            char prompt[128], out[176];
+            scene_prompt(&sc, prompt, sizeof(prompt));
+            scoreai_request_t rq = { .input = prompt, .input_size = strlen(prompt), .output = out,
+                                     .output_capacity = sizeof(out) - 1,
+                                     .deadline_ns = scoreai_deadline_from_ms((uint32_t)g_plan_deadline),
+                                     .flags = SCOREAI_F_PARTIAL_OK };
+            scoreai_result_t r;
+            memset(&r, 0, sizeof(r));
+            int rc = scoreai_invoke(c, s, &rq, &r);
+            size_t n = rc == SCOREAI_EOK || rc == SCOREAI_EPARTIAL ? r.output_size : 0;
+            out[n] = '\0';
+            if (n && out[n - 1] == '\n') out[n - 1] = '\0';
+            pthread_mutex_lock(&G.mtx);
+            snprintf(G.plan_text, sizeof(G.plan_text), "%s", n ? out : "(no plan)");
+            snprintf(G.plan_status, sizeof(G.plan_status), "%s",
+                     rc == SCOREAI_EOK ? "full" : rc == SCOREAI_EPARTIAL ? "partial"
+                                       : rc == SCOREAI_ETIMEOUT ? "timeout" : "error");
+            snprintf(G.plan_ver, sizeof(G.plan_ver), "%s", ver);
+            G.plan_ms = demo_ms(r.total_ns);
+            G.plan_queue_ms = demo_ms(r.queue_ns);
+            G.plan_tokens = r.progress;
+            G.plan_n++;
+            G.plan_full += rc == SCOREAI_EOK;
+            G.plan_partial += rc == SCOREAI_EPARTIAL;
+            G.plan_timeout += rc == SCOREAI_ETIMEOUT;
+            pthread_mutex_unlock(&G.mtx);
+        }
+        demo_sleep_until(next);
+    }
+    if (have) scoreai_unload(c, s);
+    scoreai_close(c);
+    return NULL;
+}
+
+/* An in-car assistant hammering the same planner with no deadline. */
+static void *assistant_thread(void *arg)
+{
+    unsigned seed = (unsigned)(uintptr_t)arg * 7919u + 17u;
+    scoreai_t c = demo_open();
+    scoreai_session_t s;
+    char ver[32];
+    int gen = atomic_load(&g_plan_gen);
+    if (load_planner(c, &s, ver, sizeof(ver)) != SCOREAI_EOK) { scoreai_close(c); return NULL; }
+    while (!atomic_load(&g_stop)) {
+        if (atomic_load(&g_plan_gen) != gen) {
+            gen = atomic_load(&g_plan_gen);
+            scoreai_unload(c, s);
+            if (load_planner(c, &s, ver, sizeof(ver)) != SCOREAI_EOK) break;
+        }
+        scene_t sc = { 0 };
+        seed = seed * 1103515245u + 12345u;
+        sc.kind = (int)((seed >> 8) % 6);
+        sc.road = (int)((seed >> 12) % 3);
+        sc.v = 6.0 + (double)((seed >> 16) % 28);
+        sc.obst = 5.0 + (double)((seed >> 4) % 90);
+        char prompt[128], out[176];
+        scene_prompt(&sc, prompt, sizeof(prompt));
+        scoreai_request_t rq = { .input = prompt, .input_size = strlen(prompt), .output = out,
+                                 .output_capacity = sizeof(out) - 1 };
+        scoreai_result_t r;
+        memset(&r, 0, sizeof(r));
+        if (scoreai_invoke(c, s, &rq, &r) == SCOREAI_EOK) {
+            pthread_mutex_lock(&G.mtx);
+            G.load_reqs++;
+            G.load_tokens += r.progress;
+            pthread_mutex_unlock(&G.mtx);
+        }
+    }
+    scoreai_unload(c, s);
+    scoreai_close(c);
+    return NULL;
+}
+
+/* ---- dashboard ----------------------------------------------------------- */
+
+static void pcts(uint64_t *p50, uint64_t *p99)
+{
+    static uint64_t tmp[LAT_RING];
+    size_t n = G.lat_n < LAT_RING ? (size_t)G.lat_n : LAT_RING;
+    memcpy(tmp, G.lat, n * sizeof(uint64_t));
+    *p50 = demo_pct(tmp, n, 0.50);
+    *p99 = demo_pct(tmp, n, 0.99);
+}
+
+static void json_escape(char *dst, size_t n, const char *s)
+{
+    size_t o = 0;
+    for (; *s && o + 7 < n; s++) {
+        unsigned char ch = (unsigned char)*s;
+        if (ch == '"' || ch == '\\') { dst[o++] = '\\'; dst[o++] = (char)ch; }
+        else if (ch < 0x20) o += (size_t)snprintf(dst + o, n - o, "\\u%04x", ch);
+        else dst[o++] = (char)ch;
+    }
+    dst[o] = '\0';
+}
+
+/* State as one JSON object (also the SSE payload and the trace format). */
+static size_t state_json(char *b, size_t n, unsigned *ev_sent)
+{
+    uint64_t p50, p99;
+    char plan[360], esc[300];
+    size_t o = 0;
+    pthread_mutex_lock(&G.mtx);
+    pcts(&p50, &p99);
+    json_escape(plan, sizeof(plan), G.plan_text);
+    o += (size_t)snprintf(b + o, n - o,
+        "{\"t\":%.2f,\"os\":\"%s\",\"tag\":\"%s\",\"v\":%.2f,\"obst\":%.1f,\"kind\":\"%s\",\"road\":\"%s\","
+        "\"cls\":\"%s\",\"mode\":\"%s\",\"fault\":%d,\"collisions\":%u,"
+        "\"perc\":{\"n\":%llu,\"last_us\":%.1f,\"p50_us\":%.1f,\"p99_us\":%.1f,\"max_us\":%.1f,"
+        "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d},"
+        "\"plan\":{\"text\":\"%s\",\"status\":\"%s\",\"ver\":\"%s\",\"ms\":%.1f,\"queue_ms\":%.1f,"
+        "\"tokens\":%u,\"n\":%u,\"full\":%u,\"partial\":%u,\"timeout\":%u,\"deadline_ms\":%d},"
+        "\"load\":{\"clients\":%d,\"reqs\":%u,\"tokens\":%llu},",
+        G.sc.t, G.os, g_tag, G.sc.v, G.sc.obst, k_kinds[G.sc.kind], k_roads[G.sc.road],
+        G.sc.cls >= 0 ? demo_classes[G.sc.cls] : "MISS", k_modes[G.sc.mode], G.sc.fault, G.sc.collisions,
+        (unsigned long long)G.lat_n, (double)G.lat_last / 1e3, (double)p50 / 1e3, (double)p99 / 1e3,
+        (double)G.lat_max / 1e3, (unsigned long long)G.misses, PERC_DEADLINE, g_prio, G.prio_ok,
+        plan, G.plan_status, G.plan_ver, G.plan_ms, G.plan_queue_ms, G.plan_tokens, G.plan_n,
+        G.plan_full, G.plan_partial, G.plan_timeout, g_plan_deadline,
+        g_assistants, G.load_reqs, (unsigned long long)G.load_tokens);
+    json_escape(esc, sizeof(esc), G.qm_sched);
+    o += (size_t)snprintf(b + o, n - o, "\"svc\":{\"qm_sched\":\"%s\",", esc);
+    json_escape(esc, sizeof(esc), G.access);
+    o += (size_t)snprintf(b + o, n - o,
+        "\"access\":\"%s\"},\"models\":{\"perception\":\"%s\",\"planner\":\"%s\",\"lkg\":\"%s\"},\"lat\":[",
+        esc, G.ver_perc, G.ver_plan, G.ver_lkg);
+    size_t have = G.lat_n < 50 ? (size_t)G.lat_n : 50;
+    for (size_t i = 0; i < have && o + 16 < n; i++) {
+        uint64_t v = G.lat[(G.lat_n - have + i) % LAT_RING];
+        o += (size_t)snprintf(b + o, n - o, "%s%.0f", i ? "," : "", (double)v / 1e3);
+    }
+    o += (size_t)snprintf(b + o, n - o, "],\"events\":[");
+    /* With ev_sent: only new events. Without: the last 8, so a browser that
+     * connects late, or a trace replay, still sees recent decisions. */
+    unsigned first = G.ev_n > 8 ? G.ev_n - 8 : 0;
+    if (ev_sent) first = *ev_sent > (G.ev_n > EV_RING ? G.ev_n - EV_RING : 0) ? *ev_sent
+                                                                               : (G.ev_n > EV_RING ? G.ev_n - EV_RING : 0);
+    for (unsigned i = first; i < G.ev_n && o + 400 < n; i++) {
+        event_t *e = &G.ev[i % EV_RING];
+        json_escape(esc, sizeof(esc), e->text);
+        o += (size_t)snprintf(b + o, n - o, "%s{\"t\":%.1f,\"kind\":\"%s\",\"text\":\"%s\"}",
+                              i > first ? "," : "", e->t, e->kind, esc);
+    }
+    if (ev_sent) *ev_sent = G.ev_n;
+    pthread_mutex_unlock(&G.mtx);
+    o += (size_t)snprintf(b + o, n - o, "]}");
+    return o;
+}
+
+static const char *spark(uint64_t ns)
+{
+    static const char *const u[] = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" };
+    static const char *const a[] = { "_", ".", "-", "~", "=", "+", "*", "#" };
+    double us = (double)ns / 1e3, l = us < 10 ? 0 : log10(us / 10.0) / 3.0;   /* 10 us .. 10 ms */
+    int i = (int)(l * 7.99);
+    i = i < 0 ? 0 : (i > 7 ? 7 : i);
+    return g_ascii ? a[i] : u[i];
+}
+
+static void render(void)
+{
+    uint64_t p50, p99;
+    char road[256];
+    size_t o = 0;
+    pthread_mutex_lock(&G.mtx);
+    pcts(&p50, &p99);
+    scene_t s = G.sc;
+    const char *col = s.cls == 2 ? "\033[1;31m" : s.cls == 1 ? "\033[1;33m" : s.cls == 3 ? "\033[1;35m"
+                    : "\033[1;32m";
+    int pos = s.obst > 0 && s.obst < 120 ? (int)(s.obst / 120.0 * 56) : -1;
+    o += (size_t)snprintf(road + o, sizeof(road) - o, "%s", g_ascii ? ">" : "▶");
+    for (int i = 0; i < 56; i++)
+        o += (size_t)snprintf(road + o, sizeof(road) - o, "%s",
+                              i == pos ? (g_ascii ? "#" : "█") : (g_ascii ? "-" : "━"));
+    printf("\033[H");
+    printf(" \033[1mscore-aip\033[0m  S-CORE AI Platform on %s  ·  live ADAS demo  ·  t=%5.1f s\033[K\n",
+           G.os, s.t);
+    printf(" %s  %s\033[K\n", road, s.obst > 0 ? "" : "clear road");
+    printf("  %-11s %5.1f km/h   obstacle %s%5.1f m%s (%s, %s road)   %s%-10s\033[0m %s\033[K\n",
+           "", s.v * 3.6, s.obst > 0 ? "" : "  ", s.obst > 0 ? s.obst : 0.0, s.obst > 0 ? "" : "",
+           k_kinds[s.kind], k_roads[s.road], col, s.cls >= 0 ? demo_classes[s.cls] : "MISS", k_modes[s.mode]);
+    printf("\033[K\n \033[1mPERCEPTION\033[0m  safety domain · prio %d%s · 50 Hz · deadline %d ms\033[K\n",
+           g_prio, G.prio_ok ? "" : " (no RT permission)", PERC_DEADLINE);
+    printf("   last %.3f ms  p50 %.3f  p99 %.3f  max %.3f   misses \033[1m%llu\033[0m / %llu   collisions %u\033[K\n",
+           (double)G.lat_last / 1e6, (double)p50 / 1e6, (double)p99 / 1e6, (double)G.lat_max / 1e6,
+           (unsigned long long)G.misses, (unsigned long long)G.lat_n, s.collisions);
+    printf("   ");
+    size_t have = G.lat_n < 60 ? (size_t)G.lat_n : 60;
+    for (size_t i = 0; i < have; i++) printf("%s", spark(G.lat[(G.lat_n - have + i) % LAT_RING]));
+    printf("  (10 us .. 10 ms, log)\033[K\n\033[K\n");
+    printf(" \033[1mPLANNER\033[0m  QM domain · %s\033[K\n", G.qm_sched);
+    printf("   v%-6s %-7s %6.1f ms (queued %5.1f)  \"%.60s\"\033[K\n", G.plan_ver, G.plan_status,
+           G.plan_ms, G.plan_queue_ms, G.plan_text);
+    printf("   deadline %d ms, partial ok: %u plans, %u full, %u partial, %u timeout  ·  %d assistants: %u reqs\033[K\n",
+           g_plan_deadline, G.plan_n, G.plan_full, G.plan_partial, G.plan_timeout, g_assistants, G.load_reqs);
+    printf("\033[K\n \033[1mMODELS\033[0m  perception %s  ·  planner %s (last-known-good %s)  ·  %s\033[K\n",
+           G.ver_perc, G.ver_plan, G.ver_lkg, G.access);
+    printf(" \033[1mEVENTS\033[0m\033[K\n");
+    for (unsigned k = 0; k < 6; k++) {
+        if (k >= G.ev_n) { printf("\033[K\n"); continue; }
+        event_t *e = &G.ev[(G.ev_n - 1 - k) % EV_RING];
+        const char *ec = !strcmp(e->kind, "reject") || !strcmp(e->kind, "breach") ? "\033[31m"
+                       : !strcmp(e->kind, "upgrade") ? "\033[32m"
+                       : !strcmp(e->kind, "rollback") || !strcmp(e->kind, "health") ? "\033[33m"
+                       : !strcmp(e->kind, "fault") ? "\033[35m" : "";
+        printf("   %5.1fs  %s%.96s\033[0m\033[K\n", e->t, ec, e->text);
+    }
+    pthread_mutex_unlock(&G.mtx);
+    fflush(stdout);
+}
+
+static void *ui_thread(void *arg)
+{
+    (void)arg;
+    static char js[16384];
+    unsigned tick = 0, every = g_render_hz >= 10 ? 1 : (unsigned)(10 / (g_render_hz < 1 ? 1 : g_render_hz));
+    if (!g_quiet && !g_json) printf("\033[2J");
+    while (!atomic_load(&g_stop)) {
+        demo_sleep_ms(100);
+        if (!g_quiet && !g_json && tick++ % every == 0) render();
+        if (g_json || g_port) {
+            size_t n = state_json(js, sizeof(js), NULL);
+            if (g_json) { fwrite(js, 1, n, stdout); fputc('\n', stdout); fflush(stdout); }
+            if (g_port) drive_http_publish(js, n);
+        }
+    }
+    return NULL;
+}
+
+/* ---- vehicle and perception (the safety loop) ---------------------------- */
+
+static void step(scene_t *s, int cls, double dt, double *stopped_for, double *clear_for, unsigned *rng)
+{
+    double a;
+    if (cls == 3 || (s->mode == 3 && s->fault)) s->mode = 3;               /* fault: minimal-risk stop */
+    else if (cls == 2) s->mode = 2;
+    else if (cls == 1) s->mode = 1;
+    else if (cls == 0) s->mode = 0;
+    else s->mode = s->mode < 1 ? 1 : s->mode;                               /* miss: fail towards caution */
+    switch (s->mode) {
+    case 3: a = -4.0; break;
+    case 2: a = -8.0; break;
+    case 1: a = -3.0; break;
+    default: a = s->v < CRUISE_MS ? 1.5 : 0.0; break;
+    }
+    s->v += a * dt;
+    if (s->v < 0) s->v = 0;
+    if (s->v > CRUISE_MS && a >= 0) s->v = CRUISE_MS;
+    if (s->v < 0.05 && s->mode != 0) s->mode = s->mode == 3 ? 3 : 4;
+    if (s->obst > 0) {
+        s->obst -= s->v * dt;
+        if (s->obst <= 0.5) {
+            s->collisions++;
+            s->obst = -1;
+        } else if (s->v < 0.2 && s->obst < 15) {
+            if ((*stopped_for += dt) > 1.5) { s->obst = -1; *stopped_for = 0; }   /* it moves away */
+        } else {
+            *stopped_for = 0;
+        }
+    } else if ((*clear_for += dt) > 2.5) {
+        *clear_for = 0;
+        *rng = *rng * 1103515245u + 12345u;
+        s->obst = 70.0 + (double)((*rng >> 8) % 40);
+        s->kind = (int)((*rng >> 16) % 6);
+        s->road = (s->road + 1) % 3;
+    }
+}
+
+static void on_sig(int s) { (void)s; atomic_store(&g_stop, 1); }
+
+static void usage(void)
+{
+    fprintf(stderr, "usage: demo_drive [-P pkg_dir] [-t seconds] [-n assistants] [-d plan_deadline_ms]\n"
+                    "                  [-p prio] [-H port] [-R hz] [-j] [-q] [-a] [-l] [-T tag]\n");
+}
+
+int main(int argc, char **argv)
+{
+    int opt;
+    while ((opt = getopt(argc, argv, "P:t:n:d:p:H:R:jqalT:h")) != -1) {
+        switch (opt) {
+        case 'P': g_pkgs = optarg; break;
+        case 't': g_seconds = atoi(optarg); break;
+        case 'n': g_assistants = atoi(optarg); break;
+        case 'd': g_plan_deadline = atoi(optarg); break;
+        case 'p': g_prio = atoi(optarg); break;
+        case 'H': g_port = atoi(optarg); break;
+        case 'R': g_render_hz = atoi(optarg); break;
+        case 'j': g_json = 1; break;
+        case 'q': g_quiet = 1; break;
+        case 'a': g_ascii = 1; break;
+        case 'l': g_loop = 1; break;
+        case 'T': g_tag = optarg; break;
+        default: usage(); return opt == 'h' ? 0 : 2;
+        }
+    }
+    if (!g_pkgs) g_pkgs = getenv("SCOREAI_PKGS");
+    if (g_assistants < 0) g_assistants = 0;
+    if (g_assistants > 8) g_assistants = 8;
+    signal(SIGINT, on_sig);
+    signal(SIGTERM, on_sig);
+    signal(SIGPIPE, SIG_IGN);
+
+    scoreai_t c = demo_open();
+    scoreai_status_t st;
+    if (scoreai_status(c, &st) != SCOREAI_EOK) { fprintf(stderr, "service not answering\n"); return 1; }
+    snprintf(G.os, sizeof(G.os), "%s", st.os);
+    snprintf(G.qm_sched, sizeof(G.qm_sched), "%s", st.qm_sched);
+    snprintf(G.access, sizeof(G.access), "%s", st.access);
+    if (g_pkgs) {                                      /* known starting point: 1.0.0, approved */
+        char dir[512];
+        snprintf(dir, sizeof(dir), "%s/perception-1.0.0", g_pkgs);
+        install(c, dir, 1, NULL, 0);
+        snprintf(dir, sizeof(dir), "%s/planner-1.0.0", g_pkgs);
+        install(c, dir, 1, NULL, 0);
+    }
+    scoreai_session_t ps;
+    scoreai_model_info_t pinfo;
+    int pe = 0;
+    if (scoreai_load(c, "perception", "^1.0.0", &ps, &pinfo, &pe) != SCOREAI_EOK) {
+        fprintf(stderr, "cannot load perception: %s (run with -P models/packages)\n", scoreai_pkg_strerror(pe));
+        return 1;
+    }
+    snprintf(G.ver_perc, sizeof(G.ver_perc), "%s", pinfo.version);
+    snprintf(G.ver_lkg, sizeof(G.ver_lkg), "1.0.0");
+    snprintf(G.ver_plan, sizeof(G.ver_plan), "-");
+    snprintf(G.plan_status, sizeof(G.plan_status), "-");
+    snprintf(G.plan_ver, sizeof(G.plan_ver), "-");
+    G.sc.obst = 85.0;
+    G.sc.v = CRUISE_MS;
+    G.sc.kind = 0;
+    if (g_port && drive_http_start(g_port) != 0) fprintf(stderr, "http: cannot listen on %d\n", g_port);
+
+    g_t0_s = (double)scoreai_clock_ns() / 1e9;
+    pthread_t ui, plan, ops, as[8];
+    pthread_create(&ui, NULL, ui_thread, NULL);
+    pthread_create(&plan, NULL, planner_thread, NULL);
+    if (g_pkgs) pthread_create(&ops, NULL, ops_thread, NULL);
+    for (int i = 0; i < g_assistants; i++) pthread_create(&as[i], NULL, assistant_thread, (void *)(uintptr_t)(i + 1));
+    event("info", "perception %s (safety, prio %d) and planner (QM) loaded; %d assistant client%s",
+          G.ver_perc, g_prio, g_assistants, g_assistants == 1 ? "" : "s");
+
+    G.prio_ok = demo_set_prio(g_prio) == 0;          /* the safety loop runs real-time */
+    unsigned rng = 2026;
+    double stopped_for = 0, clear_for = 0;
+    uint64_t next = scoreai_clock_ns();
+    int last_cls = 0;
+    while (!atomic_load(&g_stop) && (g_loop || now_s() < g_seconds)) {
+        next += (uint64_t)TICK_MS * 1000000ull;
+        scene_t s;
+        pthread_mutex_lock(&G.mtx);
+        s = G.sc;
+        pthread_mutex_unlock(&G.mtx);
+        float x[65], y[4];
+        demo_scan(x, s.obst > 0 ? s.obst : 0, s.v);
+        if (s.fault)
+            for (int i = 0; i < 64; i++) {
+                rng = rng * 1103515245u + 12345u;
+                if ((rng >> 16) % 4) x[i] = 0.0f;       /* mass dropout */
+            }
+        scoreai_request_t rq = { .input = x, .input_size = sizeof(x), .output = y, .output_capacity = sizeof(y),
+                                 .deadline_ns = scoreai_deadline_from_ms(PERC_DEADLINE) };
+        scoreai_result_t r;
+        memset(&r, 0, sizeof(r));
+        int rc = scoreai_invoke(c, ps, &rq, &r);
+        int cls = rc == SCOREAI_EOK ? demo_argmax4(y) : -1;
+        int miss = rc != SCOREAI_EOK || r.total_ns > (uint64_t)PERC_DEADLINE * 1000000ull;
+        pthread_mutex_lock(&G.mtx);
+        G.lat[G.lat_n % LAT_RING] = r.total_ns;
+        G.lat_n++;
+        G.lat_last = r.total_ns;
+        if (r.total_ns > G.lat_max) G.lat_max = r.total_ns;
+        G.misses += (uint64_t)miss;
+        G.sc.cls = cls;
+        G.sc.t = now_s();
+        unsigned before = G.sc.collisions;
+        step(&G.sc, cls, TICK_MS / 1000.0, &stopped_for, &clear_for, &rng);
+        int crashed = G.sc.collisions != before;
+        pthread_mutex_unlock(&G.mtx);
+        if (crashed) event("breach", "COLLISION: the car did not stop in time");
+        if (cls == 3 && last_cls != 3) event("fault", "perception: SENSOR_FAULT -> minimal-risk stop");
+        last_cls = cls;
+        demo_sleep_until(next);
+    }
+    atomic_store(&g_stop, 1);
+    pthread_join(ui, NULL);
+    pthread_join(plan, NULL);
+    if (g_pkgs) pthread_join(ops, NULL);
+    for (int i = 0; i < g_assistants; i++) pthread_join(as[i], NULL);
+    drive_http_stop();
+
+    uint64_t p50, p99;
+    pthread_mutex_lock(&G.mtx);
+    pcts(&p50, &p99);
+    printf("\nRESULT tag=%s os=%s demo=drive seconds=%.1f perception_n=%llu p50_us=%.1f p99_us=%.1f max_us=%.1f "
+           "misses=%llu collisions=%u plans=%u full=%u partial=%u timeout=%u assistants=%d assistant_reqs=%u "
+           "rt_prio=%d\n",
+           g_tag, G.os, G.sc.t, (unsigned long long)G.lat_n, (double)p50 / 1e3, (double)p99 / 1e3,
+           (double)G.lat_max / 1e3, (unsigned long long)G.misses, G.sc.collisions, G.plan_n, G.plan_full,
+           G.plan_partial, G.plan_timeout, g_assistants, G.load_reqs, G.prio_ok);
+    int ok = G.misses == 0 && G.sc.collisions == 0;
+    pthread_mutex_unlock(&G.mtx);
+    scoreai_unload(c, ps);
+    scoreai_close(c);
+    return ok ? 0 : 1;
+}
