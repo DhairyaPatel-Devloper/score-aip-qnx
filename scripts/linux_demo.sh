@@ -20,8 +20,10 @@ export SCOREAI_SOCKET="$W/sock"
 build/linux/score-aip -W -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf \
     > "$W/service.log" 2>&1 &
 SRV=$!
-trap 'kill $SRV 2>/dev/null; rm -rf "$W"' EXIT INT TERM
-sleep 0.5
+BB="/dev/shm/scoreai-bb$(printf %s "$SCOREAI_SOCKET" | tr '/.' '__')"   # its black box
+# (set -e holds inside the trap too: a step that may fail must not end it early)
+trap 'kill $SRV 2>/dev/null || true; wait $SRV 2>/dev/null || true; rm -f "$BB"; rm -rf "$W"' EXIT INT TERM
+build/linux/scoreai wait > /dev/null || { cat "$W/service.log"; exit 1; }
 if [ "${1:-}" = web ]; then
     echo "open http://localhost:8080 (Ctrl-C to stop); in another shell, try a crash:"
     echo "  SCOREAI_SOCKET=$SCOREAI_SOCKET build/linux/scoreai crash"
