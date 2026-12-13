@@ -90,7 +90,10 @@ ai_platform PR #19).
 | R11 | Least-privilege access control per operation | AI Platform security section | `secpol_get_permission()` / `secpol_check_permission()` with a custom class | v0.2 (v0.1 called it with the wrong signature) |
 | R12 | Secure buffer handoff for large inputs | Data pipeline investigation (shared memory) | `shm_open(SHM_ANON)`, `shm_create_handle()` for the server PID, `shm_open_handle()` | v0.2 (v0.1 code was not wired) |
 | R13 | Reclaim resources of disconnected clients | Freedom from interference | `close_ocb` callout | v0.2 (v0.1 leaked slots) |
-| R14 | Metrics: latency, memory, errors | `feat_req__ai_platform__observability` | Histograms, `scoreai top`, tracelogger user events | v0.2 |
+| R14 | Metrics: latency, memory, errors | `feat_req__ai_platform__observability` | Histograms, `scoreai top`, tracelogger user events, `cat /dev/score/status` (second resmgr pathname), slogger2 | v0.2 |
+| R17 | CPU cost per request and per model | `feat_req__ai_platform__observability`, `feat_req__ai_platform__agent_execution` | Per-thread CPU clock (`CLOCK_THREAD_CPUTIME_ID`) around every runtime call; QNX 8.0 recommends it with sporadic scheduling in place of adaptive partitioning | v0.2 |
+| R18 | Show which priority each request ran at inside the service | Safety section (freedom from interference) | `sched_curpriority` read in the serving thread; `PRIO`/`FROM` in the status file; `demo_priority` checks inheritance on QNX | v0.2 |
+| R19 | Demonstrate the QM budget under contention | `feat_req__ai_platform__agent_execution` | `demo_budget`: the LLM's share with a priority-5 hog on every CPU should stay near the sporadic budget | v0.2 |
 | R15 | Portable core, same API on Linux | `feat_req__ai_platform__qnx_linux_support` | UNIX socket transport, `SO_PEERCRED`, sealed `memfd` | v0.2 |
 | R16 | Efficient embedded runtime | `feat_req__ai_platform__embedded_efficiency` | Preallocated sessions, small models, measured footprint | v0.2 |
 
@@ -113,6 +116,8 @@ comparison between configurations is the result.
 | Rollback below `rollback.min_version` | Refused with `ROLLBACK_FORBIDDEN` |
 | Client killed mid-request | Its sessions freed, the service keeps serving |
 | Linux CI | Unit and end-to-end tests green under ASan, UBSan and TSan |
+| Safety request priority inside the service (QNX) | Equal to the client's priority for every perception request in the drive run |
+| LLM CPU share with a priority-5 hog on every CPU (QNX) | Within 0.5× to 1.6× of the sporadic budget (20% of a core), never starved |
 
 ## 6. Milestones
 
