@@ -66,6 +66,8 @@ at once when something fails. Branch `harsh/v0.5-automotive`.
 - `scoreai pkg verify`, `activate` and `approve` printed `OK` for a refused
   operation (the exit status was right): the error code was read before the
   call, because C leaves argument order unspecified.
+- `scoreai pkg` left its connection open on every error path; LeakSanitizer
+  turned a refused install into exit status 1 in the ASan job.
 
 ## [0.4.0] - 2026-12-13
 
