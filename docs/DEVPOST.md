@@ -1,68 +1,151 @@
-# Devpost Submission Text
+# Devpost submission
 
-## Project Name
-score-aip-qnx
+Copy-ready text for the submission form. Category: **Automotive & Mobility**.
 
-## Short Description
-First implementation of Eclipse S-CORE's AI Platform specification on QNX 8.0 — a resource manager that provides deadline-bound inference with priority inheritance, sealed shared memory, and kernel-enforced access control.
+## Tagline
 
-## What it does
-
-score-aip-qnx is a QNX 8.0 resource manager at `/dev/score/aip` that lets any process load AI models, run inference with hard deadlines, and get results — or a clean cancellation — within the time budget.
-
-**The key demo:** a 2000 ms model is given a 200 ms deadline. The service cancels the job and replies with ETIMEOUT in ~208 ms. Without deadline enforcement, the client would wait the full 2000 ms.
-
-The service handles multiple clients simultaneously via a thread pool, enforces per-process model ownership, checks security policy, and uses sealed shared memory for zero-copy data transfer. If it crashes, QPLMS restarts it automatically.
+One QNX service runs a car's safety AI and its LLM co-pilot side by side: the
+safety model answers at its caller's priority within a hard deadline, the LLM
+gets a CPU budget, and every model is a signed package you can roll back.
 
 ## Inspiration
 
-Eclipse S-CORE (Mercedes-Benz, BMW, Bosch) published a draft AI Platform spec for safe ML inference on vehicles. QNX is "Priority 1" target. The spec page marks every technical detail as an open issue — no code exists. We built the first working implementation.
+Cars are becoming computers that run AI with very different stakes on the
+same chip. A perception model that decides whether to brake must answer in
+milliseconds, every time. An LLM co-pilot that explains the road is welcome
+but optional, and it is hungry: give it the CPU and it will take all of it.
+Both must be exactly the models the manufacturer signed, and a bad update
+must be reversible.
+
+QNX SDP 8.0 is the foundational operating system of Eclipse S-CORE, the
+industry's open core stack for software-defined vehicles. S-CORE's AI
+Platform feature request names QNX as its first target and describes model
+execution, verification and lifecycle, but the upstream repository holds
+template code only. We built that piece on QNX, and we built it the way QNX
+is meant to be used.
+
+## What it does
+
+`score-aip` is a QNX resource manager at `/dev/score/aip` that owns every AI
+model on the machine. Applications call it through `libscoreai`.
+
+- **Safety models** (domain chosen by the integrator, not the model author)
+  are served inline by the resource manager thread that receives the
+  request, which runs at the client's priority. A deadline set with
+  `TimerTimeout()` reaches the service as a kernel unblock pulse; the job
+  stops at its next layer or token and the client still gets a clean
+  `ETIMEOUT`.
+- **QM models** such as the LLM planner run on `SCHED_SPORADIC` workers: a
+  budget per period at one priority, background priority after it. Their
+  replies are deferred (`_RESMGR_NOREPLY`, later `MsgReplyv()`), so a long
+  generation never holds a service thread. With a deadline, the caller gets
+  the tokens produced so far.
+- **Every model is a signed package** in the S-CORE draft format: Ed25519
+  over the manifest, SHA-256 per file and aggregate, an AI bill of materials,
+  staged install, atomic activation, approved last-known-good, rollback with
+  a signed floor.
+- **Least privilege per operation:** `load`, `invoke`, `lifecycle` and
+  `admin` are permissions of a custom secpol class, checked against the
+  kernel's `_msg_info` for every message.
+
+The demo drives a simulated car at 50 Hz: perception drives the brakes, the
+LLM advises, two assistant clients hammer the same LLM, and a timeline pushes
+three forged packages (all refused), installs a signed upgrade, rolls it back
+after an injected health failure, and blinds the sensor (classified
+`SENSOR_FAULT`, minimal-risk stop). A dashboard served by QNX itself shows the
+64 beams the model sees, latency against the deadline, the LLM's advice and
+every lifecycle decision.
 
 ## How we built it
 
-Pure C on QNX 8.0 — ~1950 lines, 26 files. Every spec requirement maps to a QNX kernel primitive:
-
-- **Deadline enforcement:** `TimerTimeout()` + `_NTO_CHF_UNBLOCK` + a custom unblock handler that cancels the backend job by `rcvid`
-- **Concurrency:** `thread_pool_create()` with 2–8 workers and automatic priority inheritance
-- **Security:** `secpol_check_permission()` using unforgeable `_msg_info.type_id`, plus per-PID model ownership
-- **Zero-copy:** `shm_open()` → `mprotect(PROT_READ)` seal → `shm_revoke()` invalidation
-- **Crash recovery:** QPLMS registration via `dlopen("libqplms.so")`
-- **Wire protocol:** 8 `devctl` commands (LOAD, UNLOAD, INVOKE, CANCEL, STATUS, BUF_ALLOC, BUF_FREE, INVOKE_ASYNC)
-
-Tested on QNX 8.0 in QEMU (x86_64) with an automated test runner. Cross-compiles for aarch64le.
+- **C on QNX's own APIs:** resource manager and thread pool, `devctlv()`,
+  `TimerTimeout()`, unblock pulses, deferred `MsgReplyv()`, `SCHED_SPORADIC`,
+  libsecpol, `shm_create_handle()`, `trace_logi()`.
+- **Real models, trained by us:** a perception MLP (16,964 parameters, 0.92
+  accuracy, 0.99 fault recall) on synthetic range scans, and a 450k-parameter
+  character-level Llama planner. Our C runtimes reproduce PyTorch's greedy
+  output exactly on 40 golden prompts, and allocate nothing per request.
+- **The S-CORE package draft** (ai_platform PR #19): manifest, aggregate
+  hash, register/verify/activate/rollback/load, the same error codes, and its
+  JSON schema in our tests.
+- **One core, two transports:** the same core and API on Linux (UNIX socket)
+  for development and CI, so the QNX build's differences are measurable.
+- **Verification:** 291 unit checks, end-to-end tests of every demo,
+  AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
+  for both transports, and a compile check of every QNX source against a stub
+  sysroot written from the QNX 8.0 docs, all in GitHub Actions.
 
 ## Challenges we ran into
 
-1. **Single-threaded resmgr can't cancel:** With one thread, the unblock pulse arrives but can't be processed until the invoke finishes — defeating the deadline. Solution: thread pool.
-2. **memset clobbers devctl reply data:** `msg->o` and the data area overlap in QNX's devctl layout. We learned this the hard way when ownership checks silently returned success.
-3. **SIGSEGV on startup:** A custom OCB allocator crashed on first connect. Fixed by using the standard flat resmgr pattern.
-4. **No KVM in cloud QEMU:** Boot takes 85 seconds without hardware acceleration. We built an automated FAT-image test runner to make this bearable.
+- **Deferred replies and reused receive IDs.** QNX gives a client thread the
+  same `rcvid` for its next request. If anything but the job's own thread
+  replied (for example the default unblock handler's `EINTR`), the next
+  request could get the previous one's answer. We wrote down two rules and
+  built the server around them (docs/ARCHITECTURE.md).
+- **One slow client serialising everyone.** The resmgr layer locks the
+  device's attribute structure around each handler; inference must run with
+  it released.
+- **Races only a sanitizer sees.** ThreadSanitizer found a use-after-free when
+  a client disconnects instantly and a non-atomic shutdown flag; both fixed.
+- **A gap in the package draft.** Writing our codelab, we found that if the
+  first upload of a version is tampered, the draft's rules let it block the
+  genuine package forever. We fixed it by binding identity to an authentic
+  copy and wrote it up for upstream (finding F9).
 
-## Accomplishments we're proud of
+## Accomplishments that we're proud of
 
-- **208 ms cancellation** of a 2000 ms model — real cooperative cancel via kernel unblock pulses
-- **Red-team hardened:** 2000 random devctl payloads, cross-process ownership attacks, all pass
-- **Clean architecture:** pluggable backends, 3-layer security, sealed memory, crash recovery — in under 2000 lines
-- **First S-CORE AI Platform implementation anywhere** — the spec has zero existing code
+- A safety model and an LLM sharing one service with zero deadline misses,
+  and a design where the LLM cannot take the CPU no matter what it is asked.
+- Nine concrete findings for the S-CORE package draft, each implemented and
+  tested (docs/UPSTREAM.md).
+- A codelab that takes a developer from a model file to a signed, deadline-
+  bound, access-controlled service in 45 minutes.
 
 ## What we learned
 
-- QNX's `_NTO_CHF_UNBLOCK` mechanism is powerful but subtle — the client stays reply-blocked until the server explicitly replies
-- `_msg_info` provides unforgeable caller identity that simplifies security
-- Thread pools are essential for any resmgr that does blocking work
-- The devctl message layout (input/output overlay) requires careful handling
+QNX message passing is not just IPC: priority inheritance, unblock pulses and
+deferred replies together give you a scheduling and cancellation model for
+free that a Linux service has to fake with sockets and timers. Our Linux
+build, with the same code, shows exactly where faking it falls short: the
+latency tail moves from run to run.
 
 ## What's next
 
-- **ONNX Runtime backend** — real ML inference instead of the stub
-- **GPU shared memory** — leverage QNX typed memory for GPU buffers
-- **Upstream PR** to Eclipse S-CORE with the spec implementation
-- **Async invoke** — non-blocking inference with completion notification
+ONNX Runtime as a QM backend (with the community QNX port), version removal
+for small targets, a tested policy-enabled image, and proposing our package
+findings to the S-CORE AI Platform team (docs/ROADMAP.md).
 
 ## Built with
 
-C, QNX SDP 8.0, QEMU, Make, qcc (GCC for QNX)
+C, QNX SDP 8.0 (qcc), QEMU, Python (training and packaging: PyTorch,
+cryptography), Monocypher, jsmn, GitHub Actions.
 
-## Category
+## Build and run instructions
 
-Open-Source Contribution & Ports
+- **QNX version:** QNX SDP 8.0 (QNX OS 8.0).
+- **Target:** QEMU x86_64 image from `mkqnximage --type=qemu --arch=x86_64`
+  (TCG, 2 vCPUs); `make TARGET=qnx ARCH=aarch64le` builds for ARM boards.
+- **Toolchain:** `qcc -Vgcc_ntox86_64` from the SDP, GNU make.
+- **Steps:** `source ~/qnx800/qnxsdp-env.sh`, then `scripts/qnx_run.sh all`
+  (build, boot, run every demo, collect results) or `scripts/qnx_run.sh live`
+  (dashboard at http://localhost:8080). Details: docs/RUNBOOK_QNX.md.
+- **Without QNX:** `make && make test && scripts/linux_demo.sh web`.
+
+## Evidence of QNX use
+
+| What | Where |
+|---|---|
+| Resource manager, thread pool, devctl, deferred `MsgReplyv()`, unblock pulse with `MsgInfo()`, attribute unlock, `close_ocb` | `os/qnx/aip_server_qnx.c` (`main`, `qnx_devctl`, `do_invoke`, `qm_complete`, `qnx_unblock`, `qnx_close_ocb`) |
+| `TimerTimeout()` deadlines, `devctlv()`, `shm_open(SHM_ANON)` + `shm_create_handle()` | `os/qnx/scoreai_transport_qnx.c` (`aipc_call`, `aipc_buf_alloc`, `aipc_buf_handoff`) |
+| `SCHED_SPORADIC` QM workers, `trace_logi()` user events | `os/qnx/aip_platform_qnx.c` |
+| libsecpol permissions on `_msg_info` | `os/qnx/aip_access_qnx.c`, `policy/scoreai.policy` |
+| QNX build and QEMU run | `Makefile` (`TARGET=qnx`), `scripts/qnx_run.sh`, `scripts/guest/run_all.sh` |
+| Output from QNX | `results/qnx-*/`: qcc build log, `scoreai status` (`os qnx`, `SCHED_SPORADIC`), `pidin` thread snapshots, every demo, the drive trace |
+| Demo on QNX | the video; `scripts/qnx_run.sh live` |
+
+## Links
+
+- Repository: https://github.com/DhairyaPatel-Devloper/score-aip-qnx
+- Codelab: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/CODELAB.md
+- Video: (YouTube link)
+- Replay of a recorded run: (GitHub Pages link, once enabled)
