@@ -1,0 +1,305 @@
+/*
+ * test_core.c - service core: sessions, deadlines, partial answers, QM queue,
+ * cancellation, ownership, quotas, disconnect cleanup, concurrency
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * usage: test_core <planner.aipl>
+ */
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "aip_core.h"
+#include "aip_util.h"
+#include "scoreai.h"
+#include "test_util.h"
+
+static aip_core_t *core;
+static const char *planner_path;
+
+static aip_conn_t *conn_new(int pid)
+{
+    aip_client_id_t id = { pid, getuid(), getgid() };
+    return aip_conn_open(core, &id);
+}
+
+static uint32_t load_dev(aip_conn_t *k, const char *rt, const char *path, int domain, int *rc)
+{
+    aip_msg_load_t m;
+    memset(&m, 0, sizeof(m));
+    snprintf(m.name, sizeof(m.name), "%s", "dev");
+    snprintf(m.dev_backend, sizeof(m.dev_backend), "%s", rt);
+    snprintf(m.dev_path, sizeof(m.dev_path), "%s", path);
+    m.flags = AIP_LOAD_DEV | (domain == AIP_DOMAIN_SAFETY ? AIP_LOAD_DEV_SAFETY : 0);
+    *rc = aip_core_load(core, k, &m);
+    return m.session_id;
+}
+
+typedef struct {
+    aip_job_t job;
+    uint8_t out[512];
+    pthread_mutex_t mtx;
+    pthread_cond_t cv;
+    int done;
+} tjob_t;
+
+static void tjob_complete(aip_job_t *j)
+{
+    tjob_t *t = (tjob_t *)j;
+    pthread_mutex_lock(&t->mtx);
+    t->done = 1;
+    pthread_cond_signal(&t->cv);
+    pthread_mutex_unlock(&t->mtx);
+}
+
+static uint64_t g_key = 1000;
+
+static void tjob_init(tjob_t *t, aip_conn_t *k, uint32_t sess, const void *in, uint32_t in_len,
+                      uint64_t deadline, uint32_t flags)
+{
+    memset(t, 0, sizeof(*t));
+    pthread_mutex_init(&t->mtx, NULL);
+    pthread_cond_init(&t->cv, NULL);
+    t->job.conn = k;
+    t->job.key = __atomic_add_fetch(&g_key, 1, __ATOMIC_RELAXED);
+    t->job.session_id = sess;
+    t->job.in = in;
+    t->job.in_len = in_len;
+    t->job.out = t->out;
+    t->job.out_cap = sizeof(t->out);
+    t->job.deadline_ns = deadline;
+    t->job.flags = flags;
+    t->job.complete = tjob_complete;
+}
+
+/* Submit and wait until the job is finished (sync or queued). */
+static int run_wait(tjob_t *t)
+{
+    if (aip_core_submit(core, &t->job) == AIP_SUBMIT_DONE) return t->job.result;
+    pthread_mutex_lock(&t->mtx);
+    while (!t->done) pthread_cond_wait(&t->cv, &t->mtx);
+    pthread_mutex_unlock(&t->mtx);
+    return t->job.result;
+}
+
+static void test_basic(void)
+{
+    aip_conn_t *k = conn_new(100);
+    int rc;
+    uint32_t s = load_dev(k, "aip-stub", "stub:20", AIP_DOMAIN_SAFETY, &rc);
+    CHECK_EQ(rc, SCOREAI_EOK, "load stub");
+    tjob_t t;
+    tjob_init(&t, k, s, "x", 1, 0, 0);
+    CHECK_EQ(run_wait(&t), SCOREAI_EOK, "stub ok");
+    CHECK(t.job.out_len > 10 && strstr((char *)t.out, "pedestrian"), "stub output");
+    CHECK(t.job.latency_ns >= 15000000ull, "stub took %llu ns", (unsigned long long)t.job.latency_ns);
+
+    /* deadline: a 1000 ms job with a 50 ms deadline stops near 50 ms */
+    uint32_t slow = load_dev(k, "aip-stub", "stub:1000", AIP_DOMAIN_SAFETY, &rc);
+    tjob_init(&t, k, slow, "x", 1, aip_now_ns() + 50000000ull, 0);
+    uint64_t t0 = aip_now_ns();
+    CHECK_EQ(run_wait(&t), SCOREAI_ETIMEOUT, "deadline");
+    uint64_t took = aip_now_ns() - t0;
+    CHECK(took < 120000000ull, "stopped after %llu ms", (unsigned long long)(took / 1000000));
+
+    /* already expired deadline: refused before running */
+    tjob_init(&t, k, slow, "x", 1, aip_now_ns() - 1, 0);
+    CHECK_EQ(run_wait(&t), SCOREAI_ETIMEOUT, "expired deadline");
+
+    /* ownership */
+    aip_conn_t *k2 = conn_new(200);
+    tjob_init(&t, k2, s, "x", 1, 0, 0);
+    CHECK_EQ(run_wait(&t), SCOREAI_EDENIED, "other client cannot use my session");
+    CHECK_EQ(aip_core_unload(core, k2, s), SCOREAI_EDENIED, "other client cannot unload");
+    CHECK_EQ(aip_core_cancel_session(core, k2, s), SCOREAI_EDENIED, "other client cannot cancel");
+    CHECK_EQ(aip_core_unload(core, k, 999999), SCOREAI_ENOMODEL, "unknown session");
+    CHECK_EQ(aip_core_unload(core, k, s), SCOREAI_EOK, "unload");
+    tjob_init(&t, k, s, "x", 1, 0, 0);
+    CHECK_EQ(run_wait(&t), SCOREAI_ENOMODEL, "session gone");
+    aip_conn_close(core, k2);
+    aip_conn_close(core, k);
+}
+
+static void test_quota(void)
+{
+    aip_conn_t *k = conn_new(300);
+    int rc = 0, ok = 0;
+    for (int i = 0; i < 4; i++) { load_dev(k, "aip-stub", "stub:1", AIP_DOMAIN_SAFETY, &rc); ok += rc == 0; }
+    CHECK_EQ(ok, 4, "four sessions");
+    load_dev(k, "aip-stub", "stub:1", AIP_DOMAIN_SAFETY, &rc);
+    CHECK_EQ(rc, SCOREAI_EBUSY, "fifth session over the per-client quota");
+    aip_msg_status_t st;
+    aip_core_status(core, &st);
+    CHECK(st.sessions >= 4, "status sessions %u", st.sessions);
+    aip_conn_close(core, k);
+    aip_core_status(core, &st);
+    CHECK_EQ(st.sessions, 0, "disconnect frees idle sessions");
+}
+
+typedef struct { tjob_t t; int rc; } bg_t;
+static void *bg_run(void *arg) { bg_t *b = arg; b->rc = run_wait(&b->t); return NULL; }
+
+static void test_cancel_and_queue(void)
+{
+    aip_conn_t *k = conn_new(400);
+    int rc;
+    uint32_t a = load_dev(k, "aip-stub", "stub:400", AIP_DOMAIN_QM, &rc);
+    uint32_t b = load_dev(k, "aip-stub", "stub:400", AIP_DOMAIN_QM, &rc);
+    CHECK_EQ(rc, SCOREAI_EOK, "load qm stubs");
+    /* A runs on the only QM worker, B waits in the queue */
+    tjob_t ta, tb;
+    tjob_init(&ta, k, a, "x", 1, 0, 0);
+    tjob_init(&tb, k, b, "x", 1, 0, 0);
+    CHECK_EQ(aip_core_submit(core, &ta.job), AIP_SUBMIT_QUEUED, "A queued for a worker");
+    usleep(20000);
+    CHECK_EQ(aip_core_submit(core, &tb.job), AIP_SUBMIT_QUEUED, "B queued");
+    aip_msg_status_t st;
+    aip_core_status(core, &st);
+    CHECK_EQ(st.qm_queue_depth, 1, "B waits");
+    /* cancelling a queued job completes it at once, from this thread */
+    uint64_t t0 = aip_now_ns();
+    CHECK_EQ(aip_core_cancel(core, tb.job.key, AIP_STOP_DEADLINE), 1, "cancel B");
+    CHECK(tb.done, "B completed by the cancel");
+    CHECK_EQ(tb.job.result, SCOREAI_ETIMEOUT, "queued job timed out");
+    CHECK(aip_now_ns() - t0 < 10000000ull, "queued cancel is immediate");
+    /* cancelling the running job stops it at its next check */
+    CHECK_EQ(aip_core_cancel(core, ta.job.key, AIP_STOP_CANCEL), 1, "cancel A");
+    pthread_mutex_lock(&ta.mtx);
+    while (!ta.done) pthread_cond_wait(&ta.cv, &ta.mtx);
+    pthread_mutex_unlock(&ta.mtx);
+    CHECK_EQ(ta.job.result, SCOREAI_ECANCEL, "running job cancelled");
+    CHECK(aip_now_ns() - t0 < 100000000ull, "running cancel within 100 ms");
+    CHECK_EQ(aip_core_cancel(core, 424242, AIP_STOP_CANCEL), 0, "unknown key");
+
+    /* busy session: a second request on a session in use is refused */
+    bg_t bg;
+    tjob_init(&bg.t, k, a, "x", 1, 0, 0);
+    pthread_t th;
+    pthread_create(&th, NULL, bg_run, &bg);
+    usleep(30000);
+    tjob_t again;
+    tjob_init(&again, k, a, "x", 1, 0, 0);
+    CHECK_EQ(run_wait(&again), SCOREAI_EBUSY, "session busy");
+    CHECK_EQ(aip_core_cancel_session(core, k, a), SCOREAI_EOK, "explicit cancel by session");
+    pthread_join(th, NULL);
+    CHECK_EQ(bg.rc, SCOREAI_ECANCEL, "background job cancelled");
+    aip_conn_close(core, k);
+}
+
+static void test_disconnect_running(void)
+{
+    aip_conn_t *k = conn_new(500);
+    int rc;
+    uint32_t s = load_dev(k, "aip-stub", "stub:2000", AIP_DOMAIN_SAFETY, &rc);
+    bg_t bg;
+    tjob_init(&bg.t, k, s, "x", 1, 0, 0);
+    pthread_t th;
+    pthread_create(&th, NULL, bg_run, &bg);
+    usleep(30000);
+    uint64_t t0 = aip_now_ns();
+    aip_conn_close(core, k);                /* client dies mid-request */
+    pthread_join(th, NULL);
+    CHECK_EQ(bg.rc, SCOREAI_ECANCEL, "job of a dead client cancelled");
+    CHECK(aip_now_ns() - t0 < 100000000ull, "stopped quickly");
+    aip_msg_status_t st;
+    aip_core_status(core, &st);
+    CHECK_EQ(st.sessions, 0, "orphaned session freed when its job ended");
+}
+
+static void test_partial(void)
+{
+    aip_conn_t *k = conn_new(600);
+    int rc;
+    uint32_t s = load_dev(k, "aip-native-llm", planner_path, AIP_DOMAIN_QM, &rc);
+    CHECK_EQ(rc, SCOREAI_EOK, "load planner (dev)");
+    if (rc) { aip_conn_close(core, k); return; }
+    const char *scene = "SCENE pedestrian 18m ego 42kmh wet\n";
+    tjob_t t;
+    tjob_init(&t, k, s, scene, (uint32_t)strlen(scene), 0, AIP_INV_PARTIAL_OK);
+    CHECK_EQ(run_wait(&t), SCOREAI_EOK, "full plan");
+    t.out[t.job.out_len] = 0;
+    CHECK(!strcmp((char *)t.out, "PLAN EMERGENCY BRAKE, sound horn, extra gap on wet road.\n"),
+          "plan text: %s", t.out);
+    uint64_t full = t.job.latency_ns;
+    uint32_t tokens = t.job.progress;
+    /* a deadline at ~75% of the full time returns the beginning of the plan */
+    int partial_seen = 0;
+    for (int attempt = 0; attempt < 5 && !partial_seen; attempt++) {
+        tjob_init(&t, k, s, scene, (uint32_t)strlen(scene), aip_now_ns() + full * 3 / 4, AIP_INV_PARTIAL_OK);
+        int r = run_wait(&t);
+        if (r == SCOREAI_EPARTIAL) {
+            partial_seen = 1;
+            t.out[t.job.out_len] = 0;
+            CHECK(t.job.out_len > 0 && t.job.progress < tokens, "partial %u of %u tokens", t.job.progress, tokens);
+            CHECK(!strncmp((char *)t.out, "PLAN EMERGENCY BRAKE, sound horn, extra gap on wet road.\n",
+                           t.job.out_len), "partial is a prefix: %s", t.out);
+        }
+    }
+    CHECK(partial_seen, "got a partial plan at the deadline");
+    /* without PARTIAL_OK the same deadline gives a plain timeout */
+    tjob_init(&t, k, s, scene, (uint32_t)strlen(scene), aip_now_ns() + full / 2, 0);
+    CHECK_EQ(run_wait(&t), SCOREAI_ETIMEOUT, "no partial unless asked");
+    /* invalid input */
+    tjob_init(&t, k, s, "SCENE \x01\n", 8, 0, 0);
+    CHECK_EQ(run_wait(&t), SCOREAI_EINVAL, "character outside the vocabulary");
+    aip_conn_close(core, k);
+}
+
+typedef struct { int id; int ok; } stress_t;
+static void *stress(void *arg)
+{
+    stress_t *st = arg;
+    aip_conn_t *k = conn_new(1000 + st->id);
+    int rc;
+    uint32_t s = load_dev(k, "aip-stub", "stub:0", st->id % 2 ? AIP_DOMAIN_QM : AIP_DOMAIN_SAFETY, &rc);
+    for (int i = 0; i < 200 && rc == 0; i++) {
+        tjob_t t;
+        tjob_init(&t, k, s, "x", 1, 0, 0);
+        st->ok += run_wait(&t) == SCOREAI_EOK;
+        pthread_mutex_destroy(&t.mtx);
+        pthread_cond_destroy(&t.cv);
+    }
+    aip_conn_close(core, k);
+    return NULL;
+}
+
+static void test_concurrency(void)
+{
+    pthread_t th[8];
+    stress_t st[8];
+    for (int i = 0; i < 8; i++) { st[i].id = i; st[i].ok = 0; pthread_create(&th[i], NULL, stress, &st[i]); }
+    int ok = 0;
+    for (int i = 0; i < 8; i++) { pthread_join(th[i], NULL); ok += st[i].ok; }
+    CHECK_EQ(ok, 1600, "8 clients x 200 requests");
+    aip_msg_status_t s;
+    aip_core_status(core, &s);
+    CHECK_EQ(s.sessions, 0, "all sessions freed");
+    CHECK_EQ(s.connections, 0, "all connections closed");
+}
+
+int main(int argc, char **argv)
+{
+    planner_path = argc > 1 ? argv[1] : "models/src/planner-1.0.0/planner.aipl";
+    char store[256];
+    snprintf(store, sizeof(store), "/tmp/aip-core-test-%d", (int)getpid());
+    aip_core_config_t cfg = { 0 };
+    cfg.store_dir = store;
+    cfg.trust_dir = "/nonexistent";
+    cfg.dev_mode = 1;
+    cfg.max_sessions_per_conn = 4;
+    cfg.qm = (aip_qm_sched_t){ .workers = 1, .hi_prio = 10, .lo_prio = 2, .budget_us = 20000, .period_us = 100000 };
+    core = aip_core_create(&cfg);
+    CHECK(core != NULL, "core");
+    test_basic();
+    test_quota();
+    test_cancel_and_queue();
+    test_disconnect_running();
+    test_partial();
+    test_concurrency();
+    aip_core_destroy(core);
+    aip_rmtree(store);
+    return t_done("test_core");
+}
