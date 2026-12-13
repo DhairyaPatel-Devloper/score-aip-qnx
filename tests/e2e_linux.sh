@@ -25,6 +25,18 @@ bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3" "$W/sock4" "$W/sock6"; do r
 trap 'kill $SRV 2>/dev/null; bbclean; rm -rf "$W"' EXIT
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
+# help: every command the CLI dispatches is listed, and the service's -h
+# names the environment variables an operator sets
+echo "-- scoreai help, score-aip -h"
+"$BUILD/scoreai" help > "$W/help.txt" 2>&1 || { echo "FAILED: scoreai help exited non-zero"; fail=1; }
+for c in status wait top models pkg plan perceive crash freeze blackbox version help; do
+    grep -q "^  $c\b" "$W/help.txt" || { echo "FAILED: scoreai help does not list $c"; fail=1; }
+done
+"$BUILD/scoreai" --help | cmp -s - "$W/help.txt" || { echo "FAILED: scoreai --help differs from scoreai help"; fail=1; }
+"$BUILD/score-aip" -h > "$W/svc_help.txt" 2>&1
+for v in SCOREAI_HANG_MS SCOREAI_START_MS SCOREAI_POSTMORTEM_DIR SECPOL_scoreai_; do
+    grep -q "$v" "$W/svc_help.txt" || { echo "FAILED: score-aip -h does not mention $v"; fail=1; }
+done
 # scoreai wait: returns once the service just started answers (QNX: waitfor)
 t "$BUILD/scoreai" wait
 grep -q "^score-aip .* is up (pid [0-9]*) after [0-9.]* ms$" "$W/out" \
