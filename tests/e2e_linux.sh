@@ -39,6 +39,15 @@ t "$BUILD/scoreai" version
 t "$BUILD/scoreai" pkg install models/packages/perception-1.0.0
 grep -q "^timing admission: admitted: p99 .* within the 2.0 ms budget" "$W/out" \
     || { echo "FAILED: perception 1.0.0 was not measured and admitted"; fail=1; }
+# perceive -m: any package that reads a scan and returns the four scores
+t "$BUILD/scoreai" perceive -m perception 40 45
+grep -q "^  domain monitor: OUTSIDE what the model was trained on: ego_speed 45.00 m/s above the trained" "$W/out" \
+    || { echo "FAILED: perceive -m perception did not show the monitor's verdict"; fail=1; }
+echo "-- scoreai perceive -m nosuch (must fail, naming the package)"
+"$BUILD/scoreai" perceive -m nosuch 40 25 > "$W/out" 2>&1; rc=$?
+tail -n 1 "$W/out"
+[ $rc -eq 1 ] && grep -q "^scoreai: load nosuch: " "$W/out" \
+    || { echo "FAILED ($rc): perceive -m nosuch did not fail naming the package"; fail=1; }
 if [ -n "$XL" ]; then
     echo "-- scoreai pkg install perception-xl-1.0.0 (must be refused)"
     "$BUILD/scoreai" pkg install "$XL" > "$W/out" 2>&1; rc=$?
