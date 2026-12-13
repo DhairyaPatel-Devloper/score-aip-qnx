@@ -517,6 +517,7 @@ build/linux/scoreai pkg install /tmp/codelab/pkgs/my-perception-1.2.0
 ./brake my-perception 40 45      # 162 km/h: faster than anything in training
 build/linux/scoreai perceive -m my-perception -s 40 45
 build/linux/scoreai models | grep -A1 "^my-perception"
+build/linux/scoreai blackbox | grep " domain "
 ```
 
 ```
@@ -528,6 +529,8 @@ my-perception 1.2.0 (safety domain): BRAKE in 0.077 ms
 my-perception 1.2.0: refused, input outside the model's trained domain: ego_speed 45.00 m/s above the trained 35.08
 my-perception  1.2.0      aip-native-mlp 1.0.0   safety    0        3       0       0       0     0.014     0.014     0.018     0.00     0     0
   domain monitor (flags): checked 3, outside bounds 2, novel 0, refused 1; latest: ego_speed 45.00 m/s above the trained 35.08
+    -1.471  domain  my-perception     4591     3        safety  outside the trained domain (bounds)
+    -0.000  domain  my-perception     4594     4        safety  outside the trained domain (bounds)
 ```
 
 `brake` did not change: the service checked the scan and returned the
@@ -539,7 +542,10 @@ never runs. An integrator can make refusal the rule for every caller of a
 model with `monitor=enforce` in `deploy.conf`. `scoreai models` keeps
 count: three scans checked, two outside the trained bounds, one refused.
 None was novel: the scans at 45 m/s look like ordinary roads, only faster,
-which is why the bounds are checked as well as the autoencoder.
+which is why the bounds are checked as well as the autoencoder. The black
+box keeps each time a session's input left the trained domain (and came
+back), so after a crash the post-mortem would show whether the model had
+been answering outside its training.
 
 > **QNX:** for a safety model the check runs in the service thread that
 > received the request, before the model, at the caller's priority; `cat
