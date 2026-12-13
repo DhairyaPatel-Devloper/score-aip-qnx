@@ -1,0 +1,54 @@
+# scoreai.policy - QNX OS 8.0 security policy fragment for score-aip
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# STATUS: example, not yet tested on a policy-enabled image. The QEMU runs
+# use libsecpol's no-policy rules instead (SECPOL_scoreai_<perm>_GID, else
+# root); see docs/ARCHITECTURE.md, "Access control".
+#
+# Merge this into the system policy (mkqnximage --secpol=secure generates
+# one), then:
+#   secpolcompile -o secpol.bin system.policy   # put it at /proc/boot/secpol.bin
+#   secpolpush                                  # in the startup script
+#   on -T scoreai_t score-aip -S /data/scoreai/store ...
+#   on -T perception_t /data/bin/your_perception_app
+#
+# score-aip checks every request with
+#   secpol_check_permission(&ctp->info, secpol_type_id(), perm)
+# so the object type in the rules below is score-aip's own type, scoreai_t.
+
+type scoreai_t;         # the score-aip service
+type perception_t;      # safety-domain clients (perception, AEB)
+type copilot_t;         # QM-domain clients (LLM co-pilot, assistants)
+type ota_t;             # the update agent that installs model packages
+type aidev_t;           # developers on a development image only
+
+# Permissions score-aip checks (os/qnx/aip_access_qnx.c)
+class scoreai { load invoke lifecycle admin };
+
+# score-aip owns /dev/score/aip
+allow_attach scoreai_t /dev/score/aip;
+
+# Who may open the service's channel at all
+allow perception_t scoreai_t : channel connect;
+allow copilot_t scoreai_t : channel connect;
+allow ota_t scoreai_t : channel connect;
+allow aidev_t scoreai_t : channel connect;
+
+# Clients load signed packages and run them; nothing else
+allow perception_t scoreai_t : scoreai load;
+allow perception_t scoreai_t : scoreai invoke;
+allow copilot_t scoreai_t : scoreai load;
+allow copilot_t scoreai_t : scoreai invoke;
+
+# Only the update agent changes which model versions exist and run
+allow ota_t scoreai_t : scoreai lifecycle;
+
+# Unsigned developer-mode models (score-aip -D) only on development images
+allow aidev_t scoreai_t : scoreai load;
+allow aidev_t scoreai_t : scoreai invoke;
+allow aidev_t scoreai_t : scoreai admin;
+
+# A complete system policy also grants score-aip the abilities it uses
+# (attaching a path, creating threads at the configured QM priorities);
+# take them from the policy mkqnximage generates for comparable services.
