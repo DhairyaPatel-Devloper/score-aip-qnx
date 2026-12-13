@@ -70,7 +70,7 @@ grep -q "^timing admission: admitted: p99 .* within the 2.0 ms budget" "$W/out" 
 t "$BUILD/scoreai" perceive -m perception 40 45
 grep -q "^  domain monitor: OUTSIDE what the model was trained on: ego_speed 45.00 m/s above the trained" "$W/out" \
     || { echo "FAILED: perceive -m perception did not show the monitor's verdict"; fail=1; }
-"$BUILD/scoreai" blackbox | grep -Eq "domain +perception .*outside the trained domain \(bounds" \
+"$BUILD/scoreai" blackbox | grep -Eq "domain +perception .*outside the trained domain \(bounds\)$" \
     || { "$BUILD/scoreai" blackbox | tail -n 4; echo "FAILED: the black box did not record the input leaving the domain"; fail=1; }
 echo "-- scoreai perceive -m nosuch (must fail, naming the package)"
 "$BUILD/scoreai" perceive -m nosuch 40 25 > "$W/out" 2>&1; rc=$?
