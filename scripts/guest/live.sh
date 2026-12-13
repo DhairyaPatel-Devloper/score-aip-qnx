@@ -16,6 +16,7 @@ cp -R /mnt/packages $D/
 cp /mnt/deploy.conf $D/
 PATH=/data/bin:$PATH
 export PATH
+. /mnt/libs.sh
 slay -f demo_drive > /dev/null 2>&1
 slay -f score-aip > /dev/null 2>&1
 score-aip -S $D/store -K $D/trust -c $D/deploy.conf -D > /data/score-aip.log 2>&1 &

@@ -13,6 +13,7 @@ cp -R /mnt/packages $D/
 cp /mnt/deploy.conf $D/
 PATH=/data/bin:$PATH
 export PATH
+. /mnt/libs.sh > $R/libs.txt 2>&1
 : > $R/summary.txt
 
 { echo "commit: $(cat /mnt/commit.txt 2>/dev/null)"; uname -a; date; } > $R/target.txt

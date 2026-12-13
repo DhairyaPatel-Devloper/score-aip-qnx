@@ -60,14 +60,24 @@ payload() {
     dd if=/dev/zero of="$EXTRA" bs=1M count=96 2>/dev/null
     /usr/sbin/mkfs.fat -F 16 -n SCOREAI "$EXTRA" >/dev/null || mkfs.fat -F 16 -n SCOREAI "$EXTRA" >/dev/null
     export MTOOLS_SKIP_CHECK=1
-    mmd -i "$EXTRA" ::/bin ::/trust ::/results
+    mmd -i "$EXTRA" ::/bin ::/trust ::/results ::/lib
     for f in score-aip scoreai demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz \
              demo_stress demo_priority demo_drive demo_budget; do
         mcopy -i "$EXTRA" "$BUILD/$f" ::/bin/ || die "missing $BUILD/$f"
     done
     mcopy -i "$EXTRA" -s models/packages ::/packages
     mcopy -i "$EXTRA" models/trust/dev.pub ::/trust/
-    mcopy -i "$EXTRA" models/deploy.conf scripts/guest/run_all.sh scripts/guest/live.sh ::/
+    mcopy -i "$EXTRA" models/deploy.conf scripts/guest/run_all.sh scripts/guest/live.sh scripts/guest/libs.sh ::/
+    # the SDP's copies of the shared libraries we link beyond libc (used only
+    # if the image lacks them; see scripts/guest/libs.sh)
+    local lib d
+    for lib in libslog2 libsecpol libsocket; do
+        for d in "${QNX_TARGET:-/nonexistent}/x86_64/usr/lib" "${QNX_TARGET:-/nonexistent}/x86_64/lib"; do
+            ls "$d/$lib".so.* >/dev/null 2>&1 || continue
+            mcopy -i "$EXTRA" "$d/$lib".so.* ::/lib/ 2>/dev/null
+            break
+        done
+    done
     git rev-parse --short HEAD 2>/dev/null > /tmp/score-aip-commit.txt && mcopy -i "$EXTRA" /tmp/score-aip-commit.txt ::/commit.txt
 }
 

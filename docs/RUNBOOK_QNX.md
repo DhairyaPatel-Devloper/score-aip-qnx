@@ -67,6 +67,7 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `lifecycle.txt` ... `secpol.txt` | each demo's output |
 | `service.log`, `service2.log` | the service's own log |
 | `score-aip.kev` | a 2 s tracelogger capture, if the image has `tracelogger` |
+| `libs.txt` | which shared libraries came from the payload because the image lacked them (usually empty) |
 | `console.log` | the whole serial console |
 
 What good looks like:
