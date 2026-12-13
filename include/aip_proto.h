@@ -1,85 +1,208 @@
 /*
- * aip_proto.h — Wire protocol for /dev/score/aip
+ * aip_proto.h - wire protocol between libscoreai and the score-aip service
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Messages are sent via MsgSend/MsgReply over the resource manager
- * channel. Each devctl command carries one of the structs below.
+ * The same fixed-layout structs travel over both transports:
+ *   QNX:   devctl() on /dev/score/aip (message passing, resource manager)
+ *   Linux: SOCK_SEQPACKET UNIX socket, one frame per request/reply
+ *
+ * Variable-length request/reply data (invoke input and output) follows the
+ * aip_msg_invoke_t header directly.
  */
-
 #ifndef AIP_PROTO_H
 #define AIP_PROTO_H
 
-#include <devctl.h>
 #include <stdint.h>
+#include <stddef.h>
 
-/* ── devctl command codes ────────────────────────────────────── */
-#define AIP_DEVCTL_BASE       __DIOF(_DCMD_MISC, 0x80, int)
+#define AIP_PROTO_VERSION   2u
 
-#define AIP_CMD_LOAD          __DIOTF(_DCMD_MISC, 0x81, aip_msg_load_t)
-#define AIP_CMD_UNLOAD        __DIOTF(_DCMD_MISC, 0x82, aip_msg_unload_t)
-#define AIP_CMD_INVOKE        __DIOTF(_DCMD_MISC, 0x83, aip_msg_invoke_t)
-#define AIP_CMD_INVOKE_ASYNC  __DIOTF(_DCMD_MISC, 0x84, aip_msg_invoke_t)
-#define AIP_CMD_CANCEL        __DIOTF(_DCMD_MISC, 0x85, aip_msg_cancel_t)
-#define AIP_CMD_BUF_ALLOC     __DIOTF(_DCMD_MISC, 0x86, aip_msg_buf_t)
-#define AIP_CMD_BUF_FREE      __DIOTF(_DCMD_MISC, 0x87, aip_msg_buf_t)
-#define AIP_CMD_STATUS        __DIOF(_DCMD_MISC,  0x88, aip_msg_status_t)
+#define AIP_NAME_MAX        64
+#define AIP_VER_MAX         32
+#define AIP_PATH_MAX        256
+#define AIP_INLINE_MAX      16384u            /* inline input or output bytes  */
+#define AIP_SHM_MAX         (64u * 1024 * 1024) /* largest shared input buffer */
 
-/* ── Message structures ─────────────────────────────────────── */
+/* Command numbers. On QNX they are wrapped in devctl codes below. */
+enum aip_cmd {
+    AIP_C_STATUS      = 0x90,
+    AIP_C_LOAD        = 0x91,
+    AIP_C_UNLOAD      = 0x92,
+    AIP_C_INVOKE      = 0x93,
+    AIP_C_CANCEL      = 0x94,
+    AIP_C_MODEL_STATS = 0x95,
+    AIP_C_PKG         = 0x96,
+    AIP_C_PKG_LIST    = 0x97
+};
 
-/* Load a model */
+/* Criticality domains (deployment configuration decides per model). */
+enum aip_domain {
+    AIP_DOMAIN_SAFETY = 1,   /* runs at the caller's priority, inline      */
+    AIP_DOMAIN_QM     = 2    /* runs on budgeted QM workers (deferred reply) */
+};
+
+/* Load flags */
+#define AIP_LOAD_DEV            0x1u   /* developer mode: raw backend path      */
+#define AIP_LOAD_DEV_SAFETY     0x2u   /* developer mode: put it in the safety domain */
+
+/* Invoke flags */
+#define AIP_INV_PARTIAL_OK      0x1u   /* return what is ready when the deadline hits */
+#define AIP_INV_INPUT_SHM       0x2u   /* input is in a shared buffer, not inline     */
+
+/* Lifecycle operations (S-CORE AI Model Package draft, ai_platform PR #19) */
+enum aip_pkg_op {
+    AIP_PKG_REGISTER = 1,
+    AIP_PKG_VERIFY   = 2,
+    AIP_PKG_ACTIVATE = 3,
+    AIP_PKG_ROLLBACK = 4,
+    AIP_PKG_APPROVE  = 5    /* record last-known-good approval (health policy) */
+};
+
+/* Lifecycle states */
+enum aip_pkg_state {
+    AIP_PKGS_REGISTERED = 1,
+    AIP_PKGS_VERIFIED   = 2,
+    AIP_PKGS_ACTIVE     = 3,
+    AIP_PKGS_INACTIVE   = 4    /* previously active, still verified */
+};
+
+/* ---- message structs ------------------------------------------------- */
+
 typedef struct {
-    char     path[256];         /* Path to model file            */
-    char     name[64];          /* Logical name                  */
-    uint32_t max_batch;
-    uint32_t reserved[3];
-    /* Reply: model_id written here */
-    uint32_t model_id;          /* Out: assigned ID              */
-    int      result;            /* Out: SCOREAI_E* code          */
+    uint32_t proto_version;       /* out */
+    int32_t  server_pid;          /* out: needed for shared-memory handles */
+    uint32_t models_loaded;       /* out */
+    uint32_t sessions;            /* out */
+    uint32_t connections;         /* out */
+    uint32_t qm_queue_depth;      /* out */
+    uint32_t qm_workers;          /* out */
+    uint32_t dev_mode;            /* out */
+    uint64_t uptime_ns;           /* out */
+    uint64_t invokes;             /* out: totals since start */
+    uint64_t ok;
+    uint64_t timeouts;
+    uint64_t partials;
+    uint64_t cancels;
+    uint64_t denials;
+    uint64_t errors;
+    char     os[16];              /* out: "qnx" or "linux" */
+    char     backends[96];        /* out: compiled-in runtimes, comma list */
+    char     qm_sched[96];        /* out: how QM workers are scheduled */
+    int32_t  result;              /* out: SCOREAI_E* */
+    uint32_t reserved;
+} aip_msg_status_t;
+
+typedef struct {
+    char     name[AIP_NAME_MAX];      /* package name (or label in dev mode) */
+    char     constraint[AIP_VER_MAX]; /* "*", "=1.0.0", ">=1.0.0", "^1.0.0"  */
+    char     dev_backend[24];         /* dev mode: runtime id, e.g. "aip-stub" */
+    char     dev_path[AIP_PATH_MAX];  /* dev mode: backend path, e.g. "stub:500" */
+    uint32_t flags;                   /* AIP_LOAD_*                            */
+    /* reply */
+    uint32_t session_id;
+    char     version[AIP_VER_MAX];    /* resolved package version */
+    char     runtime[48];             /* runtime id and version used */
+    uint32_t domain;                  /* AIP_DOMAIN_* */
+    uint32_t input_bytes;             /* from the manifest interface (0 if dynamic) */
+    uint32_t output_bytes;
+    int32_t  pkg_error;               /* AIP_PKGE_* when result is SCOREAI_EVERIFY */
+    int32_t  result;
 } aip_msg_load_t;
 
-/* Unload a model */
 typedef struct {
-    uint32_t model_id;
-    int      result;
+    uint32_t session_id;
+    int32_t  result;
 } aip_msg_unload_t;
 
-/* Invoke inference */
 typedef struct {
-    uint32_t model_id;
-    uint64_t input_shm;         /* shm handle for input          */
-    size_t   input_size;
-    uint64_t output_shm;        /* shm handle for output         */
-    size_t   output_capacity;
-    uint64_t deadline_ns;       /* 0 = no deadline               */
-    uint32_t flags;
-    /* Reply fields */
-    int      result;            /* Out: SCOREAI_E* code          */
-    size_t   output_size;       /* Out: bytes written            */
-    uint64_t latency_ns;        /* Out: inference wall time      */
+    uint32_t session_id;
+    uint32_t flags;               /* AIP_INV_* */
+    uint64_t deadline_ns;         /* absolute CLOCK_MONOTONIC, 0 = none */
+    uint64_t shm_handle;          /* QNX: shm_handle_t when AIP_INV_INPUT_SHM */
+    uint32_t input_len;           /* inline bytes after this header, or shm length */
+    uint32_t output_cap;          /* largest output the caller accepts */
+    /* reply */
+    int32_t  result;
+    uint32_t output_len;          /* bytes after this header in the reply */
+    uint64_t latency_ns;          /* time spent in the backend */
+    uint64_t queue_ns;            /* time spent waiting for a QM worker */
+    uint32_t progress;            /* backend progress (tokens generated, layers run) */
+    uint32_t domain;
 } aip_msg_invoke_t;
 
-/* Cancel running inference */
 typedef struct {
-    uint32_t model_id;
-    int      result;
+    uint32_t session_id;
+    uint32_t request_id;          /* Linux transport only */
+    int32_t  result;
+    uint32_t reserved;
 } aip_msg_cancel_t;
 
-/* Buffer alloc/free */
 typedef struct {
-    size_t   size;              /* In: requested / Out: actual   */
-    uint64_t shm_handle;        /* Out: sealed shm handle        */
-    int      result;
-} aip_msg_buf_t;
+    uint32_t index;               /* in: entry to read */
+    uint32_t count;               /* out: number of loaded models */
+    char     name[AIP_NAME_MAX];
+    char     version[AIP_VER_MAX];
+    char     runtime[48];
+    uint32_t domain;
+    uint32_t sessions;
+    uint32_t busy;
+    uint32_t reserved0;
+    uint64_t invokes, ok, timeouts, partials, cancels, errors;
+    uint64_t p50_ns, p99_ns, max_ns, last_ns;   /* over the last 512 requests */
+    uint64_t model_bytes;
+    int32_t  result;
+    uint32_t reserved1;
+} aip_msg_model_stats_t;
 
-/* Service status query */
 typedef struct {
-    uint32_t loaded_models;
-    uint32_t active_invokes;
-    uint32_t total_invokes;
-    uint32_t total_timeouts;
-    uint32_t total_denials;
-    int      result;
-} aip_msg_status_t;
+    uint32_t op;                  /* AIP_PKG_* */
+    uint32_t reserved0;
+    char     path[AIP_PATH_MAX];  /* register: package directory on the target */
+    char     name[AIP_NAME_MAX];
+    char     version[AIP_VER_MAX];
+    /* reply */
+    char     out_name[AIP_NAME_MAX];
+    char     out_version[AIP_VER_MAX];
+    int32_t  pkg_error;           /* AIP_PKGE_* */
+    int32_t  result;
+} aip_msg_pkg_t;
+
+typedef struct {
+    uint32_t index;
+    uint32_t count;
+    char     name[AIP_NAME_MAX];
+    char     version[AIP_VER_MAX];
+    uint32_t state;               /* AIP_PKGS_* */
+    uint32_t lkg;                 /* approved last-known-good */
+    char     runtime[48];
+    char     key_id[20];          /* trust key that verified it */
+    int32_t  result;
+    uint32_t reserved;
+} aip_msg_pkg_list_t;
+
+/* ---- QNX devctl codes ------------------------------------------------ */
+#ifdef __QNX__
+#include <devctl.h>
+#define AIP_DCMD(c, type)   __DIOTF(_DCMD_MISC, (c), type)
+#define AIP_CMD_STATUS      __DIOF(_DCMD_MISC, AIP_C_STATUS, aip_msg_status_t)
+#define AIP_CMD_LOAD        AIP_DCMD(AIP_C_LOAD, aip_msg_load_t)
+#define AIP_CMD_UNLOAD      AIP_DCMD(AIP_C_UNLOAD, aip_msg_unload_t)
+#define AIP_CMD_INVOKE      AIP_DCMD(AIP_C_INVOKE, aip_msg_invoke_t)
+#define AIP_CMD_CANCEL      AIP_DCMD(AIP_C_CANCEL, aip_msg_cancel_t)
+#define AIP_CMD_MODEL_STATS AIP_DCMD(AIP_C_MODEL_STATS, aip_msg_model_stats_t)
+#define AIP_CMD_PKG         AIP_DCMD(AIP_C_PKG, aip_msg_pkg_t)
+#define AIP_CMD_PKG_LIST    AIP_DCMD(AIP_C_PKG_LIST, aip_msg_pkg_list_t)
+#endif
+
+/* ---- Linux socket framing -------------------------------------------- */
+typedef struct {
+    uint32_t cmd;                 /* enum aip_cmd */
+    uint32_t request_id;          /* echoed in the reply */
+    uint32_t len;                 /* payload bytes after this header */
+    int32_t  status;              /* reply: transport status (0 = ok, else errno) */
+} aip_frame_t;
+
+#define AIP_FRAME_MAX  (sizeof(aip_frame_t) + sizeof(aip_msg_invoke_t) + AIP_INLINE_MAX)
 
 #endif /* AIP_PROTO_H */
