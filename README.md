@@ -269,7 +269,7 @@ rules that keep deferred replies safe when QNX reuses a receive ID.
 | `workloads_execution`: run ML workloads | Native MLP and tiny-LLM runtimes on verified bytes |
 | `static_backend`: backends chosen at build time | `make BACKENDS="stub mlp llm onnx"` |
 | `safety_backends`, `agent_execution`: criticality and budgets | Safety domain inline at client priority; QM domain on sporadic workers |
-| `model_verification`, `model_lifecycle` | PR #19 lifecycle: register, verify, activate, rollback, load |
+| `model_verification`, `model_lifecycle` | PR #19 lifecycle: register, verify, activate, rollback, load; plus approve, and remove (our finding F6) |
 | `qnx_linux_support` | Same core and API on QNX (resmgr) and Linux (socket) |
 | `observability` | Per-model p50/p99 and CPU time, `cat /dev/score/status`, `scoreai top`, slogger2, kernel trace checked by `tools/kernel_trace.py` |
 | `embedded_efficiency` | No allocation per request in the runtimes; small static models |
