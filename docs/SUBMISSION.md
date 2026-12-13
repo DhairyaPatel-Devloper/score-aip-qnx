@@ -6,15 +6,19 @@ runs 15 to 29 January 2027. Category: **Automotive & Mobility**.
 Each step says who does it and how long it takes. Steps 1, 4 and 6 can be done
 from a phone.
 
-## 1. Merge and tag (Harsh or Dhairya, 5 minutes)
+## 1. Tag the release (Harsh or Dhairya, 2 minutes)
 
-- Merge PR #61 (release 0.5.0). It contains PR #60 (0.4.0) and PR #59, so both close with it.
-- Tag `v0.5.0` on the merge commit: Releases → Draft a new release → Choose
-  a tag → type `v0.5.0` → Create new tag on publish, target `main` → Publish.
-  The release workflow then runs the tests and attaches the changelog notes,
-  the source and Linux tarballs and their SHA-256 sums. If it does not start:
-  Actions → release → Run workflow → `v0.5.0`.
-- Optional, from a laptop, the earlier releases:
+- Done: PR #61 (release 0.5.0, with PR #60 and PR #59) is merged; main is
+  `ba39b8f` and every CI check passed on it.
+- Tag `v0.5.0` on that commit, from a laptop:
+  `git fetch origin && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git push origin v0.5.0`
+  or on GitHub: Releases → Draft a new release → Choose a tag → type
+  `v0.5.0` → Create new tag on publish, target `ba39b8f` (not a later main)
+  → Publish. Either way the release workflow runs the tests, checks that the
+  tag, the version header and the changelog agree, and publishes the release
+  with the changelog notes, the source and Linux tarballs and their SHA-256
+  sums. If it does not start: Actions → release → Run workflow → `v0.5.0`.
+- Optional, the earlier releases:
   `git tag -a v0.1.0 9df4c97 -m "score-aip 0.1.0" && git tag -a v0.2.0 50cc899 -m "score-aip 0.2.0" && git tag -a v0.3.0 5fa9f59 -m "score-aip 0.3.0" && git tag -a v0.4.0 872d133 -m "score-aip 0.4.0" && git push origin v0.1.0 v0.2.0 v0.3.0 v0.4.0`
 
 ## 2. The QNX run (Dhairya, 30 to 40 minutes)
@@ -22,8 +26,13 @@ from a phone.
 ```sh
 source ~/qnx800/qnxsdp-env.sh
 git pull
+scripts/qnx_run.sh doctor     # fix whatever it lists; ACCEL=kvm if it says KVM is usable
 scripts/qnx_run.sh all
 ```
+
+This is the step the judges need most: the rules ask for proof that the
+project genuinely builds for or runs on QNX 8.0, and the video must show it
+running there. Run it on the final main, after the last merge.
 
 Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
 
