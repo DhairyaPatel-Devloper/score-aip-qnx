@@ -652,17 +652,44 @@ static int copy_rel(const char *src_dir, const char *dst_dir, const char *rel)
     return aip_copy_file(s, d) ? -1 : 0;
 }
 
-static int same_file(const char *a, const char *b)
+/* Byte-for-byte comparison of two files of any size. */
+static int files_equal(const char *a, const char *b)
 {
-    uint8_t *x, *y;
-    size_t nx, ny;
-    if (aip_read_file(a, AIP_MANIFEST_MAX, &x, &nx)) return 0;
-    if (aip_read_file(b, AIP_MANIFEST_MAX, &y, &ny)) { free(x); return 0; }
-    int same = nx == ny && memcmp(x, y, nx) == 0;
-    free(x);
-    free(y);
-    return same;
+    FILE *fa = fopen(a, "rb"), *fb = fopen(b, "rb");
+    int eq = fa && fb;
+    char x[8192], y[8192];
+    while (eq) {
+        size_t na = fread(x, 1, sizeof(x), fa), nb = fread(y, 1, sizeof(y), fb);
+        if (na != nb || memcmp(x, y, na) != 0) eq = 0;
+        else if (na == 0) break;
+    }
+    if (fa) fclose(fa);
+    if (fb) fclose(fb);
+    return eq;
 }
+
+/* The upload holds exactly the stored bytes: manifest, signature and every
+ * listed file (m is the upload's manifest; equal manifests list the same
+ * files). */
+static int same_package(const char *src_dir, const char *dst, const aip_manifest_t *m)
+{
+    char a[1024], b[1024];
+    if (pathf(a, sizeof(a), "%s/manifest.json", src_dir) || pathf(b, sizeof(b), "%s/manifest.json", dst) ||
+        !files_equal(a, b))
+        return 0;
+    if (pathf(a, sizeof(a), "%s/%s", src_dir, m->signature) || pathf(b, sizeof(b), "%s/%s", dst, m->signature) ||
+        !files_equal(a, b))
+        return 0;
+    for (int i = 0; i < m->n_files; i++)
+        if (pathf(a, sizeof(a), "%s/%s", src_dir, m->files[i].path) ||
+            pathf(b, sizeof(b), "%s/%s", dst, m->files[i].path) || !files_equal(a, b))
+            return 0;
+    return 1;
+}
+
+static int verify_locked(aip_pkg_store_t *s, const char *name, const char *version,
+                         int write_record, aip_manifest_t *m, char key_id[20],
+                         const aip_backend_t **backend, uint8_t **blob, size_t *blob_len);
 
 int aip_pkg_register(aip_pkg_store_t *s, const char *src_dir,
                      char name[AIP_NAME_MAX], char version[AIP_VER_MAX])
@@ -687,15 +714,24 @@ int aip_pkg_register(aip_pkg_store_t *s, const char *src_dir,
         return AIP_PKGE_INVALID_ARGUMENT;
 
     pthread_mutex_lock(&s->mtx);
+    int replace = 0;
     if (aip_file_exists(dst)) {
-        char a[1024], b[1024], sa[1024], sb[1024];
-        int same = !pathf(a, sizeof(a), "%s/manifest.json", src_dir) &&
-                   !pathf(b, sizeof(b), "%s/manifest.json", dst) &&
-                   !pathf(sa, sizeof(sa), "%s/%s", src_dir, m.signature) &&
-                   !pathf(sb, sizeof(sb), "%s/%s", dst, m.signature) &&
-                   same_file(a, b) && same_file(sa, sb);
-        pthread_mutex_unlock(&s->mtx);
-        return same ? AIP_PKGE_OK : AIP_PKGE_IDENTITY_CONFLICT;   /* idempotent */
+        /* Identity binds to an authentic copy only. If the stored copy would
+         * verify (signed by a trusted key, every hash right), the version is
+         * taken: an identical upload is a no-op, anything else is an identity
+         * conflict. If it would not (a tampered or unverifiable upload, or a
+         * copy damaged in the store), it never was that package: the upload
+         * replaces it, so a bad copy cannot block the genuine package and
+         * re-registering the genuine package repairs a damaged store. */
+        aip_manifest_t sm;
+        char kid[20];
+        int vr = verify_locked(s, m.name, m.version, 0, &sm, kid, NULL, NULL, NULL);
+        if (vr == AIP_PKGE_OK || vr == AIP_PKGE_RUNTIME_INCOMPATIBLE) {
+            int same = same_package(src_dir, dst, &m);
+            pthread_mutex_unlock(&s->mtx);
+            return same ? AIP_PKGE_OK : AIP_PKGE_IDENTITY_CONFLICT;
+        }
+        replace = 1;
     }
     rc = AIP_PKGE_STORAGE_ERROR;
     aip_rmtree(stage);
@@ -706,7 +742,17 @@ int aip_pkg_register(aip_pkg_store_t *s, const char *src_dir,
         for (int i = 0; i < m.n_files && ok; i++)
             ok = copy_rel(src_dir, stage, m.files[i].path) == 0;
         /* publish atomically: partial staging is never visible */
-        if (ok && rename(stage, dst) == 0) rc = AIP_PKGE_OK;
+        if (ok && replace) {
+            char old[1100];
+            if (!pathf(old, sizeof(old), "%s/.old.%s.%ld", top, m.version, (long)getpid()) &&
+                rename(dst, old) == 0) {
+                if (rename(stage, dst) == 0) rc = AIP_PKGE_OK;
+                else rename(old, dst);           /* put the old copy back */
+                aip_rmtree(old);
+            }
+        } else if (ok && rename(stage, dst) == 0) {
+            rc = AIP_PKGE_OK;
+        }
     }
     if (rc) aip_rmtree(stage);
     pthread_mutex_unlock(&s->mtx);
