@@ -14,6 +14,48 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.5] - 2026-12-13
+
+Protocol 5, unchanged. Theme: leave nothing behind. The scripts a judge or
+a reader runs (the Linux demo, the codelab, the end-to-end test) now wait
+for the service instead of guessing, clean up after themselves, and touch
+nothing that is not theirs; the codelab in QNX's official codelabs is
+generated from the checked one. Branch `harsh/v0.6.5`.
+
+### Better than 0.6.4
+
+| | 0.6.4 | 0.6.5 |
+|---|---|---|
+| `scripts/linux_demo.sh` starting the service | slept 0.5 s and hoped it was up | waits until it answers (`scoreai wait`); shows its log if it never does |
+| After the demo | left its work directory, with the store, in `/tmp` on Ctrl-C, and its black box in `/dev/shm` on every run | leaves nothing (checked after the web mode and the full 42 s run) |
+| The end-to-end test | left one black box in `/dev/shm` per run | leaves none |
+| The codelab when another program's crash report is in `/tmp` (the drive demo's crash test writes one) | step 13 failed ("tail: option used in invalid context"), and the clean-up deleted every crash report in `/tmp` | its reports go to `/tmp/codelab`; it passes, and nothing else in `/tmp` is touched |
+| The codelab in QNX's official codelabs (qnx/codelabs#146) | a copy ported by hand from the 0.3.0 text, with the paste race | generated from the checked codelab (`tools/codelab_to_claat.py`); claat renders it, 0 warnings, their 41 tests pass; pushed once main has 0.6.3 |
+
+### Added
+
+- `tools/codelab_to_claat.py`, `docs/codelab/claat_head.md` and
+  `docs/codelab/README.md`: the claat version of the codelab, written from
+  `docs/CODELAB.md` and an opening that only it has.
+
+### Changed
+
+- Codelab: step 12 exports `SCOREAI_POSTMORTEM_DIR=/tmp/codelab`; step 13
+  reads the reports from there with `tail -n 3`, which takes several files;
+  the clean-up removes `/tmp/codelab` and the black boxes, nothing else; no
+  step is referred to by its number.
+- docs/RUNBOOK_QNX.md: what `restart.txt` and `wait.txt` say from 0.6.3 on.
+
+### Fixed
+
+- `linux_demo.sh` ran its clean-up under `set -e`, which holds inside a
+  trap: a failing `kill` ended it before `rm -rf`. Steps that may fail now
+  end in `|| true`, and it removes its black box too.
+- The end-to-end test removed only the black boxes of endpoints it listed;
+  the service it starts on an unbindable path (to test the start-up
+  back-off) opens one before it fails. It now removes every black box under
+  its work directory.
+
 ## [0.6.4] - 2026-12-13
 
 Protocol 5, unchanged. Theme: nothing waits forever, nothing is left
