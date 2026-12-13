@@ -70,9 +70,11 @@ What good looks like:
 - `status.txt` shows `score-aip on qnx` and `QM workers: 1, SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2`.
   If it says `SCHED_RR ... (sporadic refused: ...)`, keep the result and send it.
 - `results.txt`, line `tag=qnx-qemu demo=drive`: `misses=0 collisions=0`.
-- `pidin_threads.txt`: some `score-aip` threads at priority `30` while the
-  perception client (priority 30) is being served, and the QM worker thread
-  with the sporadic policy.
+- `pidin_threads.txt`: the QM worker thread with the sporadic policy, at
+  priority 10 while it has budget and 2 after. A pool thread shows priority
+  30 only if a snapshot happens to catch it serving the perception client
+  (about 50 µs every 20 ms), so do not expect it in every snapshot; the
+  latency numbers in `results.txt` are the real evidence.
 - `secpol.txt`: `demo_secpol: PASS`, with denials counted.
 
 Then commit the results (they are the evidence the judges see):
