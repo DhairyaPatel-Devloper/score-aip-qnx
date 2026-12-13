@@ -33,7 +33,9 @@ enum aip_cmd {
     AIP_C_CANCEL      = 0x94,
     AIP_C_MODEL_STATS = 0x95,
     AIP_C_PKG         = 0x96,
-    AIP_C_PKG_LIST    = 0x97
+    AIP_C_PKG_LIST    = 0x97,
+    AIP_C_INVOKE_ASYNC = 0x98,    /* QNX: start a request; its end is a pulse */
+    AIP_C_COLLECT     = 0x99      /* QNX: fetch the result of a finished one */
 };
 
 /* Criticality domains (deployment configuration decides per model). */
@@ -189,6 +191,31 @@ typedef struct {
     uint32_t reserved;
 } aip_msg_pkg_list_t;
 
+/* ---- asynchronous requests (QNX only) --------------------------------- */
+#define AIP_EVENT_BYTES 64
+
+/* Request: this struct, then inv.input_len inline input bytes (no shared
+ * memory). event holds the client's struct sigevent after MsgRegisterEvent()
+ * on its connection to the service: a handle that only this service may
+ * deliver. Reply: the same struct with ticket and result. When the request
+ * ends, the service delivers the event, with the ticket as its value if the
+ * client made it updateable (SIGEV_MAKE_UPDATEABLE). */
+typedef struct {
+    aip_msg_invoke_t inv;
+    uint8_t  event[AIP_EVENT_BYTES];
+    uint32_t ticket;              /* out */
+    int32_t  result;              /* out: SCOREAI_EOK = started */
+} aip_msg_invoke_async_t;
+
+/* Request: ticket, and the output capacity in r.output_cap. Reply: r as an
+ * invoke reply (r.result SCOREAI_EBUSY while it has not finished), then
+ * r.output_len bytes of output. */
+typedef struct {
+    uint32_t ticket;
+    uint32_t reserved;
+    aip_msg_invoke_t r;
+} aip_msg_collect_t;
+
 /* ---- QNX devctl codes ------------------------------------------------ */
 #ifdef __QNX__
 #include <devctl.h>
@@ -201,6 +228,8 @@ typedef struct {
 #define AIP_CMD_MODEL_STATS AIP_DCMD(AIP_C_MODEL_STATS, aip_msg_model_stats_t)
 #define AIP_CMD_PKG         AIP_DCMD(AIP_C_PKG, aip_msg_pkg_t)
 #define AIP_CMD_PKG_LIST    AIP_DCMD(AIP_C_PKG_LIST, aip_msg_pkg_list_t)
+#define AIP_CMD_INVOKE_ASYNC AIP_DCMD(AIP_C_INVOKE_ASYNC, aip_msg_invoke_async_t)
+#define AIP_CMD_COLLECT     AIP_DCMD(AIP_C_COLLECT, aip_msg_collect_t)
 #endif
 
 /* ---- Linux socket framing -------------------------------------------- */

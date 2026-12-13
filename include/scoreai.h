@@ -194,6 +194,21 @@ int  scoreai_model_stats(scoreai_t conn, uint32_t index,
  * after the service went away (a crash and a supervised restart). */
 uint32_t    scoreai_reconnects(scoreai_t conn);
 
+/* ---- asynchronous requests (QNX only; SCOREAI_ENOSYS elsewhere) -------
+ * Start a request and return at once with a ticket. When it ends, the
+ * service delivers `event`: typically a pulse to one of your channels
+ * (SIGEV_PULSE_INIT). Make it updateable (SIGEV_MAKE_UPDATEABLE) and the
+ * pulse's value is the ticket. The library registers the event for this
+ * connection (MsgRegisterEvent), so no other server can send it. Then
+ * collect the result once with scoreai_collect(): SCOREAI_EBUSY means not
+ * finished yet. Input must be inline (no shared-memory buffer). One request
+ * per session at a time, as for scoreai_invoke(). */
+struct sigevent;
+int scoreai_invoke_async(scoreai_t conn, scoreai_session_t sess, const scoreai_request_t *req,
+                         const struct sigevent *event, uint32_t *ticket);
+int scoreai_collect(scoreai_t conn, uint32_t ticket, void *output, size_t output_capacity,
+                    scoreai_result_t *res);
+
 uint64_t    scoreai_clock_ns(void);
 uint64_t    scoreai_deadline_from_ms(uint32_t ms);
 uint64_t    scoreai_deadline_from_us(uint64_t us);

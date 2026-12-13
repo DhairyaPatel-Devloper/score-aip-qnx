@@ -27,4 +27,24 @@ int TimerTimeout(clockid_t id, int flags, const struct sigevent *notify, const u
 #define _NTO_TRACE_USERLAST 1023
 int ThreadCtl(int cmd, void *data);
 #define _NTO_TCTL_RUNMASK 4
+/* channels, pulses and secure events (QNX 7.1+ / 8.0) */
+#define _NTO_SIDE_CHANNEL 0x40000000
+#define _NTO_CHF_FIXED_PRIORITY 0x0001
+#define _NTO_TIMEOUT_RECEIVE (1 << 2)
+struct _pulse {
+    uint16_t type;
+    uint16_t subtype;
+    int8_t code;
+    uint8_t zero[3];
+    union sigval value;
+    int32_t scoid;
+};
+int ChannelCreate(unsigned flags);
+int ChannelDestroy(int chid);
+int ConnectAttach(uint32_t nd, pid_t pid, int chid, unsigned index, int flags);
+int ConnectDetach(int coid);
+int MsgReceivePulse(int chid, void *pulse, size_t bytes, struct _msg_info *info);
+int MsgRegisterEvent(struct sigevent *event, int coid);
+int MsgUnregisterEvent(const struct sigevent *event);
+int MsgDeliverEvent(rcvid_t rcvid, const struct sigevent *event);
 #endif

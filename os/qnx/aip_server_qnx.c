@@ -80,13 +80,62 @@ static iofunc_attr_t g_attr;
  * OCB is. Pool threads run handlers concurrently with the attribute lock
  * released, so close_ocb can race a handler on the same OCB: the entry
  * counts its users and the last one out closes the connection. */
+/* Asynchronous requests of one connection: results waiting to be collected.
+ * Counted references: the OCB entry holds one, each running async job one,
+ * so a job that finishes after its client closed never touches freed
+ * memory (g_async_mtx guards every field). */
+typedef struct async_done {
+    uint32_t           ticket;
+    aip_msg_invoke_t   hdr;          /* result, as an invoke reply */
+    struct async_done *next;
+    uint8_t            out[];        /* hdr.output_len bytes */
+} async_done_t;
+
+typedef struct {
+    int           refs;
+    int           closed;            /* the client closed: keep nothing more */
+    unsigned      ndone;
+    async_done_t *done;
+} async_sink_t;
+
+#define ASYNC_DONE_MAX 32           /* uncollected results kept per connection */
+#define AIP_ASYNC_KEY  (1ull << 62)  /* job keys that can never be an rcvid */
+static pthread_mutex_t g_async_mtx = PTHREAD_MUTEX_INITIALIZER;
+static uint32_t g_next_ticket;
+
+static void sink_unref_locked(async_sink_t *s)
+{
+    if (--s->refs > 0) return;
+    for (async_done_t *d = s->done, *n; d; d = n) { n = d->next; free(d); }
+    free(s);
+}
+
 typedef struct ocb_ent {
     const void     *ocb;
     aip_conn_t     *conn;
     int             users;
     int             closing;
+    async_sink_t   *sink;            /* created by the first async request */
     struct ocb_ent *next;
 } ocb_ent_t;
+
+/* Close a connection: no more async results are kept for it, its jobs are
+ * cancelled (core), then the entry's reference to the sink is dropped. */
+static void ent_close(ocb_ent_t *e)
+{
+    if (e->sink) {
+        pthread_mutex_lock(&g_async_mtx);
+        e->sink->closed = 1;
+        pthread_mutex_unlock(&g_async_mtx);
+    }
+    aip_conn_close(g_core, e->conn);       /* cancels its queued and running jobs */
+    if (e->sink) {
+        pthread_mutex_lock(&g_async_mtx);
+        sink_unref_locked(e->sink);
+        pthread_mutex_unlock(&g_async_mtx);
+    }
+    free(e);
+}
 
 #define MAP_BUCKETS 64
 static ocb_ent_t *g_map[MAP_BUCKETS];
@@ -139,10 +188,7 @@ static void ent_put(ocb_ent_t *e)
     int last = --e->users == 0 && e->closing;
     if (last) remove_locked(e);
     pthread_mutex_unlock(&g_map_mtx);
-    if (last) {
-        aip_conn_close(g_core, e->conn);
-        free(e);
-    }
+    if (last) ent_close(e);
 }
 
 static int qnx_close_ocb(resmgr_context_t *ctp, void *reserved, RESMGR_OCB_T *ocb)
@@ -158,10 +204,7 @@ static int qnx_close_ocb(resmgr_context_t *ctp, void *reserved, RESMGR_OCB_T *oc
         }
     }
     pthread_mutex_unlock(&g_map_mtx);
-    if (now) {
-        aip_conn_close(g_core, e->conn);   /* cancels its queued and running jobs */
-        free(e);
-    }
+    if (now) ent_close(e);
     return iofunc_close_ocb_default(ctp, reserved, ocb);
 }
 
@@ -202,6 +245,12 @@ typedef struct qjob {
     void            *map;          /* shared input mapping, if any */
     size_t           map_len;
     aip_msg_invoke_t hdr;
+    /* asynchronous requests: the client's registered event and where the
+     * result goes; rcvid is then only used to deliver the event */
+    int              async;
+    uint32_t         ticket;
+    struct sigevent  event;
+    async_sink_t    *sink;
     uint8_t          data[];       /* inline input, then the output buffer */
 } qjob_t;
 
@@ -222,10 +271,53 @@ static void qjob_reply_free(qjob_t *q)
     free(q);
 }
 
+/* An async request has ended: keep its result for scoreai_collect() and send
+ * the client its pulse. The reply to the request itself went out long ago;
+ * the saved rcvid only names the client for MsgDeliverEvent(), and the kernel
+ * delivers only the event the client registered for this connection. */
+static void async_finish(qjob_t *q)
+{
+    aip_job_t *j = &q->job;
+    async_done_t *d = malloc(sizeof(*d) + j->out_len);
+    struct sigevent ev = q->event;
+    int deliver = 0;
+    pthread_mutex_lock(&g_async_mtx);
+    async_sink_t *s = q->sink;
+    if (d && !s->closed && s->ndone < ASYNC_DONE_MAX) {
+        d->ticket = q->ticket;
+        d->hdr = q->hdr;
+        d->hdr.result = j->result;
+        d->hdr.output_len = j->out_len;
+        d->hdr.latency_ns = j->latency_ns;
+        d->hdr.cpu_ns = j->cpu_ns;
+        d->hdr.served_prio = j->served_prio;
+        d->hdr.queue_ns = j->queue_ns;
+        d->hdr.progress = j->progress;
+        d->hdr.domain = j->domain;
+        memcpy(d->out, j->out, j->out_len);
+        d->next = s->done;
+        s->done = d;
+        s->ndone++;
+        d = NULL;
+        deliver = 1;
+    }
+    sink_unref_locked(s);
+    pthread_mutex_unlock(&g_async_mtx);
+    free(d);
+    if (deliver) {
+        if (ev.sigev_notify & SIGEV_FLAG_UPDATEABLE) ev.sigev_value.sival_int = (int)q->ticket;
+        if (MsgDeliverEvent(q->rcvid, &ev) == -1)
+            aip_log("async ticket %u: pulse not delivered: %s", q->ticket, strerror(errno));
+    }
+    free(q);
+}
+
 /* QM jobs: called once by a SCHED_SPORADIC worker, or by a canceller. */
 static void qm_complete(aip_job_t *j)
 {
-    qjob_reply_free((qjob_t *)j->tctx);
+    qjob_t *q = (qjob_t *)j->tctx;
+    if (q->async) async_finish(q);
+    else qjob_reply_free(q);
 }
 
 /* Map a client's single-use, read-only handle to its input buffer. The handle
@@ -315,6 +407,111 @@ static int do_invoke(resmgr_context_t *ctp, ocb_ent_t *e)
     return _RESMGR_NOREPLY;
 }
 
+/* Start a request and answer at once with a ticket; async_finish() sends the
+ * client its registered pulse when the request ends. */
+static int do_invoke_async(resmgr_context_t *ctp, ocb_ent_t *e)
+{
+    _Static_assert(sizeof(struct sigevent) <= AIP_EVENT_BYTES, "sigevent must fit the wire field");
+    const size_t off = sizeof(struct _io_devctl);
+    size_t sent = payload_len((long long)ctp->info.srcmsglen, off);
+    size_t room = payload_len((long long)ctp->info.dstmsglen, sizeof(struct _io_devctl_reply));
+    aip_msg_invoke_async_t m;
+
+    if (sent < sizeof(m) || room < sizeof(m)) return EINVAL;
+    if (resmgr_msgread(ctp, &m, sizeof(m), off) != (ssize_t)sizeof(m)) return EFAULT;
+    m.ticket = 0;
+    if (!aip_access_check(&ctp->info, AIP_PERM_INVOKE)) {
+        aip_core_count_denial(g_core);
+        m.result = SCOREAI_EDENIED;
+        reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+        return _RESMGR_NOREPLY;
+    }
+    aip_msg_invoke_t h = m.inv;
+    uint32_t cap = h.output_cap > AIP_INLINE_MAX ? AIP_INLINE_MAX : h.output_cap;
+    if ((h.flags & AIP_INV_INPUT_SHM) || h.input_len > AIP_INLINE_MAX || sent < sizeof(m) + h.input_len) {
+        m.result = SCOREAI_EINVAL;
+        reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+        return _RESMGR_NOREPLY;
+    }
+    qjob_t *q = calloc(1, sizeof(*q) + h.input_len + cap);
+    if (!q) return ENOMEM;
+    if (h.input_len && resmgr_msgread(ctp, q->data, h.input_len, off + sizeof(m)) != (ssize_t)h.input_len) {
+        free(q);
+        return EFAULT;
+    }
+    pthread_mutex_lock(&g_async_mtx);
+    if (!e->sink && (e->sink = calloc(1, sizeof(*e->sink))) != NULL) e->sink->refs = 1;
+    if (e->sink) {
+        e->sink->refs++;                    /* this job's reference */
+        if (++g_next_ticket == 0) ++g_next_ticket;
+        q->ticket = g_next_ticket;
+    }
+    pthread_mutex_unlock(&g_async_mtx);
+    if (!e->sink) { free(q); return ENOMEM; }
+    q->rcvid = ctp->rcvid;
+    q->hdr = h;
+    q->async = 1;
+    q->sink = e->sink;
+    memcpy(&q->event, m.event, sizeof(q->event));
+    aip_job_t *j = &q->job;
+    j->in = q->data;
+    j->in_len = h.input_len;
+    j->out = q->data + h.input_len;
+    j->out_cap = cap;
+    j->conn = e->conn;
+    j->key = AIP_ASYNC_KEY | q->ticket;     /* never an rcvid: the client's next message may reuse it */
+    j->session_id = h.session_id;
+    j->flags = h.flags;
+    j->deadline_ns = h.deadline_ns;
+    j->client_prio = ctp->info.priority;
+    j->complete = qm_complete;
+    j->tctx = q;
+    m.ticket = q->ticket;
+    m.result = SCOREAI_EOK;
+    if (aip_core_submit(g_core, j) == AIP_SUBMIT_DONE) {
+        /* ran inline (safety domain) or was refused before queueing */
+        reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+        async_finish(q);
+        return _RESMGR_NOREPLY;
+    }
+    reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+    return _RESMGR_NOREPLY;
+}
+
+/* Hand over a finished async result once; SCOREAI_EBUSY if it has not
+ * finished (or the ticket is unknown or already collected). */
+static int do_collect(resmgr_context_t *ctp, ocb_ent_t *e)
+{
+    size_t room = payload_len((long long)ctp->info.dstmsglen, sizeof(struct _io_devctl_reply));
+    aip_msg_collect_t m;
+    if (!read_req(ctp, &m, sizeof(m))) return EINVAL;
+    uint32_t cap = m.r.output_cap > AIP_INLINE_MAX ? AIP_INLINE_MAX : m.r.output_cap;
+    if (cap > room - sizeof(m)) cap = (uint32_t)(room - sizeof(m));
+    async_done_t *d = NULL;
+    pthread_mutex_lock(&g_async_mtx);
+    if (e->sink)
+        for (async_done_t **pp = &e->sink->done; *pp; pp = &(*pp)->next)
+            if ((*pp)->ticket == m.ticket) {
+                d = *pp;
+                *pp = d->next;
+                e->sink->ndone--;
+                break;
+            }
+    pthread_mutex_unlock(&g_async_mtx);
+    if (!d) {
+        memset(&m.r, 0, sizeof(m.r));
+        m.r.result = SCOREAI_EBUSY;
+        reply_devctl(ctp->rcvid, &m, sizeof(m), NULL, 0);
+        return _RESMGR_NOREPLY;
+    }
+    m.r = d->hdr;
+    uint32_t n = d->hdr.output_len < cap ? d->hdr.output_len : cap;
+    m.r.output_len = n;
+    reply_devctl(ctp->rcvid, &m, sizeof(m), d->out, n);
+    free(d);
+    return _RESMGR_NOREPLY;
+}
+
 /* ---- devctl -------------------------------------------------------- */
 
 static int cmd_of(int dcmd)
@@ -328,6 +525,8 @@ static int cmd_of(int dcmd)
     case (unsigned)AIP_CMD_MODEL_STATS: return AIP_C_MODEL_STATS;
     case (unsigned)AIP_CMD_PKG:         return AIP_C_PKG;
     case (unsigned)AIP_CMD_PKG_LIST:    return AIP_C_PKG_LIST;
+    case (unsigned)AIP_CMD_INVOKE_ASYNC: return AIP_C_INVOKE_ASYNC;
+    case (unsigned)AIP_CMD_COLLECT:     return AIP_C_COLLECT;
     default:                            return -1;   /* also: struct size mismatch */
     }
 }
@@ -337,6 +536,10 @@ static int handle(resmgr_context_t *ctp, ocb_ent_t *e, int cmd)
     switch (cmd) {
     case AIP_C_INVOKE:
         return do_invoke(ctp, e);
+    case AIP_C_INVOKE_ASYNC:
+        return do_invoke_async(ctp, e);
+    case AIP_C_COLLECT:
+        return do_collect(ctp, e);
     case AIP_C_STATUS: {
         aip_msg_status_t st;
         if (payload_len((long long)ctp->info.dstmsglen, sizeof(struct _io_devctl_reply)) < sizeof(st))

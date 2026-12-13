@@ -24,6 +24,10 @@
 #include "aip_proto.h"
 #include "aipc.h"
 
+#include <signal.h>
+_Static_assert(sizeof(struct sigevent) <= AIP_EVENT_BYTES, "struct sigevent must fit the wire field");
+#define AIP_EVENT_SIZE sizeof(struct sigevent)
+
 typedef struct {
     scoreai_session_t handle;      /* what the application holds */
     uint32_t          sid;         /* session id on the current service */
@@ -35,6 +39,11 @@ typedef struct retired {
     aipc_t         *t;
     struct retired *next;
 } retired_t;
+
+typedef struct {
+    uint32_t ticket;
+    uint8_t  event[AIP_EVENT_BYTES];   /* the registered event, released at collect */
+} pend_t;
 
 struct scoreai_conn {
     pthread_mutex_t lk;            /* guards everything below; never held across a call */
@@ -48,6 +57,8 @@ struct scoreai_conn {
     csess_t  *sess;
     size_t    nsess, capsess;
     retired_t *retired;            /* old transports, freed at close (a thread may still be in one) */
+    pend_t   *pend;                /* async requests not collected yet */
+    size_t    npend, cappend;
 };
 
 static void put(char *dst, size_t cap, const char *src)
@@ -194,6 +205,8 @@ void scoreai_close(scoreai_t c)
         aipc_close(r->t);
         free(r);
     }
+    for (size_t i = 0; i < c->npend; i++) aipc_event_unregister(c->t, c->pend[i].event);
+    free(c->pend);
     free(c->sess);
     pthread_mutex_destroy(&c->lk);
     free(c);
@@ -396,6 +409,107 @@ int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t 
         }
     }
     if (buf != stackbuf) free(buf);
+    return res->status;
+}
+
+int scoreai_invoke_async(scoreai_t c, scoreai_session_t sess, const scoreai_request_t *req,
+                         const struct sigevent *event, uint32_t *ticket)
+{
+    if (!c || !req || !event || !ticket || req->input_buf) return SCOREAI_EINVAL;
+    if (req->input_size > SCOREAI_INLINE_MAX || req->output_capacity > SCOREAI_INLINE_MAX ||
+        (req->input_size && !req->input))
+        return SCOREAI_EINVAL;
+    aipc_t *t;
+    int rc = take(c, &t);
+    if (rc) return rc;
+    uint32_t sid = sid_of(c, sess);
+    if (!sid) return SCOREAI_ENOMODEL;
+
+    aip_msg_invoke_async_t m;
+    memset(&m, 0, sizeof(m));
+    /* the kernel swaps the event for a handle only this service may deliver */
+    memcpy(m.event, event, AIP_EVENT_SIZE);
+    int er = aipc_event_register(t, m.event);
+    if (er) return er == ENOSYS ? SCOREAI_ENOSYS : SCOREAI_EINTERNAL;
+    m.inv.session_id = sid;
+    m.inv.flags = (req->flags & SCOREAI_F_PARTIAL_OK) ? AIP_INV_PARTIAL_OK : 0;
+    m.inv.deadline_ns = req->deadline_ns;
+    m.inv.input_len = (uint32_t)req->input_size;
+    m.inv.output_cap = (uint32_t)req->output_capacity;
+    size_t len = sizeof(m) + req->input_size;
+    uint8_t *buf = malloc(len);
+    if (!buf) { aipc_event_unregister(t, m.event); return SCOREAI_EINTERNAL; }
+    memcpy(buf, &m, sizeof(m));
+    if (req->input_size) memcpy(buf + sizeof(m), req->input, req->input_size);
+    rc = aipc_call(t, AIP_C_INVOKE_ASYNC, buf, len, sizeof(m), 0, -1);
+    if (rc) {
+        free(buf);
+        aipc_event_unregister(t, m.event);
+        return map_err(c, t, rc);
+    }
+    aip_msg_invoke_async_t r;
+    memcpy(&r, buf, sizeof(r));
+    free(buf);
+    if (r.result != SCOREAI_EOK) { aipc_event_unregister(t, m.event); return r.result; }
+    pthread_mutex_lock(&c->lk);
+    if (c->npend == c->cappend) {
+        size_t cap = c->cappend ? c->cappend * 2 : 4;
+        pend_t *n = realloc(c->pend, cap * sizeof(*n));
+        if (n) { c->pend = n; c->cappend = cap; }
+    }
+    if (c->npend < c->cappend) {
+        c->pend[c->npend].ticket = r.ticket;
+        memcpy(c->pend[c->npend].event, m.event, sizeof(m.event));
+        c->npend++;
+    }
+    pthread_mutex_unlock(&c->lk);
+    *ticket = r.ticket;
+    return SCOREAI_EOK;
+}
+
+int scoreai_collect(scoreai_t c, uint32_t ticket, void *output, size_t cap, scoreai_result_t *res)
+{
+    scoreai_result_t dummy;
+    if (!res) res = &dummy;
+    memset(res, 0, sizeof(*res));
+    if (!c || (cap && !output) || cap > SCOREAI_INLINE_MAX) return res->status = SCOREAI_EINVAL;
+    aipc_t *t;
+    int rc = take(c, &t);
+    if (rc) return res->status = rc;
+    aip_msg_collect_t m;
+    memset(&m, 0, sizeof(m));
+    m.ticket = ticket;
+    m.r.output_cap = (uint32_t)cap;
+    size_t len = sizeof(m) + cap;
+    uint8_t *buf = malloc(len);
+    if (!buf) return res->status = SCOREAI_EINTERNAL;
+    memcpy(buf, &m, sizeof(m));
+    rc = aipc_call(t, AIP_C_COLLECT, buf, sizeof(m), len, 0, -1);
+    if (rc) { free(buf); return res->status = map_err(c, t, rc); }
+    memcpy(&m, buf, sizeof(m));
+    res->status = m.r.result;
+    if (m.r.result != SCOREAI_EBUSY) {
+        res->latency_ns = m.r.latency_ns;
+        res->cpu_ns = m.r.cpu_ns;
+        res->served_prio = m.r.served_prio;
+        res->queue_ns = m.r.queue_ns;
+        res->progress = m.r.progress;
+        res->domain = m.r.domain;
+        size_t out = m.r.output_len < cap ? m.r.output_len : cap;
+        if (out && (m.r.result == SCOREAI_EOK || m.r.result == SCOREAI_EPARTIAL)) {
+            memcpy(output, buf + sizeof(m), out);
+            res->output_size = out;
+        }
+        pthread_mutex_lock(&c->lk);              /* release its registered event */
+        for (size_t i = 0; i < c->npend; i++)
+            if (c->pend[i].ticket == ticket) {
+                aipc_event_unregister(t, c->pend[i].event);
+                c->pend[i] = c->pend[--c->npend];
+                break;
+            }
+        pthread_mutex_unlock(&c->lk);
+    }
+    free(buf);
     return res->status;
 }
 

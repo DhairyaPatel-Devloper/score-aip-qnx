@@ -189,3 +189,17 @@ int aipc_buf_handoff(aipc_t *t, const scoreai_buf_t *b, int32_t server_pid,
     *pass_fd = b->fd;
     return b->fd >= 0 ? 0 : EINVAL;
 }
+
+/* Asynchronous requests use QNX pulses and secure events; not on Linux. */
+int aipc_event_register(aipc_t *t, void *event)
+{
+    (void)t;
+    (void)event;
+    return ENOSYS;
+}
+
+void aipc_event_unregister(aipc_t *t, const void *event)
+{
+    (void)t;
+    (void)event;
+}

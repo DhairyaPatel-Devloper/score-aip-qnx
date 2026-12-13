@@ -34,4 +34,10 @@ void    aipc_buf_free(aipc_t *t, scoreai_buf_t *buf);
 int     aipc_buf_handoff(aipc_t *t, const scoreai_buf_t *buf, int32_t server_pid,
                          uint64_t *handle, int *pass_fd);
 
+/* Asynchronous requests (QNX): register a struct sigevent so that only the
+ * service behind this connection may deliver it (MsgRegisterEvent replaces
+ * it with a handle), and release it again. Linux: ENOSYS. */
+int     aipc_event_register(aipc_t *t, void *event);
+void    aipc_event_unregister(aipc_t *t, const void *event);
+
 #endif
