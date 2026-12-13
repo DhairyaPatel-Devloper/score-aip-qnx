@@ -1,0 +1,7 @@
+installed perception 1.0.0 (registered, verified, approved, active)
+timing admission: admitted: p99 30 us within the 2.0 ms budget; p50 15 us, 300 runs
+activate: BUDGET_EXCEEDED (refused: p99 9.3 ms over the 2.0 ms budget; p50 7.6 ms, 20 runs)
+install rc=3 (3: refused)
+NAME           VERSION      STATE       LKG  RUNTIME                  KEY
+perception     1.0.0        active      yes  aip-native-mlp 1.0.0     219e90a84293d48f
+perception-xl  1.0.0        verified         aip-native-mlp 1.0.0     06ceb78b73e26c0e
