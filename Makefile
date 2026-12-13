@@ -7,11 +7,15 @@
 #   make test                                        # Linux unit + end-to-end tests
 #   make sanitize | make tsan                        # tests under ASan+UBSan / TSan
 #   make qnx-check                                   # compile-check QNX sources on Linux
+#   make version | make dist                         # release version; tarballs in build/dist
 #
 # Backends are chosen at build time (S-CORE feat_req__ai_platform__static_backend):
 #   make BACKENDS="stub mlp llm"            (default)
 #   make BACKENDS="stub mlp llm onnx" ORT_DIR=/path/to/onnxruntime
 # QNX without libsecpol or libslog2: make qnx SECPOL=0 SLOG2=0
+
+# The release version lives in include/scoreai_version.h only (docs/RELEASING.md).
+VERSION   := $(shell sed -n 's/^\#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' include/scoreai_version.h)
 
 TARGET    ?= linux
 ARCH      ?= x86_64
@@ -85,7 +89,7 @@ DEMOS     := demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_f
              demo_drive demo_budget demo_restart demo_async demo_safety_gate
 DEMO_BINS := $(addprefix $(BUILD)/,$(DEMOS))
 
-.PHONY: all linux qnx test sanitize tsan qnx-check models clean
+.PHONY: all linux qnx test sanitize tsan qnx-check models clean version dist
 
 all: $(SRV) $(CLI) $(LIB) $(DEMO_BINS)
 
@@ -162,6 +166,28 @@ qnx-check:
 
 models:
 	tools/build_models.sh
+
+# ---- releases ------------------------------------------------------------
+version:
+	@echo $(VERSION)
+
+# build/dist/score-aip-qnx-<version>-src.tar.gz: the tagged source (git archive)
+# build/dist/score-aip-qnx-<version>-<target>-<arch>.tar.gz: binaries of the
+#   current TARGET (make dist after make, or after make qnx with TARGET=qnx),
+#   the signed model packages, the deployment config and the public key
+DIST_NAME := score-aip-qnx-$(VERSION)
+DIST_BIN  := $(DIST_NAME)-$(TARGET)-$(ARCH)
+dist: all
+	@rm -rf build/dist/$(DIST_BIN) && mkdir -p build/dist/$(DIST_BIN)/bin build/dist/$(DIST_BIN)/models/trust
+	git archive --format=tar.gz --prefix=$(DIST_NAME)/ -o build/dist/$(DIST_NAME)-src.tar.gz HEAD
+	cp $(SRV) $(CLI) $(DEMO_BINS) build/dist/$(DIST_BIN)/bin/
+	cp -r include $(LIB) LICENSE README.md docs/CHANGELOG.md build/dist/$(DIST_BIN)/
+	cp -r models/packages models/deploy.conf build/dist/$(DIST_BIN)/models/
+	cp models/trust/dev.pub build/dist/$(DIST_BIN)/models/trust/
+	tar -C build/dist -czf build/dist/$(DIST_BIN).tar.gz $(DIST_BIN)
+	rm -rf build/dist/$(DIST_BIN)
+	cd build/dist && sha256sum $(DIST_NAME)-*.tar.gz > $(DIST_NAME)-SHA256SUMS
+	@ls -l build/dist
 
 clean:
 	rm -rf build/

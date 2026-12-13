@@ -1,0 +1,82 @@
+# Releasing score-aip
+
+score-aip uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The version lives in one file, `include/scoreai_version.h`. The service, the
+client library, the CLI, `make dist`, the release workflow and
+`tools/check_version.sh` all read it from there.
+
+## Releases so far
+
+| Version | Date | Protocol | What it brought |
+|---|---|---|---|
+| [0.3.0](CHANGELOG.md#030---2026-12-13) | 2026-12-13 | 3 | Crash recovery, black box, the safety-lane gate, ability lockdown, async LLM by pulse, CPU pinning, version handshake |
+| [0.2.0](CHANGELOG.md#020---2026-12-13) | 2026-12-13 | 2 | The S-CORE AI Platform rewrite: signed packages and lifecycle, criticality domains, sporadic QM workers, real models, the drive demo |
+| [0.1.0](CHANGELOG.md#010---2026-12-12) | 2026-12-12 | none | Build Day: first resource manager, deadline cancellation, sealed shared memory |
+
+## Which number to bump
+
+Before 1.0.0:
+
+- **MINOR** (0.3.0 to 0.4.0) for new features, and for any change to the
+  wire protocol. A protocol change also bumps `AIP_PROTO_VERSION` in
+  `include/aip_proto.h`. Clients and services of different protocols refuse
+  each other at connect with `SCOREAI_EVERSION`, so say so in the
+  changelog's upgrade notes.
+- **PATCH** (0.3.0 to 0.3.1) for fixes that keep the protocol and the API.
+
+From 1.0.0 the public API (`include/scoreai.h`) and the protocol follow the
+usual rules: breaking either one is a MAJOR release.
+
+Between releases the version may carry a pre-release suffix
+(`0.4.0-dev`). `check_version.sh` then accepts an `[Unreleased]` changelog
+section instead of a dated one.
+
+## Steps
+
+1. **On the release branch**, set the version in
+   `include/scoreai_version.h` (string and numbers). If the wire format
+   changed, bump `AIP_PROTO_VERSION`.
+2. **Changelog**: move the `[Unreleased]` items into
+   `## [X.Y.Z] - YYYY-MM-DD`. Open the section with a measured
+   "Better than X.Y.Z" table (old against new), and include upgrade notes if
+   anything breaks. Add the compare link at the bottom. Leave an empty
+   `[Unreleased]` section on top.
+3. **Linux checks**, all green:
+   `make test && make sanitize && make tsan && make qnx-check`.
+   `make test` includes `tools/check_version.sh`.
+4. **QNX checks** on QEMU (needs the SDP): `scripts/qnx_run.sh all`, then
+   `python3 tools/compare_results.py results/linux-<date> results/qnx-<date>/ --write docs/RESULTS.md`.
+   Commit `results/qnx-*` and `docs/RESULTS.md`.
+5. **Merge** the release PR into `main` with a merge commit.
+6. **Tag** the merge commit and push the tag:
+   ```sh
+   git tag -a vX.Y.Z -m "score-aip X.Y.Z" <merge commit>
+   git push origin vX.Y.Z
+   ```
+   The `release` workflow builds, runs `make test`, checks that the tag, the
+   header, the changelog and the binaries agree, and publishes the GitHub
+   release. It takes the notes from the changelog section and attaches the
+   source tarball, the Linux x86_64 tarball and `SHA256SUMS`. To publish an
+   existing tag again, run the workflow by hand (`workflow_dispatch`) with
+   the tag.
+7. **QNX binaries** (needs the SDP):
+   ```sh
+   source ~/qnx800/qnxsdp-env.sh
+   make qnx && make dist TARGET=qnx
+   gh release upload vX.Y.Z build/dist/score-aip-qnx-X.Y.Z-qnx-x86_64.tar.gz
+   ```
+   Then append that tarball's line to the release's `SHA256SUMS`.
+8. **Afterwards**: Notion status, `docs/CONTEXT.md`, and the Devpost text
+   if the release changes what the demo shows.
+
+## What a release contains
+
+| File | Contents |
+|---|---|
+| `score-aip-qnx-X.Y.Z-src.tar.gz` | The tagged source (`git archive`) |
+| `score-aip-qnx-X.Y.Z-linux-x86_64.tar.gz` | `score-aip`, `scoreai`, every demo, `libscoreai.a`, the headers, the signed model packages, `deploy.conf`, the public key, README, LICENSE, changelog |
+| `score-aip-qnx-X.Y.Z-qnx-x86_64.tar.gz` | The same, built with qcc for QNX 8.0 (attached by hand) |
+| `score-aip-qnx-X.Y.Z-SHA256SUMS` | SHA-256 of each tarball |
+
+The development signing key (`models/keys/`) is never part of a release or
+of the repository. Only its public half, `models/trust/dev.pub`, ships.
