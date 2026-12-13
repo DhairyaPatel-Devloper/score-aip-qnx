@@ -93,6 +93,8 @@ typedef struct {
     const aip_backend_t *backend;
     uint8_t             *blob;         /* verified bytes of the model file (malloc) */
     size_t               blob_len;
+    uint8_t             *monitor;      /* verified bytes of monitor/domain.aipm, NULL if none */
+    size_t               monitor_len;
     char                 key_id[20];
 } aip_resolved_t;
 

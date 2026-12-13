@@ -26,10 +26,10 @@ def run(*args):
     subprocess.run(list(args), check=True, stdout=subprocess.DEVNULL)
 
 
-def build(out, name, version, runtime, model, inp, outp, floor, key):
+def build(out, name, version, runtime, model, inp, outp, floor, key, monitor=None):
     run(*AIPKG, "build", "--name", name, "--version", version, "--runtime", runtime,
         "--model", model, "--input", inp, "--output", outp, "--rollback-min", floor,
-        "--key", key, "--out", out)
+        "--key", key, "--out", out, *(["--monitor", monitor] if monitor else []))
 
 
 def resign(pkg, key):
@@ -61,7 +61,10 @@ def main():
     B = lambda n: os.path.join(out, "bad", n)   # noqa: E731
     mlp = ("aip-native-mlp>=1.0.0", "scan:float32:1,65", "scores:float32:1,4")
     llm = ("aip-native-llm>=1.0.0", "scene:uint8:prompt_len", "plan:uint8:plan_len")
-    build(P("perception-1.0.0"), "perception", "1.0.0", *mlp[:1], perc, mlp[1], mlp[2], "1.0.0", key)
+    # the operating-domain monitor fitted next to the weights (tools/train/fit_monitor.py)
+    mon = os.path.join(os.path.dirname(perc), "monitor.aipm")
+    mon = mon if os.path.exists(mon) else None
+    build(P("perception-1.0.0"), "perception", "1.0.0", *mlp[:1], perc, mlp[1], mlp[2], "1.0.0", key, mon)
     build(P("planner-1.0.0"), "planner", "1.0.0", llm[0], plan, llm[1], llm[2], "1.0.0", key)
     build(P("planner-1.1.0"), "planner", "1.1.0", llm[0], plan_b, llm[1], llm[2], "1.0.0", key)
     build(P("planner-1.2.0"), "planner", "1.2.0", llm[0], plan_b, llm[1], llm[2], "1.2.0", key)
@@ -76,11 +79,13 @@ def main():
     # tampered variants, all of package "tamper" so they do not collide
     def variant(name):
         d = B(name)
-        build(d, "tamper-" + name, "1.0.0", mlp[0], perc, mlp[1], mlp[2], "1.0.0", key)
+        build(d, "tamper-" + name, "1.0.0", mlp[0], perc, mlp[1], mlp[2], "1.0.0", key, mon)
         return d
 
     flip(os.path.join(variant("bad-sig"), "signatures", "manifest.sig"), 5)
     flip(os.path.join(variant("bad-model"), "model", "perception.aipw"))
+    if mon:
+        flip(os.path.join(variant("bad-monitor"), "monitor", "domain.aipm"))
     d = variant("bad-manifest")
     m = json.load(open(os.path.join(d, "manifest.json")))
     m["rollback"]["min_version"] = "0.0.1"          # still schema-valid, not what was signed

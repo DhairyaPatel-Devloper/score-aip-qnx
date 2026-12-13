@@ -121,6 +121,9 @@ def make_bom(name, version, runtime, model_rel, extra):
     return (json.dumps(doc, indent=2, sort_keys=True) + "\n").encode()
 
 
+MONITOR_FILE = "monitor/domain.aipm"
+
+
 def cmd_build(a):
     out = a.out
     if os.path.exists(out):
@@ -134,8 +137,13 @@ def cmd_build(a):
     bom_rel = "bom/ai-bom.spdx.json"
     with open(os.path.join(out, bom_rel), "wb") as f:
         f.write(make_bom(a.name, a.version, a.runtime, model_rel, extra))
+    rels = [model_rel, bom_rel]
+    if a.monitor:  # operating-domain monitor (AIPM v1): hashed and signed like the model
+        os.makedirs(os.path.join(out, "monitor"))
+        shutil.copyfile(a.monitor, os.path.join(out, MONITOR_FILE))
+        rels.append(MONITOR_FILE)
     files = []
-    for rel in sorted([model_rel, bom_rel]):
+    for rel in sorted(rels):
         with open(os.path.join(out, rel), "rb") as f:
             files.append({"path": rel, "hash": sha256_tag(f.read())})
     manifest = {
@@ -203,6 +211,7 @@ def main():
     b.add_argument("--rollback-min", required=True)
     b.add_argument("--key", required=True)
     b.add_argument("--bom-extra")
+    b.add_argument("--monitor", help="operating-domain monitor (AIPM v1), shipped as " + MONITOR_FILE)
     b.add_argument("--out", required=True)
     b.set_defaults(fn=cmd_build)
     v = sub.add_parser("verify"); v.add_argument("pkg"); v.add_argument("--pub", required=True)

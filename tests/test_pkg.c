@@ -180,7 +180,10 @@ static void test_store(const char *fx)
     CHECK_EQ(aip_pkg_resolve(s, "perception", "^1.0.0", &r), AIP_PKGE_OK, "resolve perception");
     CHECK(r.blob && r.blob_len > 1000, "resolved blob %zu", r.blob_len);
     CHECK(r.backend && !strcmp(r.backend->id, "aip-native-mlp"), "backend");
+    CHECK(r.monitor && r.monitor_len > 1000 && !memcmp(r.monitor, "AIPM", 4),
+          "the package's operating-domain monitor comes with the model (%zu bytes)", r.monitor_len);
     aip_pkg_resolved_free(&r);
+    CHECK(!r.monitor && !r.blob, "freed");
     CHECK_EQ(aip_pkg_resolve(s, "perception", ">=2.0.0", &r), AIP_PKGE_VERSION_UNSATISFIED, "constraint");
     CHECK_EQ(aip_pkg_resolve(s, "perception", "~>1", &r), AIP_PKGE_INVALID_ARGUMENT, "bad constraint");
     char ver[AIP_VER_MAX];
@@ -192,6 +195,8 @@ static void test_store(const char *fx)
     CHECK_EQ(aip_pkg_verify(s, "tamper-bad-sig", "1.0.0"), AIP_PKGE_SIGNATURE_INVALID, "flipped signature");
     CHECK_EQ(reg(s, bad, "bad-model"), AIP_PKGE_OK, "register bad-model");
     CHECK_EQ(aip_pkg_verify(s, "tamper-bad-model", "1.0.0"), AIP_PKGE_HASH_MISMATCH, "flipped model byte");
+    CHECK_EQ(reg(s, bad, "bad-monitor"), AIP_PKGE_OK, "register bad-monitor");
+    CHECK_EQ(aip_pkg_verify(s, "tamper-bad-monitor", "1.0.0"), AIP_PKGE_HASH_MISMATCH, "flipped monitor byte");
     CHECK_EQ(reg(s, bad, "bad-manifest"), AIP_PKGE_OK, "register bad-manifest");
     CHECK_EQ(aip_pkg_verify(s, "tamper-bad-manifest", "1.0.0"), AIP_PKGE_SIGNATURE_INVALID, "edited manifest");
     CHECK_EQ(reg(s, bad, "untrusted"), AIP_PKGE_OK, "register untrusted");
