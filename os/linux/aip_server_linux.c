@@ -59,7 +59,7 @@ struct lconn {
     ljob_t         *qhead, *qtail;
     int             stop;
     int             refs;          /* reader + executor + outstanding jobs */
-    pthread_t       reader, executor;
+    pthread_t       executor;      /* joined by the reader before its last unref */
 };
 
 static aip_core_t *g_core;
@@ -479,7 +479,16 @@ int main(int argc, char **argv)
             free(lc);
             continue;
         }
-        if (pthread_create(&lc->reader, NULL, reader, lc) != 0) {
+        /* The reader owns lc from the moment it starts and may free it at
+         * once (a client that connects and leaves), so it is created
+         * detached and lc is never touched here after a successful create. */
+        pthread_t rt;
+        pthread_attr_t ra;
+        pthread_attr_init(&ra);
+        pthread_attr_setdetachstate(&ra, PTHREAD_CREATE_DETACHED);
+        int rc = pthread_create(&rt, &ra, reader, lc);
+        pthread_attr_destroy(&ra);
+        if (rc != 0) {
             aip_conn_close(g_core, lc->conn);
             pthread_mutex_lock(&lc->mtx);
             lc->stop = 1;
@@ -487,9 +496,7 @@ int main(int argc, char **argv)
             pthread_mutex_unlock(&lc->mtx);
             pthread_join(lc->executor, NULL);
             lc_unref(lc);
-            continue;
         }
-        pthread_detach(lc->reader);
     }
     aip_log("shutting down");
     close(ls);
