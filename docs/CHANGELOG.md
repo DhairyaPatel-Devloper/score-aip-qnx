@@ -14,6 +14,38 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.12] - 2026-12-13
+
+Protocol 5, unchanged. Theme: audited and measured. The code of the last
+three releases went through the analysers, which this time also covered
+the runtimes that parse model bytes; the cost of `-X` was measured rather
+than assumed; and two rough edges a judge or an operator would meet are
+gone. Branch `harsh/v0.6.12`.
+
+### Better than 0.6.11
+
+| | 0.6.11 | 0.6.12 |
+|---|---|---|
+| Static analysis of `backends/` (AIPW and AIPL parsers, the ONNX Runtime adapter) | never run: earlier audits covered core, client, os/linux, tools and demo only | gcc `-fanalyzer`, clang `--analyze`, cppcheck: nothing found; the 0.6.9 to 0.6.11 code: nothing new (A6 only, as before) |
+| What `-X` costs a request | not measured | measured on Linux, where the filter runs on every system call: p50 92 to 115 µs and p99 158 to 242 µs with and without it, below the run-to-run spread |
+| `make test` on a kernel without seccomp | `test_nocode` and the `-X` end-to-end checks would fail | they say "skipped (this kernel has no seccomp)"; a filter the kernel refuses still fails |
+| `scoreai pkg remove` | "remove: OK" | "remove: OK, freed 68.6 KiB" |
+| Unit checks | 519 | 520 |
+
+### Added
+
+- `results/linux-20261213/nocode-0.6.11.txt` (the `-X` measurement) and
+  `results/linux-20261213/codelab-0.6.12.txt`.
+- docs/AUDIT.md: the re-audit, how each new test was seen failing, and
+  `backends/` in "How to repeat it".
+
+### Changed
+
+- `aip_pkg_remove()` reports the bytes it freed; the reply's detail and
+  the log carry them.
+- `tests/test_nocode.c` and `tests/e2e_onnx.sh` skip without seccomp.
+- docs: RESULTS, ARCHITECTURE, CODELAB step 16.
+
 ## [0.6.11] - 2026-12-13
 
 Protocol 5, unchanged. Theme: an attacker brings no code. Since 0.6.9 the

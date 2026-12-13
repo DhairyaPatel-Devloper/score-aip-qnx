@@ -9,6 +9,7 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.12](CHANGELOG.md#0612---2026-12-13) | 2026-12-13 | 5 | Audited and measured: the runtimes and the 0.6.9 to 0.6.11 code through three analysers, what `-X` costs a request, `-X` tests that skip without seccomp, `pkg remove` says what it freed |
 | [0.6.11](CHANGELOG.md#0611---2026-12-13) | 2026-12-13 | 5 | No new code once serving (`-X`): QNX denies `prot_exec` and `prot_write_and_exec`, Linux uses seccomp, CI tests it; an isolated check in the QNX run |
 | [0.6.10](CHANGELOG.md#0610---2026-12-13) | 2026-12-13 | 5 | Free space on a small target without losing the way back: `scoreai pkg remove` (upstream finding F6), codelab step 16 |
 | [0.6.9](CHANGELOG.md#069---2026-12-13) | 2026-12-13 | 5 | ONNX models through ONNX Runtime, kept in the QM lane; a down package source of the CI runner no longer fails the build; the roadmap matches what shipped |
