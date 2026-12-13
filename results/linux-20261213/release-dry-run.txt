@@ -1,0 +1,11 @@
+# tools/release_dry_run.sh for every tag in docs/SUBMISSION.md step 1, on 13 Dec 2026
+# (the release workflow's steps that need no GitHub: build, version check, tarballs, notes)
+v0.5.0 (ba39b8f): ready: 0.5.0 consistent (header, changelog, binaries); 2 tarballs; notes: 54 lines
+v0.6.0 (db8c071): ready: 0.6.0 consistent (header, changelog, binaries); 2 tarballs; notes: 95 lines
+v0.6.1 (4435685): ready: 0.6.1 consistent (header, changelog, binaries); 2 tarballs; notes: 35 lines
+v0.6.2 (1ef41dc): ready: 0.6.2 consistent (header, changelog, binaries); 2 tarballs; notes: 49 lines
+v0.6.3 (a9f0b40): ready: 0.6.3 consistent (header, changelog, binaries); 2 tarballs; notes: 70 lines
+v0.6.4 (950e0e4): ready: 0.6.4 consistent (header, changelog, binaries); 2 tarballs; notes: 41 lines
+v0.6.5 (40f4acc): ready: 0.6.5 consistent (header, changelog, binaries); 2 tarballs; notes: 41 lines
+# and a wrong tag for a commit is caught:
+v0.6.6 (harsh/v0.6.5): would FAIL at: version notes

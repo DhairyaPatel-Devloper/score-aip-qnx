@@ -60,8 +60,12 @@ section instead of a dated one.
    `python3 tools/compare_results.py results/linux-<date> results/qnx-<date>/ --write docs/RESULTS.md`.
    Commit `results/qnx-*` and `docs/RESULTS.md`.
 5. **Merge** the release PR into `main` with a merge commit.
-6. **Tag** the merge commit and push the tag:
+6. **Tag** the merge commit and push the tag. Rehearse first:
+   `tools/release_dry_run.sh vX.Y.Z <commit>` runs the workflow's build,
+   version check, tarballs and release notes in a throwaway worktree (`-t`
+   adds `make test`) and says `ready` or which step would fail.
    ```sh
+   tools/release_dry_run.sh vX.Y.Z <merge commit>
    git tag -a vX.Y.Z -m "score-aip X.Y.Z" <merge commit>
    git push origin vX.Y.Z
    ```
