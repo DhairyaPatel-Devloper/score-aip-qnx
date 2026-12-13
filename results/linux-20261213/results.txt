@@ -28,6 +28,15 @@ RESULT tag=linux-ref-no-planner os=linux planners=0 rate_hz=50 deadline_ms=10 n=
 # share of one core alone (free_pct) and with a SCHED_FIFO priority-5 hog on
 # each CPU (hogs_pct):
 RESULT tag=linux-ref os=linux demo=budget cpus=2 planners=1 hog_prio=5 hogs_rt=1 sporadic=0 budget_pct=0.0 free_pct=99.2 hogs_pct=8.0
-# demo_restart: SIGKILL the supervised service while perception runs at 200 Hz;
-# the same session handle answered again after:
+# demo_restart (v0.3.0): SIGKILL the supervised service while perception runs
+# at 200 Hz and planner requests run back to back on a second connection. The
+# same session handle answered again 6 ms later, and the new instance's black
+# box report named the dead pid, signal 9 and the planner request in flight
+# (restart.txt, status_restarted.txt, scoreai-postmortem-*.txt):
+RESULT tag=linux-ref os=linux demo=restart outage_ms=6.0 unavail=1 late=0 other=0 reconnects=1 old_pid=4173 new_pid=4188 ok_before=40 ok_after=40 blackbox=1 inflight_planner=1
+# demo_safety_gate (v0.3.0), instance with SECPOL_scoreai_safety_GID=4242: a
+# client outside the group is refused perception and still opens the planner;
+# a client in the group (root, setgid) opens perception (safety_gate.txt):
+RESULT tag=linux-ref os=linux demo=safety_gate brake_safety=1 info_safety=0 info_qm=1
+# the same demo_restart before the black box:
 RESULT tag=linux-ref os=linux demo=restart outage_ms=6.0 unavail=1 late=0 other=0 reconnects=1 old_pid=5234 new_pid=5243 ok_before=40 ok_after=40

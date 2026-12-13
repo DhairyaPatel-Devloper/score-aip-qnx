@@ -1,0 +1,11 @@
+safety lane on linux: group 4242 only (SECPOL_scoreai_safety_GID)
+  infotainment (other group)   perception (safety): denied by the access policy
+  infotainment (other group)   planner (QM):        opened
+  brake controller (group)     perception (safety): opened
+  brake controller (group)     planner (QM):        opened
+RESULT tag=linux-ref os=linux demo=safety_gate brake_safety=1 info_safety=0 info_qm=1
+  [PASS] a client outside the safety group cannot open the safety model
+  [PASS] the same client still opens the QM planner
+  [PASS] a client in the safety group opens the safety model
+
+demo_safety_gate: PASS (0 failed checks)

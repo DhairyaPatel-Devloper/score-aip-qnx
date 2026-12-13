@@ -1,0 +1,68 @@
+score-aip black box of pid 4173 (v0.3.0), up 3.883 s, killed by signal 9
+pid 4173 (v0.3.0) died after 3.9 s, killed by signal 9; in flight: planner for pid 4182; last event 15.9 ms before this start
+
+last 64 events, times relative to the last one:
+ -193.370 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -193.355 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -188.276 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -188.262 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -183.183 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -183.169 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+ -178.089 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -178.074 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -172.994 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -172.978 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -167.901 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -167.886 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+ -162.808 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -162.793 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -157.711 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -157.696 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+ -152.615 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -152.601 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -147.516 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -147.502 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -142.417 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -142.402 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -137.313 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -137.295 ms  end     perception        pid 4182     session 1     safety  ok  17 us
+ -132.214 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -132.199 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -127.117 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -127.103 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -122.024 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -122.010 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+ -116.931 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -116.916 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -111.839 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -111.824 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+ -106.743 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -106.728 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+ -101.646 ms  start   perception        pid 4182     session 1     safety  prio 0
+ -101.632 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+  -96.532 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -96.518 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+  -91.436 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -91.421 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+  -86.341 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -86.327 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+  -81.246 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -81.231 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+  -76.154 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -76.138 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+  -71.059 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -71.045 ms  end     perception        pid 4182     session 1     safety  ok  14 us
+  -65.963 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -65.948 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+  -60.866 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -60.850 ms  end     perception        pid 4182     session 1     safety  ok  15 us
+  -55.774 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -55.760 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+  -50.679 ms  start   perception        pid 4182     session 1     safety  prio 0
+  -50.665 ms  end     perception        pid 4182     session 1     safety  ok  13 us
+  -37.782 ms  load    planner           pid 4182     session 2     qm  ok
+  -37.705 ms  start   planner           pid 4182     session 2     qm  prio 0
+  -18.836 ms  end     planner           pid 4182     session 2     qm  ok  18864 us
+  -18.751 ms  start   planner           pid 4182     session 2     qm  prio 0
+   -0.089 ms  end     planner           pid 4182     session 2     qm  ok  18657 us
+   -0.000 ms  start   planner           pid 4182     session 2     qm  prio 0

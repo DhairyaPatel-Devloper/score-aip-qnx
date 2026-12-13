@@ -33,6 +33,8 @@ def results(d):
             kind = "budget"
         elif kv.get("demo") == "restart":
             kind = "restart"
+        elif kv.get("demo") == "safety_gate":
+            kind = "safety_gate"
         elif "planners" in kv:
             kind = "mixed" if kv["planners"] != "0" else "mixed_idle"
         else:
@@ -117,6 +119,16 @@ def table(dirs):
             (f"drive: {float(r['drive']['outage_ms']):.0f} ms, {r['drive']['unavail']} fail-safe frame(s)"
              if int(r.get('drive', {}).get('restarts', 0)) > 0 else None),
             (f"`demo_restart`: {float(r['restart']['outage_ms']):.0f} ms" if 'restart' in r else None)] if x))
+    row("Black box after the crash: names the dead service and the request in flight",
+        lambda d, r: ("yes: killed by signal 9, planner in flight"
+                      if r['restart'].get('blackbox') == '1' and r['restart'].get('inflight_planner') == '1'
+                      else "dead service named" if r['restart'].get('blackbox') == '1' else "no report"))
+    row("Safety lane: trusted client / untrusted client on the safety model, untrusted on the QM planner",
+        lambda d, r: (("opens" if r['safety_gate'].get('brake_safety') == '1' else "refused") + " / "
+                      + ("refused" if r['safety_gate'].get('info_safety') == '0' else "OPENS (gate failed)") + ", "
+                      + ("planner opens" if r['safety_gate'].get('info_qm') == '1' else "planner refused")
+                      + (", locked ability not retaken" if r['safety_gate'].get('retake_safety') == '0' else "")
+                      + (" (kernel-checked ability)" if r['safety_gate'].get('os') == 'qnx' else " (group rule)")))
     row("Drive trace checks (`check_drive.txt`)", lambda d, r: check(d))
     head = "| | " + " | ".join(label_of(d, c) for d, c in zip(dirs, cols)) + " |"
     sep = "|---|" + "---|" * len(dirs)

@@ -132,6 +132,8 @@ the same for two clients at 10 and 30.
 | Priority a request ran at inside the service | 0 for a priority-30 client |
 | LLM CPU share, alone / with a priority-5 hog on every CPU (`demo_budget`) | 99% / 8% of a core (no budget) |
 | Crash recovery: SIGKILL the service, time until perception answers again | drive: 30 ms, 1 fail-safe frame(s); `demo_restart`: 6 ms |
+| Black box after the crash: names the dead service and the request in flight | yes: killed by signal 9, planner in flight |
+| Safety lane: trusted client / untrusted client on the safety model, untrusted on the QM planner | opens / refused, planner opens (group rule) |
 | Drive trace checks (`check_drive.txt`) | 14 pass, 0 fail |
 <!-- compare:end -->
 
