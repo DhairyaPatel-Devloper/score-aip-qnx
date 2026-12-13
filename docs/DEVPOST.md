@@ -85,6 +85,15 @@ model on the machine. Applications call it through `libscoreai`.
   with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse the
   moment the service's channel is destroyed, before the loop's next frame
   is due.
+- **The model says when an input is outside what it was trained on:** each
+  package can carry a signed operating-domain monitor, the trained range of
+  every input plus a small novelty network. The service checks every request
+  before the model runs and every answer says inside or outside, and why:
+  `ego_speed 38.62 m/s above the trained 35.08`, where the model had just
+  called an obstacle that needs BRAKE "CLEAR". Measured on 5,000 scans per
+  condition: out-of-range speeds caught every time, wider roads 96%, spray
+  32%, 0.1% false alarms. A client or the integrator can have such inputs
+  refused before the model runs.
 - **The kernel checks our numbers:** the service writes each request's
   client, start, end and deadline unblocks into the QNX kernel trace; a
   2 s `tracelogger` capture is read back by `tools/kernel_trace.py`, which
@@ -98,7 +107,9 @@ The demo drives a simulated car at 50 Hz: perception drives the brakes, the
 LLM advises, two assistant clients hammer the same LLM, and a timeline pushes
 three forged packages (all refused), installs a signed upgrade, rolls it back
 after an injected health failure, and blinds the sensor (classified
-`SENSOR_FAULT`, minimal-risk stop). A dashboard served by QNX itself shows the
+`SENSOR_FAULT`, minimal-risk stop). When the car slows to walking pace behind
+a pedestrian, the monitor flags perception's answers as outside its trained
+speeds, so its CLEAR is not trusted alone and the car holds. A dashboard served by QNX itself shows the
 64 beams the model sees, latency against the deadline, the LLM's advice and
 every lifecycle decision.
 
@@ -139,6 +150,13 @@ every lifecycle decision.
   it released.
 - **Races only a sanitizer sees.** ThreadSanitizer found a use-after-free when
   a client disconnects instantly and a non-atomic shutdown flag; both fixed.
+- **Monitoring what the model was not trained on, honestly.** Out-of-range
+  speeds are easy; tunnel walls are not. Every value of a tunnel scan stays
+  inside its trained range, and the five statistical detectors we tried
+  (input-space and feature-space Mahalanobis, PCA residual, softmax
+  confidence, energy) caught at most 6.6% of them, while the model is wrong
+  on 62%. We ship the bounds and an autoencoder, publish the miss, and name
+  the fix: an explicit road-geometry attribute.
 - **A gap in the package draft.** Writing our codelab, we found that if the
   first upload of a version is tampered, the draft's rules let it block the
   genuine package forever. We fixed it by binding identity to an authentic
@@ -152,6 +170,10 @@ every lifecycle decision.
 - Nine concrete findings for the S-CORE package draft, each implemented and
   tested (docs/UPSTREAM.md). Fixes for three of them are open upstream as
   ai_platform#34.
+- Turning the monitor on in our own drive scenario found a real problem we
+  had not seen: 42% of the frames were below the trained speeds, and at 23 s
+  the car crawled towards a pedestrian on an untrained CLEAR. The drive now
+  holds there, and the end-to-end test checks it.
 - A codelab that takes a developer from a model file to a signed, deadline-
   bound, access-controlled service in about 50 minutes, now submitted to
   QNX's official codelabs (qnx/codelabs#146).
@@ -166,6 +188,7 @@ latency tail moves from run to run.
 
 ## What's next
 
+Road-geometry attributes for the operating-domain monitor (the tunnel gap),
 ONNX Runtime as a QM backend (with the community QNX port), version removal
 for small targets, a tested policy-enabled image, and proposing our package
 findings to the S-CORE AI Platform team (docs/ROADMAP.md).

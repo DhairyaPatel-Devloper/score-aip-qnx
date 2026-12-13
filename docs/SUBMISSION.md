@@ -6,18 +6,22 @@ runs 15 to 29 January 2027. Category: **Automotive & Mobility**.
 Each step says who does it and how long it takes. Steps 1, 4 and 6 can be done
 from a phone.
 
-## 1. Tag the release (Harsh or Dhairya, 2 minutes)
+## 1. Merge 0.6.0 and tag the releases (Harsh or Dhairya, 5 minutes)
 
-- Done: PR #61 (release 0.5.0, with PR #60 and PR #59) is merged; main is
-  `ba39b8f` and every CI check passed on it.
-- Tag `v0.5.0` on that commit, from a laptop:
-  `git fetch origin && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git push origin v0.5.0`
-  or on GitHub: Releases → Draft a new release → Choose a tag → type
-  `v0.5.0` → Create new tag on publish, target `ba39b8f` (not a later main)
-  → Publish. Either way the release workflow runs the tests, checks that the
-  tag, the version header and the changelog agree, and publishes the release
-  with the changelog notes, the source and Linux tarballs and their SHA-256
-  sums. If it does not start: Actions → release → Run workflow → `v0.5.0`.
+- Done: PR #61 (release 0.5.0, with PR #60 and PR #59) is merged; main was
+  `ba39b8f`, every CI check green.
+- Merge the 0.6.0 pull request (branch `harsh/v0.6-domain-monitor`) once its
+  checks are green.
+- Then tag both releases from a laptop, right after the merge (so
+  `origin/main` is the 0.6.0 merge commit):
+  `git fetch origin && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git tag -a v0.6.0 origin/main -m "score-aip 0.6.0" && git push origin v0.5.0 v0.6.0`
+  Each tag starts the release workflow: it runs the tests, checks that the
+  tag, the version header and the changelog agree, and publishes the
+  release with the changelog notes, the source and Linux tarballs and their
+  SHA-256 sums. On GitHub instead: Releases → Draft a new release → Choose a
+  tag → type the tag → Create new tag on publish, with the right target
+  commit → Publish. If the workflow does not start: Actions → release → Run
+  workflow → the tag.
 - Optional, the earlier releases:
   `git tag -a v0.1.0 9df4c97 -m "score-aip 0.1.0" && git tag -a v0.2.0 50cc899 -m "score-aip 0.2.0" && git tag -a v0.3.0 5fa9f59 -m "score-aip 0.3.0" && git tag -a v0.4.0 872d133 -m "score-aip 0.4.0" && git push origin v0.1.0 v0.2.0 v0.3.0 v0.4.0`
 
@@ -42,7 +46,7 @@ Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
   list), and the LLM workers kept on CPU 1.
 - `restart.txt`: the crash and the hang, each "back after ... ms".
 - `admission.txt`: perception-xl refused with `BUDGET_EXCEEDED`.
-  `death.txt`: `demo_death: PASS`.
+  `death.txt`: `demo_death: PASS`. `odd.txt`: `demo_odd: PASS`, `agree=6`.
 - `safety_gate.txt`: PASS. `status.txt`: the `Lockdown` line.
 
 Then:
@@ -57,7 +61,7 @@ git push -u origin dhairya/qnx-results     # open a PR and merge it
 If anything fails, send `console.log`, `build.log` and `summary.txt`.
 
 Optional: `make qnx && make dist TARGET=qnx`, then attach `build/dist/*qnx*`
-to the v0.5.0 release.
+to the v0.6.0 release.
 
 ## 3. The video (Dhairya and Harsh, 1 to 2 hours)
 

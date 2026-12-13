@@ -139,6 +139,12 @@ What good looks like:
   2.0 ms budget ...)`, `install rc=3`, perception-xl `verified` but not
   active, and the status file's `admission:` line. perception 1.0.0's own
   admission (`admitted: p99 ...`) is in `service.log`.
+- `odd.txt`: `demo_odd: PASS`; the service's verdict matches the offline
+  one for all 6 scans (`agree=6` in the RESULT line), the motorway scan says
+  `OUTSIDE: ego_speed ... above the trained 35.08`, and with
+  `SCOREAI_F_IN_DOMAIN` it is refused. `status_file.txt` has a
+  `domain monitor (flags): checked ...` line under perception; after the
+  drive it counts the frames below the trained speeds.
 - `death.txt`: `demo_death: PASS`; the loop was told by a
   `_PULSE_CODE_COIDDEATH` pulse a fraction of a millisecond after the kill,
   naming the library's own connection.
