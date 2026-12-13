@@ -71,7 +71,16 @@ payload() {
     # the SDP's copies of the shared libraries we link beyond libc (used only
     # if the image lacks them; see scripts/guest/libs.sh)
     local lib d
-    for lib in libslog2 libsecpol libsocket; do
+    # tracelogger and traceprinter for the kernel trace, if the image lacks them
+    local tool
+    for tool in tracelogger traceprinter; do
+        for d in usr/bin usr/sbin bin sbin; do
+            [ -x "${QNX_TARGET:-/nonexistent}/x86_64/$d/$tool" ] || continue
+            mcopy -i "$EXTRA" "$QNX_TARGET/x86_64/$d/$tool" ::/bin/ 2>/dev/null
+            break
+        done
+    done
+    for lib in libslog2 libsecpol libsocket libtraceparser; do
         for d in "${QNX_TARGET:-/nonexistent}/x86_64/usr/lib" "${QNX_TARGET:-/nonexistent}/x86_64/lib"; do
             ls "$d/$lib".so.* >/dev/null 2>&1 || continue
             mcopy -i "$EXTRA" "$d/$lib".so.* ::/lib/ 2>/dev/null
@@ -123,6 +132,11 @@ do_test() {
     tr -d '\r' < "$log" > "$out/console.log"
     cp "$BUILD/build.log" "$BUILD/file.txt" "$out/" 2>/dev/null   # the qcc build that produced these binaries
     [ -f "$out/drive.txt" ] && grep -E '^(\{|RESULT)' "$out/drive.txt" > "$out/drive_trace.jsonl"
+    if [ -s "$out/kernel_trace.txt" ] && command -v python3 >/dev/null 2>&1; then
+        say "what the kernel trace shows (kernel_trace.md, kernel_trace.svg)"
+        python3 tools/kernel_trace.py "$out/kernel_trace.txt" --out "$out" --results "$out/results.txt" || true
+        gzip -9f "$out/kernel_trace.txt"      # kept for review; the .kev opens in Momentics
+    fi
     if [ -s "$out/drive_trace.jsonl" ] && command -v python3 >/dev/null 2>&1; then
         say "checking the QNX drive trace"
         python3 tests/check_drive.py "$out/drive_trace.jsonl" --strict-rt | tee "$out/check_drive.txt" || true

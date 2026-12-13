@@ -48,10 +48,19 @@ run fuzz          demo_fuzz 1500
 # the QM workers under SCHED_SPORADIC.
 ( sleep 4; for i in 1 2 3 4 5; do echo "--- snapshot $i"; pidin -p score-aip; sleep 1; done ) \
     > $R/pidin_threads.txt 2>&1 &
+# The kernel's own record of 2 s mid-benchmark: thread states, messages,
+# processes, and score-aip's user events (request from pid/tid, job start and
+# done, unblock pulses). -n 0 logs for the whole -s 2 window; -F1 -F2 drop
+# kernel-call and interrupt events to keep it small. `scoreai status` inside
+# the window emits the identity event tools/kernel_trace.py keys on.
 if command -v tracelogger >/dev/null 2>&1; then
-    ( sleep 6; tracelogger -s 2 -f $R/score-aip.kev > $R/tracelogger.txt 2>&1 ) &
+    ( sleep 6; tracelogger -n 0 -s 2 -F1 -F2 -f $R/score-aip.kev > $R/tracelogger.txt 2>&1 ) &
+    ( sleep 7; scoreai status > /dev/null 2>&1 ) &
 fi
 run mixed         demo_mixed -t 15 -r 50 -d 10 -n 2 -T qnx-qemu
+if [ -s $R/score-aip.kev ] && command -v traceprinter >/dev/null 2>&1; then
+    traceprinter -f $R/score-aip.kev > $R/kernel_trace.txt 2> $R/traceprinter.err
+fi
 run mixed_idle    demo_mixed -t 10 -r 50 -d 10 -n 0 -T qnx-qemu-no-planner
 # The LLM's CPU share alone, then with a priority-5 hog on every CPU: under
 # SCHED_SPORADIC it should get about its budget (20 ms per 100 ms) in phase 2.
