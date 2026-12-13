@@ -1,46 +1,83 @@
 /*
- * demo_secpol.c — Security policy demo
+ * demo_secpol.c - least privilege per operation
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Shows that an unauthorized process cannot use the AI Platform.
- * When secpol is configured, only processes with the "scoreai/invoke"
- * permission can call the service.
+ * The service checks every call against a permission of the custom secpol
+ * class "scoreai" (load, invoke, lifecycle, admin). With no security policy
+ * loaded, QNX's documented fallback applies: the server's environment
+ * variables SECPOL_scoreai_<perm>_GID name the group a client must have.
+ * Start the service for this demo like this (scripts/run_demos.sh does):
+ *
+ *   SECPOL_scoreai_load_GID=2000 SECPOL_scoreai_invoke_GID=2000 \
+ *   SECPOL_scoreai_lifecycle_GID=3000 SECPOL_scoreai_admin_GID=3000 score-aip ...
+ *
+ * The demo must run as root: it forks children that drop to these groups.
  */
+#include "demo_common.h"
 
-#include <stdio.h>
-#include "scoreai.h"
+#include <grp.h>
+#include <sys/wait.h>
 
-int main(void) {
-    scoreai_t conn;
+typedef struct { const char *who; gid_t gid; uid_t uid; int load, invoke, lifecycle; } role_t;
 
-    printf("=== score-aip-qnx: Security Policy Demo ===\n\n");
-
-    int rc = scoreai_open(&conn, "/dev/score/aip");
-    if (rc != SCOREAI_EOK) {
-        fprintf(stderr, "Cannot connect: %s\n", scoreai_strerror(rc));
-        return 1;
+static int as_role(const role_t *r)
+{
+    pid_t pid = fork();
+    if (pid == 0) {
+        gid_t g = r->gid;
+        if (setgroups(1, &g) != 0 || setgid(r->gid) != 0 || setuid(r->uid) != 0) _exit(90);
+        scoreai_t c;
+        if (scoreai_open(&c, getenv("SCOREAI_PATH")) != SCOREAI_EOK) _exit(91);
+        int bits = 0, pe = 0;
+        scoreai_session_t s;
+        if (scoreai_load(c, "perception", "^1.0.0", &s, NULL, &pe) == SCOREAI_EOK) {
+            bits |= 1;
+            float in[65], out[4];
+            demo_scan(in, 10.0, 20.0);
+            scoreai_request_t rq = { .input = in, .input_size = sizeof(in), .output = out, .output_capacity = sizeof(out) };
+            scoreai_result_t res;
+            if (scoreai_invoke(c, s, &rq, &res) == SCOREAI_EOK) bits |= 2;
+        }
+        int rc = scoreai_pkg_verify(c, "perception", "1.0.0", &pe);
+        if (rc == SCOREAI_EOK) bits |= 4;
+        scoreai_close(c);
+        _exit(bits);
     }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
 
-    /* Try to load a model — will be denied if secpol blocks us */
-    scoreai_model_id id;
-    scoreai_model_desc_t desc = {
-        .path = "stub:100",
-        .name = "unauthorized-model",
+int main(void)
+{
+    if (geteuid() != 0) {
+        printf("demo_secpol: needs root to switch user and group; skipped\n");
+        return 0;
+    }
+    printf("permission checks per operation (perception package must be installed)\n");
+    printf("  %-34s %-6s %-6s %-9s\n", "client", "load", "invoke", "lifecycle");
+    role_t roles[] = {
+        { "app (gid 2000: load, invoke)", 2000, 1000, 1, 1, 0 },
+        { "OTA client (gid 3000: lifecycle)", 3000, 1001, 0, 0, 1 },
+        { "untrusted (gid 4000: nothing)", 4000, 1002, 0, 0, 0 },
     };
-
-    rc = scoreai_load(conn, &desc, &id);
-    if (rc == SCOREAI_EDENIED) {
-        printf("PASS: Access denied by security policy (as expected).\n");
-        printf("  Our process type_id is not in the scoreai/invoke allow list.\n");
-    } else if (rc == SCOREAI_EOK) {
-        printf("INFO: Access granted (no secpol configured — dev/QEMU mode).\n");
-        printf("  In production, configure secpol to restrict access.\n");
-        scoreai_unload(conn, id);
-    } else {
-        printf("ERROR: unexpected result: %s\n", scoreai_strerror(rc));
+    for (size_t i = 0; i < sizeof(roles) / sizeof(roles[0]); i++) {
+        int b = as_role(&roles[i]);
+        if (b < 0 || b >= 90) {
+            DEMO_EXPECT(0, "%s: child failed (%d)", roles[i].who, b);
+            continue;
+        }
+        int load = b & 1, inv = (b >> 1) & 1, lc = (b >> 2) & 1;
+        printf("  %-34s %-6s %-6s %-9s\n", roles[i].who, load ? "yes" : "denied", inv ? "yes" : "denied",
+               lc ? "yes" : "denied");
+        DEMO_EXPECT(load == roles[i].load && inv == roles[i].invoke && lc == roles[i].lifecycle,
+                    "%s gets exactly its permissions", roles[i].who);
     }
-
-    scoreai_close(conn);
-    return 0;
+    scoreai_t c = demo_open();
+    scoreai_status_t st;
+    scoreai_status(c, &st);
+    DEMO_EXPECT(st.denials > 0, "service counted %llu denials", (unsigned long long)st.denials);
+    scoreai_close(c);
+    return demo_done("demo_secpol");
 }
