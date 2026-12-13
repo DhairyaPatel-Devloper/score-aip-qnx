@@ -42,7 +42,7 @@ const char *aip_pkg_errname(int e)
         "OK", "INVALID_PACKAGE", "IDENTITY_CONFLICT", "STORAGE_ERROR", "NOT_FOUND",
         "SIGNATURE_INVALID", "HASH_MISMATCH", "RUNTIME_INCOMPATIBLE", "NOT_VERIFIED",
         "NO_ROLLBACK_TARGET", "ROLLBACK_FORBIDDEN", "NO_ACTIVE_VERSION",
-        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED"
+        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED", "VERSION_IN_USE"
     };
     return (e >= 0 && e < (int)(sizeof(n) / sizeof(n[0]))) ? n[e] : "UNKNOWN";
 }
@@ -574,6 +574,35 @@ static void load_keys(aip_pkg_store_t *s)
     closedir(d);
 }
 
+/* aip_pkg_remove() renames a version to <name>/.removing.<version>.<pid>
+ * before deleting it; one cut short (power lost) is finished here. */
+static void finish_removals(aip_pkg_store_t *s)
+{
+    DIR *d = opendir(s->store);
+    if (!d) return;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL) {
+        char top[1024];
+        if (de->d_name[0] == '.' || !aip_name_ok(de->d_name) ||
+            pathf(top, sizeof(top), "%s/%s", s->store, de->d_name))
+            continue;
+        DIR *vd = opendir(top);
+        if (!vd) continue;
+        struct dirent *ve;
+        while ((ve = readdir(vd)) != NULL) {
+            char gone[1100];
+            if (strncmp(ve->d_name, ".removing.", 10) != 0 ||
+                pathf(gone, sizeof(gone), "%s/%s", top, ve->d_name))
+                continue;
+            int e = aip_rmtree(gone);
+            aip_log("package store: finished an interrupted removal of %s%s", gone,
+                    e ? " (some files remain)" : "");
+        }
+        closedir(vd);
+    }
+    closedir(d);
+}
+
 aip_pkg_store_t *aip_pkg_open(const char *store_dir, const char *trust_dir)
 {
     aip_pkg_store_t *s = calloc(1, sizeof(*s));
@@ -584,6 +613,7 @@ aip_pkg_store_t *aip_pkg_open(const char *store_dir, const char *trust_dir)
     if (aip_mkdirs(s->store, 0755) != 0)
         aip_log("package store %s is not writable", s->store);
     load_keys(s);
+    finish_removals(s);
     return s;
 }
 
@@ -722,6 +752,26 @@ int aip_pkg_register(aip_pkg_store_t *s, const char *src_dir,
         return AIP_PKGE_INVALID_ARGUMENT;
 
     pthread_mutex_lock(&s->mtx);
+    /* A version removed while it verified left its aggregate hash behind
+     * (aip_pkg_remove): it comes back only with the same bytes. The hash is
+     * the manifest's, and a manifest that could ever verify is signed, so
+     * other content cannot claim it. Checked before the stored copy, so a
+     * forged copy cannot open the way for a different signed package. */
+    char tomb[1100];
+    uint8_t *tb = NULL;
+    size_t tl = 0;
+    if (!pathf(tomb, sizeof(tomb), "%s/.removed.%s", top, m.version) &&
+        aip_read_file(tomb, 256, &tb, &tl) == 0) {
+        char want[80] = "";
+        char txt[257];
+        memcpy(txt, tb, tl);
+        txt[tl] = '\0';
+        free(tb);
+        if (sscanf(txt, "hash=%79s", want) != 1 || strcmp(want, m.hash) != 0) {
+            pthread_mutex_unlock(&s->mtx);
+            return AIP_PKGE_IDENTITY_CONFLICT;
+        }
+    }
     int replace = 0;
     if (aip_file_exists(dst)) {
         /* Identity binds to an authentic copy only. If the stored copy would
@@ -1022,29 +1072,34 @@ const aip_backend_t *aip_pkg_runtime(aip_pkg_store_t *s, const char *name, const
     return be;
 }
 
-int aip_pkg_rollback(aip_pkg_store_t *s, const char *name, char version[AIP_VER_MAX])
+/* The version a rollback would select now, under the lock: the newest
+ * approved, still-verified predecessor of the active version in HISTORY
+ * (PR #19 lifecycle.rst). OK with cand set; NO_ROLLBACK_TARGET;
+ * ROLLBACK_FORBIDDEN when the active version's signed floor rules the
+ * candidate out (cand is set, but no rollback can select it); NOT_VERIFIED
+ * when the active manifest cannot be read. cur gets the active version, or
+ * "" if there is none. */
+static int rollback_target_locked(aip_pkg_store_t *s, const char *name, char cur[AIP_VER_MAX],
+                                  char cand[AIP_VER_MAX])
 {
-    version[0] = '\0';
-    if (!aip_name_ok(name)) return AIP_PKGE_INVALID_ARGUMENT;
-    pthread_mutex_lock(&s->mtx);
-    int rc = AIP_PKGE_NO_ROLLBACK_TARGET;
-    char cur[AIP_VER_MAX], dir[1024], h[1024];
+    char dir[1024], h[1024];
     aip_manifest_t cm;
     uint8_t *mb = NULL, *hb = NULL;
     size_t ml, hl;
-    if (read_active(s, name, cur) != 0) goto out;          /* no active selection */
-    if (pathf(dir, sizeof(dir), "%s/%s/%s", s->store, name, cur) ||
-        read_manifest(dir, &mb, &ml, &cm) != AIP_PKGE_OK) {
-        rc = AIP_PKGE_NOT_VERIFIED;
-        goto out;
+    cur[0] = cand[0] = '\0';
+    if (read_active(s, name, cur) != 0) {                  /* no active selection */
+        cur[0] = '\0';
+        return AIP_PKGE_NO_ROLLBACK_TARGET;
     }
+    if (pathf(dir, sizeof(dir), "%s/%s/%s", s->store, name, cur) ||
+        read_manifest(dir, &mb, &ml, &cm) != AIP_PKGE_OK)
+        return AIP_PKGE_NOT_VERIFIED;
     free(mb);
     if (pathf(h, sizeof(h), "%s/%s/HISTORY", s->store, name) ||
         aip_read_file(h, 1 << 20, &hb, &hl) != 0)
-        goto out;
+        return AIP_PKGE_NO_ROLLBACK_TARGET;
     /* walk history newest-first; the first approved, still-verified
-     * predecessor is the candidate (PR #19 lifecycle.rst) */
-    char cand[AIP_VER_MAX] = { 0 };
+     * predecessor is the candidate */
     size_t end = hl;
     while (end > 0 && !cand[0]) {
         size_t e = end;
@@ -1061,16 +1116,74 @@ int aip_pkg_rollback(aip_pkg_store_t *s, const char *name, char version[AIP_VER_
         aip_manifest_t vm;
         char kid[20];
         if (verify_locked(s, name, v, 1, &vm, kid, NULL, NULL, NULL, NULL, NULL) != AIP_PKGE_OK) continue;
-        aip_strlcpy(cand, v, sizeof(cand));
+        aip_strlcpy(cand, v, AIP_VER_MAX);
     }
     free(hb);
-    if (!cand[0]) goto out;
-    if (aip_semver_cmp_str(cand, cm.rollback_min) < 0) {
-        rc = AIP_PKGE_ROLLBACK_FORBIDDEN;    /* the active version's signed floor */
+    if (!cand[0]) return AIP_PKGE_NO_ROLLBACK_TARGET;
+    if (aip_semver_cmp_str(cand, cm.rollback_min) < 0)
+        return AIP_PKGE_ROLLBACK_FORBIDDEN;               /* the active version's signed floor */
+    return AIP_PKGE_OK;
+}
+
+int aip_pkg_rollback(aip_pkg_store_t *s, const char *name, char version[AIP_VER_MAX])
+{
+    version[0] = '\0';
+    if (!aip_name_ok(name)) return AIP_PKGE_INVALID_ARGUMENT;
+    pthread_mutex_lock(&s->mtx);
+    char cur[AIP_VER_MAX], cand[AIP_VER_MAX];
+    int rc = rollback_target_locked(s, name, cur, cand);
+    if (rc == AIP_PKGE_OK) {
+        rc = select_version(s, name, cand);
+        if (rc == AIP_PKGE_OK) aip_strlcpy(version, cand, AIP_VER_MAX);
+    }
+    pthread_mutex_unlock(&s->mtx);
+    return rc;
+}
+
+int aip_pkg_remove(aip_pkg_store_t *s, const char *name, const char *version)
+{
+    aip_semver_t sv;
+    if (!aip_name_ok(name) || !version || !*version || strchr(version, '/') || version[0] == '.' ||
+        aip_semver_parse(version, &sv) != 0)
+        return AIP_PKGE_INVALID_ARGUMENT;
+    char top[1024], dir[1024], tomb[1100], gone[1100], cur[AIP_VER_MAX], cand[AIP_VER_MAX];
+    if (pathf(top, sizeof(top), "%s/%s", s->store, name) || pathf(dir, sizeof(dir), "%s/%s", top, version) ||
+        pathf(tomb, sizeof(tomb), "%s/.removed.%s", top, version) ||
+        pathf(gone, sizeof(gone), "%s/.removing.%s.%ld", top, version, (long)getpid()))
+        return AIP_PKGE_INVALID_ARGUMENT;
+    pthread_mutex_lock(&s->mtx);
+    int rc = AIP_PKGE_OK;
+    if (!aip_file_exists(dir)) {
+        rc = AIP_PKGE_NOT_FOUND;
         goto out;
     }
-    rc = select_version(s, name, cand);
-    if (rc == AIP_PKGE_OK) aip_strlcpy(version, cand, AIP_VER_MAX);
+    int rt = rollback_target_locked(s, name, cur, cand);
+    if (strcmp(cur, version) == 0 || (rt == AIP_PKGE_OK && strcmp(cand, version) == 0)) {
+        rc = AIP_PKGE_VERSION_IN_USE;     /* what runs now, or what a rollback would run */
+        goto out;
+    }
+    /* identity binds to an authentic copy (see aip_pkg_register): if this
+     * one verifies, keep its hash so the version only ever means these bytes */
+    aip_manifest_t vm;
+    char kid[20];
+    int vr = verify_locked(s, name, version, 0, &vm, kid, NULL, NULL, NULL, NULL, NULL);
+    if (vr == AIP_PKGE_OK || vr == AIP_PKGE_RUNTIME_INCOMPATIBLE) {
+        char rec[96];
+        int n = snprintf(rec, sizeof(rec), "hash=%s\n", vm.hash);
+        if (n < 0 || (size_t)n >= sizeof(rec) || aip_write_file_atomic(tomb, rec, (size_t)n)) {
+            rc = AIP_PKGE_STORAGE_ERROR;
+            goto out;
+        }
+    }
+    /* gone from the store's view in one step; the files follow */
+    if (rename(dir, gone) != 0) {
+        rc = AIP_PKGE_STORAGE_ERROR;
+        goto out;
+    }
+    int e = aip_rmtree(gone);
+    if (e)
+        aip_log("package %s %s removed; some of its files in %s remain (%s), the next start retries",
+                name, version, gone, strerror(-e));
 out:
     pthread_mutex_unlock(&s->mtx);
     return rc;

@@ -43,7 +43,9 @@ enum {
     AIP_PKGE_VERSION_UNSATISFIED,
     AIP_PKGE_INVALID_ARGUMENT,
     /* extension: activation's timing admission (core/aip_core.c, admit()) */
-    AIP_PKGE_BUDGET_EXCEEDED
+    AIP_PKGE_BUDGET_EXCEEDED,
+    /* extension: remove refuses the active version and the rollback target */
+    AIP_PKGE_VERSION_IN_USE
 };
 
 #define AIP_PKG_MAX_FILES    32
@@ -122,6 +124,11 @@ int  aip_pkg_verify(aip_pkg_store_t *s, const char *name, const char *version);
 int  aip_pkg_activate(aip_pkg_store_t *s, const char *name, const char *version);
 int  aip_pkg_rollback(aip_pkg_store_t *s, const char *name, char version[AIP_VER_MAX]);
 int  aip_pkg_approve(aip_pkg_store_t *s, const char *name, const char *version);
+/* Delete a version that is neither active nor the one a rollback would
+ * select now (upstream finding F6). A version that verifies leaves a record
+ * of its aggregate hash, so it can only be registered again with the same
+ * bytes. Crash-safe: the version disappears by rename() first. */
+int  aip_pkg_remove(aip_pkg_store_t *s, const char *name, const char *version);
 /* Load resolution: active + currently verified + constraint satisfied */
 int  aip_pkg_resolve(aip_pkg_store_t *s, const char *name, const char *constraint,
                      aip_resolved_t *out);
