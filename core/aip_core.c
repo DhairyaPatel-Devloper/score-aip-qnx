@@ -8,6 +8,7 @@
  * have their own mutex. A job holds a reference on its connection and marks
  * its session busy, so neither can be freed while the job runs.
  */
+#include "aip_monitor.h"
 #include "aip_core.h"
 #include "aip_heartbeat.h"
 
@@ -30,6 +31,7 @@ typedef struct {
     int  domain;
     int  max_sessions;
     long budget_us;                  /* timing admission at activation, 0 = none */
+    int  mon_enforce;                /* monitor=enforce: refuse out-of-domain inputs */
     char params[160];
 } deploy_rule_t;
 
@@ -49,6 +51,10 @@ typedef struct aip_model {
     int      last_prio;              /* priority the last request ran at (-1: none yet) */
     int      last_client_prio;       /* that request's client priority */
     aip_metrics_t metrics;
+    aip_monitor_t *mon;              /* operating-domain monitor from the package, or NULL */
+    int      mon_enforce;
+    uint64_t mon_checked, mon_bounds, mon_novel, mon_refused;
+    char     mon_last[64];
     struct aip_model *next;
 } aip_model_t;
 
@@ -56,6 +62,7 @@ struct aip_session {
     uint32_t     id;
     aip_model_t *model;
     void        *be_sess;
+    aip_monitor_state_t *mon_state;  /* the session's own copy and scratch for the monitor */
     aip_conn_t  *conn;
     int          busy;
     int          closing;
@@ -105,6 +112,21 @@ struct aip_core {
 /* deployment config                                                 */
 /* ---------------------------------------------------------------- */
 
+
+/* key=value among space-separated words, value compared whole */
+static int param_is(const char *params, const char *key, const char *value)
+{
+    size_t kl = strlen(key), vl = strlen(value);
+    for (const char *p = params; p && *p;) {
+        while (*p == ' ' || *p == '\t') p++;
+        if (!strncmp(p, key, kl) && p[kl] == '=' && !strncmp(p + kl + 1, value, vl) &&
+            (p[kl + 1 + vl] == '\0' || p[kl + 1 + vl] == ' ' || p[kl + 1 + vl] == '\t'))
+            return 1;
+        p += strcspn(p, " \t");
+    }
+    return 0;
+}
+
 static void load_deploy(aip_core_t *c, const char *path)
 {
     c->n_rules = 0;
@@ -128,6 +150,7 @@ static void load_deploy(aip_core_t *c, const char *path)
         r->max_sessions = (int)aip_param_long(rest, "max_sessions", 0);
         r->budget_us = aip_param_long(rest, "budget_us", 0);
         if (r->budget_us < 0) r->budget_us = 0;
+        r->mon_enforce = param_is(rest, "monitor", "enforce");
         aip_strlcpy(r->params, rest, sizeof(r->params));
         c->n_rules++;
     }
@@ -268,6 +291,7 @@ static void model_free_locked(aip_core_t *c, aip_model_t *m)
         if (*pp == m) { *pp = m->next; break; }
     }
     m->be->model_unload(m->be_model);
+    aip_monitor_free(m->mon);
     aip_metrics_destroy(&m->metrics);
     free(m);
 }
@@ -284,6 +308,7 @@ static void model_unref_locked(aip_core_t *c, aip_model_t *m)
         if (*pp == m) { *pp = m->next; break; }
     }
     m->be->model_unload(m->be_model);
+    aip_monitor_free(m->mon);
     aip_metrics_destroy(&m->metrics);
     free(m);
 }
@@ -294,6 +319,7 @@ static void free_session_locked(aip_core_t *c, aip_session_t *s)
         if (*pp == s) { *pp = s->next; break; }
     }
     s->model->be->session_destroy(s->be_sess);
+    aip_monitor_state_free(s->mon_state);
     if (s->conn) s->conn->n_sessions--;
     model_unref_locked(c, s->model);
     free(s);
@@ -372,6 +398,11 @@ static int session_new_locked(aip_core_t *c, aip_conn_t *k, aip_model_t *mod, ai
         free(s);
         return SCOREAI_EBACKEND;
     }
+    if (mod->mon && !(s->mon_state = aip_monitor_state_new(mod->mon))) {
+        mod->be->session_destroy(s->be_sess);
+        free(s);
+        return SCOREAI_EINTERNAL;
+    }
     mod->refs++;
     s->id = c->next_session++;
     if (c->next_session == 0) c->next_session = 1;
@@ -405,6 +436,7 @@ int aip_core_load(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
 
 static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
 {
+    aip_monitor_t *mon = NULL;          /* parsed from the package, owned until attached */
     char name[AIP_NAME_MAX], constraint[AIP_VER_MAX];
     aip_field(name, sizeof(name), m->name, sizeof(m->name));
     aip_field(constraint, sizeof(constraint), m->constraint, sizeof(m->constraint));
@@ -453,6 +485,22 @@ static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
         aip_strlcpy(version, res.man.version, sizeof(version));
         if (res.man.n_inputs == 1) in_bytes = (uint32_t)aip_tensor_bytes(&res.man.inputs[0]);
         if (res.man.n_outputs == 1) out_bytes = (uint32_t)aip_tensor_bytes(&res.man.outputs[0]);
+        if (res.monitor) {
+            /* signed with the model; it must fit the model's float32 input, or
+             * the model is not loaded (fail closed) */
+            int fits = res.man.n_inputs == 1 && strcmp(res.man.inputs[0].dtype, "float32") == 0 &&
+                       in_bytes > 0 && in_bytes % 4 == 0 &&
+                       aip_monitor_load(res.monitor, res.monitor_len, in_bytes / 4, &mon) == 0;
+            free(res.monitor);
+            res.monitor = NULL;
+            if (!fits) {
+                aip_log("%s %s: its operating-domain monitor does not fit the model's input; not loaded",
+                        name, version);
+                free(blob);
+                m->pkg_error = AIP_PKGE_INVALID_PACKAGE;
+                return SCOREAI_EVERIFY;
+            }
+        }
     }
 
     const deploy_rule_t *rule = rule_for(c, name);
@@ -464,6 +512,7 @@ static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
     void *be_model = NULL;
     if (be->model_load(blob, blob_len, params, &be_model) != 0) {
         free(blob);
+        aip_monitor_free(mon);
         return SCOREAI_EBACKEND;
     }
     free(blob);
@@ -474,6 +523,8 @@ static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
     if (mod) {
         be->model_unload(be_model);
         be_model = NULL;
+        aip_monitor_free(mon);              /* another thread loaded it first */
+        mon = NULL;
     } else {
         mod = calloc(1, sizeof(*mod));
         if (!mod) { rc = SCOREAI_EINTERNAL; goto fail; }
@@ -490,6 +541,13 @@ static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
         mod->input_bytes = in_bytes;
         mod->output_bytes = out_bytes;
         mod->dev = dev;
+        mod->mon = mon;
+        mon = NULL;
+        mod->mon_enforce = rule ? rule->mon_enforce : 0;
+        if (mod->mon)
+            aip_log("%s %s: operating-domain monitor on (%u inputs, %zu bytes), %s", mod->name, mod->version,
+                    (unsigned)(in_bytes / 4), aip_monitor_bytes(mod->mon),
+                    mod->mon_enforce ? "out-of-domain inputs refused" : "out-of-domain inputs flagged");
         aip_metrics_init(&mod->metrics);
         mod->next = c->models;
         c->models = mod;
@@ -508,6 +566,7 @@ static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
 fail:
     pthread_mutex_unlock(&c->mtx);
     if (be_model) be->model_unload(be_model);
+    aip_monitor_free(mon);
     return rc;
 }
 
@@ -572,6 +631,14 @@ static void job_complete_bookkeeping_locked(aip_core_t *c, aip_job_t *j)
     if (s) {
         aip_metrics_record(&s->model->metrics, j->result, j->latency_ns + j->queue_ns);
         s->model->cpu_ns += j->cpu_ns;
+        if (j->mon_flags & AIP_MON_CHECKED) {
+            aip_model_t *md = s->model;
+            md->mon_checked++;
+            if (j->mon_flags & AIP_MON_BOUNDS) md->mon_bounds++;
+            if (j->mon_flags & AIP_MON_NOVEL) md->mon_novel++;
+            if (j->result == SCOREAI_EDOMAIN) md->mon_refused++;
+            if (j->mon_detail[0]) aip_strlcpy(md->mon_last, j->mon_detail, sizeof(md->mon_last));
+        }
         if (j->served_prio >= 0) {
             s->model->last_prio = j->served_prio;
             s->model->last_client_prio = j->client_prio;
@@ -587,8 +654,28 @@ static void job_complete_bookkeeping_locked(aip_core_t *c, aip_job_t *j)
 static void run_job(aip_job_t *j)
 {
     aip_session_t *s = j->sess;
+    int32_t cpid = j->conn ? (int32_t)j->conn->id.pid : 0;
+    const uint8_t *in = j->in;
+    if (s->mon_state) {
+        /* operating-domain monitor: checks a private copy of the input, and the
+         * model then runs on that copy, so it sees exactly what was checked */
+        aip_monitor_result_t mr;
+        const void *copy = NULL;
+        if (aip_monitor_check(s->model->mon, s->mon_state, j->in, j->in_len, &mr, &copy) == 0) {
+            j->mon_flags = mr.flags;
+            j->mon_novelty = mr.novelty;
+            memcpy(j->mon_detail, mr.detail, sizeof(j->mon_detail));
+            in = copy;
+            if ((mr.flags & (AIP_MON_BOUNDS | AIP_MON_NOVEL)) &&
+                ((j->flags & AIP_INV_IN_DOMAIN) || s->model->mon_enforce)) {
+                j->result = SCOREAI_EDOMAIN;      /* refused before the model runs */
+                aip_bb_record(AIP_BB_END, cpid, s->id, j->domain, s->model->name, j->result, -1, 0);
+                return;
+            }
+        }
+    }
     aip_invoke_ctx_t ctx = {
-        .in = j->in, .in_len = j->in_len,
+        .in = in, .in_len = j->in_len,
         .out = j->out, .out_cap = j->out_cap, .out_len = 0,
         .progress = 0, .partial_ok = (j->flags & AIP_INV_PARTIAL_OK) != 0,
         .cancel = &j->cancel, .deadline_ns = j->deadline_ns,
@@ -598,7 +685,6 @@ static void run_job(aip_job_t *j)
      * second shows what a model really costs, whatever it waited for. */
     struct timespec c0, c1;
     j->served_prio = aip_platform_cur_prio();
-    int32_t cpid = j->conn ? (int32_t)j->conn->id.pid : 0;
     aip_bb_record(AIP_BB_START, cpid, s->id, j->domain, s->model->name, 0, j->served_prio, 0);
     int cpu_ok = clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c0) == 0;
     uint64_t t0 = aip_now_ns();
@@ -664,6 +750,9 @@ int aip_core_submit(aip_core_t *c, aip_job_t *j)
     j->latency_ns = j->queue_ns = j->cpu_ns = 0;
     j->served_prio = -1;
     j->progress = 0;
+    j->mon_flags = 0;
+    j->mon_novelty = 0.0f;
+    j->mon_detail[0] = '\0';
     atomic_store(&j->cancel, AIP_STOP_NONE);
     pthread_mutex_lock(&c->mtx);
     c->invokes++;
@@ -866,6 +955,13 @@ int aip_core_model_stats(aip_core_t *c, aip_msg_model_stats_t *st)
     st->cpu_ns = hit->cpu_ns;
     st->last_prio = hit->last_prio;
     st->last_client_prio = hit->last_client_prio;
+    st->monitored = hit->mon != NULL;
+    st->mon_enforce = (uint32_t)hit->mon_enforce;
+    st->mon_checked = hit->mon_checked;
+    st->mon_bounds = hit->mon_bounds;
+    st->mon_novel = hit->mon_novel;
+    st->mon_refused = hit->mon_refused;
+    aip_strlcpy(st->mon_last, hit->mon_last, sizeof(st->mon_last));
     aip_metrics_snapshot(&hit->metrics, &st->invokes, &st->ok, &st->timeouts, &st->partials,
                          &st->cancels, &st->errors, &st->p50_ns, &st->p99_ns, &st->max_ns,
                          &st->last_ns);

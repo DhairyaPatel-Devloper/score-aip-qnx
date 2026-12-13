@@ -267,6 +267,9 @@ static void qjob_reply_free(qjob_t *q)
     q->hdr.latency_ns = j->latency_ns;
     q->hdr.cpu_ns = j->cpu_ns;
     q->hdr.served_prio = j->served_prio;
+    q->hdr.mon_flags = j->mon_flags;
+    q->hdr.mon_novelty = j->mon_novelty;
+    memcpy(q->hdr.mon_detail, j->mon_detail, sizeof(q->hdr.mon_detail));
     q->hdr.queue_ns = j->queue_ns;
     q->hdr.progress = j->progress;
     q->hdr.domain = j->domain;
@@ -296,6 +299,9 @@ static void async_finish(qjob_t *q)
         d->hdr.latency_ns = j->latency_ns;
         d->hdr.cpu_ns = j->cpu_ns;
         d->hdr.served_prio = j->served_prio;
+        d->hdr.mon_flags = j->mon_flags;
+        d->hdr.mon_novelty = j->mon_novelty;
+        memcpy(d->hdr.mon_detail, j->mon_detail, sizeof(d->hdr.mon_detail));
         d->hdr.queue_ns = j->queue_ns;
         d->hdr.progress = j->progress;
         d->hdr.domain = j->domain;
@@ -790,6 +796,11 @@ static size_t render_status(void)
                         (unsigned long long)ms.invokes, (unsigned long long)ms.timeouts,
                         (unsigned long long)ms.partials, (double)ms.p50_ns / 1e6, (double)ms.p99_ns / 1e6,
                         (double)ms.max_ns / 1e6, (double)ms.cpu_ns / 1e9, pr, fr);
+        if (ms.monitored)
+            o = snap_printf(o, "  domain monitor (%s): checked %llu, outside bounds %llu, novel %llu, refused %llu%s%s\n",
+                            ms.mon_enforce ? "enforced" : "flags", (unsigned long long)ms.mon_checked,
+                            (unsigned long long)ms.mon_bounds, (unsigned long long)ms.mon_novel,
+                            (unsigned long long)ms.mon_refused, ms.mon_last[0] ? "; latest: " : "", ms.mon_last);
     }
     o = snap_printf(o, "PRIO: priority the last request ran at inside the service. FROM: its client's priority.\n"
                        "Safety requests run in the receiving thread, so PRIO = FROM (message-driven priority\n"
