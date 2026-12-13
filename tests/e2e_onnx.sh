@@ -4,7 +4,9 @@
 # runtime, installs and runs an ONNX package, stops a run at the client's
 # deadline, refuses the runtime in the safety domain at activation and at
 # load, and refuses ONNX packages when the library is missing or too old,
-# while it keeps serving every other model.
+# while it keeps serving every other model. demo_onnx, which compares the
+# two runtimes, reports a runtime that answers differently and one that is
+# missing. tests/ort_real.sh runs the same adapter against the real library.
 # SPDX-License-Identifier: Apache-2.0
 set -u
 cd "$(dirname "$0")/.."
@@ -43,12 +45,21 @@ mk onnx-slow slow
 mk onnx-safe stats
 mk onnx-late stats
 mk onnx-x stats
+# For demo_onnx: the shipped perception 1.1.0, and a perception-onnx 1.1.0
+# whose stand-in model answers differently (the input's statistics).
+mkdir -p "$W/demo"
+cp -r models/packages/perception-1.1.0 "$W/demo/"
+printf 'FAKEORT\nin scan float32 1,65\nout scores float32 1,4\nop stats\n' > "$W/src/perception-onnx.onnx"
+python3 tools/aipkg.py build --name perception-onnx --version 1.1.0 --runtime "onnxruntime>=1.14.0" \
+    --model "$W/src/perception-onnx.onnx" --input scan:float32:1,65 --output scores:float32:1,4 \
+    --rollback-min 1.1.0 --key "$W/k.key" --out "$W/demo/perception-onnx-1.1.0" > /dev/null
 cat > "$W/deploy.conf" <<EOF
 onnx-stats   qm       max_sessions=4
 onnx-slow    qm       max_sessions=4
 onnx-safe    safety
 onnx-x       qm
 perception   safety   max_sessions=4
+perception-onnx  qm   max_sessions=4
 EOF
 
 echo "-- with the library"
@@ -74,6 +85,12 @@ else
 fi
 cli perceive -m onnx-stats 40 25 > "$W/out" 2>&1 && ok "the worker is free again afterwards" \
     || bad "no answer after the stopped run"
+SCOREAI_SOCKET="$W/sock" "$BUILD/demo_onnx" -P "$W/demo" -r 2 > "$W/out" 2>&1
+rc=$?
+[ $rc -eq 1 ] && grep -q "\[FAIL\] the same class from both runtimes" "$W/out" &&
+    grep -q "^RESULT demo=onnx " "$W/out" &&
+    ok "demo_onnx catches a runtime whose answers differ from the built-in one's" ||
+    bad "demo_onnx did not report the differing runtime (exit $rc)"
 cli pkg install "$W/pkg/onnx-safe" > "$W/out" 2>&1
 rc=$?
 [ $rc -eq 3 ] && grep -q "activate: RUNTIME_INCOMPATIBLE (refused: onnxruntime is for QM workloads" "$W/out" &&
@@ -113,6 +130,11 @@ start SCOREAI_ORT_LIB="$W/no-such-library.so"
 cli status > "$W/out" 2>&1
 grep -q "onnxruntime unavailable" "$W/out" && ok "status shows the runtime unavailable" \
     || bad "status does not show onnxruntime unavailable"
+SCOREAI_SOCKET="$W/sock" "$BUILD/demo_onnx" -P "$W/demo" > "$W/out" 2>&1
+rc=$?
+[ $rc -eq 2 ] && grep -q "ONNX Runtime is not available to this service" "$W/out" &&
+    ok "demo_onnx says the runtime is missing and how to give it one (exit 2)" ||
+    bad "demo_onnx without the library (exit $rc)"
 grep -q "onnxruntime: cannot load $W/no-such-library.so" "$W/log" &&
     ok "the log names the library it could not open, and tried no other" || bad "no log line for the missing library"
 cli pkg install "$W/pkg/onnx-late" > "$W/out" 2>&1
