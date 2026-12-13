@@ -65,6 +65,28 @@ truncated file, a wrong magic, a group past the last input, a wrong input
 size); `make sanitize` (ASan + UBSan) runs all tests, `demo_odd` and the
 drive with the monitor on, clean.
 
+## Re-audit of the 0.6.3 and 0.6.4 code (13 December)
+
+Every file the two releases changed went through the same three tools:
+`core/aip_supervise.c` (SIGCHLD wait, start-up rules), `core/aip_blackbox.c`
+(whole-word summary, domain events), `core/aip_heartbeat.c`,
+`core/aip_core.c`, `tools/scoreai_cli.c` and `os/linux/aip_server_linux.c`.
+cppcheck 2.13 reports nothing. gcc 13.3 `-fanalyzer` and clang 18.1
+`--analyze` report only A6 again (`lc_unref()` and the reader's clean-up,
+lines 129, 190, 432 and 435 now): the same reference count, unchanged, still
+not a bug. Nothing new.
+
+These releases also checked their own tests. Every new test was run before
+its fix and seen failing for the reason it names: the restart after a crash
+(241 ms, then 45 ms), the orderly stop reported as a crash, the summary cut
+mid-word, the start-up hang (the supervisor still waiting at the test's
+30 s timeout), `scoreai wait` against another protocol (3 s and the wrong
+message), the missing help, the missing domain events. Two were checked by
+mutation as well: the codelab checker fails on a wrong class in step 6 or a
+misspelled path in step 15, and the post-mortem test fails when the
+reader's domain branch is removed. ASan + UBSan and ThreadSanitizer run all
+of it in CI, clean (PRs #65 and #66).
+
 ## Prototype check against the QNX 8.0 documentation (13 December, 0.6.0)
 
 CI compiles the QNX code against stub headers (`tests/qnx_sysroot`), so a
