@@ -1,110 +1,193 @@
 /*
- * scoreai.h — S-CORE AI Platform client API for QNX 8.0
+ * scoreai.h - client API of the score-aip inference service (v0.2)
  *
- * Copyright 2026 Dhairya Patel & contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * First implementation of Eclipse S-CORE's AI Platform feature request.
- * Spec: https://eclipse-score.github.io/score/main/features/ai_platform/
+ * score-aip implements parts of the Eclipse S-CORE AI Platform feature
+ * request (https://eclipse-score.github.io/score/main/features/ai_platform/)
+ * and the AI Model Package draft (eclipse-score/ai_platform#2, PR #19) as a
+ * QNX OS 8.0 resource manager. The same API works against the Linux build of
+ * the service, which is used for CI.
+ *
+ * Thread safety: on QNX a connection may be shared by threads (each call is
+ * one message). On Linux, use one connection per thread.
  */
-
 #ifndef SCOREAI_H
 #define SCOREAI_H
 
 #include <stdint.h>
 #include <stddef.h>
-#include <sys/types.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* ── Error codes ─────────────────────────────────────────────── */
-#define SCOREAI_EOK          0   /* Success                      */
-#define SCOREAI_ETIMEOUT    -1   /* Deadline expired              */
-#define SCOREAI_EDENIED     -2   /* Security policy denied        */
-#define SCOREAI_ENOMODEL    -3   /* Model not loaded              */
-#define SCOREAI_EBUSY       -4   /* All inference slots occupied   */
-#define SCOREAI_EBACKEND    -5   /* Backend error (ORT, etc.)     */
-#define SCOREAI_EINVAL      -6   /* Invalid argument              */
-#define SCOREAI_ECANCEL     -7   /* Cancelled by caller           */
-#define SCOREAI_EINTERNAL   -8   /* Internal service error        */
+/* ---- status codes ---------------------------------------------------- */
+#define SCOREAI_EOK          0    /* success                                   */
+#define SCOREAI_ETIMEOUT    -1    /* deadline reached, no result               */
+#define SCOREAI_EDENIED     -2    /* refused by the access policy              */
+#define SCOREAI_ENOMODEL    -3    /* no such session / model                   */
+#define SCOREAI_EBUSY       -4    /* session already has a request in flight, or quota */
+#define SCOREAI_EBACKEND    -5    /* runtime failed                            */
+#define SCOREAI_EINVAL      -6    /* bad argument                              */
+#define SCOREAI_ECANCEL     -7    /* cancelled (explicit cancel or disconnect) */
+#define SCOREAI_EINTERNAL   -8    /* service or transport failure              */
+#define SCOREAI_EPARTIAL    -9    /* deadline reached, partial result returned */
+#define SCOREAI_EVERIFY     -10   /* package lifecycle refused; see pkg error  */
+#define SCOREAI_ENOSYS      -11   /* not supported by this build               */
 
-/* ── Opaque handle ───────────────────────────────────────────── */
+/* ---- lifecycle error codes (names from ai_platform PR #19) ------------ */
+enum {
+    SCOREAI_PKG_OK = 0,
+    SCOREAI_PKG_INVALID_PACKAGE,
+    SCOREAI_PKG_IDENTITY_CONFLICT,
+    SCOREAI_PKG_STORAGE_ERROR,
+    SCOREAI_PKG_NOT_FOUND,
+    SCOREAI_PKG_SIGNATURE_INVALID,
+    SCOREAI_PKG_HASH_MISMATCH,
+    SCOREAI_PKG_RUNTIME_INCOMPATIBLE,
+    SCOREAI_PKG_NOT_VERIFIED,
+    SCOREAI_PKG_NO_ROLLBACK_TARGET,
+    SCOREAI_PKG_ROLLBACK_FORBIDDEN,
+    SCOREAI_PKG_NO_ACTIVE_VERSION,
+    SCOREAI_PKG_VERSION_UNSATISFIED,
+    SCOREAI_PKG_INVALID_ARGUMENT
+};
+
+#define SCOREAI_INLINE_MAX   16384u   /* largest inline input or output */
+
+/* invoke flags */
+#define SCOREAI_F_PARTIAL_OK 0x1u     /* accept a partial result at the deadline */
+
+/* domains */
+#define SCOREAI_DOMAIN_SAFETY 1
+#define SCOREAI_DOMAIN_QM     2
+
 typedef struct scoreai_conn *scoreai_t;
+typedef uint32_t scoreai_session_t;
 
-/* ── Model descriptor ────────────────────────────────────────── */
+/* Shared input buffer. QNX: anonymous shared memory passed to the service as
+ * a single-use handle bound to the service PID. Linux: sealed memfd. */
 typedef struct {
-    const char *path;           /* Path to model file (.onnx)    */
-    const char *name;           /* Logical name (e.g. "yolo-v8") */
-    uint32_t    max_batch;      /* Max batch size (0 = default)  */
-    uint32_t    reserved[4];
-} scoreai_model_desc_t;
-
-/* ── Model handle ────────────────────────────────────────────── */
-typedef uint32_t scoreai_model_id;
-
-/* ── Buffer (zero-copy via sealed shared memory) ─────────────── */
-typedef struct {
-    void       *base;           /* Mapped address (client side)  */
-    size_t      size;           /* Size in bytes                 */
-    uint64_t    _handle;        /* Internal: shm handle          */
+    void    *base;
+    size_t   size;
+    int      fd;
+    int      sealed;
 } scoreai_buf_t;
 
-/* ── Invoke request ──────────────────────────────────────────── */
 typedef struct {
-    scoreai_model_id model;     /* Which model to run            */
-    scoreai_buf_t    input;     /* Input buffer (zero-copy)      */
-    scoreai_buf_t    output;    /* Output buffer (pre-allocated) */
-    uint64_t         deadline_ns; /* Abs monotonic ns (0=no deadline) */
-    uint32_t         flags;     /* Reserved, set 0               */
-    uint32_t         reserved[2];
-} scoreai_invoke_t;
+    const void          *input;        /* inline input (ignored if input_buf)  */
+    size_t               input_size;
+    const scoreai_buf_t *input_buf;    /* optional shared buffer for large inputs */
+    void                *output;
+    size_t               output_capacity;
+    uint64_t             deadline_ns;  /* absolute CLOCK_MONOTONIC, 0 = none */
+    uint32_t             flags;        /* SCOREAI_F_* */
+} scoreai_request_t;
 
-/* ── Invoke result ───────────────────────────────────────────── */
 typedef struct {
-    int         status;         /* SCOREAI_E* code               */
-    size_t      output_size;    /* Bytes written to output buf   */
-    uint64_t    latency_ns;     /* Wall-clock inference time     */
-    uint64_t    reserved[2];
+    int       status;          /* SCOREAI_E* (same as the return value)    */
+    size_t    output_size;     /* valid output bytes (also for EPARTIAL)    */
+    uint64_t  latency_ns;      /* time inside the runtime                   */
+    uint64_t  queue_ns;        /* time waiting for a QM worker              */
+    uint64_t  total_ns;        /* client-side round trip                    */
+    uint32_t  progress;        /* tokens generated / layers run             */
+    uint32_t  domain;
 } scoreai_result_t;
 
-/* ── Connection ──────────────────────────────────────────────── */
-int  scoreai_open(scoreai_t *conn, const char *devpath);
+typedef struct {
+    char      version[32];
+    char      runtime[48];
+    uint32_t  domain;
+    uint32_t  input_bytes;
+    uint32_t  output_bytes;
+} scoreai_model_info_t;
+
+typedef struct {
+    uint32_t  proto_version;
+    int32_t   server_pid;
+    uint32_t  models_loaded, sessions, connections, qm_queue_depth, qm_workers, dev_mode;
+    uint64_t  uptime_ns;
+    uint64_t  invokes, ok, timeouts, partials, cancels, denials, errors;
+    char      os[16];
+    char      backends[96];
+    char      qm_sched[96];
+} scoreai_status_t;
+
+typedef struct {
+    char      name[64];
+    char      version[32];
+    char      runtime[48];
+    uint32_t  domain, sessions, busy;
+    uint64_t  invokes, ok, timeouts, partials, cancels, errors;
+    uint64_t  p50_ns, p99_ns, max_ns, last_ns;
+    uint64_t  model_bytes;
+} scoreai_model_stats_t;
+
+typedef struct {
+    char      name[64];
+    char      version[32];
+    uint32_t  state;           /* 1 registered, 2 verified, 3 active, 4 inactive */
+    uint32_t  lkg;             /* approved last-known-good */
+    char      runtime[48];
+    char      key_id[20];
+} scoreai_pkg_info_t;
+
+/* ---- connection -------------------------------------------------------- */
+/* path NULL: QNX "/dev/score/aip"; Linux $SCOREAI_SOCKET or "/tmp/scoreai.sock" */
+int  scoreai_open(scoreai_t *conn, const char *path);
 void scoreai_close(scoreai_t conn);
+int  scoreai_status(scoreai_t conn, scoreai_status_t *st);
 
-/* ── Model lifecycle ─────────────────────────────────────────── */
-int  scoreai_load(scoreai_t conn, const scoreai_model_desc_t *desc,
-                  scoreai_model_id *out_id);
-int  scoreai_unload(scoreai_t conn, scoreai_model_id id);
+/* ---- models ------------------------------------------------------------ */
+/* Load the active, verified version of a package (S-CORE Load semantics).
+ * constraint: NULL or "*", "=X.Y.Z", ">=X.Y.Z", "^X.Y.Z". pkg_err optional. */
+int  scoreai_load(scoreai_t conn, const char *name, const char *constraint,
+                  scoreai_session_t *sess, scoreai_model_info_t *info, int *pkg_err);
+/* Developer mode: load an unsigned model straight from a backend path.
+ * Needs the service started with -D and the "admin" permission. */
+int  scoreai_load_dev(scoreai_t conn, const char *runtime, const char *path,
+                      const char *label, int domain, scoreai_session_t *sess);
+int  scoreai_unload(scoreai_t conn, scoreai_session_t sess);
 
-/* ── Buffer management (sealed shared memory) ────────────────── */
+/* ---- inference --------------------------------------------------------- */
+/* Synchronous request with an optional deadline. On QNX the deadline is
+ * enforced by the kernel: TimerTimeout() unblocks the call and the service
+ * gets an unblock pulse and cancels the job. Returns the status code. */
+int  scoreai_invoke(scoreai_t conn, scoreai_session_t sess,
+                    const scoreai_request_t *req, scoreai_result_t *res);
+/* Cancel the request in flight on a session you own (from another thread). */
+int  scoreai_cancel(scoreai_t conn, scoreai_session_t sess);
+
+/* ---- shared input buffers --------------------------------------------- */
 int  scoreai_buf_alloc(scoreai_t conn, size_t size, scoreai_buf_t *buf);
+int  scoreai_buf_seal(scoreai_t conn, scoreai_buf_t *buf);  /* after writing input */
 void scoreai_buf_free(scoreai_t conn, scoreai_buf_t *buf);
 
-/* ── Inference ───────────────────────────────────────────────── */
-/*
- * Synchronous invoke with optional deadline.
- * If deadline_ns > 0 and the backend exceeds it, the call returns
- * SCOREAI_ETIMEOUT and the backend job is cancelled.
- * Priority inheritance: the service thread runs at the caller's
- * priority for the duration of the invoke.
- */
-int  scoreai_invoke(scoreai_t conn, scoreai_invoke_t *req,
-                    scoreai_result_t *res);
+/* ---- model package lifecycle (S-CORE ai_platform PR #19) -------------- */
+int  scoreai_pkg_register(scoreai_t conn, const char *pkg_dir,
+                          char *name, size_t name_len, char *version, size_t ver_len,
+                          int *pkg_err);
+int  scoreai_pkg_verify(scoreai_t conn, const char *name, const char *version, int *pkg_err);
+int  scoreai_pkg_activate(scoreai_t conn, const char *name, const char *version, int *pkg_err);
+int  scoreai_pkg_rollback(scoreai_t conn, const char *name,
+                          char *version, size_t ver_len, int *pkg_err);
+int  scoreai_pkg_approve(scoreai_t conn, const char *name, const char *version, int *pkg_err);
+int  scoreai_pkg_list(scoreai_t conn, uint32_t index, scoreai_pkg_info_t *info, uint32_t *count);
 
-/* Asynchronous invoke — returns immediately; poll or block. */
-int  scoreai_invoke_async(scoreai_t conn, scoreai_invoke_t *req,
-                          scoreai_result_t *res);
-int  scoreai_cancel(scoreai_t conn, scoreai_model_id model);
+/* ---- metrics ----------------------------------------------------------- */
+int  scoreai_model_stats(scoreai_t conn, uint32_t index,
+                         scoreai_model_stats_t *st, uint32_t *count);
 
-/* ── Utility ─────────────────────────────────────────────────── */
-uint64_t scoreai_clock_ns(void);           /* CLOCK_MONOTONIC ns  */
-uint64_t scoreai_deadline_from_ms(uint32_t ms); /* now + ms       */
+/* ---- utilities --------------------------------------------------------- */
+uint64_t    scoreai_clock_ns(void);
+uint64_t    scoreai_deadline_from_ms(uint32_t ms);
+uint64_t    scoreai_deadline_from_us(uint64_t us);
 const char *scoreai_strerror(int code);
+const char *scoreai_pkg_strerror(int pkg_err);
+const char *scoreai_pkg_state_name(uint32_t state);
 
 #ifdef __cplusplus
 }
 #endif
-
 #endif /* SCOREAI_H */
