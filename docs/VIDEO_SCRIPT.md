@@ -22,25 +22,27 @@ or that is licensed for it.
 | Time | Screen | Narration |
 |---|---|---|
 | 0:00–0:12 | Dashboard, car braking for a pedestrian, beams turning red | "A car runs its braking AI and an AI co-pilot on the same computer. One must answer in milliseconds, every time. The other can wait. This is score-aip, on QNX." |
-| 0:12–0:30 | QNX console: `cat /dev/score/status` | "One QNX resource manager owns every model, and like everything on QNX it is a file you can read. Safety models are served at the caller's priority; the language model runs on sporadic-scheduled workers with a CPU budget; access is checked with QNX security policy." Point at `qnx`, `SCHED_SPORADIC`, `access`, the model table. |
-| 0:30–0:55 | Dashboard: perception panel, latency chart against the 10 ms line, planner text typing | "Fifty times a second, the perception model gets 64 range beams and decides: clear, caution, brake. Its deadline is 10 milliseconds. Meanwhile the co-pilot writes advice, and two assistant apps hammer the same language model. Deadline misses: zero." |
-| 0:55–1:20 | Dashboard decisions list at 8 to 17 s | "Now someone pushes a forged planner under a released version: refused. A model edited after signing: refused. A package signed by an unknown key: refused. Then the real 1.1.0 arrives: signature and hashes verified, activated." |
-| 1:20–1:35 | Rollback at 27 s, then sensor fault at 33 s (hatched SENSOR FAULT badge, car slowing) | "Its health check fails, so we roll back to the approved last-known-good. And when the sensor is blinded, the model says sensor fault and the car stops safely." |
-| 1:35–1:50 | Crash test at 38 s: the decisions list shows the kill, "service back after N ms" and the "black box:" line; the "Crash recovery" row | "Now we kill the AI service itself, with SIGKILL. QNX cleans up the dead server at once, a supervisor starts a new one, and the car's software reconnects on its own. Back in milliseconds, one cautious frame. And the new service read the old one's black box: killed by signal 9, and the planner request it was serving." |
-| 1:50–2:03 | QNX console: `scoreai plan -d 15 "SCENE pedestrian 18m ego 42kmh wet"`, then `-d 5` | "Deadlines are enforced by the QNX kernel: when the timeout fires, the service gets an unblock pulse, stops the model mid-sentence and still answers. Half a plan in 15 milliseconds; with 5, nothing, and no CPU wasted." |
-| 2:03–2:20 | QNX console: `demo_priority`, then `cat /dev/score/status` zoomed on the `CPU s`, `PRIO` and `FROM` columns | "Why QNX? With message passing, the thread serving a request runs at its caller's priority, and the service reports it: 30 for the urgent client, 10 for the slow one. The language model's workers lose their priority once their sporadic budget is spent. A Linux socket server stays at its own priority." |
-| 2:20–2:33 | QNX console: `demo_safety_gate`, then `scoreai status`, zoomed on the `Safety lane` and `Lockdown` lines | "Only apps the system trusts get the safety lane. The service creates its own QNX ability, and the kernel tells it who holds it. An infotainment app without it is refused the brake model, keeps the co-pilot, and cannot take the ability back. The service itself locks away thirty abilities once it runs." |
-| 2:33–2:45 | `docs/UPSTREAM.md` and `docs/CODELAB.md` scrolling | "We implemented the Eclipse S-CORE package draft, found nine gaps, fixed each in code, and wrote a codelab: from a model file to a signed, deadline-bound service in 50 minutes." |
-| 2:45–2:55 | Dashboard, then the repo URL | "score-aip 0.4: safe AI and fast AI, side by side, on QNX. Open source; one command runs it." |
+| 0:12–0:27 | QNX console: `cat /dev/score/status` | "One QNX resource manager owns every model, and like everything on QNX it is a file you can read. Safety models run at the caller's priority; the language model runs on sporadic-scheduled workers with a CPU budget." Point at `qnx`, `SCHED_SPORADIC`, `heartbeat`, the model table. |
+| 0:27–0:50 | Dashboard: perception panel, latency chart against the 10 ms line, planner text typing | "Fifty times a second, the perception model gets 64 range beams and decides: clear, caution, brake. Its deadline is 10 milliseconds. Meanwhile the co-pilot writes advice, and two assistant apps hammer the same language model. Deadline misses: zero." |
+| 0:50–1:12 | Dashboard decisions list at 8 to 17 s | "Now someone pushes a forged planner under a released version: refused. A model edited after signing: refused. A package signed by an unknown key: refused. Then the real 1.1.0 arrives: signature and hashes verified, activated." |
+| 1:12–1:25 | Rollback at 27 s, then sensor fault at 33 s (hatched SENSOR FAULT badge, car slowing) | "Its health check fails, so we roll back to the approved last-known-good. When the sensor is blinded, the model says sensor fault and the car stops safely." |
+| 1:25–1:40 | Crash test at 38 s: the decisions list shows the kill, "service back after N ms" and the "black box:" line | "Now we kill the AI service itself. QNX cleans up the dead server at once, a supervisor starts a new one, and the car's software reconnects on its own. Back in milliseconds. And the new service read the old one's black box: killed by signal 9, and the request it was serving." |
+| 1:40–1:52 | QNX console after the drive: `scoreai freeze`, then `scoreai status`, zoomed on `Last crash: ... hung, no heartbeat for ... ms` | "A frozen service is worse than a dead one: on QNX its clients wait for it even past their deadlines. So it sends a heartbeat every 50 milliseconds. Half a second of silence, and the supervisor replaces it." |
+| 1:52–2:04 | QNX console: `scoreai plan -d 15 "SCENE pedestrian 18m ego 42kmh wet"`, then `-d 5` | "Deadlines are enforced by the QNX kernel: when the timeout fires, the service gets an unblock pulse, stops the model mid-sentence and still answers. Half a plan in 15 milliseconds; with 5, nothing, and no CPU wasted." |
+| 2:04–2:20 | `cat /dev/score/status` zoomed on `PRIO` and `FROM`, then `results/qnx-*/kernel_trace.svg` and `kernel_trace.md` | "Why QNX? The thread serving a request runs at its caller's priority: 30 for the brake model. And we don't just claim it: the QNX kernel's own trace shows every perception request served without being preempted, and the language model confined to its own CPU." Read the numbers from `kernel_trace.md`. |
+| 2:20–2:31 | QNX console: `demo_safety_gate`, then `scoreai status`, zoomed on `Safety lane` and `Lockdown` | "Only apps the system trusts get the safety lane: a QNX ability the kernel checks per process. The service itself locks away thirty abilities once it runs." |
+| 2:31–2:43 | `docs/UPSTREAM.md`, the two upstream pull requests, `docs/AUDIT.md` | "We implemented the Eclipse S-CORE package draft and sent fixes upstream, contributed our codelab to QNX's official codelabs, and audited our own code." |
+| 2:43–2:55 | Dashboard, then the repo URL | "score-aip 0.4: safe AI and fast AI, side by side, on QNX. Open source; one command runs it." |
 
 ## On-screen text (lower thirds)
 
 - 0:12 "QNX resource manager: /dev/score/aip"
-- 0:30 "Safety domain: inline at the client's priority, 10 ms deadline"
-- 0:55 "Signed packages: Ed25519 + SHA-256 (Eclipse S-CORE draft)"
-- 1:35 "SIGKILL → supervisor restart → client reconnect → black box report"
-- 1:50 "TimerTimeout() → unblock pulse → partial result"
-- 2:03 "Priority inheritance, read from sched_curpriority + SCHED_SPORADIC"
+- 0:27 "Safety domain: inline at the client's priority, 10 ms deadline"
+- 0:50 "Signed packages: Ed25519 + SHA-256 (Eclipse S-CORE draft)"
+- 1:25 "SIGKILL → supervisor restart → client reconnect → black box report"
+- 1:40 "Heartbeat every 50 ms → 500 ms of silence → kill, restart, black box: hung"
+- 1:52 "TimerTimeout() → unblock pulse → partial result"
+- 2:04 "Kernel trace: tracelogger + trace_logi() events → tools/kernel_trace.py"
 - 2:20 "Custom ability scoreai/safety: procmgr_ability_create() + ConnectClientInfoAble()"
 
 ## Crash test on camera
@@ -49,6 +51,16 @@ or that is licensed for it.
 drive. For another take, type `scoreai crash` in the QNX shell at any time:
 the dashboard shows the kill, "service back after N ms" and the black box
 line. `scoreai blackbox` in the shell shows the recorder itself.
+
+## Hang test on camera
+
+Do it after the drive has finished: `scoreai freeze`, wait a second, then
+`scoreai status`. The `Last crash:` line says `hung, no heartbeat for ...
+ms`, and the `Supervisor:` line counts one more restart. During a drive, a frozen
+service would hold the drive loop's synchronous perception call until the
+supervisor replaces it (up to about 550 ms), which is the point of the
+feature but not a good shot. The kernel trace shot needs the files from
+`scripts/qnx_run.sh all` (`results/qnx-*/kernel_trace.svg`).
 
 ## After recording
 

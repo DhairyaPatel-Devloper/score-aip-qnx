@@ -238,6 +238,14 @@ answers again (Linux: about 0.55 s with the 500 ms limit). The heartbeat
 does not catch a hang during start-up, before the first beat; the start-up
 back-off covers a service that keeps failing there.
 
+What the heartbeat bounds is how long a frozen server can hold a client, not
+whether it holds it: a synchronous call waits until the supervisor has
+replaced the server (the hang limit plus one 50 ms poll). A safety loop that
+must never stall sends with `scoreai_invoke_async()` (on QNX the answer
+arrives as a pulse, see "Asynchronous requests") and runs its fail-safe on
+its own timer. A lower `SCOREAI_HANG_MS` shortens the wait at the price of
+restarts when a loaded system delays the beat thread.
+
 ### Black box
 
 The new instance should also say what the old one was doing when it died,

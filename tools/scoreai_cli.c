@@ -89,7 +89,7 @@ static int cmd_status(void)
     printf("Access:       %s\n", s.access);
     printf("Safety lane:  %s\n", s.safety_gate);
     if (s.supervised)
-        printf("Supervisor:   restarts the service if it dies (%u restart%s so far)\n", s.restarts,
+        printf("Supervisor:   restarts the service if it dies or hangs (%u restart%s so far)\n", s.restarts,
                s.restarts == 1 ? "" : "s");
     if (s.abilities_locked)
         printf("Lockdown:     %u abilities denied and locked after start-up\n", s.abilities_locked);
