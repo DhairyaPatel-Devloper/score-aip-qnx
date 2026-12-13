@@ -1,0 +1,159 @@
+SCENE debris 35m ego 22kmh icy
+  want: PLAN ease off, monitor debris ahead, no sharp steering on ice.
+  got:  PLAN ease off, monitor debris ahead, no sharp steering on ice.
+
+SCENE debris 28m right 22kmh dry
+  want: PLAN keep lane, monitor right lane.
+  got:  PLAN keep lane, monitor right lane.
+
+SCENE cyclist 32m ego 56kmh dry
+  want: PLAN EMERGENCY BRAKE, sound horn.
+  got:  PLAN brake firmly, hold distance to cyclist.
+
+SCENE animal 150m ego 58kmh icy
+  want: PLAN ease off, monitor animal ahead, no sharp steering on ice.
+  got:  PLAN ease off, monitor animal ahead, no sharp steering on ice.
+
+SCENE cyclist 56m ego 104kmh icy
+  want: PLAN EMERGENCY BRAKE, sound horn, no sharp steering on ice.
+  got:  PLAN EMERGENCY BRAKE, sound horn, no sharp steering on ice.
+
+SCENE cyclist 115m right 72kmh dry
+  want: PLAN keep lane, monitor right lane.
+  got:  PLAN keep lane, monitor right lane.
+
+SCENE cyclist 11m left 116kmh dry
+  want: PLAN slow down, give cyclist room on left.
+  got:  PLAN slow down, give cyclist room on left.
+
+SCENE car 80m ego 64kmh dry
+  want: PLAN brake firmly, hold distance to car.
+  got:  PLAN brake firmly, hold distance to car.
+
+SCENE cyclist 98m ego 78kmh dry
+  want: PLAN brake firmly, hold distance to cyclist.
+  got:  PLAN brake firmly, hold distance to cyclist.
+
+SCENE truck 22m left 68kmh wet
+  want: PLAN keep lane, monitor left lane, extra gap on wet road.
+  got:  PLAN keep lane, monitor left lane, extra gap on wet road.
+
+SCENE animal 114m ego 94kmh dry
+  want: PLAN brake firmly, hold distance to animal.
+  got:  PLAN brake firmly, hold distance to animal.
+
+SCENE pedestrian 76m right 76kmh wet
+  want: PLAN keep lane, monitor right lane, extra gap on wet road.
+  got:  PLAN keep lane, monitor right lane, extra gap on wet road.
+
+SCENE animal 150m ego 114kmh wet
+  want: PLAN brake firmly, hold distance to animal, extra gap on wet road.
+  got:  PLAN brake firmly, hold distance to animal, extra gap on wet road.
+
+SCENE cyclist 18m ego 96kmh dry
+  want: PLAN EMERGENCY BRAKE, sound horn.
+  got:  PLAN EMERGENCY BRAKE, sound horn.
+
+SCENE car 84m right 94kmh dry
+  want: PLAN keep lane, monitor right lane.
+  got:  PLAN keep lane, monitor right lane.
+
+SCENE car 99m ego 76kmh dry
+  want: PLAN brake firmly, hold distance to car.
+  got:  PLAN brake firmly, hold distance to car.
+
+SCENE cyclist 141m ego 114kmh dry
+  want: PLAN brake firmly, hold distance to cyclist.
+  got:  PLAN brake firmly, hold distance to cyclist.
+
+SCENE pedestrian 51m right 76kmh dry
+  want: PLAN keep lane, monitor right lane.
+  got:  PLAN keep lane, monitor right lane.
+
+SCENE debris 84m ego 56kmh wet
+  want: PLAN ease off, monitor debris ahead, extra gap on wet road.
+  got:  PLAN ease off, monitor debris ahead, extra gap on wet road.
+
+SCENE debris 31m ego 28kmh icy
+  want: PLAN brake firmly, hold distance to debris, no sharp steering on ice.
+  got:  PLAN brake firmly, hold distance to debris, no sharp steering on ice.
+
+SCENE truck 66m ego 72kmh dry
+  want: PLAN brake firmly, hold distance to truck.
+  got:  PLAN brake firmly, hold distance to truck.
+
+SCENE truck 43m right 72kmh dry
+  want: PLAN keep lane, monitor right lane.
+  got:  PLAN keep lane, monitor right lane.
+
+SCENE animal 150m ego 116kmh icy
+  want: PLAN EMERGENCY BRAKE, sound horn, no sharp steering on ice.
+  got:  PLAN EMERGENCY BRAKE, sound horn, no sharp steering on ice.
+
+SCENE debris 150m ego 108kmh dry
+  want: PLAN brake firmly, hold distance to debris.
+  got:  PLAN brake firmly, hold distance to debris.
+
+SCENE truck 44m left 48kmh wet
+  want: PLAN keep lane, monitor left lane, extra gap on wet road.
+  got:  PLAN keep lane, monitor left lane, extra gap on wet road.
+
+SCENE animal 94m left 94kmh dry
+  want: PLAN keep lane, monitor left lane.
+  got:  PLAN keep lane, monitor left lane.
+
+SCENE truck 27m left 62kmh wet
+  want: PLAN keep lane, monitor left lane, extra gap on wet road.
+  got:  PLAN keep lane, monitor left lane, extra gap on wet road.
+
+SCENE cyclist 59m right 60kmh dry
+  want: PLAN keep lane, monitor right lane.
+  got:  PLAN keep lane, monitor right lane.
+
+SCENE pedestrian 39m left 32kmh wet
+  want: PLAN keep lane, monitor left lane, extra gap on wet road.
+  got:  PLAN keep lane, monitor left lane, extra gap on wet road.
+
+SCENE cyclist 58m ego 42kmh wet
+  want: PLAN ease off, monitor cyclist ahead, extra gap on wet road.
+  got:  PLAN ease off, monitor cyclist ahead, extra gap on wet road.
+
+SCENE truck 150m ego 66kmh icy
+  want: PLAN brake firmly, hold distance to truck, no sharp steering on ice.
+  got:  PLAN brake firmly, hold distance to truck, no sharp steering on ice.
+
+SCENE pedestrian 24m ego 94kmh dry
+  want: PLAN EMERGENCY BRAKE, sound horn.
+  got:  PLAN EMERGENCY BRAKE, sound horn.
+
+SCENE debris 24m left 118kmh dry
+  want: PLAN keep lane, monitor left lane.
+  got:  PLAN keep lane, monitor left lane.
+
+SCENE car 13m ego 60kmh icy
+  want: PLAN EMERGENCY BRAKE, hazard lights, no sharp steering on ice.
+  got:  PLAN EMERGENCY BRAKE, hazard lights, no sharp steering on ice.
+
+SCENE truck 36m ego 44kmh dry
+  want: PLAN brake firmly, hold distance to truck.
+  got:  PLAN brake firmly, hold distance to truck.
+
+SCENE car 111m left 52kmh dry
+  want: PLAN keep lane, monitor left lane.
+  got:  PLAN keep lane, monitor left lane.
+
+SCENE car 90m ego 68kmh dry
+  want: PLAN ease off, monitor car ahead.
+  got:  PLAN ease off, monitor car ahead.
+
+SCENE debris 66m ego 48kmh dry
+  want: PLAN ease off, monitor debris ahead.
+  got:  PLAN ease off, monitor debris ahead.
+
+SCENE debris 25m ego 70kmh dry
+  want: PLAN EMERGENCY BRAKE, hazard lights.
+  got:  PLAN EMERGENCY BRAKE, hazard lights.
+
+SCENE cyclist 68m right 78kmh wet
+  want: PLAN keep lane, monitor right lane, extra gap on wet road.
+  got:  PLAN keep lane, monitor right lane, extra gap on wet road.
