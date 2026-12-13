@@ -426,10 +426,11 @@ static int load_impl(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m);
 
 int aip_core_load(aip_core_t *c, aip_conn_t *k, aip_msg_load_t *m)
 {
+    if (!k) return SCOREAI_EINVAL;        /* every transport passes its connection */
     int r = load_impl(c, k, m);
     char name[AIP_NAME_MAX];
     aip_field(name, sizeof(name), m->name, sizeof(m->name));
-    aip_bb_record(AIP_BB_LOAD, k ? (int32_t)k->id.pid : 0, r == SCOREAI_EOK ? m->session_id : 0,
+    aip_bb_record(AIP_BB_LOAD, (int32_t)k->id.pid, r == SCOREAI_EOK ? m->session_id : 0,
                   r == SCOREAI_EOK ? m->domain : 0, name, r, 0, 0);
     return r;
 }

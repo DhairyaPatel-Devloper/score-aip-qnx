@@ -1,4 +1,4 @@
-# Audit, 13 December 2026 (release 0.4.0)
+# Audit, 13 December 2026 (release 0.4.0, re-checked for 0.6.0)
 
 What we checked before calling 0.4.0 done, what we found, and what we
 changed. Every finding has a verdict: fixed, with the commit, or not a bug,
@@ -46,6 +46,24 @@ demos and the CLI.
   to end: all pass. `make qnx-check`: OK.
 - Claims: all 32 QNX API names in the README, the Devpost text and
   docs/ARCHITECTURE.md appear in the code.
+
+## Re-audit of the 0.6.0 code (13 December)
+
+The new monitor (`core/aip_monitor.c`) and every file 0.6.0 changed
+(`aip_core.c`, `aip_pkg.c`, `client/scoreai.c`, `demo_drive.c`,
+`demo_odd.c`, the CLI and the Linux server) went through the same tools:
+gcc 13.3 `-fanalyzer` and clang 18.1 `--analyze` report nothing; cppcheck
+2.13 (`--enable=warning,performance,portability`) reported one thing,
+fixed:
+
+| # | Finding | Fix |
+|---|---|---|
+| A7 | `aip_core_load()` tested the connection for NULL when recording the black-box event but not before `load_impl()` used it (cross-file null dereference). Every transport passes a real connection, so it could not happen, but nothing said so | refuse a NULL connection with `SCOREAI_EINVAL` first (older than 0.6.0; found now) |
+
+The monitor's parser rejects malformed files field by field (unit tests for a
+truncated file, a wrong magic, a group past the last input, a wrong input
+size); `make sanitize` (ASan + UBSan) runs all tests, `demo_odd` and the
+drive with the monitor on, clean.
 
 ## Prototype check against the QNX 8.0 documentation (13 December, 0.6.0)
 
