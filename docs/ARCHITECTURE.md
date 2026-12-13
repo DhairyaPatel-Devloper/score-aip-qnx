@@ -206,6 +206,60 @@ A crash of the service must not take the safety function with it.
 `demo_restart` measures the gap at 200 Hz; the drive scenario's crash test
 (`demo_drive -K 38`) shows it in the dashboard.
 
+### Hangs: alive supervision
+
+A service that hangs is worse than one that dies. `waitpid()` never fires,
+and on QNX its clients stay blocked: a client whose `TimerTimeout()` fires
+while it is reply-blocked waits for the server to answer the unblock pulse
+(the resource manager's channel has `_NTO_CHF_UNBLOCK`), so a frozen server
+keeps it blocked. Only the server's death releases it.
+
+So the supervisor also checks that the service is alive:
+
+- Before starting the service it creates a small shared-memory object
+  (`/scoreai-hb-<supervisor pid>`) and names it in `SCOREAI_HEARTBEAT`.
+- The service maps it and a thread beats every 50 ms: it stores the time if
+  the core's lock can be taken (`pthread_mutex_trylock()`, which never
+  waits). A lock that stays busy for 200 ms means a deadlock, because a
+  request thread never holds it for long (inference runs outside it), so the
+  thread stops beating. A stopped or stuck process stops beating anyway.
+- The supervisor polls `waitpid(WNOHANG)` every 50 ms and reads the beat.
+  When it is older than the hang limit (`SCOREAI_HANG_MS`, default 500 ms;
+  0 turns the check off) it kills the service with SIGKILL (which also ends a
+  stopped process) and starts a new one. Death releases every blocked
+  client at once, and the black box of the next instance says
+  `hung, no heartbeat for N ms`.
+- A hang kill does not count as a start-up failure: beats that stopped for
+  the hang limit mean the service was up.
+
+### Knowing the moment the service dies
+
+A loop that finds out about a dead service only when its next call fails
+can lose a whole period. On QNX a client can be told at once: a channel
+created with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse
+for each of the process's connections whose server channel is destroyed,
+with the connection ID as the value. `scoreai_connection_fd()` gives the
+library's connection ID to match it against (Linux: the socket, which
+`poll()` reports with `POLLHUP`). `demo_death` runs a 50 Hz perception loop
+that waits for its next tick in `MsgReceivePulse()` on such a channel,
+kills the service between two ticks and checks that the pulse arrives
+before the next tick is due and names the library's connection. Linux
+reference: told within 2 ms by `POLLHUP`, answering again after 40 ms.
+
+`scoreai freeze` stops the service with SIGSTOP to show it; `demo_restart`
+freezes the service after its crash test and checks that the same session
+answers again (Linux: about 0.55 s with the 500 ms limit). The heartbeat
+does not catch a hang during start-up, before the first beat; the start-up
+back-off covers a service that keeps failing there.
+
+What the heartbeat bounds is how long a frozen server can hold a client, not
+whether it holds it: a synchronous call waits until the supervisor has
+replaced the server (the hang limit plus one 50 ms poll). A safety loop that
+must never stall sends with `scoreai_invoke_async()` (on QNX the answer
+arrives as a pulse, see "Asynchronous requests") and runs its fail-safe on
+its own timer. A lower `SCOREAI_HANG_MS` shortens the wait at the price of
+restarts when a loaded system delays the beat thread.
+
 ### Black box
 
 The new instance should also say what the old one was doing when it died,
@@ -298,10 +352,39 @@ model files and an AI bill of materials. The service keeps its own store:
 |---|---|
 | register | schema, sorted unique paths, no traversal; same name and version with other bytes is `IDENTITY_CONFLICT`; staged in `.staging.*`, published by `rename()` |
 | verify | signature by a trusted key, every file's SHA-256, the aggregate hash, the BOM is a listed file, runtime constraint met; writes `.verified` |
-| activate | requires `.verified`, re-verifies, writes `ACTIVE` and `HISTORY` atomically |
+| activate | requires `.verified`, re-verifies, passes the timing admission if the deployment config sets a budget (below), writes `ACTIVE` and `HISTORY` atomically |
 | approve | marks a verified version last-known-good |
 | rollback | newest approved, verified predecessor; refuses to go below the signed `rollback.min_version` (`ROLLBACK_FORBIDDEN`) |
 | load | resolves name + constraint (`*`, `=`, `>=`, `^`) to the active version and returns its verified bytes |
+
+### Timing admission
+
+A signature says who made a model, not whether it is fast enough for the
+computer it lands on. A perception network that takes 8 ms where the
+frame allows 2 would miss deadlines from its first frame. So a deployment
+rule can give a model a time budget (`budget_us`, models/deploy.conf), and
+activating a version of it first runs it here:
+
+- the verified bytes of that exact version (active or not) are loaded into
+  a separate model instance;
+- 3 warm-up runs, then up to 300 timed runs on a zero input of the size the
+  manifest declares, stopping after 1 s but never before 20 runs, and
+  stopping at 20 when the median is already over the budget;
+- if the p99 run time is over the budget, activation is refused with
+  `BUDGET_EXCEEDED` (a score-aip extension of the PR #19 error set) and the
+  active version stays; the reply's detail says what was measured.
+
+It runs in the calling thread, outside the core lock, so it cannot stall
+other requests or the heartbeat. A budget that cannot be checked (the input
+size is not fixed) fails closed. A refused version is never in `HISTORY`,
+so no rollback can reach it, and `scoreai pkg install` approves only after
+a successful activation. Budgets belong to the integrator, like domains
+(the package draft keeps scheduling out of the package), and they are only
+true for the computer they were set for: the same model can pass on one ECU
+and fail on a slower one. On this repository's reference machine,
+perception 1.0.0 is admitted at a p99 of about 30 us of its 2 ms budget and
+`perception-xl`, an 8.5-million-parameter network made by
+`tools/make_xl_package.py` for the purpose, is refused at 8 to 16 ms.
 
 Signed models stay resident after their last session closes, so the next
 load does not re-read and re-hash them. Loading another version of the same
@@ -350,7 +433,9 @@ library version, and the service answers with its protocol, version and pid.
 Different protocols are refused on both sides with `SCOREAI_EVERSION`, and a
 v0.2 service, which does not know HELLO, is refused the same way. The client
 says hello again after every reconnect, so a restarted service from another
-release is caught before any session is replayed into it.
+release is caught before any session is replayed into it. Protocol 4
+(release 0.5.0) adds a detail to package replies, such as what the timing
+admission measured; a 0.4 client is refused at its first request.
 
 ## QNX and Linux side by side
 
@@ -391,8 +476,40 @@ release is caught before any session is replayed into it.
   request runs in the thread that received it, so the two match: inheritance
   you can read, not just a claim. A Linux socket server shows its own
   priority instead.
-- Trace events (`_NTO_TRACE_USERFIRST` + n): 1 submit, 2 start, 3 done,
-  4 cancel, 5 partial. Capture with `tracelogger`, read with `traceprinter`
-  or the Momentics System Profiler next to the kernel's scheduling events.
+- Trace events (`_NTO_TRACE_USERFIRST` + n, inserted with `trace_logi` and
+  `trace_logf`): 0 identity string, 1 submit, 2 start, 3 done, 4 cancel,
+  5 partial, 6 request received (client pid and tid), 7 deadline unblock.
+  Capture with `tracelogger`, read with `traceprinter` or the Momentics
+  System Profiler next to the kernel's scheduling events. See "The kernel's
+  own record" below.
 - `demo_drive -j`: one JSON state object every 100 ms, the trace format the
   dashboard replays.
+
+### The kernel's own record
+
+Every number above comes from the service measuring itself. The QNX kernel
+can check it independently: the instrumented `procnto` (QNX 8.0 ships only
+instrumented kernels) records every thread state change and message with a
+timestamp, and score-aip inserts its own events into the same stream.
+
+During the QNX run, `tracelogger -n 0 -s 2 -F1 -F2` records 2 s of the
+mixed benchmark (perception at 50 Hz, two planner clients), and a
+`scoreai status` inside the window emits the identity event that names the
+service's pid, its event base and the QM CPU mask. `traceprinter` turns the
+`.kev` into text; `tools/kernel_trace.py` then reads it back:
+
+| Question | How the trace answers it |
+|---|---|
+| How long was the perception client blocked? | Its thread's `THREPLY` (or `THSEND`) event before our RECV event, to its `THREADY` event after our DONE event |
+| How long did the model run? | Our START and DONE events, on the thread the kernel shows running on that CPU |
+| Did anything take the CPU from a safety request? | Every `THRUNNING` on that CPU between START and DONE that is not the server thread |
+| Did the LLM stay on its CPU? | The CPUs on which the threads that ran QM jobs ever appear as `THRUNNING`, against the mask in the identity event |
+| Who used each CPU? | Time between consecutive `THRUNNING` events, by role |
+
+It writes `kernel_trace.md`, `kernel_trace.svg` (a per-CPU timeline) and a
+RESULT line that `tools/compare_results.py` puts in the Linux and QNX table.
+The `.kev` file stays in the results for anyone who wants to open it in the
+Momentics System Profiler. The tool is tested on a synthetic capture in the
+format of the QNX 8.0 System Analysis Toolkit guide
+(`tests/test_kernel_trace.py`); the first real capture is the QNX run's.
+

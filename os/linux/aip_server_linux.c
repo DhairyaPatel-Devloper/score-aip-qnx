@@ -34,6 +34,7 @@
 #include <unistd.h>
 
 #include "aip_core.h"
+#include "aip_heartbeat.h"
 #include "aip_util.h"
 #include "aip_blackbox.h"
 #include "scoreai.h"
@@ -460,7 +461,8 @@ static void parse_qm(const char *s, aip_qm_sched_t *q)
 
 int main(int argc, char **argv)
 {
-    const char *sock = getenv("SCOREAI_SOCKET") ? getenv("SCOREAI_SOCKET") : "/tmp/scoreai.sock";
+    const char *sock_env = getenv("SCOREAI_SOCKET");
+    const char *sock = sock_env ? sock_env : "/tmp/scoreai.sock";
     aip_core_config_t cfg = { 0 };
     cfg.store_dir = "/tmp/scoreai/store";
     cfg.trust_dir = "/tmp/scoreai/trust";
@@ -501,6 +503,7 @@ int main(int argc, char **argv)
     cfg.endpoint = sock;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
+    if (aip_hb_start(g_core) > 0) aip_log("heartbeat: alive supervision by the -W supervisor");
     char gate[64];
     safety_desc(gate, sizeof(gate));
     aip_core_set_security(g_core, gate, 0);

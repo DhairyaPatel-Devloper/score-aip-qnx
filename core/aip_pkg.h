@@ -41,7 +41,9 @@ enum {
     AIP_PKGE_ROLLBACK_FORBIDDEN,
     AIP_PKGE_NO_ACTIVE_VERSION,
     AIP_PKGE_VERSION_UNSATISFIED,
-    AIP_PKGE_INVALID_ARGUMENT
+    AIP_PKGE_INVALID_ARGUMENT,
+    /* extension: activation's timing admission (core/aip_core.c, admit()) */
+    AIP_PKGE_BUDGET_EXCEEDED
 };
 
 #define AIP_PKG_MAX_FILES    32
@@ -122,6 +124,10 @@ int  aip_pkg_approve(aip_pkg_store_t *s, const char *name, const char *version);
 int  aip_pkg_resolve(aip_pkg_store_t *s, const char *name, const char *constraint,
                      aip_resolved_t *out);
 void aip_pkg_resolved_free(aip_resolved_t *r);
+/* The verified bytes of one exact version, active or not (activation's
+ * timing admission measures a candidate before it becomes active). */
+int  aip_pkg_read_verified(aip_pkg_store_t *s, const char *name, const char *version,
+                           aip_resolved_t *out);
 /* Same selection rules as aip_pkg_resolve() without reading the files:
  * active version, verification record present and made with the runtime
  * version compiled in now, constraint satisfied. For models already in memory. */

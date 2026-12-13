@@ -1,0 +1,90 @@
+# Submission checklist
+
+Deadline: **15 December 2026, 2:00 pm ET** (16 December, 00:30 IST). Judging
+runs 15 to 29 January 2027. Category: **Automotive & Mobility**.
+
+Each step says who does it and how long it takes. Steps 1, 4 and 6 can be done
+from a phone.
+
+## 1. Merge and tag (Harsh or Dhairya, 5 minutes)
+
+- Merge PR #61 (release 0.5.0). It contains PR #60 (0.4.0) and PR #59, so both close with it.
+- Tag `v0.5.0` on the merge commit: Releases → Draft a new release → Choose
+  a tag → type `v0.5.0` → Create new tag on publish, target `main` → Publish.
+  The release workflow then runs the tests and attaches the changelog notes,
+  the source and Linux tarballs and their SHA-256 sums. If it does not start:
+  Actions → release → Run workflow → `v0.5.0`.
+- Optional, from a laptop, the earlier releases:
+  `git tag -a v0.1.0 9df4c97 -m "score-aip 0.1.0" && git tag -a v0.2.0 50cc899 -m "score-aip 0.2.0" && git tag -a v0.3.0 5fa9f59 -m "score-aip 0.3.0" && git tag -a v0.4.0 872d133 -m "score-aip 0.4.0" && git push origin v0.1.0 v0.2.0 v0.3.0 v0.4.0`
+
+## 2. The QNX run (Dhairya, 30 to 40 minutes)
+
+```sh
+source ~/qnx800/qnxsdp-env.sh
+git pull
+scripts/qnx_run.sh all
+```
+
+Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
+
+- `summary.txt`: every step `rc=0`.
+- `results.txt`: the `demo=drive` line has `misses=0 collisions=0`.
+- `kernel_trace.md`: perception requests found, "No preemption" (or a short
+  list), and the LLM workers kept on CPU 1.
+- `restart.txt`: the crash and the hang, each "back after ... ms".
+- `admission.txt`: perception-xl refused with `BUDGET_EXCEEDED`.
+  `death.txt`: `demo_death: PASS`.
+- `safety_gate.txt`: PASS. `status.txt`: the `Lockdown` line.
+
+Then:
+
+```sh
+python3 tools/compare_results.py results/linux-20261213 results/qnx-*/ --write docs/RESULTS.md
+git checkout -b dhairya/qnx-results
+git add results/qnx-* docs/RESULTS.md && git commit -m "results: QNX 8.0 run in QEMU"
+git push -u origin dhairya/qnx-results     # open a PR and merge it
+```
+
+If anything fails, send `console.log`, `build.log` and `summary.txt`.
+
+Optional: `make qnx && make dist TARGET=qnx`, then attach `build/dist/*qnx*`
+to the v0.5.0 release.
+
+## 3. The video (Dhairya and Harsh, 1 to 2 hours)
+
+- Follow docs/VIDEO_SCRIPT.md (2:55, twelve shots), recorded from
+  `scripts/qnx_run.sh live`. The kernel-trace shot uses the files from step 2.
+- Under three minutes, public on YouTube, no copyrighted music.
+- Paste the link into docs/DEVPOST.md ("Links") and the README.
+
+## 4. GitHub Pages (Dhairya, repo owner, 2 minutes)
+
+Settings → Pages → Source: GitHub Actions. The replay of a recorded run then
+has a public link; put it in docs/DEVPOST.md.
+
+## 5. The Devpost form (Harsh, 30 minutes)
+
+| Field | From |
+|---|---|
+| Category | Automotive & Mobility |
+| Tagline, Inspiration, What it does, How we built it, Challenges, Accomplishments, What we learned, What's next, Built with | the sections of docs/DEVPOST.md, in that order |
+| Build and run instructions, Evidence of QNX use | the same sections of docs/DEVPOST.md |
+| Repository | https://github.com/DhairyaPatel-Devloper/score-aip-qnx |
+| Video | the YouTube link from step 3 |
+| Codelab (Best Codelab prize) | https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/CODELAB.md, and mention that it is also submitted to QNX's official codelabs: https://github.com/qnx/codelabs/pull/146 |
+| Team | both members added on Devpost |
+
+## 6. Upstream (Harsh, 5 minutes)
+
+- Sign the Eclipse Contributor Agreement at accounts.eclipse.org with the
+  email address on the commits (the GitHub one). Eclipse cannot merge
+  https://github.com/eclipse-score/ai_platform/pull/34 without it.
+- Watch that pull request and https://github.com/qnx/codelabs/pull/146 for
+  review comments, and answer them.
+
+## Before pressing Submit
+
+- [ ] README renders on GitHub and its links work; the CI badge is green
+- [ ] `results/qnx-*` is on `main` (the evidence that it runs on QNX)
+- [ ] The video is public, under three minutes, linked in Devpost
+- [ ] Devpost has the repository, video and codelab links and every field filled

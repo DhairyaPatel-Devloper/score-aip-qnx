@@ -27,5 +27,7 @@ struct sigevent {
         (__e)->sigev_priority = (__p), (__e)->sigev_code = (__c), (__e)->sigev_value.sival_ptr = (void *)(__v))
 #define SIGEV_MAKE_UPDATEABLE(__e) ((__e)->sigev_notify |= SIGEV_FLAG_UPDATEABLE)
 #define SIGKILL 9
+#define SIGSTOP 23
+#define SIGCONT 25
 int kill(pid_t, int);
 #endif

@@ -65,6 +65,27 @@ QNX message passing:
   **black box**, a flight recorder in shared memory that outlives the
   process, and reports what was in flight: `Last crash: pid 4402 (v0.3.0) died after
   36.3 s, killed by signal 9; in flight: planner for pid 4419`.
+- **A frozen AI service is caught too.** A hung server is worse than a dead
+  one: on QNX its clients stay blocked even past their deadlines, because
+  the kernel waits for the server to answer the unblock. The service beats
+  every 50 ms into shared memory the supervisor watches; after 500 ms
+  without a beat (stopped, or its core's lock deadlocked) the supervisor
+  kills and restarts it, which releases every client. Linux reference:
+  `scoreai freeze` at 200 Hz, perception back 0.55 s later, and the black box
+  says `hung, no heartbeat for 550 ms`. (Before: a frozen service held its
+  clients forever.)
+- **A model too slow for this computer is refused before it can miss a
+  deadline.** A signature says who made a model, not whether it fits the
+  ECU. Activation runs the new version here first and refuses it if its p99
+  is over the integrator's budget: `activate: BUDGET_EXCEEDED (refused: p99
+  9.3 ms over the 2.0 ms budget; p50 7.6 ms, 20 runs)` for an
+  8.5-million-parameter perception network, while perception 1.0.0 is
+  admitted at 30 us. The active version stays.
+- **The safety loop learns the moment the service dies.** On QNX a
+  `_PULSE_CODE_COIDDEATH` pulse names the dead connection as soon as the
+  service's channel is destroyed, so the loop can brake gently before its
+  next frame is even due (`demo_death`; Linux reference: told within 2 ms by
+  `POLLHUP`).
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -108,7 +129,7 @@ results come from `scripts/qnx_run.sh test` into [`results/`](results/) and
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 297 unit checks, end-to-end suite
+make && make test                   # build, 339 unit checks, end-to-end suite
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
 ```
@@ -186,12 +207,14 @@ answered later from a budgeted worker. Models come only from signed packages.
 | Give up privilege once running | One `procmgr_ability()` call with `PROCMGR_AOP_DENY \| PROCMGR_AOP_LOCK` for root and non-root drops 30 abilities after start-up | `os/qnx/aip_server_qnx.c`: `lockdown()` |
 | Know what a crashed service was doing | A lock-free ring in a named shared-memory object (`/dev/shmem`) that outlives the process; the supervisor passes the exit signal on; the next instance writes a post-mortem, `scoreai blackbox` reads the ring | `core/aip_blackbox.c`, `core/aip_supervise.c` |
 | Survive a crash of the AI service | The kernel drops a dead resource manager's pathname and fails its clients' messages at once (`ESRCH`); a `posix_spawn()` supervisor restarts it, and the client library reconnects and restores sessions | `core/aip_supervise.c`, `client/scoreai.c` (`reconnect_locked()`), `demo/demo_restart.c` |
+| Survive a hang of the AI service | A frozen server keeps reply-blocked clients waiting (`_NTO_CHF_UNBLOCK`); the service beats into a shared-memory object every 50 ms after a `pthread_mutex_trylock()` of its core lock, and the supervisor kills it after 500 ms without a beat, which releases every client | `core/aip_heartbeat.c`, `core/aip_supervise.c` |
+| Know the instant the service dies | A channel created with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse carrying the connection ID when the service's channel is destroyed; `scoreai_connection_fd()` gives the library's connection to match | `demo/demo_death.c` |
 | No priority inversion inside the service | The core's locks use `PTHREAD_PRIO_INHERIT`, QNX's default for mutexes | `core/aip_util.c`: `aip_mutex_init_pi()` |
 | Clients must not serialise | Attribute lock released around inference | `qnx_devctl()` |
 | Reclaim a client that dies | `close_ocb` callout | `qnx_close_ocb()` |
 | Per-operation least privilege | `secpol_get_permission()`, `secpol_check_permission()` on `_msg_info` | `os/qnx/aip_access_qnx.c` |
 | Large inputs without copies | `shm_open(SHM_ANON)`, `shm_create_handle()` for the service PID, `shm_open_handle()` | `aipc_buf_alloc()`, `aipc_buf_handoff()`, `map_handle()` |
-| See it in the system profiler | `trace_logi()` user events next to kernel scheduling events | `aip_platform_trace()` |
+| Prove it with the kernel's own clock | The instrumented `procnto` records every thread state change; the service adds user events (`trace_logi()`, `trace_logf()`: request from client pid/tid, job start and done, unblock pulse). `tracelogger` captures 2 s of the benchmark and `tools/kernel_trace.py` reads back how long each perception client was blocked, whether anything preempted its request, and which CPUs the LLM ran on | `aip_platform_trace()`, `trace_identity()`, `tools/kernel_trace.py` |
 | Inspect it from any shell | A second resmgr pathname: `cat /dev/score/status` renders live models, latency and packages | `status_read()`, `render_status()` |
 | Log like a QNX service | slogger2 (`slog2_register`, `slog2f`); `slog2info -b score-aip` | `slog_init()` |
 
@@ -207,12 +230,14 @@ rules that keep deferred replies safe when QNX reuses a receive ID.
 | `safety_backends`, `agent_execution`: criticality and budgets | Safety domain inline at client priority; QM domain on sporadic workers |
 | `model_verification`, `model_lifecycle` | PR #19 lifecycle: register, verify, activate, rollback, load |
 | `qnx_linux_support` | Same core and API on QNX (resmgr) and Linux (socket) |
-| `observability` | Per-model p50/p99 and CPU time, `cat /dev/score/status`, `scoreai top`, slogger2, tracelogger events |
+| `observability` | Per-model p50/p99 and CPU time, `cat /dev/score/status`, `scoreai top`, slogger2, kernel trace checked by `tools/kernel_trace.py` |
 | `embedded_efficiency` | No allocation per request in the runtimes; small static models |
 
 Details, tests per requirement and what is out of scope:
 [docs/SPEC_MAPPING.md](docs/SPEC_MAPPING.md). Our review of the package draft,
-with nine concrete findings, is in [docs/UPSTREAM.md](docs/UPSTREAM.md).
+with nine concrete findings, is in [docs/UPSTREAM.md](docs/UPSTREAM.md). Fixes
+for three of them are open upstream as [eclipse-score/ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34), and the codelab is open in QNX's
+official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146).
 
 ## What is real, and what is not
 
@@ -233,8 +258,8 @@ with nine concrete findings, is in [docs/UPSTREAM.md](docs/UPSTREAM.md).
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.3.0**, protocol 3 ([changelog](docs/CHANGELOG.md), with a measured
-"better than 0.2.0" table; [how releases are cut](docs/RELEASING.md)). The
+is **0.5.0**, protocol 4 ([changelog](docs/CHANGELOG.md), with a measured
+"better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.
 
@@ -268,6 +293,8 @@ docs/         architecture, spec mapping, runbook, codelab, formats, results
 [Roadmap](docs/ROADMAP.md) ·
 [PRD](docs/PRD.md) ·
 [Upstream review](docs/UPSTREAM.md) ·
+[Audit](docs/AUDIT.md) ·
+[Safety argument](docs/SAFETY_CASE.md) ·
 [Changelog](docs/CHANGELOG.md) ·
 [Releasing](docs/RELEASING.md)
 

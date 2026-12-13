@@ -72,7 +72,8 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `budget.txt` | the LLM's CPU share alone and with a priority-5 hog on every CPU |
 | `lifecycle.txt` ... `secpol.txt` | each demo's output |
 | `service.log`, `service2.log` | the service's own log |
-| `score-aip.kev` | a 2 s tracelogger capture, if the image has `tracelogger` |
+| `score-aip.kev` | a 2 s tracelogger capture of the mixed benchmark (opens in the Momentics System Profiler) |
+| `kernel_trace.txt.gz`, `kernel_trace.md`, `kernel_trace.svg` | the capture as `traceprinter` text, and what `tools/kernel_trace.py` reads in it: perception clients' blocked time and model time from kernel timestamps, preemptions, the CPUs the LLM workers ran on, CPU time by role, and a timeline |
 | `libs.txt` | which shared libraries came from the payload because the image lacked them (usually empty) |
 | `console.log` | the whole serial console |
 
@@ -91,14 +92,31 @@ What good looks like:
   then `service back after N ms`; `check_drive.txt` passes "perception came
   back after the crash test".
 - `restart.txt`: `demo_restart: PASS`, with the outage in milliseconds and
-  `black box: pid N (v0.3.0) died after ... killed by signal 9; in flight:
-  planner for pid M`.
+  `black box: pid N (v0.4.0) died after ... killed by signal 9; in flight:
+  planner for pid M`; then the hang: `froze the service (pid N) with
+  SIGSTOP`, `back after ... ms` (about the 500 ms hang limit plus the
+  restart) and `black box: ... hung, no heartbeat for ... ms`.
+  `service.log` has `supervisor: service pid N stopped answering`.
 - `safety_gate.txt`: `demo_safety_gate: PASS` (5 checks). If it says the
   service runs without the safety ability, `service.log` tells why
   `procmgr_ability_create()` failed.
 - `status.txt`: `Lockdown: 30 abilities denied and locked after start-up`.
   `Lockdown: none` means `procmgr_ability()` refused the list; the reason is
   in `service.log` (the service keeps running either way).
+- `admission.txt` (when the host had python3-cryptography to sign
+  perception-xl): `activate: BUDGET_EXCEEDED (refused: p99 ... over the
+  2.0 ms budget ...)`, `install rc=3`, perception-xl `verified` but not
+  active, and the status file's `admission:` line. perception 1.0.0's own
+  admission (`admitted: p99 ...`) is in `service.log`.
+- `death.txt`: `demo_death: PASS`; the loop was told by a
+  `_PULSE_CODE_COIDDEATH` pulse a fraction of a millisecond after the kill,
+  naming the library's own connection.
+- `kernel_trace.md`: perception requests found (`safety_jobs` in the
+  RESULT line well above 0), `No preemption` (or a short list of who
+  preempted), and `The service confined them to CPU 1 ... the kernel kept
+  them there`. If it says no score-aip events were found, send
+  `tracelogger.txt`, `traceprinter.err` and the first 50 lines of
+  `kernel_trace.txt.gz`: the parser may need adjusting to this traceprinter.
 - `async.txt`: `demo_async: PASS`: plans collected by pulse, no perception
   miss, every safety request at priority 30. If it reports a pulse that was
   not delivered (`service.log`: "pulse not delivered"), send the log.

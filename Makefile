@@ -75,7 +75,7 @@ ifneq ($(filter onnx,$(BACKENDS)),)
 endif
 
 CORE_SRCS := core/aip_core.c core/aip_pkg.c core/aip_metrics.c core/aip_sha256.c core/aip_util.c \
-             core/aip_supervise.c core/aip_blackbox.c \
+             core/aip_supervise.c core/aip_blackbox.c core/aip_heartbeat.c \
              third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
 SRV_SRCS  := $(CORE_SRCS) $(BE_SRCS) $(wildcard $(OSDIR)/aip_*.c)
 LIB_SRCS  := client/scoreai.c $(OSDIR)/scoreai_transport_$(notdir $(OSDIR)).c
@@ -86,7 +86,7 @@ LIB       := $(BUILD)/libscoreai.a
 SRV       := $(BUILD)/score-aip
 CLI       := $(BUILD)/scoreai
 DEMOS     := demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz demo_stress demo_priority \
-             demo_drive demo_budget demo_restart demo_async demo_safety_gate
+             demo_drive demo_budget demo_restart demo_async demo_safety_gate demo_death
 DEMO_BINS := $(addprefix $(BUILD)/,$(DEMOS))
 
 .PHONY: all linux qnx test sanitize tsan qnx-check models clean version dist
@@ -147,7 +147,7 @@ tsan:
 #     libsecpol, warnings as errors. A glibc-only call is an error here.
 #  2. No Linux-only call outside os/linux.
 QNX_CHECK_SRCS := $(wildcard os/qnx/*.c) core/aip_core.c core/aip_pkg.c core/aip_metrics.c \
-                  core/aip_sha256.c core/aip_util.c core/aip_supervise.c core/aip_blackbox.c $(wildcard backends/backend_*.c) \
+                  core/aip_sha256.c core/aip_util.c core/aip_supervise.c core/aip_blackbox.c core/aip_heartbeat.c $(wildcard backends/backend_*.c) \
                   backends/aip_backends.c client/scoreai.c tools/scoreai_cli.c $(wildcard demo/*.c)
 GCC_INC        := $(shell gcc -print-file-name=include)
 LINUX_ONLY     := memfd_create|accept4|SO_PEERCRED|F_ADD_SEALS|epoll_|eventfd|signalfd|getrandom|SOCK_SEQPACKET

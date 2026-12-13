@@ -127,12 +127,16 @@ int  aip_core_pkg_list(aip_core_t *core, aip_msg_pkg_list_t *m);
 void aip_core_count_denial(aip_core_t *core);
 /* What the OS layer enforces, for `scoreai status`. */
 void aip_core_set_security(aip_core_t *core, const char *safety_gate, uint32_t abilities_locked);
+/* The latest timing admission ("perception 1.0.0 admitted: p99 ..."), "" if none */
+void aip_core_last_admission(aip_core_t *core, char *out, size_t len);
 
 
 /* Platform hooks, implemented per OS in os/<os>/aip_platform_*.c */
 int  aip_platform_start_qm_worker(pthread_t *t, void *(*fn)(void *), void *arg,
                                   const aip_qm_sched_t *s, char *desc, size_t desc_len);
 void aip_platform_trace(int event, uint32_t a, uint32_t b);
+/* A user string event (QNX: trace_logf). Not for hot paths. */
+void aip_platform_trace_str(int event, const char *s);
 const char *aip_platform_os(void);
 
 /* score-aip -W: run the service as a child and restart it when it dies
@@ -142,13 +146,18 @@ int  aip_supervise(int argc, char **argv);
  * includes message-driven priority inheritance), -1 if unknown. */
 int  aip_platform_cur_prio(void);
 
-/* tracelogger user event codes (offset from _NTO_TRACE_USERFIRST on QNX) */
+/* tracelogger user event codes (offset from _NTO_TRACE_USERFIRST on QNX).
+ * tools/kernel_trace.py reads them back from traceprinter output; the thread
+ * that emitted an event is the one the kernel shows running on that CPU. */
 enum {
-    AIP_TR_SUBMIT = 1,   /* a = session, b = domain */
-    AIP_TR_START  = 2,   /* a = session, b = queue time us */
-    AIP_TR_DONE   = 3,   /* a = session, b = latency us */
-    AIP_TR_CANCEL = 4,   /* a = session, b = reason */
-    AIP_TR_PARTIAL = 5   /* a = session, b = progress */
+    AIP_TR_ID      = 0,  /* string: "score-aip <version> trace=1 base=<USERFIRST> pid=..." */
+    AIP_TR_SUBMIT  = 1,  /* a = session, b = domain */
+    AIP_TR_START   = 2,  /* a = session, b = queue time us */
+    AIP_TR_DONE    = 3,  /* a = session, b = latency us */
+    AIP_TR_CANCEL  = 4,  /* a = session, b = reason */
+    AIP_TR_PARTIAL = 5,  /* a = session, b = progress */
+    AIP_TR_RECV    = 6,  /* a = client pid, b = client tid: a request arrived */
+    AIP_TR_UNBLOCK = 7   /* a = rcvid, b = 1 if it stopped a running job */
 };
 
 /* Black box (core/aip_blackbox.c): open the endpoint's recorder, report what

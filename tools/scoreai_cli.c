@@ -18,6 +18,8 @@
  *   scoreai perceive [-d ms] <obstacle_m> <speed_mps>   run the perception model
  *   scoreai crash [-f]                     SIGKILL the service, as a crash would (a
  *                                          supervised one, score-aip -W, comes back)
+ *   scoreai freeze [-f]                    SIGSTOP the service, as a hang would; the
+ *                                          -W supervisor's heartbeat check restarts it
  *   scoreai blackbox                       the service's flight recorder: its last
  *                                          64 events, readable even after it died
  */
@@ -87,7 +89,7 @@ static int cmd_status(void)
     printf("Access:       %s\n", s.access);
     printf("Safety lane:  %s\n", s.safety_gate);
     if (s.supervised)
-        printf("Supervisor:   restarts the service if it dies (%u restart%s so far)\n", s.restarts,
+        printf("Supervisor:   restarts the service if it dies or hangs (%u restart%s so far)\n", s.restarts,
                s.restarts == 1 ? "" : "s");
     if (s.abilities_locked)
         printf("Lockdown:     %u abilities denied and locked after start-up\n", s.abilities_locked);
@@ -156,11 +158,24 @@ static int cmd_top(int argc, char **argv)
     return 0;
 }
 
-static int pkg_result(const char *what, int rc, int pe)
+/* The last step of a pkg command: print the result with the service's
+ * detail (e.g. the timing admission at activation), close the connection,
+ * return the exit status. */
+static int pkg_result(scoreai_t c, const char *what, int rc, int pe)
 {
-    if (rc == SCOREAI_EOK) { printf("%s: OK\n", what); return 0; }
-    if (rc == SCOREAI_EVERIFY) { printf("%s: %s\n", what, scoreai_pkg_strerror(pe)); return 3; }
-    return die(what, rc);
+    const char *d = scoreai_pkg_detail(c);
+    int ret;
+    if (rc == SCOREAI_EOK) {
+        printf("%s: OK%s%s\n", what, *d ? ", " : "", d);
+        ret = 0;
+    } else if (rc == SCOREAI_EVERIFY) {
+        printf("%s: %s%s%s%s\n", what, scoreai_pkg_strerror(pe), *d ? " (" : "", d, *d ? ")" : "");
+        ret = 3;
+    } else {
+        ret = die(what, rc);
+    }
+    scoreai_close(c);
+    return ret;
 }
 
 static int cmd_pkg(int argc, char **argv)
@@ -181,26 +196,35 @@ static int cmd_pkg(int argc, char **argv)
     } else if (!strcmp(op, "register") && argc >= 3) {
         rc = scoreai_pkg_register(c, argv[2], name, sizeof(name), ver, sizeof(ver), &pe);
         if (rc == SCOREAI_EOK) printf("registered %s %s\n", name, ver);
-        else return pkg_result("register", rc, pe);
+        else return pkg_result(c, "register", rc, pe);
     } else if (!strcmp(op, "verify") && argc >= 4) {
-        return pkg_result("verify", scoreai_pkg_verify(c, argv[2], argv[3], &pe), pe);
+        rc = scoreai_pkg_verify(c, argv[2], argv[3], &pe);      /* before reading pe */
+        return pkg_result(c, "verify", rc, pe);
     } else if (!strcmp(op, "activate") && argc >= 4) {
-        return pkg_result("activate", scoreai_pkg_activate(c, argv[2], argv[3], &pe), pe);
+        rc = scoreai_pkg_activate(c, argv[2], argv[3], &pe);
+        return pkg_result(c, "activate", rc, pe);
     } else if (!strcmp(op, "approve") && argc >= 4) {
-        return pkg_result("approve", scoreai_pkg_approve(c, argv[2], argv[3], &pe), pe);
+        rc = scoreai_pkg_approve(c, argv[2], argv[3], &pe);
+        return pkg_result(c, "approve", rc, pe);
     } else if (!strcmp(op, "rollback") && argc >= 3) {
         rc = scoreai_pkg_rollback(c, argv[2], ver, sizeof(ver), &pe);
         if (rc == SCOREAI_EOK) printf("rolled back %s to %s\n", argv[2], ver);
-        else return pkg_result("rollback", rc, pe);
+        else return pkg_result(c, "rollback", rc, pe);
     } else if (!strcmp(op, "install") && argc >= 3) {
         rc = scoreai_pkg_register(c, argv[2], name, sizeof(name), ver, sizeof(ver), &pe);
-        if (rc) return pkg_result("register", rc, pe);
-        if ((rc = scoreai_pkg_verify(c, name, ver, &pe))) return pkg_result("verify", rc, pe);
-        if ((rc = scoreai_pkg_approve(c, name, ver, &pe))) return pkg_result("approve", rc, pe);
-        if ((rc = scoreai_pkg_activate(c, name, ver, &pe))) return pkg_result("activate", rc, pe);
+        if (rc) return pkg_result(c, "register", rc, pe);
+        if ((rc = scoreai_pkg_verify(c, name, ver, &pe))) return pkg_result(c, "verify", rc, pe);
+        /* activate before approving: a version refused at activation (timing
+         * admission) must not become a known-good one */
+        if ((rc = scoreai_pkg_activate(c, name, ver, &pe))) return pkg_result(c, "activate", rc, pe);
+        char adm[112];
+        snprintf(adm, sizeof(adm), "%s", scoreai_pkg_detail(c));
+        if ((rc = scoreai_pkg_approve(c, name, ver, &pe))) return pkg_result(c, "approve", rc, pe);
         printf("installed %s %s (registered, verified, approved, active)\n", name, ver);
+        if (adm[0]) printf("timing admission: %s\n", adm);
     } else {
         fprintf(stderr, "scoreai pkg: bad arguments\n");
+        scoreai_close(c);
         return 2;
     }
     scoreai_close(c);
@@ -262,7 +286,7 @@ static int cmd_perceive(int argc, char **argv)
     optind = 1;
     while ((opt = getopt(argc, argv, "d:")) != -1) if (opt == 'd') deadline_ms = atoi(optarg);
     if (optind + 1 >= argc) { fprintf(stderr, "scoreai perceive [-d ms] <obstacle_m|0> <speed_mps>\n"); return 2; }
-    float in[65], out[4];
+    float in[65], out[4] = { 0 };
     make_scan(in, atof(argv[optind]), atof(argv[optind + 1]));
     scoreai_t c = open_or_die();
     scoreai_session_t s;
@@ -275,6 +299,11 @@ static int cmd_perceive(int argc, char **argv)
     scoreai_result_t r;
     rc = scoreai_invoke(c, s, &rq, &r);
     if (rc) return die("invoke", rc);
+    if (r.output_size < sizeof(out)) {
+        fprintf(stderr, "perception returned %zu bytes, expected %zu\n", r.output_size, sizeof(out));
+        scoreai_close(c);
+        return 1;
+    }
     int best = 0;
     for (int i = 1; i < 4; i++) if (out[i] > out[best]) best = i;
     printf("perception %s: %s  (scores %.2f %.2f %.2f %.2f)  %.3f ms in runtime, %.3f ms total\n",
@@ -301,6 +330,32 @@ static int cmd_crash(int argc, char **argv)
     if (kill((pid_t)s.server_pid, SIGKILL) != 0) { perror("kill"); return 1; }
     printf("killed score-aip pid %d with SIGKILL%s\n", s.server_pid,
            s.supervised ? "; its supervisor starts a new one and clients reconnect on their next call" : "");
+    return 0;
+}
+
+/* Simulate a hang: SIGSTOP the service. It does not die, so only alive
+ * supervision (the -W supervisor's heartbeat check) can bring it back.
+ * Refused for an unsupervised service unless -f; `kill -CONT <pid>` wakes it. */
+static int cmd_freeze(int argc, char **argv)
+{
+    int force = argc > 1 && !strcmp(argv[1], "-f");
+    scoreai_t c = open_or_die();
+    scoreai_status_t s;
+    int rc = scoreai_status(c, &s);
+    scoreai_close(c);
+    if (rc) return die("status", rc);
+    if (!s.supervised && !force) {
+        fprintf(stderr, "score-aip (pid %d) is not supervised, so nothing would notice the hang; "
+                        "start it with -W, or use freeze -f (then kill -CONT %d)\n", s.server_pid, s.server_pid);
+        return 1;
+    }
+    if (kill((pid_t)s.server_pid, SIGSTOP) != 0) { perror("kill"); return 1; }
+    if (s.supervised)
+        printf("froze score-aip pid %d with SIGSTOP; its supervisor sees the heartbeat stop, kills it "
+               "and starts a new one (hang limit: SCOREAI_HANG_MS, default 500 ms)\n", s.server_pid);
+    else
+        printf("froze score-aip pid %d with SIGSTOP; nothing supervises it: kill -CONT %d\n",
+               s.server_pid, s.server_pid);
     return 0;
 }
 
@@ -363,7 +418,7 @@ int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "-p")) { g_path = argv[2]; argc -= 2; argv += 2; }
     if (argc < 2) {
-        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash|blackbox|version ...\n");
+        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash|freeze|blackbox|version ...\n");
         return 2;
     }
     const char *cmd = argv[1];
@@ -375,6 +430,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "plan")) return cmd_plan(argc - 1, argv + 1);
     if (!strcmp(cmd, "perceive")) return cmd_perceive(argc - 1, argv + 1);
     if (!strcmp(cmd, "crash")) return cmd_crash(argc - 1, argv + 1);
+    if (!strcmp(cmd, "freeze")) return cmd_freeze(argc - 1, argv + 1);
     if (!strcmp(cmd, "blackbox")) return cmd_blackbox();
     fprintf(stderr, "scoreai: unknown command %s\n", cmd);
     return 2;

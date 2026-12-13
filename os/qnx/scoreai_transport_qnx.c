@@ -65,6 +65,11 @@ static int dcmd_of(int cmd)
     }
 }
 
+int aipc_fd(aipc_t *t)
+{
+    return t ? t->fd : -1;
+}
+
 aipc_t *aipc_open(const char *path, int *err)
 {
     if (!path) path = getenv("SCOREAI_DEVICE");

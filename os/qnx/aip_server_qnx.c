@@ -67,6 +67,7 @@
 #include "aip_access_qnx.h"
 #include "aip_blackbox.h"
 #include "aip_core.h"
+#include "aip_heartbeat.h"
 #include "aip_util.h"
 #include "scoreai.h"
 
@@ -76,6 +77,7 @@ typedef __typeof__(((resmgr_context_t *)0)->rcvid) aip_rcvid_t;
 
 static aip_core_t *g_core;
 static char g_access[64];
+static uint64_t g_qm_cpus;     /* -Q cpu=: for the trace identity event */
 static iofunc_attr_t g_attr;
 
 /* ---- open file (OCB) -> core connection ---------------------------- */
@@ -574,6 +576,18 @@ static int cmd_of(int dcmd)
     }
 }
 
+/* Makes a kernel trace self-describing: which process is score-aip, which
+ * event codes are ours (base), where the QM workers may run. Emitted when
+ * someone asks for status, so a trace window can be labelled on demand. */
+static void trace_identity(void)
+{
+    char b[160];
+    snprintf(b, sizeof(b), "score-aip %s trace=1 base=%d pid=%d qm_cpus=0x%llx",
+             SCOREAI_VERSION_STRING, (int)_NTO_TRACE_USERFIRST, (int)getpid(),
+             (unsigned long long)g_qm_cpus);
+    aip_platform_trace_str(AIP_TR_ID, b);
+}
+
 static int handle(resmgr_context_t *ctp, ocb_ent_t *e, int cmd)
 {
     switch (cmd) {
@@ -591,6 +605,7 @@ static int handle(resmgr_context_t *ctp, ocb_ent_t *e, int cmd)
         return _RESMGR_NOREPLY;
     }
     case AIP_C_STATUS: {
+        trace_identity();
         aip_msg_status_t st;
         if (payload_len((long long)ctp->info.dstmsglen, sizeof(struct _io_devctl_reply)) < sizeof(st))
             return EINVAL;
@@ -671,6 +686,9 @@ static int qnx_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb
     if (status != _RESMGR_DEFAULT) return status;
     int cmd = cmd_of(msg->i.dcmd);
     if (cmd < 0) return ENOSYS;
+    /* who sent it: the kernel trace then shows that client thread's
+     * SEND/REPLY-blocked and READY states around this request */
+    aip_platform_trace(AIP_TR_RECV, (uint32_t)ctp->info.pid, (uint32_t)ctp->info.tid);
     ocb_ent_t *e = ent_get(ctp, ocb);
     if (!e) return ENOMEM;
     /* Every client of /dev/score/aip shares one attribute structure, which
@@ -694,9 +712,9 @@ static int qnx_unblock(resmgr_context_t *ctp, io_pulse_t *msg, RESMGR_OCB_T *ocb
     (void)ocb;
     if (MsgInfo(ctp->rcvid, &info) == -1 || !(info.flags & _NTO_MI_UNBLOCK_REQ))
         return _RESMGR_NOREPLY;                    /* already answered */
-    if (aip_core_cancel(g_core, (uint64_t)ctp->rcvid, AIP_STOP_DEADLINE)) {
-        if (aip_verbose) aip_log("unblock rcvid %ld: job stopped", (long)ctp->rcvid);
-    }
+    int stopped = aip_core_cancel(g_core, (uint64_t)ctp->rcvid, AIP_STOP_DEADLINE);
+    aip_platform_trace(AIP_TR_UNBLOCK, (uint32_t)ctp->rcvid, stopped ? 1u : 0u);
+    if (stopped && aip_verbose) aip_log("unblock rcvid %ld: job stopped", (long)ctp->rcvid);
     /* Not found: the request is still between MsgReceive and submit, or is
      * not an invoke. Its handler replies soon; the core also sees the passed
      * deadline at its first check. Never reply here (see rule 1 above). */
@@ -745,6 +763,12 @@ static size_t render_status(void)
                     (unsigned long long)st.timeouts, (unsigned long long)st.cancels,
                     (unsigned long long)st.denials, (unsigned long long)st.errors);
     o = snap_printf(o, "lockdown:   %u abilities denied and locked after start-up\n", st.abilities_locked);
+    char hb[128];
+    aip_hb_desc(hb, sizeof(hb));
+    o = snap_printf(o, "heartbeat:  %s\n", hb);
+    char adm[160];
+    aip_core_last_admission(g_core, adm, sizeof(adm));
+    o = snap_printf(o, "admission:  %s\n", adm[0] ? adm : "none yet (budget_us in the deployment config)");
     o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n", st.connections, st.sessions,
                     st.models_loaded, st.qm_queue_depth);
     if (st.last_crash[0]) o = snap_printf(o, "last crash: %s\n", st.last_crash);
@@ -789,6 +813,7 @@ static int status_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
     if (st != EOK) return st;
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
     if (io->offset == 0 || g_snap_ocb != (const void *)ocb) {
+        trace_identity();
         g_snap_len = render_status();
         g_snap_ocb = ocb;
     }
@@ -913,6 +938,7 @@ int main(int argc, char **argv)
         case 'Q':
             aip_strlcpy(qmspec, optarg, sizeof(qmspec));
             parse_qm(qmspec, &cfg.qm);
+            g_qm_cpus = cfg.qm.cpus;
             break;
         case 't': max_threads = atoi(optarg) < 2 ? 2 : atoi(optarg); break;
         case 'v': aip_verbose = 1; break;
@@ -933,6 +959,7 @@ int main(int argc, char **argv)
     cfg.endpoint = path;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
+    if (aip_hb_start(g_core) > 0) aip_log("heartbeat: alive supervision by the -W supervisor");
     char gate[64];
     safety_gate_init(gate, sizeof(gate));
 

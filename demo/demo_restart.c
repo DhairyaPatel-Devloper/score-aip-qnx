@@ -11,6 +11,12 @@
  * service is back, the library reopens it and restores the session from the
  * verified store, and answers resume. It reports how long the outage lasted.
  *
+ * Then it freezes the new service with SIGSTOP, the way a hang would. A
+ * stopped process does not die, so only alive supervision can help: the
+ * supervisor sees the heartbeat stop, kills the service after the hang limit
+ * (SCOREAI_HANG_MS, default 500 ms) and starts another; the session answers
+ * again and the black box reports "hung, no heartbeat for N ms".
+ *
  *   demo_restart [-T tag]
  *
  * On QNX the kernel fails the dead server's pending messages at once and
@@ -159,10 +165,45 @@ int main(int argc, char **argv)
         if (scoreai_invoke(c, s, &rq, &r) == SCOREAI_EOK) after++;
         demo_sleep_ms(PERIOD_MS);
     }
+
+    /* Part two: a hang. Freeze the new service with SIGSTOP. It does not die,
+     * so waitpid() never fires; only alive supervision (the supervisor's
+     * heartbeat check, core/aip_heartbeat.h) can bring the session back. */
+    int frozen_pid = st2.server_pid;
+    uint32_t rc1 = scoreai_reconnects(c);
+    unsigned h_late = 0, h_unavail = 0, h_other = 0;
+    double hang_ms = -1;
+    scoreai_status_t st3;
+    memset(&st3, 0, sizeof(st3));
+    uint64_t t_freeze = scoreai_clock_ns();
+    int froze = frozen_pid > 0 && kill((pid_t)frozen_pid, SIGSTOP) == 0;
+    if (froze) {
+        printf("froze the service (pid %d) with SIGSTOP\n", frozen_pid);
+        uint64_t t_back2 = 0;
+        while (scoreai_clock_ns() - t_freeze < 10000000000ull) {  /* give up after 10 s */
+            rq.deadline_ns = scoreai_deadline_from_ms(DEADLINE_MS);
+            int rc = scoreai_invoke(c, s, &rq, &r);
+            if (rc == SCOREAI_EOK && scoreai_reconnects(c) > rc1) { t_back2 = scoreai_clock_ns(); break; }
+            if (rc == SCOREAI_ETIMEOUT) h_late++;
+            else if (rc == SCOREAI_EUNAVAIL) h_unavail++;
+            else if (rc != SCOREAI_EOK) h_other++;
+            demo_sleep_ms(PERIOD_MS);
+        }
+        if (!t_back2) kill((pid_t)frozen_pid, SIGCONT);  /* nothing noticed: do not leave it stopped */
+        hang_ms = t_back2 ? demo_ms(t_back2 - t_freeze) : -1;
+        scoreai_status(c, &st3);
+        printf("back after %.1f ms: %u call%s timed out against the frozen service, %u failed fast once it was "
+               "killed, %u other errors; new service pid %d\n", hang_ms, h_late, h_late == 1 ? "" : "s",
+               h_unavail, h_other, st3.server_pid);
+        printf("black box: %s\n", st3.last_crash[0] ? st3.last_crash : "(no report)");
+    }
+    int bb_hung = strstr(st3.last_crash, "no heartbeat") != NULL;
+
     printf("RESULT tag=%s os=%s demo=restart outage_ms=%.1f unavail=%u late=%u other=%u reconnects=%u "
-           "old_pid=%d new_pid=%d ok_before=%u ok_after=%u blackbox=%d inflight_planner=%d\n",
+           "old_pid=%d new_pid=%d ok_before=%u ok_after=%u blackbox=%d inflight_planner=%d hang_ms=%.1f "
+           "hang_blackbox=%d\n",
            tag, st.os, outage_ms, unavail, late, other, scoreai_reconnects(c), old_pid, st2.server_pid, before,
-           after, bb_found, bb_planner);
+           after, bb_found, bb_planner, hang_ms, bb_hung);
     DEMO_EXPECT(t_back != 0, "the same session handle answered again after the restart (%.1f ms)", outage_ms);
     DEMO_EXPECT(st2.server_pid != old_pid && st2.restarts == old_restarts + 1,
                 "a new service process took over (pid %d, restart %u)", st2.server_pid, st2.restarts);
@@ -171,6 +212,14 @@ int main(int argc, char **argv)
     DEMO_EXPECT(bb_found && bb_signal, "the new instance read the dead one's black box: killed by signal 9");
     if (plan_cut)
         DEMO_EXPECT(bb_planner, "the black box names the planner request that was in flight");
+    DEMO_EXPECT(froze, "the service could be frozen with SIGSTOP");
+    DEMO_EXPECT(hang_ms > 0, "a frozen service was noticed and replaced; the same session answered again "
+                "after %.1f ms", hang_ms);
+    DEMO_EXPECT(st3.server_pid != frozen_pid && st3.restarts == st2.restarts + 1,
+                "a new service process took over from the frozen one (pid %d, restart %u)", st3.server_pid,
+                st3.restarts);
+    DEMO_EXPECT(h_other == 0, "no call during the hang failed with anything but a timeout or 'unavailable'");
+    DEMO_EXPECT(bb_hung, "the new instance's black box says the old one hung (no heartbeat)");
     scoreai_close(c);
     return demo_done("demo_restart");
 }

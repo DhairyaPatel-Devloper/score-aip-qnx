@@ -62,16 +62,36 @@ payload() {
     export MTOOLS_SKIP_CHECK=1
     mmd -i "$EXTRA" ::/bin ::/trust ::/results ::/lib
     for f in score-aip scoreai demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz \
-             demo_stress demo_priority demo_drive demo_budget demo_restart demo_async demo_safety_gate; do
+             demo_stress demo_priority demo_drive demo_budget demo_restart demo_async demo_safety_gate demo_death; do
         mcopy -i "$EXTRA" "$BUILD/$f" ::/bin/ || die "missing $BUILD/$f"
     done
     mcopy -i "$EXTRA" -s models/packages ::/packages
     mcopy -i "$EXTRA" models/trust/dev.pub ::/trust/
+    # perception-xl for the timing admission (refused: too slow), if the host
+    # can sign it (python3-cryptography); its key goes into the trust set
+    rm -rf "$BUILD/xl"
+    if python3 -c "import cryptography" 2>/dev/null &&
+       python3 tools/make_xl_package.py "$BUILD/xl" > /dev/null 2>&1; then
+        mmd -i "$EXTRA" ::/xl
+        mcopy -i "$EXTRA" -s "$BUILD/xl/perception-xl-1.0.0" ::/xl/
+        mcopy -i "$EXTRA" "$BUILD/xl/xl.pub" ::/trust/
+    else
+        say "python3-cryptography missing: the timing-admission refusal is skipped"
+    fi
     mcopy -i "$EXTRA" models/deploy.conf scripts/guest/run_all.sh scripts/guest/live.sh scripts/guest/libs.sh ::/
     # the SDP's copies of the shared libraries we link beyond libc (used only
     # if the image lacks them; see scripts/guest/libs.sh)
     local lib d
-    for lib in libslog2 libsecpol libsocket; do
+    # tracelogger and traceprinter for the kernel trace, if the image lacks them
+    local tool
+    for tool in tracelogger traceprinter; do
+        for d in usr/bin usr/sbin bin sbin; do
+            [ -x "${QNX_TARGET:-/nonexistent}/x86_64/$d/$tool" ] || continue
+            mcopy -i "$EXTRA" "$QNX_TARGET/x86_64/$d/$tool" ::/bin/ 2>/dev/null
+            break
+        done
+    done
+    for lib in libslog2 libsecpol libsocket libtraceparser; do
         for d in "${QNX_TARGET:-/nonexistent}/x86_64/usr/lib" "${QNX_TARGET:-/nonexistent}/x86_64/lib"; do
             ls "$d/$lib".so.* >/dev/null 2>&1 || continue
             mcopy -i "$EXTRA" "$d/$lib".so.* ::/lib/ 2>/dev/null
@@ -123,6 +143,11 @@ do_test() {
     tr -d '\r' < "$log" > "$out/console.log"
     cp "$BUILD/build.log" "$BUILD/file.txt" "$out/" 2>/dev/null   # the qcc build that produced these binaries
     [ -f "$out/drive.txt" ] && grep -E '^(\{|RESULT)' "$out/drive.txt" > "$out/drive_trace.jsonl"
+    if [ -s "$out/kernel_trace.txt" ] && command -v python3 >/dev/null 2>&1; then
+        say "what the kernel trace shows (kernel_trace.md, kernel_trace.svg)"
+        python3 tools/kernel_trace.py "$out/kernel_trace.txt" --out "$out" --results "$out/results.txt" || true
+        gzip -9f "$out/kernel_trace.txt"      # kept for review; the .kev opens in Momentics
+    fi
     if [ -s "$out/drive_trace.jsonl" ] && command -v python3 >/dev/null 2>&1; then
         say "checking the QNX drive trace"
         python3 tests/check_drive.py "$out/drive_trace.jsonl" --strict-rt | tee "$out/check_drive.txt" || true

@@ -124,11 +124,14 @@ The planner is dim 96, hidden 256, 4 layers, 4 heads, 68 characters,
 sequence length 128 (449,760 parameters). Decoding is greedy; generation stops
 after `\n` or `max_new_tokens`.
 
-## Wire protocol (v3)
+## Wire protocol (v4)
 
 `include/aip_proto.h` defines fixed-layout structs, the same on both
-transports. Protocol 3 (release 0.3.0) adds HELLO and the status fields for
+transports. Protocol 3 (release 0.3.0) added HELLO and the status fields for
 the version, the safety lane, the abilities locked and the last crash.
+Protocol 4 (release 0.5.0) adds `detail[112]` to `aip_msg_pkg_t`: what the
+service measured or found, such as the timing admission at activation
+(`scoreai_pkg_detail()`), and the error code `BUDGET_EXCEEDED` (14).
 
 | Command | Code | Request → reply |
 |---|---|---|
@@ -215,3 +218,22 @@ request has finished).
 `lat` holds the last 50 perception round trips in
 microseconds; `events` the last 8 decisions (kinds: `info`, `reject`, `breach`, `upgrade`, `health`,
 `rollback`, `fault`). The example values are illustrative.
+
+## Heartbeat object (alive supervision)
+
+`score-aip -W` creates `/scoreai-hb-<supervisor pid>` (POSIX shared memory,
+mode 0600) and passes its name to the service in `SCOREAI_HEARTBEAT`
+(core/aip_heartbeat.h):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `magic` | u32 | `0x53434842` ("SCHB") |
+| `period_ms` | u32 | beat period, 50 |
+| `beat_ns` | atomic u64 | `CLOCK_MONOTONIC` time of the last healthy beat; 0 before the first |
+| `stalls` | atomic u32 | beats skipped because the core's lock stayed busy |
+| `pid` | atomic i32 | the service that beats |
+
+The supervisor sets `beat_ns` to 0 before each start, kills the service
+when `beat_ns` is older than `SCOREAI_HANG_MS` (default 500, 0 = off), and
+unlinks the object when it exits.
+

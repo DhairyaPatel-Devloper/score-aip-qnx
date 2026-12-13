@@ -6,7 +6,7 @@ Usage: tests/make_fixtures.py <out_dir> <perception.aipw> <planner.aipl> [<plann
 Creates:
   <out>/trust/dev.pub, <out>/keys/dev.key, <out>/keys/other.{key,pub} (untrusted)
   <out>/pkgs/perception-1.0.0, planner-1.0.0, planner-1.1.0, planner-1.2.0 (floor 1.2.0)
-  <out>/pkgs/stub-fast-1.0.0 (aip-stub)
+  <out>/pkgs/stub-fast-1.0.0, stub-timed-1.0.0 (aip-stub; timed has fixed sizes)
   <out>/bad/bad-sig, bad-model, bad-manifest, bom-unlisted, untrusted, runtime-new,
          traversal, conflict (same identity as planner-1.0.0, different content)
 
@@ -69,6 +69,9 @@ def main():
     open(stub_model, "w").write("delay_ms=5")
     build(P("stub-fast-1.0.0"), "stub-fast", "1.0.0", "aip-stub>=1.0.0", stub_model,
           "in:uint8:n", "out:uint8:m", "1.0.0", key)
+    # fixed sizes, so activation's timing admission can measure it (test_core)
+    build(P("stub-timed-1.0.0"), "stub-timed", "1.0.0", "aip-stub>=1.0.0", stub_model,
+          "in:uint8:1,16", "out:uint8:1,128", "1.0.0", key)
 
     # tampered variants, all of package "tamper" so they do not collide
     def variant(name):

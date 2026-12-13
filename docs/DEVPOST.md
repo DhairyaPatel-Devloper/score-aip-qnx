@@ -66,11 +66,30 @@ model on the machine. Applications call it through `libscoreai`.
   call, and calls fail fast in the gap so the safety loop runs its
   fail-safe. QNX cleans up a dead resource manager at once, which is what
   makes the gap short.
+- **Hang recovery:** a frozen service is worse than a dead one, because on
+  QNX its clients stay blocked past their deadlines while the kernel waits
+  for it to answer the unblock. The service beats every 50 ms into shared
+  memory the supervisor watches; after 500 ms without a beat the supervisor
+  kills and restarts it, which releases every client.
 - **A black box:** the service records every request in a lock-free ring in
   shared memory that outlives the process. The restarted service reads the
   dead one's ring and reports what it was doing: "killed by signal 9; in
   flight: planner for pid 4419", plus a post-mortem with every event.
   `scoreai blackbox` reads it at any time.
+- **A model too slow for the car's computer is refused:** activation runs
+  a new version on the target first and refuses it if its p99 is over the
+  integrator's budget. An 8.5-million-parameter perception network is
+  refused at 8 to 16 ms against a 2 ms budget; the real one is admitted at
+  30 us. The active version stays.
+- **The safety loop learns at once that the service died:** a QNX channel
+  with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse the
+  moment the service's channel is destroyed, before the loop's next frame
+  is due.
+- **The kernel checks our numbers:** the service writes each request's
+  client, start, end and deadline unblocks into the QNX kernel trace; a
+  2 s `tracelogger` capture is read back by `tools/kernel_trace.py`, which
+  reports from kernel timestamps alone how long each perception client was
+  blocked, whether anything preempted it, and which CPUs the LLM ran on.
 - **Real versioned releases:** SemVer with one version source, a handshake
   that refuses a client and a service from different protocols, and a
   release workflow that tests and publishes every tag.
@@ -101,10 +120,12 @@ every lifecycle decision.
   JSON schema in our tests.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 297 unit checks, end-to-end tests of every demo,
+- **Verification:** 339 unit checks, end-to-end tests of every demo,
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
   for both transports, and a compile check of every QNX source against a stub
-  sysroot written from the QNX 8.0 docs, all in GitHub Actions.
+  sysroot written from the QNX 8.0 docs, all in GitHub Actions. An audit
+  (docs/AUDIT.md) added gcc's and clang's static analysers, cppcheck and
+  200,000 hostile messages under the sanitizers: five small bugs fixed.
 
 ## Challenges we ran into
 
@@ -121,16 +142,19 @@ every lifecycle decision.
 - **A gap in the package draft.** Writing our codelab, we found that if the
   first upload of a version is tampered, the draft's rules let it block the
   genuine package forever. We fixed it by binding identity to an authentic
-  copy and wrote it up for upstream (finding F9).
+  copy, wrote it up for upstream (finding F9) and sent the fix to Eclipse
+  S-CORE as ai_platform#34.
 
 ## Accomplishments that we're proud of
 
 - A safety model and an LLM sharing one service with zero deadline misses,
   and a design where the LLM cannot take the CPU no matter what it is asked.
 - Nine concrete findings for the S-CORE package draft, each implemented and
-  tested (docs/UPSTREAM.md).
+  tested (docs/UPSTREAM.md). Fixes for three of them are open upstream as
+  ai_platform#34.
 - A codelab that takes a developer from a model file to a signed, deadline-
-  bound, access-controlled service in 50 minutes.
+  bound, access-controlled service in about 50 minutes, now submitted to
+  QNX's official codelabs (qnx/codelabs#146).
 
 ## What we learned
 
@@ -168,7 +192,11 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 |---|---|
 | Resource manager, thread pool, devctl, deferred `MsgReplyv()`, unblock pulse with `MsgInfo()`, attribute unlock, `close_ocb` | `os/qnx/aip_server_qnx.c` (`main`, `qnx_devctl`, `do_invoke`, `qm_complete`, `qnx_unblock`, `qnx_close_ocb`) |
 | `TimerTimeout()` deadlines, `devctlv()`, `shm_open(SHM_ANON)` + `shm_create_handle()` | `os/qnx/scoreai_transport_qnx.c` (`aipc_call`, `aipc_buf_alloc`, `aipc_buf_handoff`) |
-| `SCHED_SPORADIC` QM workers, `trace_logi()` user events, `sched_curpriority` | `os/qnx/aip_platform_qnx.c` (`aip_platform_start_qm_worker`, `aip_platform_trace`, `aip_platform_cur_prio`) |
+| `SCHED_SPORADIC` QM workers, `trace_logi()` / `trace_logf()` user events, `sched_curpriority` | `os/qnx/aip_platform_qnx.c` (`aip_platform_start_qm_worker`, `aip_platform_trace`, `aip_platform_trace_str`, `aip_platform_cur_prio`) |
+| The kernel's trace read back: client blocked time, preemptions, LLM CPU placement | `tools/kernel_trace.py`; capture in `scripts/guest/run_all.sh`; results in `results/qnx-*/kernel_trace.md` |
+| Alive supervision: heartbeat in shared memory, kill and restart of a hung service | `core/aip_heartbeat.c`, `core/aip_supervise.c`; `demo_restart` (hang phase) |
+| Death notice: `_NTO_CHF_COID_DISCONNECT` channel, `_PULSE_CODE_COIDDEATH` pulse | `demo/demo_death.c`; results in `results/qnx-*/death.txt` |
+| Timing admission at activation (measured on the target) | `core/aip_core.c` (`admit`); results in `results/qnx-*/admission.txt` |
 | Per-thread CPU time per request and per model | `core/aip_core.c` (`run_job`) |
 | Asynchronous requests: `MsgRegisterEvent()` secure events, `MsgDeliverEvent()` with the ticket in an updateable pulse, `_NTO_CHF_FIXED_PRIORITY` channel | `os/qnx/aip_server_qnx.c` (`do_invoke_async`, `async_finish`, `do_collect`), `os/qnx/scoreai_transport_qnx.c`, `demo/demo_async.c`; `results/qnx-*/async.txt` |
 | QM workers confined to one CPU with a runmask | `os/qnx/aip_platform_qnx.c` (`qm_trampoline`, `ThreadCtl(_NTO_TCTL_RUNMASK)`) |
@@ -188,5 +216,7 @@ cryptography), Monocypher, jsmn, GitHub Actions.
 - Repository: https://github.com/DhairyaPatel-Devloper/score-aip-qnx
 - Codelab: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/CODELAB.md
 - Our review on the S-CORE package draft: https://github.com/eclipse-score/ai_platform/pull/19#issuecomment-7667372559
+- Our fixes for the S-CORE package draft: https://github.com/eclipse-score/ai_platform/pull/34
+- The codelab, submitted to QNX's official codelabs: https://github.com/qnx/codelabs/pull/146
 - Video: (YouTube link)
 - Replay of a recorded run: (GitHub Pages link, once enabled)

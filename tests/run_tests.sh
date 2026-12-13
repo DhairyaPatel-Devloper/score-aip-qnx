@@ -12,10 +12,11 @@ run() { echo "== $*"; "$@" || { echo "FAILED: $*"; fail=1; }; }
 python3 tests/make_fixtures.py "$FX" models/src/perception-1.0.0/perception.aipw \
     models/src/planner-1.0.0/planner.aipl models/src/planner-1.1.0/planner.aipl >/dev/null
 run "$BUILD/test_pkg" "$FX"
-run "$BUILD/test_core" models/src/planner-1.0.0/planner.aipl
+run "$BUILD/test_core" models/src/planner-1.0.0/planner.aipl "$FX"
 run "$BUILD/test_backends" models/src/perception-1.0.0/perception.aipw \
     models/src/planner-1.0.0/planner.aipl tests/golden
 run python3 tests/test_manifest_schema.py
+run python3 tests/test_kernel_trace.py
 run env BUILD="$BUILD" tools/check_version.sh
 run env BUILD="$BUILD" tests/e2e_linux.sh
 [ $fail -eq 0 ] && echo "ALL TESTS PASSED" || { echo "SOME TESTS FAILED"; exit 1; }

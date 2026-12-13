@@ -14,6 +14,114 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.5.0] - 2026-12-13
+
+Protocol 4: package replies carry a detail. A 0.4 client is refused at its
+first request (`SCOREAI_EVERSION`); upgrade clients and service together.
+Theme: refuse what cannot work on this computer, and tell the safety loop
+at once when something fails. Branch `harsh/v0.5-automotive`.
+
+### Better than 0.4.0
+
+| | 0.4.0 | 0.5.0 |
+|---|---|---|
+| A signed model that is too slow for this computer | activated; misses its deadlines from the first frame | measured on activation and refused (`BUDGET_EXCEEDED`, p99 8 to 16 ms against 2 ms for perception-xl); the active version stays |
+| The safety loop learns that the service died | when its next call fails, up to a period later | at once: a QNX `_PULSE_CODE_COIDDEATH` pulse names the connection (Linux reference: `POLLHUP` within 2 ms) |
+| What a package operation says | an error name | the error name and what the service measured or found (`scoreai_pkg_detail()`) |
+| `scoreai pkg activate` of a refused version | printed `OK` (with exit status 3) | prints the refusal |
+| Tests | 322 unit checks, 8 parser tests | 339 unit checks, 8 parser tests, timing admission end to end, `demo_death` |
+
+### Added
+
+- **Timing admission.** A deployment rule can give a model `budget_us`.
+  Activating a version first runs it on this computer, outside the core
+  lock: warm-up, then up to 300 timed runs (1 s at most, 20 at least,
+  stopping early when the median is already over) on a zero input of the
+  manifest's size. If the p99 is over the budget, activation is refused
+  with `BUDGET_EXCEEDED` and the active version stays; a budget that cannot
+  be checked fails closed. perception has `budget_us=2000` (it measures
+  about 30 us here). `tools/make_xl_package.py` makes perception-xl, an
+  8.5-million-parameter network, to show a refusal; the QNX run shows it
+  too (`admission.txt`), and the QNX status file has the latest admission.
+- **Death notice.** `scoreai_connection_fd()` returns the connection's
+  descriptor: on QNX the connection ID that a channel created with
+  `_NTO_CHF_COID_DISCONNECT` receives in a `_PULSE_CODE_COIDDEATH` pulse
+  when the service's channel is destroyed; on Linux a socket that `poll()`
+  reports with `POLLHUP`. `demo_death` kills the service between two ticks
+  of a 50 Hz loop and checks that the loop is told before its next tick and
+  that perception answers again after the restart.
+- **Protocol 4**: `detail` in package replies, read with
+  `scoreai_pkg_detail()`; the CLI prints it.
+- Upstream finding F10 (not posted yet): activation should be able to
+  refuse a version that fails a deployment-defined check such as a timing
+  budget on the target.
+
+### Changed
+
+- `scoreai pkg install` activates before it approves, so a version refused
+  at activation never becomes a known-good one.
+
+### Fixed
+
+- `scoreai pkg verify`, `activate` and `approve` printed `OK` for a refused
+  operation (the exit status was right): the error code was read before the
+  call, because C leaves argument order unspecified.
+- `scoreai pkg` left its connection open on every error path; LeakSanitizer
+  turned a refused install into exit status 1 in the ASan job.
+
+## [0.4.0] - 2026-12-13
+
+Protocol 3, unchanged: 0.3 clients and services work with 0.4 ones. Theme:
+catch the failures a crash test misses, and let the QNX kernel check our
+timing claims. Branch `harsh/v0.4-automotive`.
+
+### Better than 0.3.0
+
+| | 0.3.0 | 0.4.0 |
+|---|---|---|
+| The service hangs (stopped, deadlocked) | its clients stay blocked, on QNX even past their deadlines, until someone notices | the supervisor sees the heartbeat stop and restarts it after 500 ms; the same session answers again after 0.55 s (Linux, `demo_restart`); the black box says it hung |
+| Evidence for the timing claims | the service's own measurements; a kernel trace that could stop early and that nobody read | the kernel's trace of the whole 2 s window, with each request's client named; `kernel_trace.py` reports blocked time, preemptions and LLM CPU placement from kernel timestamps |
+| Known defects from static analysis | not looked for | 5 found and fixed, 1 reviewed as a false positive (docs/AUDIT.md) |
+| Hostile messages the service has survived under ASan and UBSan | 1,500 (`make test`) | 200,000 (audit) plus 1,500 in every `make test` |
+| Upstream | a review comment on S-CORE PR #19 | fixes for three findings in ai_platform#34; the codelab in QNX's official codelabs (qnx/codelabs#146) |
+| Tests | 322 unit checks | 322 unit checks, 8 kernel-trace parser tests, a hang phase in `demo_restart` |
+
+### Added
+
+- **The kernel's own record** (QNX): the service names each request's client
+  (pid and tid) and each deadline unblock in the kernel trace, and a status
+  request emits an identity event. The QNX run captures 2 s of the benchmark
+  with `tracelogger` and `tools/kernel_trace.py` reads back, from kernel
+  timestamps alone, how long each perception client was blocked, whether
+  anything preempted its request, which CPUs the LLM workers ran on and CPU
+  time by role, with a timeline (`kernel_trace.md`, `kernel_trace.svg`).
+- **Alive supervision**: a frozen or deadlocked service is now caught, not
+  only a dead one. The service beats every 50 ms into shared memory the `-W`
+  supervisor created (only while its core's lock is not stuck); after
+  `SCOREAI_HANG_MS` (default 500 ms) without a beat the supervisor kills and
+  restarts it, which on QNX also releases clients a frozen server would hold
+  past their deadlines. The black box reports `hung, no heartbeat for N ms`.
+  `scoreai freeze` shows it; `demo_restart` now also freezes the service and
+  checks that the same session answers again (Linux: 0.55 s).
+- **Audit** (docs/AUDIT.md): gcc `-fanalyzer`, clang's analyzer and cppcheck
+  over every source of ours, 200,000 hostile messages against an ASan and
+  UBSan build, and a check that every QNX API the docs name is in the code.
+- Upstream contributions, tracked in docs/UPSTREAM.md: fixes for findings F1,
+  F7 and F9 in the Eclipse S-CORE model package draft ([eclipse-score/ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34)), and the
+  codelab in QNX's official codelabs format ([qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146)).
+
+### Fixed
+
+- Five small robustness bugs found by the audit: the supervisor could spawn a
+  NULL path with an empty argument list, the Linux server read
+  `SCOREAI_SOCKET` twice, `demo_mixed` used two unchecked allocations,
+  `demo_drive` could join threads it never started, and `scoreai perceive`
+  could read scores the service did not send.
+- The QNX run's trace capture could stop before its 2 s were up (tracelogger's
+  default of 32 buffers); it now logs the whole window.
+- README and the Devpost text still gave 0.2.0's unit-check count (297);
+  0.3.0 has 322.
+
 ## [0.3.0] - 2026-12-13
 
 Protocol 3. Theme: survive failures, and keep QM software out of the safety
@@ -363,7 +471,9 @@ below. Entries in the order they were merged.
     success regardless of the actual result.
 - **Tested:** QEMU x86_64, stress 11/11, fuzz 7/7, deadline 3/3 — ALL PASS
 
-[Unreleased]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DhairyaPatel-Devloper/score-aip-qnx/releases/tag/v0.1.0

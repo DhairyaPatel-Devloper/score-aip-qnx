@@ -18,7 +18,7 @@ import sys
 
 
 def results(d):
-    """Parse RESULT lines; the first line of each kind wins (the reference)."""
+    """Parse RESULT lines; the first line of each kind is the reference."""
     out = {}
     path = os.path.join(d, "results.txt")
     if not os.path.exists(path):
@@ -35,11 +35,19 @@ def results(d):
             kind = "restart"
         elif kv.get("demo") == "safety_gate":
             kind = "safety_gate"
+        elif kv.get("demo") == "kernel_trace":
+            kind = "kernel_trace"
+        elif kv.get("demo") == "death":
+            kind = "death"
         elif "planners" in kv:
             kind = "mixed" if kv["planners"] != "0" else "mixed_idle"
         else:
             continue
-        out.setdefault(kind, kv)
+        # the first line of a kind is the reference; later lines only add
+        # fields it does not have (a newer release measuring something more)
+        ref = out.setdefault(kind, {})
+        for k, v in kv.items():
+            ref.setdefault(k, v)
     return out
 
 
@@ -119,6 +127,14 @@ def table(dirs):
             (f"drive: {float(r['drive']['outage_ms']):.0f} ms, {r['drive']['unavail']} fail-safe frame(s)"
              if int(r.get('drive', {}).get('restarts', 0)) > 0 else None),
             (f"`demo_restart`: {float(r['restart']['outage_ms']):.0f} ms" if 'restart' in r else None)] if x))
+    row("Hang recovery: SIGSTOP the service, time until perception answers again (heartbeat, 500 ms limit)",
+        lambda d, r: (f"{float(r['restart']['hang_ms']):.0f} ms"
+                      + ("; black box: hung, no heartbeat" if r['restart'].get('hang_blackbox') == '1' else "")
+                      if float(r['restart'].get('hang_ms', -1)) > 0 else None))
+    row("Death notice: SIGKILL the service between two 20 ms ticks, time until the loop knows "
+        "(QNX: _PULSE_CODE_COIDDEATH; Linux: POLLHUP)",
+        lambda d, r: (f"{float(r['death']['notice_ms']):.3f} ms; answers again after {float(r['death']['back_ms']):.0f} ms"
+                      if float(r['death'].get('notice_ms', -1)) >= 0 else None))
     row("Black box after the crash: names the dead service and the request in flight",
         lambda d, r: ("yes: killed by signal 9, planner in flight"
                       if r['restart'].get('blackbox') == '1' and r['restart'].get('inflight_planner') == '1'
@@ -129,6 +145,11 @@ def table(dirs):
                       + ("planner opens" if r['safety_gate'].get('info_qm') == '1' else "planner refused")
                       + (", locked ability not retaken" if r['safety_gate'].get('retake_safety') == '0' else "")
                       + (" (kernel-checked ability)" if r['safety_gate'].get('os') == 'qnx' else " (group rule)")))
+    row("Kernel trace (QNX tracelogger): perception requests preempted / client blocked p50, p99 / "
+        "CPUs the LLM workers ran on",
+        lambda d, r: (f"{r['kernel_trace']['preempted']} of {r['kernel_trace']['safety_jobs']} preempted, "
+                      f"blocked {r['kernel_trace']['blocked_p50_us']} / {r['kernel_trace']['blocked_p99_us']} us, "
+                      f"LLM on CPU {r['kernel_trace']['qm_cpus']}"))
     row("Drive trace checks (`check_drive.txt`)", lambda d, r: check(d))
     head = "| | " + " | ".join(label_of(d, c) for d, c in zip(dirs, cols)) + " |"
     sep = "|---|" + "---|" * len(dirs)

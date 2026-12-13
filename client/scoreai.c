@@ -50,6 +50,7 @@ struct scoreai_conn {
     aipc_t   *t;
     int32_t   server_pid;
     char      server_version[16];  /* from the handshake */
+    char      pkg_detail[112];     /* detail of the last package operation */
     char      path[AIP_PATH_MAX];
     int       has_path;
     int       broken;              /* the service went away: reopen on the next call */
@@ -594,7 +595,24 @@ static int pkg_op(scoreai_t c, uint32_t op, const char *path, const char *name,
     put(m->name, sizeof(m->name), name);
     put(m->version, sizeof(m->version), version);
     int rc = call(c, AIP_C_PKG, m, sizeof(*m));
+    pthread_mutex_lock(&c->lk);
+    put(c->pkg_detail, sizeof(c->pkg_detail), rc ? "" : m->detail);
+    pthread_mutex_unlock(&c->lk);
     return rc ? rc : m->result;
+}
+
+const char *scoreai_pkg_detail(scoreai_t c)
+{
+    return c ? c->pkg_detail : "";
+}
+
+int scoreai_connection_fd(scoreai_t c)
+{
+    if (!c) return -1;
+    pthread_mutex_lock(&c->lk);
+    int fd = c->t ? aipc_fd(c->t) : -1;
+    pthread_mutex_unlock(&c->lk);
+    return fd;
 }
 
 int scoreai_pkg_register(scoreai_t c, const char *dir, char *name, size_t nl,
@@ -739,7 +757,7 @@ const char *scoreai_pkg_strerror(int e)
         "OK", "INVALID_PACKAGE", "IDENTITY_CONFLICT", "STORAGE_ERROR", "NOT_FOUND",
         "SIGNATURE_INVALID", "HASH_MISMATCH", "RUNTIME_INCOMPATIBLE", "NOT_VERIFIED",
         "NO_ROLLBACK_TARGET", "ROLLBACK_FORBIDDEN", "NO_ACTIVE_VERSION",
-        "VERSION_UNSATISFIED", "INVALID_ARGUMENT"
+        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED"
     };
     return (e >= 0 && e < (int)(sizeof(n) / sizeof(n[0]))) ? n[e] : "UNKNOWN";
 }

@@ -8,6 +8,14 @@ BUILD=${BUILD:-build/linux}
 W=$(mktemp -d /tmp/aip-e2e.XXXXXX)
 export SCOREAI_SOCKET="$W/sock" SCOREAI_PKGS="$PWD/models/packages"
 mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
+# timing admission: a perception network too big for its 2 ms budget, signed
+# with a key made for it (needs python3-cryptography)
+XL=""
+if python3 -c "import cryptography" 2>/dev/null &&
+   python3 tools/make_xl_package.py "$W/xl" > /dev/null 2>&1; then
+    cp "$W/xl/xl.pub" "$W/trust/"
+    XL="$W/xl/perception-xl-1.0.0"
+fi
 "$BUILD/score-aip" -W -L "$SCOREAI_SOCKET" -S "$W/store" -K "$W/trust" -c models/deploy.conf -D \
     -Q workers=1,cpu=1 > "$W/server.log" 2>&1 &
 SRV=$!
@@ -21,6 +29,21 @@ t "$BUILD/scoreai" version
 "$BUILD/scoreai" version | grep -q "service score-aip $(sed -n 's/^#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' include/scoreai_version.h)" \
     || { echo "FAILED: the service did not report this release's version"; fail=1; }
 t "$BUILD/scoreai" pkg install models/packages/perception-1.0.0
+grep -q "^timing admission: admitted: p99 .* within the 2.0 ms budget" "$W/out" \
+    || { echo "FAILED: perception 1.0.0 was not measured and admitted"; fail=1; }
+if [ -n "$XL" ]; then
+    echo "-- scoreai pkg install perception-xl-1.0.0 (must be refused)"
+    "$BUILD/scoreai" pkg install "$XL" > "$W/out" 2>&1; rc=$?
+    tail -n 1 "$W/out"
+    [ $rc -eq 3 ] && grep -q "^activate: BUDGET_EXCEEDED (refused: p99 .* over the 2.0 ms budget" "$W/out" \
+        || { echo "FAILED ($rc): perception-xl was not refused by its timing admission"; fail=1; }
+    "$BUILD/scoreai" pkg list | grep -Eq "^perception-xl +1\.0\.0 +verified " \
+        || { echo "FAILED: perception-xl should be verified, not active"; fail=1; }
+    "$BUILD/scoreai" pkg list | grep -Eq "^perception +1\.0\.0 +active " \
+        || { echo "FAILED: perception 1.0.0 should still be active"; fail=1; }
+else
+    echo "SKIP: timing admission of perception-xl (python3-cryptography is missing)"
+fi
 t "$BUILD/demo_lifecycle" "$SCOREAI_PKGS"
 t "$BUILD/demo_deadline"
 t "$BUILD/demo_priority"
@@ -32,9 +55,11 @@ t "$BUILD/demo_budget" -t 2 -T linux-e2e
 t "$BUILD/demo_restart" -T linux-e2e
 t "$BUILD/demo_async" -T linux-e2e          # QNX only: says so on Linux
 t "$BUILD/scoreai" status
-"$BUILD/scoreai" status | grep -q "^Last crash:   pid .*killed by signal 9" \
-    || { echo "FAILED: status does not report the crash from the black box"; fail=1; }
+# demo_restart ends with a hang (SIGSTOP), so the last report is the heartbeat's
+"$BUILD/scoreai" status | grep -q "^Last crash:   pid .*hung, no heartbeat for [0-9]* ms" \
+    || { echo "FAILED: status does not report the hang from the black box"; fail=1; }
 t "$BUILD/scoreai" blackbox
+t "$BUILD/demo_death" -T linux-e2e          # SIGKILL between two ticks; POLLHUP tells the loop
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).
 echo "-- $BUILD/demo_drive (38 s scenario, crash test at 36 s)"

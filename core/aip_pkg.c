@@ -41,7 +41,7 @@ const char *aip_pkg_errname(int e)
         "OK", "INVALID_PACKAGE", "IDENTITY_CONFLICT", "STORAGE_ERROR", "NOT_FOUND",
         "SIGNATURE_INVALID", "HASH_MISMATCH", "RUNTIME_INCOMPATIBLE", "NOT_VERIFIED",
         "NO_ROLLBACK_TARGET", "ROLLBACK_FORBIDDEN", "NO_ACTIVE_VERSION",
-        "VERSION_UNSATISFIED", "INVALID_ARGUMENT"
+        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED"
     };
     return (e >= 0 && e < (int)(sizeof(n) / sizeof(n[0]))) ? n[e] : "UNKNOWN";
 }
@@ -1043,6 +1043,25 @@ int aip_pkg_resolve(aip_pkg_store_t *s, const char *name, const char *constraint
                            &out->blob, &out->blob_len);
         if (rc != AIP_PKGE_OK) rc = AIP_PKGE_NOT_VERIFIED;
         else if (!out->blob) rc = AIP_PKGE_NOT_VERIFIED;
+    }
+    pthread_mutex_unlock(&s->mtx);
+    if (rc) aip_pkg_resolved_free(out);
+    return rc;
+}
+
+int aip_pkg_read_verified(aip_pkg_store_t *s, const char *name, const char *version,
+                          aip_resolved_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    if (!aip_name_ok(name) || !version || !*version) return AIP_PKGE_INVALID_ARGUMENT;
+    pthread_mutex_lock(&s->mtx);
+    int rc;
+    if (!has_record(s, name, version, ".verified")) {
+        rc = AIP_PKGE_NOT_VERIFIED;
+    } else {
+        rc = verify_locked(s, name, version, 0, &out->man, out->key_id, &out->backend,
+                           &out->blob, &out->blob_len);
+        if (rc != AIP_PKGE_OK || !out->blob) rc = AIP_PKGE_NOT_VERIFIED;
     }
     pthread_mutex_unlock(&s->mtx);
     if (rc) aip_pkg_resolved_free(out);

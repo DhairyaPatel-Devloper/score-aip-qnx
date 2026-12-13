@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "existing tag to (re)publish, e.g. v0.3.0"
+        description: "existing tag to (re)publish, e.g. v0.5.0"
         required: true
 permissions:
   contents: write
