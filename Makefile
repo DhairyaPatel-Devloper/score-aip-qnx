@@ -1,78 +1,150 @@
-# score-aip-qnx — Makefile for QNX SDP 8.0
+# score-aip-qnx - build for QNX OS 8.0 (qcc) or Linux (gcc)
 # SPDX-License-Identifier: Apache-2.0
 #
-# Usage:
-#   source /path/to/qnx800/qnxsdp-env.sh
-#   make                  # Build for x86_64
-#   make ARCH=aarch64le   # Build for ARM64
-#   make clean
+#   source ~/qnx800/qnxsdp-env.sh && make qnx        # QNX 8.0, x86_64 (QEMU)
+#   make qnx ARCH=aarch64le                          # QNX 8.0, Raspberry Pi 5 / ARM
+#   make                                             # Linux host build (CI, development)
+#   make test                                        # Linux unit + end-to-end tests
+#   make sanitize | make tsan                        # tests under ASan+UBSan / TSan
+#   make qnx-check                                   # compile-check QNX sources on Linux
+#
+# Backends are chosen at build time (S-CORE feat_req__ai_platform__static_backend):
+#   make BACKENDS="stub mlp llm"            (default)
+#   make BACKENDS="stub mlp llm onnx" ORT_DIR=/path/to/onnxruntime
+# QNX without libsecpol: make qnx SECPOL=0
 
-ARCH       ?= x86_64
-CC          = qcc -Vgcc_nto$(ARCH)
-CFLAGS      = -Wall -Wextra -O2 -g -Iinclude
-LDFLAGS     =
+TARGET    ?= linux
+ARCH      ?= x86_64
+BACKENDS  ?= stub mlp llm
+SECPOL    ?= 1
+ORT_DIR   ?=
 
-# Output directory
-BUILDDIR    = build/$(ARCH)
+ifeq ($(TARGET),qnx)
+  CC       := qcc -Vgcc_nto$(ARCH)
+  AR       := $(shell command -v nto$(subst aarch64le,aarch64,$(ARCH))-ar 2>/dev/null || echo ar)
+  OSDIR    := os/qnx
+  BUILD    := build/qnx-$(ARCH)
+  OSFLAGS  := -D_QNX_SOURCE
+  OSLIBS   := -lm
+  ifeq ($(SECPOL),1)
+    OSFLAGS += -DAIP_HAVE_SECPOL
+    OSLIBS  += -lsecpol
+  endif
+else
+  CC       ?= gcc
+  AR       ?= ar
+  OSDIR    := os/linux
+  BUILD    ?= build/linux
+  OSFLAGS  := -D_GNU_SOURCE
+  OSLIBS   := -lm -lpthread
+endif
 
-# Sources
-SRV_SRCS    = src/main.c src/aip_model.c src/aip_secpol.c src/aip_shm.c src/aip_qplms.c backend/backend_stub.c backend/backend_onnx.c
-CLI_SRCS    = client/scoreai.c src/aip_shm.c
-DEMO_SRCS   = demo/demo_deadline.c demo/demo_secpol.c demo/demo_priority.c demo/demo_fuzz.c demo/demo_shm.c demo/demo_stress.c
+WARN      := -Wall -Wextra -Wno-unused-parameter
+CFLAGS    ?= -O2 -g
+CFLAGS    += -std=gnu11 $(WARN) $(OSFLAGS) -Iinclude -Icore -Iclient \
+             -Ithird_party/jsmn -Ithird_party/monocypher $(EXTRA_CFLAGS)
+LDFLAGS   += $(EXTRA_LDFLAGS)
 
-# Objects
-SRV_OBJS    = $(patsubst %.c,$(BUILDDIR)/%.o,$(SRV_SRCS))
-CLI_OBJS    = $(patsubst %.c,$(BUILDDIR)/%.o,$(CLI_SRCS))
+BE_SRCS   := backends/aip_backends.c
+ifneq ($(filter stub,$(BACKENDS)),)
+  CFLAGS  += -DAIP_HAVE_STUB
+  BE_SRCS += backends/backend_stub.c
+endif
+ifneq ($(filter mlp,$(BACKENDS)),)
+  CFLAGS  += -DAIP_HAVE_MLP
+  BE_SRCS += backends/backend_mlp.c
+endif
+ifneq ($(filter llm,$(BACKENDS)),)
+  CFLAGS  += -DAIP_HAVE_LLM
+  BE_SRCS += backends/backend_llm.c
+endif
+ifneq ($(filter onnx,$(BACKENDS)),)
+  CFLAGS  += -DAIP_HAVE_ONNX -I$(ORT_DIR)/include
+  BE_SRCS += backends/backend_onnx.c
+  OSLIBS  += -L$(ORT_DIR)/lib -lonnxruntime -Wl,-rpath,$(ORT_DIR)/lib
+endif
 
-# Targets
-SRV_BIN     = $(BUILDDIR)/score-aip
-DEMO_BINS   = $(BUILDDIR)/demo_deadline $(BUILDDIR)/demo_secpol $(BUILDDIR)/demo_priority $(BUILDDIR)/demo_fuzz $(BUILDDIR)/demo_shm $(BUILDDIR)/demo_stress
-LIB         = $(BUILDDIR)/libscoreai.a
+CORE_SRCS := core/aip_core.c core/aip_pkg.c core/aip_metrics.c core/aip_sha256.c core/aip_util.c \
+             third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
+SRV_SRCS  := $(CORE_SRCS) $(BE_SRCS) $(wildcard $(OSDIR)/aip_*.c)
+LIB_SRCS  := client/scoreai.c $(OSDIR)/scoreai_transport_$(notdir $(OSDIR)).c
 
-.PHONY: all clean
+SRV_OBJS  := $(patsubst %.c,$(BUILD)/%.o,$(SRV_SRCS))
+LIB_OBJS  := $(patsubst %.c,$(BUILD)/%.o,$(LIB_SRCS))
+LIB       := $(BUILD)/libscoreai.a
+SRV       := $(BUILD)/score-aip
+CLI       := $(BUILD)/scoreai
+DEMOS     := demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz demo_stress demo_priority
+DEMO_BINS := $(addprefix $(BUILD)/,$(DEMOS))
 
-all: $(SRV_BIN) $(LIB) $(DEMO_BINS)
+.PHONY: all linux qnx test sanitize tsan qnx-check models clean
 
-$(SRV_BIN): $(SRV_OBJS)
+all: $(SRV) $(CLI) $(LIB) $(DEMO_BINS)
+
+linux:
+	$(MAKE) TARGET=linux
+qnx:
+	$(MAKE) TARGET=qnx ARCH=$(ARCH)
+
+$(SRV): $(SRV_OBJS)
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
-	@echo "  LINK  $@"
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(OSLIBS)
 
-$(LIB): $(CLI_OBJS)
+$(LIB): $(LIB_OBJS)
 	@mkdir -p $(dir $@)
 	$(AR) rcs $@ $^
-	@echo "  AR    $@"
 
-$(BUILDDIR)/demo_deadline: $(BUILDDIR)/demo/demo_deadline.o $(LIB)
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -o $@ $< -L$(BUILDDIR) -lscoreai $(LDFLAGS)
-	@echo "  LINK  $@"
+$(CLI): $(BUILD)/tools/scoreai_cli.o $(LIB)
+	$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS) $(OSLIBS)
 
-$(BUILDDIR)/demo_secpol: $(BUILDDIR)/demo/demo_secpol.o $(LIB)
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -o $@ $< -L$(BUILDDIR) -lscoreai $(LDFLAGS)
-	@echo "  LINK  $@"
+$(BUILD)/demo_%: $(BUILD)/demo/demo_%.o $(LIB)
+	$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS) $(OSLIBS)
 
-$(BUILDDIR)/%.o: %.c
+$(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+# ---- Linux tests -------------------------------------------------------
+TEST_BINS := $(BUILD)/test_core $(BUILD)/test_pkg $(BUILD)/test_backends
+$(BUILD)/test_%: $(BUILD)/tests/test_%.o $(filter-out $(BUILD)/$(OSDIR)/aip_server_linux.o,$(SRV_OBJS))
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(OSLIBS)
+
+test: all $(TEST_BINS)
+	BUILD=$(BUILD) tests/run_tests.sh
+
+sanitize:
+	$(MAKE) BUILD=build/asan EXTRA_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -O1" \
+	        EXTRA_LDFLAGS="-fsanitize=address,undefined" test
+
+tsan:
+	$(MAKE) BUILD=build/tsan EXTRA_CFLAGS="-fsanitize=thread -O1" EXTRA_LDFLAGS="-fsanitize=thread" test
+
+# QNX checks that run on a Linux host (CI). Not a substitute for qcc.
+#  1. Every source of the QNX build (os/qnx, core, backends, client, CLI,
+#     demos) is compiled with -nostdinc against a stub QNX sysroot
+#     (tests/qnx_sysroot, written from the QNX 8.0 docs), with and without
+#     libsecpol, warnings as errors. A glibc-only call is an error here.
+#  2. No Linux-only call outside os/linux.
+QNX_CHECK_SRCS := $(wildcard os/qnx/*.c) core/aip_core.c core/aip_pkg.c core/aip_metrics.c \
+                  core/aip_sha256.c core/aip_util.c $(wildcard backends/backend_*.c) \
+                  backends/aip_backends.c client/scoreai.c tools/scoreai_cli.c $(wildcard demo/*.c)
+GCC_INC        := $(shell gcc -print-file-name=include)
+LINUX_ONLY     := memfd_create|accept4|SO_PEERCRED|F_ADD_SEALS|epoll_|eventfd|signalfd|getrandom|SOCK_SEQPACKET
+qnx-check:
+	@for sp in "" "-DAIP_HAVE_SECPOL"; do for f in $(filter-out backends/backend_onnx.c,$(QNX_CHECK_SRCS)); do \
+	  printf "  QNX %-34s %s\n" $$f "$$sp"; \
+	  gcc -std=gnu11 -fsyntax-only -ffreestanding -nostdinc -isystem $(GCC_INC) $(WARN) -Werror \
+	      -D__QNX__ -D_QNX_SOURCE $$sp -DAIP_HAVE_STUB -DAIP_HAVE_MLP -DAIP_HAVE_LLM \
+	      -Itests/qnx_sysroot -Iinclude -Icore -Iclient -Ithird_party/jsmn -Ithird_party/monocypher \
+	      $$f || exit 1; \
+	done; done
+	@# demo_fuzz.c has a raw-socket branch for Linux and a devctl branch for QNX
+	@if grep -nE '$(LINUX_ONLY)' $(filter-out demo/demo_fuzz.c,$(QNX_CHECK_SRCS)); then \
+	  echo "qnx-check: Linux-only call outside os/linux"; exit 1; fi
+	@echo "qnx-check: OK (stub sysroot; build with qcc for the real proof)"
+
+models:
+	tools/build_models.sh
+
 clean:
 	rm -rf build/
-
-$(BUILDDIR)/demo_priority: $(BUILDDIR)/demo/demo_priority.o $(LIB)
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -o $@ $< -L$(BUILDDIR) -lscoreai $(LDFLAGS)
-	@echo "  LINK  $@"
-
-$(BUILDDIR)/demo_fuzz: $(BUILDDIR)/demo/demo_fuzz.o $(LIB)
-	@echo "  LINK  $@"
-	$(Q)$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS)
-
-$(BUILDDIR)/demo_shm: $(BUILDDIR)/demo/demo_shm.o $(LIB)
-	@echo "  LINK  $@"
-	$(Q)$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS)
-
-$(BUILDDIR)/demo_stress: $(BUILDDIR)/demo/demo_stress.o $(LIB)
-	@echo "  LINK  $@"
-	$(Q)$(CC) $(CFLAGS) -o $@ $< $(LIB) $(LDFLAGS)
