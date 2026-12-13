@@ -16,7 +16,7 @@ What has been measured, on what, and how to reproduce it. Raw output lives in
 | End to end, ONNX Runtime adapter (stand-in library): install and answer, a run stopped at its client's 100 ms deadline (answer after 103 ms), refused in the safety domain at activation and at load, missing and too-old libraries refused while every other model runs | 13 of 13 | `tests/e2e_onnx.sh` |
 | The codelab, run as a reader runs it: every command block in one shell, every output it shows | 17 blocks run, 15 of 15 outputs as shown | `make codelab-check`, `results/linux-20261213/codelab-0.6.3.txt` |
 | Hostile inputs to perception through its domain monitor, ASan + UBSan build | 100,000: every reply answered, refused, rejected or timed out; no sanitizer report | `demo/demo_fuzz.c`, `results/linux-20261213/fuzz-0.6.7.txt` |
-| Links, anchors and repository paths named in the docs | 63 links and 281 paths, none broken | `tools/check_links.py` (in `make test`) |
+| Links, anchors and repository paths named in the docs | 64 links and 298 paths, none broken | `tools/check_links.py` (in `make test`) |
 | AddressSanitizer + UndefinedBehaviorSanitizer, ThreadSanitizer over all of the above | clean | `make sanitize`, `make tsan` |
 | Every QNX source against the stub QNX 8.0 sysroot, with and without libsecpol | compiles, no warnings | `make qnx-check` |
 

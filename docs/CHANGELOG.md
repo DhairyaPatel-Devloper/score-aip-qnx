@@ -14,6 +14,69 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.9] - 2026-12-13
+
+Protocol 5, unchanged. Theme: ONNX models, kept in their lane. S-CORE
+names ONNX Runtime for QM work and QNX lists it among its ported
+inference runtimes; the Makefile had offered it since v0.1 for a source
+file that never existed. Now ONNX models run through ONNX Runtime in the
+QM domain, and the service refuses them in the safety domain. Branch
+`harsh/v0.6.9`.
+
+### Better than 0.6.8
+
+| | 0.6.8 | 0.6.9 |
+|---|---|---|
+| ONNX models | `make BACKENDS="... onnx"` pointed at a file that never reached `backends/`; PRD R2 said it shipped in v0.2 | `backends/backend_onnx.c` in every build: any ONNX Runtime from 1.14 on, opened at start-up; `perception-onnx` 1.1.0 is the brake network exported to ONNX |
+| A runtime whose library is missing | (no such runtime) | listed "unavailable", its packages refused at verification with the reason in the log, every other model served |
+| A QM runtime in the safety domain | (no such rule) | refused at activation, with the reason in the reply, and at load for a version activated before the config changed |
+| A run past its client's deadline, inside ONNX Runtime | (no ONNX Runtime) | stopped through `RunOptionsSetTerminate()`: a 100 ms deadline answered after 103 ms |
+| Threads ONNX Runtime starts | (no ONNX Runtime) | none: one intra-op and one inter-op thread, so inference runs on the QM worker under its budget |
+| A package source of the CI runner image down | the pull-request run of 0.6.8 failed before building: packages.microsoft.com answered 403 and `apt-get update` exited 100 | `scripts/ci_tools.sh` installs from the Ubuntu lists that did download; only a package that cannot be installed fails |
+| The drive trace step after a failed build | ran anyway and added a misleading "No such file" error | runs, and uploads, only after a successful build |
+| The roadmap | listed COID-death pulses (shipped in 0.5.0) and asynchronous QM requests (0.3.0) as future work | done items listed as done, next steps current; UPSTREAM counts eleven findings |
+| Unit checks | 452 | 484 (32 for the ONNX Runtime adapter), and 13 end-to-end ONNX cases |
+
+### Added
+
+- `backends/backend_onnx.c`, runtime id `onnxruntime`: one float32 input
+  and output with fixed shapes; `dlopen()` of `SCOREAI_ORT_LIB` (a named
+  library that fails is not replaced) or `libonnxruntime.so.1`/`.so`;
+  verified bytes in, never a path; one thread, no spinning;
+  `interrupt()` = `RunOptionsSetTerminate()`; input copied, output bound,
+  a warm-up run; ONNX Runtime's log lines in the service log.
+- `third_party/onnxruntime/`: the C API header of ONNX Runtime 1.14
+  (MIT), so the compiler allows only C API 14 calls.
+- `aip_backend_t.qm_only` and `aip_pkg_runtime()`; `version()` "0.0.0"
+  means unavailable.
+- `models/packages/perception-onnx-1.1.0` and its `qm` rule in
+  `models/deploy.conf`.
+- `tests/fake_ort.c`, a stand-in library with the same C API signatures;
+  `tests/e2e_onnx.sh`; 32 checks in `tests/test_backends.c`.
+- `scripts/ci_tools.sh` and `tests/test_ci_tools.sh` (in `make test`).
+- `score-aip -h` names `SCOREAI_ORT_LIB`.
+
+### Changed
+
+- `onnx` is in the default `BACKENDS`; `make qnx-check` compiles the
+  adapter (`dlfcn.h` and `pthread_once` in the stub sysroot).
+- The QNX service lists its runtimes, which opens their libraries, before
+  `lockdown()`.
+- CI and the release workflow install their tools with
+  `scripts/ci_tools.sh` (the release workflow inline for older tags); the
+  drive trace step needs a successful build.
+- SECURITY.md lists the domain monitor, the supervisor, the fuzzing and
+  the ONNX Runtime rules as controls, and the gap that ONNX Runtime is not
+  isolated from the service.
+- docs: README, ARCHITECTURE (the adapter's rules and reasons), PRD R2,
+  SPEC_MAPPING, ROADMAP, UPSTREAM, RESULTS, DEVPOST, CONTEXT.
+
+### Not yet
+
+- A run with the real ONNX Runtime: the adapter is tested against the
+  stand-in library. The cross-check against the built-in network waits
+  for that run.
+
 ## [0.6.8] - 2026-12-13
 
 Protocol 5, unchanged. Theme: make the last steps safe to take in a hurry.
