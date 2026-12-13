@@ -116,6 +116,8 @@ do_test() {
     if [ -s "$out/drive_trace.jsonl" ] && command -v python3 >/dev/null 2>&1; then
         say "checking the QNX drive trace"
         python3 tests/check_drive.py "$out/drive_trace.jsonl" --strict-rt | tee "$out/check_drive.txt" || true
+        say "QNX next to the Linux reference"
+        python3 tools/compare_results.py results/linux-20261213 "$out" | tee "$out/compare.md" || true
     fi
     say "results in $out"
     [ -f "$out/summary.txt" ] && cat "$out/summary.txt"
