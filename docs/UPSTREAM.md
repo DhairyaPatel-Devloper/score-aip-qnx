@@ -64,7 +64,7 @@ runtime release or a future major version with a breaking operator set, so
 Suggestion: allow a range (`>=1.17.0,<2.0.0`) or a caret form.
 
 Our implementation: accepts the draft form; our runtimes report SemVer
-versions (`aip-native-mlp 1.0.0`, `aip-native-llm 1.0.0`, ORT reports its own).
+versions (`aip-native-mlp 1.0.0`, `aip-native-llm 1.0.0`).
 
 ### F4. `Load()` version constraint grammar is undefined (medium)
 
@@ -119,6 +119,31 @@ Our implementation: the record stores the aggregate hash, the key id, and the
 runtime id and version that were checked. Load re-checks the runtime version
 and refuses with `NOT_VERIFIED` if it changed.
 
+### F9. Register does not say what happens when the stored copy is bad (high)
+
+`Register` must fail with `IDENTITY_CONFLICT` when the same name and version
+arrive with different content, and the draft also says registration does not
+authenticate (that is `Verify`'s job). Taken together, the first upload of a
+name and version wins, whatever it is. We built exactly that first and found
+two failures:
+
+- **Store poisoning.** An upload with a valid manifest and signature but an
+  edited model registers (register does not check hashes), fails verify, and
+  stays. The genuine package has the same manifest and signature, so it is
+  "the same identity, same content" by any manifest-level comparison and is
+  accepted as a no-op, while the bad bytes remain. The version can never be
+  verified.
+- **Squatting.** Junk under `name@version`, signed by nobody trusted, makes
+  every later genuine upload an identity conflict.
+
+Suggestion: say that identity binds to an authentic copy. If the stored copy
+would pass `Verify`, a different upload is `IDENTITY_CONFLICT`; if it would
+not, the new upload replaces it. That also gives a repair path for a copy
+damaged in the store: register the genuine package again.
+
+Our implementation: exactly that (`aip_pkg_register()`), with regression tests
+for poisoning, squatting and repair in `tests/test_pkg.c`.
+
 ### Answers to the draft's open questions, from our build
 
 | Open question | What we did on QNX |
@@ -146,6 +171,10 @@ and refuses with `NOT_VERIFIED` if it changed.
 >    implementation-defined.
 > 6. No remove/GC call for staged or inactive versions on small targets.
 > 7. The path pattern needs regex lookahead, which some embedded validators lack.
+> 8. Register: if the first upload of a name and version is tampered or
+>    unverifiable, the genuine package becomes an identity conflict or a no-op
+>    that keeps the bad bytes. Binding identity only to a copy that would pass
+>    Verify fixes both and gives a repair path.
 >
 > Details and our choices: <link to docs/UPSTREAM.md>. Happy to turn any of
 > these into separate issues or a PR against the draft if that is useful.
