@@ -8,10 +8,10 @@ What has been measured, on what, and how to reproduce it. Raw output lives in
 
 | Check | Result | Where |
 |---|---|---|
-| Package store (register, verify, activate, approve, rollback, every refusal, poisoning and repair) | 149 checks pass | `tests/test_pkg.c` |
-| Service core (domains, quotas, cancellation, teardown, CPU clock, priority) | 53 checks pass | `tests/test_core.c` |
+| Package store (register, verify, activate, approve, rollback, every refusal, poisoning and repair, the monitor shipped and verified) | 153 checks pass | `tests/test_pkg.c` |
+| Service core (domains, quotas, cancellation, teardown, CPU clock, priority, black box, timing admission, the operating-domain monitor against its Python reference and inside the service) | 183 checks pass | `tests/test_core.c` |
 | Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3) | 95 checks pass | `tests/test_backends.c` |
-| Shipped manifests against the S-CORE schema | 5 packages valid | `tests/test_manifest_schema.py` |
+| Shipped manifests against the S-CORE schema | 6 packages valid | `tests/test_manifest_schema.py` |
 | End to end: lifecycle, deadline, priority, shared memory, stress (SIGKILL), fuzz (1,500 rounds), mixed load, access control, the drive scenario | all pass | `tests/e2e_linux.sh` |
 | AddressSanitizer + UndefinedBehaviorSanitizer, ThreadSanitizer over all of the above | clean | `make sanitize`, `make tsan` |
 | Every QNX source against the stub QNX 8.0 sysroot, with and without libsecpol | compiles, no warnings | `make qnx-check` |
@@ -32,6 +32,20 @@ registration. All are fixed, with tests.
 Both are trained on synthetic data by `tools/train/`. They are small on
 purpose: real compute with real deadlines on a CPU-only target, not driving
 skill.
+
+The perception package carries its operating-domain monitor (0.6.0): trained
+bounds per input plus a 65-64-16-64-65 autoencoder, fitted on the model's own
+training stream by `tools/train/fit_monitor.py`. With the real model, 5,000
+scans per condition (`models/src/perception-1.0.0/monitor.json`):
+
+| Condition | Flagged | Model right | Missed BRAKE |
+|---|---|---|---|
+| In-domain, held out | 0.1% | 92.0% | 10.0% |
+| Motorway, 36 to 45 m/s | 100% | 89.8% | 10.1% |
+| Creeping, 0.5 to 2.5 m/s | 100% | 84.1% | 28.1% |
+| Wide road, edges 9 to 12 m | 96.4% | 79.6% | 13.4% |
+| Tunnel walls 2.2 to 3.5 m (not caught) | 0.1% | 37.7% | 2.2% (19.4% false BRAKE) |
+| Spray on 10 to 30% of beams | 31.5% | 70.7% | 9.8% |
 
 ## Latency, Linux development build
 
@@ -132,9 +146,14 @@ the same for two clients at 10 and 30.
 | Priority a request ran at inside the service | 0 for a priority-30 client |
 | LLM CPU share, alone / with a priority-5 hog on every CPU (`demo_budget`) | 99% / 8% of a core (no budget) |
 | Crash recovery: SIGKILL the service, time until perception answers again | drive: 30 ms, 1 fail-safe frame(s); `demo_restart`: 6 ms |
+| Hang recovery: SIGSTOP the service, time until perception answers again (heartbeat, 500 ms limit) | 549 ms; black box: hung, no heartbeat |
+| Death notice: SIGKILL the service between two 20 ms ticks, time until the loop knows (QNX: _PULSE_CODE_COIDDEATH; Linux: POLLHUP) | 1.610 ms; answers again after 40 ms |
+| Drive with the operating-domain monitor (0.6.0 on): answers flagged outside perception's trained domain, frames the lane rule held | 1057 flagged, 111 held |
+| Operating-domain monitor (`demo_odd`): the service's verdict matches the offline one; wrong answers flagged; out-of-domain request refused | 6/6 match; 4 of 5 wrong answers flagged; refused 1 |
 | Black box after the crash: names the dead service and the request in flight | yes: killed by signal 9, planner in flight |
 | Safety lane: trusted client / untrusted client on the safety model, untrusted on the QM planner | opens / refused, planner opens (group rule) |
-| Drive trace checks (`check_drive.txt`) | 14 pass, 0 fail |
+| Kernel trace (QNX tracelogger): perception requests preempted / client blocked p50, p99 / CPUs the LLM workers ran on | not recorded |
+| Drive trace checks (`check_drive.txt`) | 17 pass, 0 fail |
 <!-- compare:end -->
 
 Written by `python3 tools/compare_results.py results/linux-20261213

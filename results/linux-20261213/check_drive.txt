@@ -10,6 +10,9 @@
   [PASS] plans produced
   [PASS] service reported the priority it ran at
   [PASS] perception came back after the crash test (supervised restart)
+  [PASS] the new service's black box reported the crash (killed by signal 9)
   [PASS] planner CPU time measured
   [PASS] no perception deadline miss
-RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2099 p50_us=72.1 p99_us=179.7 max_us=2367.8 misses=0 jitter_p99_us=37.7 jitter_max_us=224.8 collisions=0 plans=42 full=41 partial=0 timeout=0 assistants=2 assistant_reqs=2000 rt_prio=1 restarts=1 outage_ms=30.3 unavail=1 model_p50_us=14.3 ipc_p50_us=58.1
+  [PASS] perception's monitor flagged frames outside its trained domain
+  [PASS] no out-of-domain CLEAR moved the car towards an obstacle in its lane
+RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2097 p50_us=84.7 p99_us=203.7 max_us=1065.6 misses=0 jitter_p99_us=68.1 jitter_max_us=1224.4 collisions=0 plans=42 full=41 partial=0 timeout=0 assistants=2 assistant_reqs=2104 rt_prio=1 restarts=1 outage_ms=69.6 unavail=3 model_p50_us=16.3 ipc_p50_us=68.8 dom_frames=1057 dom_held=111
