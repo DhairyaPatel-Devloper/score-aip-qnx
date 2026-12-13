@@ -190,11 +190,14 @@ static int cmd_pkg(int argc, char **argv)
         if (rc == SCOREAI_EOK) printf("registered %s %s\n", name, ver);
         else return pkg_result(c, "register", rc, pe);
     } else if (!strcmp(op, "verify") && argc >= 4) {
-        return pkg_result(c, "verify", scoreai_pkg_verify(c, argv[2], argv[3], &pe), pe);
+        rc = scoreai_pkg_verify(c, argv[2], argv[3], &pe);      /* before reading pe */
+        return pkg_result(c, "verify", rc, pe);
     } else if (!strcmp(op, "activate") && argc >= 4) {
-        return pkg_result(c, "activate", scoreai_pkg_activate(c, argv[2], argv[3], &pe), pe);
+        rc = scoreai_pkg_activate(c, argv[2], argv[3], &pe);
+        return pkg_result(c, "activate", rc, pe);
     } else if (!strcmp(op, "approve") && argc >= 4) {
-        return pkg_result(c, "approve", scoreai_pkg_approve(c, argv[2], argv[3], &pe), pe);
+        rc = scoreai_pkg_approve(c, argv[2], argv[3], &pe);
+        return pkg_result(c, "approve", rc, pe);
     } else if (!strcmp(op, "rollback") && argc >= 3) {
         rc = scoreai_pkg_rollback(c, argv[2], ver, sizeof(ver), &pe);
         if (rc == SCOREAI_EOK) printf("rolled back %s to %s\n", argv[2], ver);
