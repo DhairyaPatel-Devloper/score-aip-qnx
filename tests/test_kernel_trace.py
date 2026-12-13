@@ -70,7 +70,8 @@ class KernelTrace(unittest.TestCase):
 
     def test_other_users_events_are_ignored(self):
         """A user event with our codes from another process is not ours."""
-        lines = open(SAMPLE).read().splitlines()
+        with open(SAMPLE) as fh:
+            lines = fh.read().splitlines()
         lines.append('t:0x00050000 CPU:01 THREAD  :THRUNNING     pid:40 tid:1')
         lines.append('t:0x00050010 CPU:01 USREVENT:EVENT:2, d0:0x00000004 d1:0x00000000')
         a = kt.Analysis(*kt.parse(lines))
@@ -80,12 +81,15 @@ class KernelTrace(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             res = os.path.join(d, 'results.txt')
             self.assertEqual(kt.main([SAMPLE, '--out', d, '--results', res]), 0)
-            md = open(os.path.join(d, 'kernel_trace.md'), encoding='utf-8').read()
+            with open(os.path.join(d, 'kernel_trace.md'), encoding='utf-8') as fh:
+                md = fh.read()
             self.assertIn('the kernel kept them there', md)
             self.assertIn('io-sock (pid 40 tid 1)', md)
-            svg = open(os.path.join(d, 'kernel_trace.svg'), encoding='utf-8').read()
+            with open(os.path.join(d, 'kernel_trace.svg'), encoding='utf-8') as fh:
+                svg = fh.read()
             self.assertTrue(svg.startswith('<svg') and svg.rstrip().endswith('</svg>'))
-            line = open(res).read().strip()
+            with open(res) as fh:
+                line = fh.read().strip()
             self.assertTrue(line.startswith('RESULT os=qnx demo=kernel_trace safety_jobs=2 preempted=1 qm_jobs=1 '
                                             'qm_cpus=1'))
 

@@ -158,16 +158,24 @@ static int cmd_top(int argc, char **argv)
     return 0;
 }
 
-/* the service's detail, e.g. the timing admission at activation, follows */
+/* The last step of a pkg command: print the result with the service's
+ * detail (e.g. the timing admission at activation), close the connection,
+ * return the exit status. */
 static int pkg_result(scoreai_t c, const char *what, int rc, int pe)
 {
     const char *d = scoreai_pkg_detail(c);
-    if (rc == SCOREAI_EOK) { printf("%s: OK%s%s\n", what, *d ? ", " : "", d); return 0; }
-    if (rc == SCOREAI_EVERIFY) {
+    int ret;
+    if (rc == SCOREAI_EOK) {
+        printf("%s: OK%s%s\n", what, *d ? ", " : "", d);
+        ret = 0;
+    } else if (rc == SCOREAI_EVERIFY) {
         printf("%s: %s%s%s%s\n", what, scoreai_pkg_strerror(pe), *d ? " (" : "", d, *d ? ")" : "");
-        return 3;
+        ret = 3;
+    } else {
+        ret = die(what, rc);
     }
-    return die(what, rc);
+    scoreai_close(c);
+    return ret;
 }
 
 static int cmd_pkg(int argc, char **argv)
@@ -216,6 +224,7 @@ static int cmd_pkg(int argc, char **argv)
         if (adm[0]) printf("timing admission: %s\n", adm);
     } else {
         fprintf(stderr, "scoreai pkg: bad arguments\n");
+        scoreai_close(c);
         return 2;
     }
     scoreai_close(c);
