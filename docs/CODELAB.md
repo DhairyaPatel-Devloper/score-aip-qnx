@@ -1,6 +1,6 @@
 # Codelab: a safety AI and an LLM on one QNX computer
 
-**Duration:** about 45 minutes. **Level:** you can build a C program from a
+**Duration:** about 50 minutes. **Level:** you can build a C program from a
 shell.
 
 In a car, the model that decides whether to brake and the language model that
@@ -21,7 +21,8 @@ lock the service down with QNX security policy permissions.
 - how a safety model and an LLM get different scheduling on one service;
 - how per-operation permissions keep apps away from model installation;
 - how the service survives its own crash without your app noticing more
-  than a few milliseconds.
+  than a few milliseconds, and how its black box tells you why it died;
+- how QNX abilities keep an infotainment app away from the safety model.
 
 **You need** a Linux x86-64 machine with `gcc`, `make` and Python 3 with the
 `cryptography` package (`pip install cryptography`). Optional: the QNX SDP 8.0
@@ -339,18 +340,99 @@ verified store; the session handle the program held stayed valid.
 > by hand while the drive demo runs, and the dashboard reports how fast the
 > service was back.
 
+## 13. Ask the black box what happened
+
+The new service knows why the old one is gone. While it ran, the old
+service wrote every request it started and finished into a small ring in
+shared memory, and shared memory outlives a process. The new service found
+the ring at start-up, saw that its writer had died without shutting down,
+and wrote a report:
+
+```sh
+build/linux/scoreai status | grep "Last crash"
+build/linux/scoreai blackbox | head -4
+cat /tmp/scoreai-postmortem-4305.txt     # use the old pid from step 12
+```
+
+```
+Last crash:   pid 4305 (v0.3.0) died after 3.3 s, killed by signal 9; in flight: planner for pid 4314; last event 15.3 ms before this start
+black box /scoreai-bb_tmp_codelab_sock: score-aip 0.3.0, pid 4321, running
+        ms  EVENT   MODEL             PID      SESSION  DOMAIN  DETAIL
+  -158.007  start   perception        4314     1        safety  prio 0
+...
+score-aip black box of pid 4305 (v0.3.0), up 3.284 s, killed by signal 9
+...
+  -18.976 ms  start   planner           pid 4314     session 2     qm  prio 0
+   -0.096 ms  end     planner           pid 4314     session 2     qm  ok  18877 us
+   -0.000 ms  start   planner           pid 4314     session 2     qm  prio 0
+```
+
+`demo_restart` kept planner requests running on a second connection, and the
+report names the one that was cut off: a `start` with no `end`. "Killed by
+signal 9" comes from the supervisor, which saw the exit status and passed it
+to the new service. `scoreai blackbox` reads the ring of the service running
+now; after a crash, and before anything restarts the service, it shows the
+dead one's.
+
+> **QNX:** the ring lives in `/dev/shmem/scoreai-bb_dev_score_aip`. Request
+> threads write it without a lock (one atomic add, then the entry's sequence
+> number last), so the safety path does not wait for the recorder. On QEMU
+> the `start` lines of perception say `prio 30`: the priority it ran at.
+
+## 14. Keep the infotainment app out of the safety lane
+
+Being allowed to load models is not enough to open a safety model. A safety
+model runs inline at its caller's priority and has a fixed number of
+sessions, so an app that opened it could take those sessions or hold the
+model while the brake loop waits. Start a third service where only group
+4242 may open safety models, and try both kinds as a user outside that
+group:
+
+```sh
+SECPOL_scoreai_safety_GID=4242 build/linux/score-aip -L /tmp/codelab/sock3 \
+    -S /tmp/codelab/store -K /tmp/codelab/trust -c /tmp/codelab/deploy.conf &
+SCOREAI_SOCKET=/tmp/codelab/sock3 build/linux/scoreai perceive 25 20
+SCOREAI_SOCKET=/tmp/codelab/sock3 build/linux/scoreai plan "SCENE pedestrian 18m ego 42kmh wet"
+SCOREAI_SOCKET=/tmp/codelab/sock3 build/linux/scoreai status | grep -i "safety\|denied"
+```
+
+```
+scoreai: load perception: denied by the access policy
+planner 1.0.0 (aip-native-llm 1.0.0): success, 57 tokens, 19.43 ms in runtime (19.21 ms CPU, priority 0), 0.01 ms queued, 19.56 ms total
+PLAN EMERGENCY BRAKE, sound horn, extra gap on wet road.
+Safety lane:  group 4242 only (SECPOL_scoreai_safety_GID)
+requests 1: ok 1, partial 0, timeout 0, cancelled 0, denied 1, errors 0
+```
+
+The same client may use the LLM but not the brake model.
+
+> **QNX:** the check is not a group but an ability the service creates at
+> start-up, `scoreai/safety` (`procmgr_ability_create()`). For every safety
+> load it asks the kernel whether the sending process holds it
+> (`ConnectClientInfoAble()`). Root holds it by default; a security policy
+> grants it to the safety clients' type (`ability scoreai/safety;` and
+> `allow perception_t self : ability { nonroot scoreai/safety };` in
+> [policy/scoreai.policy](../policy/scoreai.policy)). `demo_safety_gate`
+> shows it on QNX: a child process drops the ability and locks it, is
+> refused perception, still gets the planner, and cannot take the ability
+> back. Once running, the service also drops 30 abilities of its own (spawn,
+> fork, physical memory, I/O, interrupts...) and locks them; `scoreai status`
+> shows `Lockdown: 30 abilities denied and locked after start-up`.
+
 ## Recap
 
 You signed a model and installed it through the S-CORE lifecycle, called it
 from C with a deadline the kernel enforces on QNX, saw an LLM stopped at its
 deadline with a partial answer, watched modified packages being refused,
 upgraded and rolled back, restricted who may run models, read what each
-model costs and the priority it ran at, and crashed the service without
-losing the session.
+model costs and the priority it ran at, crashed the service without losing
+the session, read its black box, and closed the safety lane to an app that
+may still use the LLM.
 
 **Next:** read [ARCHITECTURE.md](ARCHITECTURE.md) for how deferred replies and
 unblock pulses fit together, and train your own perception model with
 `tools/train/train_perception.py` (needs PyTorch).
 
 Clean up: stop the services you started (`jobs`, then `kill %N` for each),
-then `rm -rf /tmp/codelab brake`.
+then `rm -rf /tmp/codelab brake /tmp/scoreai-postmortem-*.txt` and
+`rm -f /dev/shm/scoreai-bb_tmp_codelab_sock*` (the black boxes).

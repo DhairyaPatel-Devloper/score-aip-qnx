@@ -124,7 +124,7 @@ scripts/qnx_run.sh live    # boot QNX with the dashboard served to http://localh
 
 [docs/RUNBOOK_QNX.md](docs/RUNBOOK_QNX.md) has every step and the expected
 output. [docs/CODELAB.md](docs/CODELAB.md) walks through building your own
-safety and QM models on score-aip in about 45 minutes.
+safety and QM models on score-aip in about 50 minutes.
 
 ## Review it in ten minutes
 
@@ -141,7 +141,7 @@ safety and QM models on score-aip in about 45 minutes.
    `qnx_unblock()` and `qm_complete()`.
 4. **Run it without QNX:** `make && make test && scripts/linux_demo.sh web`.
 5. **Build on it:** the [codelab](docs/CODELAB.md) takes a model file to a
-   signed, deadline-bound, access-controlled service in about 45 minutes.
+   signed, deadline-bound, access-controlled service in about 50 minutes.
 
 ## How it works
 

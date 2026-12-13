@@ -130,7 +130,7 @@ every lifecycle decision.
 - Nine concrete findings for the S-CORE package draft, each implemented and
   tested (docs/UPSTREAM.md).
 - A codelab that takes a developer from a model file to a signed, deadline-
-  bound, access-controlled service in 45 minutes.
+  bound, access-controlled service in 50 minutes.
 
 ## What we learned
 
