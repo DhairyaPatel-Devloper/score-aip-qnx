@@ -15,8 +15,11 @@
  *   scoreai pkg install <dir>              register + verify + approve + activate
  *   scoreai plan [-d ms] "<scene>"         ask the planner, with a deadline
  *   scoreai perceive [-d ms] <obstacle_m> <speed_mps>   run the perception model
+ *   scoreai crash [-f]                     SIGKILL the service, as a crash would (a
+ *                                          supervised one, score-aip -W, comes back)
  */
 #include <math.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -253,11 +256,32 @@ static int cmd_perceive(int argc, char **argv)
     return 0;
 }
 
+/* Simulate a crash: SIGKILL the service process. Refused for an unsupervised
+ * service unless -f, because nothing would bring it back. */
+static int cmd_crash(int argc, char **argv)
+{
+    int force = argc > 1 && !strcmp(argv[1], "-f");
+    scoreai_t c = open_or_die();
+    scoreai_status_t s;
+    int rc = scoreai_status(c, &s);
+    scoreai_close(c);
+    if (rc) return die("status", rc);
+    if (!s.supervised && !force) {
+        fprintf(stderr, "score-aip (pid %d) is not supervised, so nothing would restart it; "
+                        "start it with -W, or use crash -f\n", s.server_pid);
+        return 1;
+    }
+    if (kill((pid_t)s.server_pid, SIGKILL) != 0) { perror("kill"); return 1; }
+    printf("killed score-aip pid %d with SIGKILL%s\n", s.server_pid,
+           s.supervised ? "; its supervisor starts a new one and clients reconnect on their next call" : "");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "-p")) { g_path = argv[2]; argc -= 2; argv += 2; }
     if (argc < 2) {
-        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive ...\n");
+        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash ...\n");
         return 2;
     }
     const char *cmd = argv[1];
@@ -267,6 +291,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "pkg")) return cmd_pkg(argc - 1, argv + 1);
     if (!strcmp(cmd, "plan")) return cmd_plan(argc - 1, argv + 1);
     if (!strcmp(cmd, "perceive")) return cmd_perceive(argc - 1, argv + 1);
+    if (!strcmp(cmd, "crash")) return cmd_crash(argc - 1, argv + 1);
     fprintf(stderr, "scoreai: unknown command %s\n", cmd);
     return 2;
 }

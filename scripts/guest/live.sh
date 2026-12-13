@@ -19,7 +19,7 @@ export PATH
 . /mnt/libs.sh
 slay -f demo_drive > /dev/null 2>&1
 slay -f score-aip > /dev/null 2>&1
-score-aip -S $D/store -K $D/trust -c $D/deploy.conf -D > /data/score-aip.log 2>&1 &
+score-aip -W -S $D/store -K $D/trust -c $D/deploy.conf -D > /data/score-aip.log 2>&1 &
 sleep 2
 scoreai status
 echo
@@ -32,6 +32,7 @@ else
     echo "demo_drive runs in the background (log: /data/demo_drive.log). Try:"
     echo "  cat /dev/score/status   live state as a plain file (models, latency, packages)"
     echo "  pidin -p score-aip      threads, priorities and policies"
+    echo "  scoreai crash           SIGKILL the service: watch the dashboard say it is back"
     echo "  scoreai top             per-model latency, timeouts, partial results"
     echo "  scoreai pkg list        package states, last-known-good"
     echo "  slay demo_drive         stop the demo"
