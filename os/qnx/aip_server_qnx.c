@@ -62,7 +62,10 @@
 #include <sys/slog2.h>
 #endif
 
+#include <sys/procmgr.h>
+
 #include "aip_access_qnx.h"
+#include "aip_blackbox.h"
 #include "aip_core.h"
 #include "aip_util.h"
 #include "scoreai.h"
@@ -512,6 +515,45 @@ static int do_collect(resmgr_context_t *ctp, ocb_ent_t *e)
     return _RESMGR_NOREPLY;
 }
 
+/* ---- the safety lane: a custom ability ----------------------------- */
+/* Who may open a session on a safety-domain model is not a flag the client
+ * sends: it is an ability the kernel keeps for each process. The service
+ * creates "scoreai/safety" at start-up (procmgr_ability_create()), held by
+ * root processes by default; a security policy or a parent that drops root
+ * grants it to others. Each safety load is checked with
+ * ConnectClientInfoAble() on the sender's connection, which the client
+ * cannot forge. Without it an infotainment app could open the safety model,
+ * use up its sessions or hold its runtime while the brake loop waits. */
+#define AIP_SAFETY_ABILITY "scoreai/safety"
+static int g_safety_able = -1;
+static unsigned g_locked;          /* abilities given up after start-up */
+
+static void safety_gate_init(char *desc, size_t len)
+{
+    int id = procmgr_ability_create(AIP_SAFETY_ABILITY, PROCMGR_ADN_ROOT);
+    if (id < 0) {
+        aip_log("safety gate: cannot create ability %s: %s; the safety lane is open to every client allowed to load",
+                AIP_SAFETY_ABILITY, strerror(-id));
+        snprintf(desc, len, "every client allowed to load (no ability: %s)", strerror(-id));
+        return;
+    }
+    g_safety_able = id;
+    snprintf(desc, len, "ability %s (root by default, others by policy)", AIP_SAFETY_ABILITY);
+}
+
+static int safety_allowed(resmgr_context_t *ctp)
+{
+    if (g_safety_able < 0) return 1;
+    struct _client_able able;
+    memset(&able, 0, sizeof(able));
+    able.ability = (unsigned)g_safety_able;
+    if (ConnectClientInfoAble(ctp->info.scoid, NULL, 0, &able, 1) == -1) {
+        aip_log("safety gate: ConnectClientInfoAble: %s (refused)", strerror(errno));
+        return 0;                                   /* fail closed */
+    }
+    return able.flags != 0;
+}
+
 /* ---- devctl -------------------------------------------------------- */
 
 static int cmd_of(int dcmd)
@@ -562,6 +604,14 @@ static int handle(resmgr_context_t *ctp, ocb_ent_t *e, int cmd)
         if (!read_req(ctp, &m, sizeof(m))) return EINVAL;
         if (!aip_access_check(&ctp->info, AIP_PERM_LOAD) ||
             ((m.flags & AIP_LOAD_DEV) && !aip_access_check(&ctp->info, AIP_PERM_ADMIN))) {
+            aip_core_count_denial(g_core);
+            m.result = SCOREAI_EDENIED;
+        } else if (aip_core_domain_of(g_core, &m) == AIP_DOMAIN_SAFETY && !safety_allowed(ctp)) {
+            char name[AIP_NAME_MAX];
+            aip_field(name, sizeof(name), m.name, sizeof(m.name));
+            aip_log("safety gate: pid %d lacks ability %s; may not open safety model %s",
+                    (int)ctp->info.pid, AIP_SAFETY_ABILITY, name);
+            aip_bb_record(AIP_BB_DENY, (int32_t)ctp->info.pid, 0, AIP_DOMAIN_SAFETY, name, SCOREAI_EDENIED, 0, 0);
             aip_core_count_denial(g_core);
             m.result = SCOREAI_EDENIED;
         } else {
@@ -689,6 +739,7 @@ static size_t render_status(void)
                     (int)st.server_pid, (double)st.uptime_ns / 1e9, st.proto_version, sup);
     o = snap_printf(o, "runtimes:   %s\nQM workers: %u, %s\naccess:     %s%s\n", st.backends, st.qm_workers,
                     st.qm_sched, g_access, st.dev_mode ? "; developer mode ON" : "");
+    o = snap_printf(o, "safety:     %s\n", st.safety_gate);
     o = snap_printf(o, "requests %llu: ok %llu, partial %llu, timeout %llu, cancelled %llu, denied %llu, errors %llu\n",
                     (unsigned long long)st.invokes, (unsigned long long)st.ok, (unsigned long long)st.partials,
                     (unsigned long long)st.timeouts, (unsigned long long)st.cancels,
@@ -850,6 +901,8 @@ int main(int argc, char **argv)
     cfg.endpoint = path;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
+    char gate[64];
+    safety_gate_init(gate, sizeof(gate));
 
     dispatch_t *dpp = dispatch_create();
     if (!dpp) { aip_log("dispatch_create: %s", strerror(errno)); return 1; }
@@ -907,6 +960,7 @@ int main(int argc, char **argv)
     pattr.hi_water = 4;
     pattr.increment = 1;
     pattr.maximum = (unsigned short)max_threads;
+    aip_core_set_security(g_core, gate, g_locked);
     thread_pool_t *tpp = thread_pool_create(&pattr, POOL_FLAG_EXIT_SELF);
     if (!tpp) { aip_log("thread_pool_create: %s", strerror(errno)); return 1; }
     thread_pool_start(tpp);         /* does not return with POOL_FLAG_EXIT_SELF */

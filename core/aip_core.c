@@ -93,6 +93,8 @@ struct aip_core {
     uint64_t t_start;
     uint64_t invokes, ok, timeouts, partials, cancels, denials, errors;
     uint32_t qdepth;
+    char     safety_gate[64];        /* set by the OS layer */
+    uint32_t abilities_locked;
 };
 
 /* ---------------------------------------------------------------- */
@@ -140,6 +142,23 @@ static const deploy_rule_t *rule_for(aip_core_t *c, const char *name)
     return NULL;
 }
 
+int aip_core_domain_of(aip_core_t *c, const aip_msg_load_t *m)
+{
+    if (m->flags & AIP_LOAD_DEV) return (m->flags & AIP_LOAD_DEV_SAFETY) ? AIP_DOMAIN_SAFETY : AIP_DOMAIN_QM;
+    char name[AIP_NAME_MAX];
+    aip_field(name, sizeof(name), m->name, sizeof(m->name));
+    const deploy_rule_t *r = rule_for(c, name);      /* rules never change after start-up */
+    return r ? r->domain : AIP_DOMAIN_QM;
+}
+
+void aip_core_set_security(aip_core_t *c, const char *safety_gate, uint32_t abilities_locked)
+{
+    pthread_mutex_lock(&c->mtx);
+    if (safety_gate) aip_strlcpy(c->safety_gate, safety_gate, sizeof(c->safety_gate));
+    c->abilities_locked = abilities_locked;
+    pthread_mutex_unlock(&c->mtx);
+}
+
 /* ---------------------------------------------------------------- */
 /* lifetime                                                          */
 /* ---------------------------------------------------------------- */
@@ -160,6 +179,7 @@ aip_core_t *aip_core_create(const aip_core_config_t *cfg)
     const char *sup = getenv("SCOREAI_SUPERVISED"), *rs = getenv("SCOREAI_RESTARTS");
     c->supervised = sup && sup[0] == '1';
     c->restarts = rs ? (uint32_t)strtoul(rs, NULL, 10) : 0;
+    aip_strlcpy(c->safety_gate, "every client allowed to load", sizeof(c->safety_gate));
     load_deploy(c, cfg->deploy_conf);
     c->store = aip_pkg_open(cfg->store_dir, cfg->trust_dir);
     if (!c->store) { free(c); return NULL; }
@@ -802,6 +822,8 @@ void aip_core_status(aip_core_t *c, aip_msg_status_t *st)
     st->errors = c->errors;
     aip_strlcpy(st->last_crash, c->last_crash, sizeof(st->last_crash));
     aip_strlcpy(st->qm_sched, c->qm_desc, sizeof(st->qm_sched));
+    aip_strlcpy(st->safety_gate, c->safety_gate, sizeof(st->safety_gate));
+    st->abilities_locked = c->abilities_locked;
     pthread_mutex_unlock(&c->mtx);
     aip_strlcpy(st->version, SCOREAI_VERSION_STRING, sizeof(st->version));
     aip_strlcpy(st->os, aip_platform_os(), sizeof(st->os));

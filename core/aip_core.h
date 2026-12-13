@@ -104,6 +104,9 @@ void        aip_conn_close(aip_core_t *core, aip_conn_t *conn);
 const aip_client_id_t *aip_conn_id(const aip_conn_t *conn);
 
 int  aip_core_load(aip_core_t *core, aip_conn_t *conn, aip_msg_load_t *m);
+/* The domain a load request would get (deployment config, or the developer
+ * flag), so the OS layer can check the safety gate before loading. */
+int  aip_core_domain_of(aip_core_t *core, const aip_msg_load_t *m);
 int  aip_core_unload(aip_core_t *core, aip_conn_t *conn, uint32_t session_id);
 
 /* Run or queue a job. AIP_SUBMIT_DONE: job->result etc. are set and the
@@ -122,6 +125,9 @@ int  aip_core_model_stats(aip_core_t *core, aip_msg_model_stats_t *st);
 int  aip_core_pkg(aip_core_t *core, aip_msg_pkg_t *m);
 int  aip_core_pkg_list(aip_core_t *core, aip_msg_pkg_list_t *m);
 void aip_core_count_denial(aip_core_t *core);
+/* What the OS layer enforces, for `scoreai status`. */
+void aip_core_set_security(aip_core_t *core, const char *safety_gate, uint32_t abilities_locked);
+
 
 /* Platform hooks, implemented per OS in os/<os>/aip_platform_*.c */
 int  aip_platform_start_qm_worker(pthread_t *t, void *(*fn)(void *), void *arg,

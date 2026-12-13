@@ -35,6 +35,7 @@
 
 #include "aip_core.h"
 #include "aip_util.h"
+#include "aip_blackbox.h"
 #include "scoreai.h"
 
 typedef struct lconn lconn_t;
@@ -100,6 +101,23 @@ static void access_desc(char *out, size_t len)
     if (rules) snprintf(out, len, "group rules (SECPOL_scoreai_*_GID, like QNX secpol)");
     else if (g_strict) snprintf(out, len, "root only (-s)");
     else snprintf(out, len, "root or uid %u (Linux development default)", (unsigned)g_uid);
+}
+
+/* The safety lane: who may open a session on a safety-domain model. QNX
+ * checks a custom ability (scoreai/safety) the kernel keeps per process.
+ * Linux has no such thing: SECPOL_scoreai_safety_GID names the group a
+ * client needs on top of the load permission; unset, load alone decides. */
+static int safety_allowed(const lconn_t *lc)
+{
+    const char *v = getenv("SECPOL_scoreai_safety_GID");
+    return !v || (gid_t)strtoul(v, NULL, 10) == lc->id.gid;
+}
+
+static void safety_desc(char *out, size_t len)
+{
+    const char *v = getenv("SECPOL_scoreai_safety_GID");
+    if (v) snprintf(out, len, "group %s only (SECPOL_scoreai_safety_GID)", v);
+    else snprintf(out, len, "same rule as load (Linux; QNX checks an ability)");
 }
 
 /* ---- framing ------------------------------------------------------ */
@@ -291,6 +309,14 @@ static void handle(lconn_t *lc, const aip_frame_t *f, uint8_t *p, int rx_fd)
         if (!allowed(lc, "load") || ((m.flags & AIP_LOAD_DEV) && !allowed(lc, "admin"))) {
             aip_core_count_denial(g_core);
             m.result = SCOREAI_EDENIED;
+        } else if (aip_core_domain_of(g_core, &m) == AIP_DOMAIN_SAFETY && !safety_allowed(lc)) {
+            char name[AIP_NAME_MAX];
+            aip_field(name, sizeof(name), m.name, sizeof(m.name));
+            aip_log("safety gate: pid %d (uid %u, gid %u) may not open safety model %s",
+                    (int)lc->id.pid, (unsigned)lc->id.uid, (unsigned)lc->id.gid, name);
+            aip_bb_record(AIP_BB_DENY, (int32_t)lc->id.pid, 0, AIP_DOMAIN_SAFETY, name, SCOREAI_EDENIED, 0, 0);
+            aip_core_count_denial(g_core);
+            m.result = SCOREAI_EDENIED;
         } else {
             m.result = aip_core_load(g_core, lc->conn, &m);
         }
@@ -475,6 +501,9 @@ int main(int argc, char **argv)
     cfg.endpoint = sock;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
+    char gate[64];
+    safety_desc(gate, sizeof(gate));
+    aip_core_set_security(g_core, gate, 0);
 
     int ls = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
     struct sockaddr_un addr = { .sun_family = AF_UNIX };

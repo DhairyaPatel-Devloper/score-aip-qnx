@@ -47,4 +47,18 @@ int MsgReceivePulse(int chid, void *pulse, size_t bytes, struct _msg_info *info)
 int MsgRegisterEvent(struct sigevent *event, int coid);
 int MsgUnregisterEvent(const struct sigevent *event);
 int MsgDeliverEvent(rcvid_t rcvid, const struct sigevent *event);
+
+/* QNX SDP 8.0 C Library Reference: ConnectClientInfoAble(). The caller sets
+ * ability, range_lo and range_hi; the kernel sets flags to 1 if the client
+ * holds the ability. */
+struct _client_info;
+struct _client_able {
+    unsigned ability;
+    unsigned flags;
+    uint64_t range_lo;
+    uint64_t range_hi;
+};
+int ConnectClientInfoAble(int scoid, struct _client_info **info_pp, int flags,
+                          struct _client_able * const abilities, const int nable);
+
 #endif

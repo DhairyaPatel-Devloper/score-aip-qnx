@@ -82,6 +82,11 @@ unset SCOREAI_DEVICE
 # (scoreai_invoke_async, secure events registered with MsgRegisterEvent).
 run async         demo_async -t 6 -T qnx-qemu
 
+# The safety lane is an ability the kernel keeps per process
+# (procmgr_ability_create + ConnectClientInfoAble): a child that drops
+# scoreai/safety is refused the safety model and keeps the QM planner.
+run safety_gate   demo_safety_gate -T qnx-qemu
+
 # Last, because it restarts the service and so resets its statistics:
 # SIGKILL the service mid-use; the supervisor restarts it and the client
 # library reconnects and restores its session by itself.

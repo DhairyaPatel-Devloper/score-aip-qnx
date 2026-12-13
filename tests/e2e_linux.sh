@@ -52,5 +52,16 @@ if [ "$(id -u)" = 0 ]; then
     SCOREAI_SOCKET="$S2" t "$BUILD/demo_secpol"
     kill $S2PID
 fi
+# The safety lane: a third instance where only group 4242 may open
+# safety-domain models (QNX checks the scoreai/safety ability instead).
+S3="$W/sock3"
+SECPOL_scoreai_safety_GID=4242 "$BUILD/score-aip" -L "$S3" -S "$W/store" -K "$W/trust" \
+    -c models/deploy.conf -D > "$W/server3.log" 2>&1 &
+S3PID=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$S3" ] && break; sleep 0.2; done
+[ "$(id -u)" = 0 ] && chmod 777 "$W"
+SCOREAI_SOCKET="$S3" t "$BUILD/demo_safety_gate" -T linux-e2e
+grep -q "safety gate: pid" "$W/server3.log" || { echo "FAILED: the refusal is not in the service log"; fail=1; }
+kill $S3PID
 kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
 [ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }
