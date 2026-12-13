@@ -198,7 +198,7 @@ every lifecycle decision.
   signed package with a rollback.
 - A codelab that takes a developer from a model file to a signed, deadline-
   bound, access-controlled service that says what its model was trained on,
-  in about 55 minutes. CI runs every command in it exactly as written and
+  in about 57 minutes. CI runs every command in it exactly as written and
   checks every output it shows; it is submitted to QNX's official codelabs
   (qnx/codelabs#146).
 

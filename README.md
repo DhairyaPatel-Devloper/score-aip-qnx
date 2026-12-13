@@ -202,7 +202,7 @@ safety and QM models on score-aip in about 50 minutes.
 4. **Run it without QNX:** `make && make test && scripts/linux_demo.sh web`.
 5. **Build on it:** the [codelab](docs/CODELAB.md) takes a model file to a
    signed, deadline-bound, access-controlled service that says what its
-   model was trained on, in about 55 minutes. CI runs every command in it
+   model was trained on, in about 57 minutes. CI runs every command in it
    as written and checks every output it shows (`make codelab-check`).
 
 ## How it works
