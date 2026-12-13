@@ -2,8 +2,8 @@
 """make_xl_package.py - a perception network too big for the safety lane.
 
 Writes an AIPW v1 dense network with the perception model's interface
-(65 inputs, 4 scores) but two hidden layers of 2048 units: about 4.3 million
-parameters instead of 16,964, so roughly 250 times the work per frame. Its
+(65 inputs, 4 scores) but three hidden layers of 2048 units: about 8.5 million
+parameters instead of 16,964, so roughly 500 times the work per frame. Its
 weights are a fixed small pattern, not trained: it exists to show the timing
 admission in docs/ARCHITECTURE.md refusing it ("perception-xl" has
 budget_us=2000 in models/deploy.conf), never to drive.
@@ -23,7 +23,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LAYERS = [(65, 2048, 1), (2048, 2048, 1), (2048, 4, 0)]
+LAYERS = [(65, 2048, 1), (2048, 2048, 1), (2048, 2048, 1), (2048, 4, 0)]
 
 
 def write_aipw(path):
