@@ -18,7 +18,7 @@ import sys
 
 
 def results(d):
-    """Parse RESULT lines; the first line of each kind wins (the reference)."""
+    """Parse RESULT lines; the first line of each kind is the reference."""
     out = {}
     path = os.path.join(d, "results.txt")
     if not os.path.exists(path):
@@ -41,7 +41,11 @@ def results(d):
             kind = "mixed" if kv["planners"] != "0" else "mixed_idle"
         else:
             continue
-        out.setdefault(kind, kv)
+        # the first line of a kind is the reference; later lines only add
+        # fields it does not have (a newer release measuring something more)
+        ref = out.setdefault(kind, {})
+        for k, v in kv.items():
+            ref.setdefault(k, v)
     return out
 
 

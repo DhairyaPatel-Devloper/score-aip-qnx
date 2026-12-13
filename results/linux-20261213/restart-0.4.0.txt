@@ -1,0 +1,22 @@
+perception 1.0.0 answering from service pid 30189: 40/40 ok
+planner requests not running when the service is killed
+killed the service with SIGKILL
+back after 37.7 ms: 7 calls failed fast with "service unavailable (restarting?); the next call reconnects", 0 timed out, 0 other errors (0 answered by the old service before it died)
+new service pid 30201, restarts 1, this connection reconnected 1 time
+black box: pid 30189 (v0.4.0) died after 1.2 s, killed by signal 9; nothing in flight; last event 39.1 ms before this start
+froze the service (pid 30201) with SIGSTOP
+back after 548.8 ms: 0 calls timed out against the frozen service, 1 failed fast once it was killed, 0 other errors; new service pid 30206
+black box: pid 30201 (v0.4.0) died after 0.2 s, hung, no heartbeat for 549 ms; in flight: perception for pid 30195; last event 544.2 ms be
+RESULT tag=linux-ref os=linux demo=restart outage_ms=37.7 unavail=7 late=0 other=0 reconnects=2 old_pid=30189 new_pid=30201 ok_before=40 ok_after=40 blackbox=1 inflight_planner=0 hang_ms=548.8 hang_blackbox=1
+  [PASS] the same session handle answered again after the restart (37.7 ms)
+  [PASS] a new service process took over (pid 30201, restart 1)
+  [PASS] no call during the outage failed with anything but 'unavailable' or a timeout
+  [PASS] all 40 requests after the restart succeeded (40)
+  [PASS] the new instance read the dead one's black box: killed by signal 9
+  [PASS] the service could be frozen with SIGSTOP
+  [PASS] a frozen service was noticed and replaced; the same session answered again after 548.8 ms
+  [PASS] a new service process took over from the frozen one (pid 30206, restart 2)
+  [PASS] no call during the hang failed with anything but a timeout or 'unavailable'
+  [PASS] the new instance's black box says the old one hung (no heartbeat)
+
+demo_restart: PASS (0 failed checks)

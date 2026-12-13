@@ -71,7 +71,7 @@ QNX message passing:
   every 50 ms into shared memory the supervisor watches; after 500 ms
   without a beat (stopped, or its core's lock deadlocked) the supervisor
   kills and restarts it, which releases every client. Linux reference:
-  `scoreai freeze` at 200 Hz, perception back 0.75 s later, and the black box
+  `scoreai freeze` at 200 Hz, perception back 0.55 s later, and the black box
   says `hung, no heartbeat for 550 ms`. (Before: a frozen service held its
   clients forever.)
 

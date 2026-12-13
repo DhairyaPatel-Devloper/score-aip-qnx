@@ -234,7 +234,7 @@ So the supervisor also checks that the service is alive:
 
 `scoreai freeze` stops the service with SIGSTOP to show it; `demo_restart`
 freezes the service after its crash test and checks that the same session
-answers again (Linux: about 0.75 s with the 500 ms limit). The heartbeat
+answers again (Linux: about 0.55 s with the 500 ms limit). The heartbeat
 does not catch a hang during start-up, before the first beat; the start-up
 back-off covers a service that keeps failing there.
 

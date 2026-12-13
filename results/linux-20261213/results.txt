@@ -40,3 +40,4 @@ RESULT tag=linux-ref os=linux demo=restart outage_ms=6.0 unavail=1 late=0 other=
 RESULT tag=linux-ref os=linux demo=safety_gate brake_safety=1 info_safety=0 info_qm=1
 # the same demo_restart before the black box:
 RESULT tag=linux-ref os=linux demo=restart outage_ms=6.0 unavail=1 late=0 other=0 reconnects=1 old_pid=5234 new_pid=5243 ok_before=40 ok_after=40
+RESULT tag=linux-ref os=linux demo=restart outage_ms=37.7 unavail=7 late=0 other=0 reconnects=2 old_pid=30189 new_pid=30201 ok_before=40 ok_after=40 blackbox=1 inflight_planner=0 hang_ms=548.8 hang_blackbox=1

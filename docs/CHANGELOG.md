@@ -24,7 +24,7 @@ timing claims. Branch `harsh/v0.4-automotive`.
 
 | | 0.3.0 | 0.4.0 |
 |---|---|---|
-| The service hangs (stopped, deadlocked) | its clients stay blocked, on QNX even past their deadlines, until someone notices | the supervisor sees the heartbeat stop and restarts it after 500 ms; the same session answers again after 0.75 s (Linux, `demo_restart`); the black box says it hung |
+| The service hangs (stopped, deadlocked) | its clients stay blocked, on QNX even past their deadlines, until someone notices | the supervisor sees the heartbeat stop and restarts it after 500 ms; the same session answers again after 0.55 s (Linux, `demo_restart`); the black box says it hung |
 | Evidence for the timing claims | the service's own measurements; a kernel trace that could stop early and that nobody read | the kernel's trace of the whole 2 s window, with each request's client named; `kernel_trace.py` reports blocked time, preemptions and LLM CPU placement from kernel timestamps |
 | Known defects from static analysis | not looked for | 5 found and fixed, 1 reviewed as a false positive (docs/AUDIT.md) |
 | Hostile messages the service has survived under ASan and UBSan | 1,500 (`make test`) | 200,000 (audit) plus 1,500 in every `make test` |
@@ -47,7 +47,7 @@ timing claims. Branch `harsh/v0.4-automotive`.
   restarts it, which on QNX also releases clients a frozen server would hold
   past their deadlines. The black box reports `hung, no heartbeat for N ms`.
   `scoreai freeze` shows it; `demo_restart` now also freezes the service and
-  checks that the same session answers again (Linux: 0.75 s).
+  checks that the same session answers again (Linux: 0.55 s).
 - **Audit** (docs/AUDIT.md): gcc `-fanalyzer`, clang's analyzer and cppcheck
   over every source of ours, 200,000 hostile messages against an ASan and
   UBSan build, and a check that every QNX API the docs name is in the code.
