@@ -1012,6 +1012,8 @@ static int admit(aip_core_t *c, const char *name, const char *version, const dep
     void *bm = NULL, *sess = NULL;
     uint8_t *in = NULL, *out = NULL;
     uint64_t *t = NULL;
+    aip_monitor_t *mon = NULL;          /* timed with the model, as every request runs */
+    aip_monitor_state_t *mst = NULL;
     int n = 0, failed = 0;
     if (!in_len || in_len > SCOREAI_INLINE_MAX) {
         /* fail closed: a budget the integrator set but we cannot check */
@@ -1028,11 +1030,22 @@ static int admit(aip_core_t *c, const char *name, const char *version, const dep
         pe = AIP_PKGE_RUNTIME_INCOMPATIBLE;
         goto out;
     }
+    if (res.monitor && (in_len % 4 || aip_monitor_load(res.monitor, res.monitor_len, (uint32_t)(in_len / 4), &mon) ||
+                        !(mst = aip_monitor_state_new(mon)))) {
+        snprintf(detail, dlen, "timing admission could not load the domain monitor");
+        pe = AIP_PKGE_INVALID_PACKAGE;
+        goto out;
+    }
     atomic_int stop = AIP_STOP_NONE;
     uint64_t t_start = 0;
     for (int i = 0; i < ADMIT_WARMUP + ADMIT_RUNS; i++) {
         aip_invoke_ctx_t ctx = { in, in_len, out, out_cap, 0, 0, 0, &stop, 0 };
         uint64_t a = aip_now_ns();
+        if (mst) {
+            aip_monitor_result_t mr;
+            const void *copy = NULL;
+            if (aip_monitor_check(mon, mst, in, in_len, &mr, &copy) == 0) ctx.in = copy;
+        }
         if (res.backend->invoke(sess, &ctx) != 0) failed++;
         uint64_t b = aip_now_ns();
         if (i < ADMIT_WARMUP) { t_start = b; continue; }
@@ -1058,10 +1071,13 @@ static int admit(aip_core_t *c, const char *name, const char *version, const dep
     fmt_dur(s50, sizeof(s50), p50);
     fmt_dur(sb, sizeof(sb), (uint64_t)rule->budget_us * 1000ull);
     int ok = p99 <= (uint64_t)rule->budget_us * 1000ull;
-    snprintf(detail, dlen, "%s: p99 %s %s the %s budget; p50 %s, %d runs",
-             ok ? "admitted" : "refused", s99, ok ? "within" : "over", sb, s50, n);
+    if (snprintf(detail, dlen, "%s: p99 %s %s the %s budget; p50 %s, %d runs%s", ok ? "admitted" : "refused",
+                 s99, ok ? "within" : "over", sb, s50, n, mon ? ", model + monitor" : "") < 0)
+        detail[0] = '\0';
     pe = ok ? AIP_PKGE_OK : AIP_PKGE_BUDGET_EXCEEDED;
 out:
+    aip_monitor_state_free(mst);
+    aip_monitor_free(mon);
     if (sess) res.backend->session_destroy(sess);
     if (bm) res.backend->model_unload(bm);
     free(in);
