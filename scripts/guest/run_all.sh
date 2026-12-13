@@ -8,7 +8,7 @@ R=/mnt/results
 D=/data/scoreai
 mkdir -p $R $D/store $D/trust /data/bin
 cp /mnt/bin/* /data/bin/ && chmod 755 /data/bin/*
-cp /mnt/trust/dev.pub $D/trust/
+cp /mnt/trust/*.pub $D/trust/
 cp -R /mnt/packages $D/
 cp /mnt/deploy.conf $D/
 PATH=/data/bin:$PATH
@@ -37,6 +37,11 @@ run() {
 
 run status        scoreai status
 run lifecycle     demo_lifecycle $D/packages
+# timing admission: perception 1.0.0 was measured when it was installed; a
+# 4.3-million-parameter network must be refused against the same 2 ms budget
+if [ -d /mnt/xl/perception-xl-1.0.0 ]; then
+    run admission sh -c 'scoreai pkg install /mnt/xl/perception-xl-1.0.0; echo "install rc=$? (3: refused)"; scoreai pkg list; grep "^admission" /dev/score/status'
+fi
 run deadline      demo_deadline
 run priority      demo_priority
 run shm           demo_shm

@@ -11,7 +11,7 @@
 D=/data/scoreai
 mkdir -p $D/store $D/trust /data/bin
 cp /mnt/bin/* /data/bin/ && chmod 755 /data/bin/*
-cp /mnt/trust/dev.pub $D/trust/
+cp /mnt/trust/*.pub $D/trust/     # dev.pub, and xl.pub for the timing-admission demo
 cp -R /mnt/packages $D/
 cp /mnt/deploy.conf $D/
 PATH=/data/bin:$PATH

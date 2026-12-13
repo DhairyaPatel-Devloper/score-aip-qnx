@@ -67,6 +67,17 @@ payload() {
     done
     mcopy -i "$EXTRA" -s models/packages ::/packages
     mcopy -i "$EXTRA" models/trust/dev.pub ::/trust/
+    # perception-xl for the timing admission (refused: too slow), if the host
+    # can sign it (python3-cryptography); its key goes into the trust set
+    rm -rf "$BUILD/xl"
+    if python3 -c "import cryptography" 2>/dev/null &&
+       python3 tools/make_xl_package.py "$BUILD/xl" > /dev/null 2>&1; then
+        mmd -i "$EXTRA" ::/xl
+        mcopy -i "$EXTRA" -s "$BUILD/xl/perception-xl-1.0.0" ::/xl/
+        mcopy -i "$EXTRA" "$BUILD/xl/xl.pub" ::/trust/
+    else
+        say "python3-cryptography missing: the timing-admission refusal is skipped"
+    fi
     mcopy -i "$EXTRA" models/deploy.conf scripts/guest/run_all.sh scripts/guest/live.sh scripts/guest/libs.sh ::/
     # the SDP's copies of the shared libraries we link beyond libc (used only
     # if the image lacks them; see scripts/guest/libs.sh)
