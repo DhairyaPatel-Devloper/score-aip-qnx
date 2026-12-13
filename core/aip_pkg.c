@@ -1140,8 +1140,31 @@ int aip_pkg_rollback(aip_pkg_store_t *s, const char *name, char version[AIP_VER_
     return rc;
 }
 
-int aip_pkg_remove(aip_pkg_store_t *s, const char *name, const char *version)
+/* Bytes in the regular files under dir; symlinks are not followed */
+static uint64_t tree_bytes(const char *dir)
 {
+    struct stat st;
+    if (lstat(dir, &st) != 0) return 0;
+    if (S_ISREG(st.st_mode)) return (uint64_t)st.st_size;
+    if (!S_ISDIR(st.st_mode)) return 0;
+    DIR *d = opendir(dir);
+    if (!d) return 0;
+    uint64_t n = 0;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL) {
+        char sub[1100];
+        if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0 ||
+            pathf(sub, sizeof(sub), "%s/%s", dir, de->d_name))
+            continue;
+        n += tree_bytes(sub);
+    }
+    closedir(d);
+    return n;
+}
+
+int aip_pkg_remove(aip_pkg_store_t *s, const char *name, const char *version, uint64_t *freed)
+{
+    if (freed) *freed = 0;
     aip_semver_t sv;
     if (!aip_name_ok(name) || !version || !*version || strchr(version, '/') || version[0] == '.' ||
         aip_semver_parse(version, &sv) != 0)
@@ -1176,10 +1199,12 @@ int aip_pkg_remove(aip_pkg_store_t *s, const char *name, const char *version)
         }
     }
     /* gone from the store's view in one step; the files follow */
+    uint64_t bytes = tree_bytes(dir);
     if (rename(dir, gone) != 0) {
         rc = AIP_PKGE_STORAGE_ERROR;
         goto out;
     }
+    if (freed) *freed = bytes;
     int e = aip_rmtree(gone);
     if (e)
         aip_log("package %s %s removed; some of its files in %s remain (%s), the next start retries",

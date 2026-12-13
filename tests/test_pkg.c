@@ -222,8 +222,8 @@ static void test_store(const char *fx)
     CHECK_EQ(aip_pkg_rollback(s, "planner", rv), AIP_PKGE_NO_ROLLBACK_TARGET, "1.0.0 not approved yet");
     CHECK_EQ(aip_pkg_approve(s, "planner", "1.0.0"), AIP_PKGE_OK, "approve 1.0.0 as last-known-good");
     /* remove (upstream finding F6) refuses what the car may need next */
-    CHECK_EQ(aip_pkg_remove(s, "planner", "1.1.0"), AIP_PKGE_VERSION_IN_USE, "the active version cannot be removed");
-    CHECK_EQ(aip_pkg_remove(s, "planner", "1.0.0"), AIP_PKGE_VERSION_IN_USE,
+    CHECK_EQ(aip_pkg_remove(s, "planner", "1.1.0", NULL), AIP_PKGE_VERSION_IN_USE, "the active version cannot be removed");
+    CHECK_EQ(aip_pkg_remove(s, "planner", "1.0.0", NULL), AIP_PKGE_VERSION_IN_USE,
              "nor the version a rollback would select now");
     CHECK_EQ(aip_pkg_rollback(s, "planner", rv), AIP_PKGE_OK, "rollback to 1.0.0");
     CHECK(!strcmp(rv, "1.0.0"), "rolled back to %s", rv);
@@ -239,27 +239,29 @@ static void test_store(const char *fx)
     /* removing versions: 1.2.0 is active and its floor rules out any
      * rollback, so 1.0.0 and 1.1.0 are free to go */
     char vd[1024];
-    CHECK_EQ(aip_pkg_remove(s, "planner", "1.2.0"), AIP_PKGE_VERSION_IN_USE, "the active version stays");
-    CHECK_EQ(aip_pkg_remove(s, "planner", "1.1.0"), AIP_PKGE_OK, "remove 1.1.0");
+    CHECK_EQ(aip_pkg_remove(s, "planner", "1.2.0", NULL), AIP_PKGE_VERSION_IN_USE, "the active version stays");
+    uint64_t freed = 0;
+    CHECK_EQ(aip_pkg_remove(s, "planner", "1.1.0", &freed), AIP_PKGE_OK, "remove 1.1.0");
+    CHECK(freed > 100000 && freed < 20000000, "it reports the bytes it freed (%llu)", (unsigned long long)freed);
     snprintf(vd, sizeof(vd), "%s/planner/1.1.0", store);
     CHECK(!aip_file_exists(vd), "its directory is gone");
     CHECK_EQ(aip_pkg_verify(s, "planner", "1.1.0"), AIP_PKGE_NOT_FOUND, "and it is not in the store");
-    CHECK_EQ(aip_pkg_remove(s, "planner", "1.1.0"), AIP_PKGE_NOT_FOUND, "removing it again: not found");
+    CHECK_EQ(aip_pkg_remove(s, "planner", "1.1.0", NULL), AIP_PKGE_NOT_FOUND, "removing it again: not found");
     CHECK_EQ(aip_pkg_resolve_light(s, "planner", "*", ver), AIP_PKGE_OK, "the active version still loads");
     CHECK_EQ(reg(s, pk, "planner-1.1.0"), AIP_PKGE_OK, "the same package can be registered again");
     CHECK_EQ(aip_pkg_verify(s, "planner", "1.1.0"), AIP_PKGE_OK, "and verified again");
-    CHECK_EQ(aip_pkg_remove(s, "planner", "1.0.0"), AIP_PKGE_OK, "remove 1.0.0");
+    CHECK_EQ(aip_pkg_remove(s, "planner", "1.0.0", NULL), AIP_PKGE_OK, "remove 1.0.0");
     CHECK_EQ(reg(s, bad, "conflict"), AIP_PKGE_IDENTITY_CONFLICT,
              "other bytes under a removed version are still an identity conflict");
     CHECK_EQ(reg(s, pk, "planner-1.0.0"), AIP_PKGE_OK, "the genuine 1.0.0 comes back");
     CHECK_EQ(aip_pkg_verify(s, "planner", "1.0.0"), AIP_PKGE_OK, "verifies");
     CHECK_EQ(aip_pkg_approve(s, "planner", "1.0.0"), AIP_PKGE_OK, "and can be approved again");
-    CHECK_EQ(aip_pkg_remove(s, "planner", "9.9.9"), AIP_PKGE_NOT_FOUND, "unknown version");
-    CHECK_EQ(aip_pkg_remove(s, "no-such-package", "1.0.0"), AIP_PKGE_NOT_FOUND, "unknown package");
-    CHECK_EQ(aip_pkg_remove(s, "../planner", "1.0.0"), AIP_PKGE_INVALID_ARGUMENT, "a name with a path");
-    CHECK_EQ(aip_pkg_remove(s, "planner", "../1.2.0"), AIP_PKGE_INVALID_ARGUMENT, "a version with a path");
-    CHECK_EQ(aip_pkg_remove(s, "planner", "1.0"), AIP_PKGE_INVALID_ARGUMENT, "a version that is not SemVer");
-    CHECK_EQ(aip_pkg_remove(s, "planner", ""), AIP_PKGE_INVALID_ARGUMENT, "an empty version");
+    CHECK_EQ(aip_pkg_remove(s, "planner", "9.9.9", NULL), AIP_PKGE_NOT_FOUND, "unknown version");
+    CHECK_EQ(aip_pkg_remove(s, "no-such-package", "1.0.0", NULL), AIP_PKGE_NOT_FOUND, "unknown package");
+    CHECK_EQ(aip_pkg_remove(s, "../planner", "1.0.0", NULL), AIP_PKGE_INVALID_ARGUMENT, "a name with a path");
+    CHECK_EQ(aip_pkg_remove(s, "planner", "../1.2.0", NULL), AIP_PKGE_INVALID_ARGUMENT, "a version with a path");
+    CHECK_EQ(aip_pkg_remove(s, "planner", "1.0", NULL), AIP_PKGE_INVALID_ARGUMENT, "a version that is not SemVer");
+    CHECK_EQ(aip_pkg_remove(s, "planner", "", NULL), AIP_PKGE_INVALID_ARGUMENT, "an empty version");
     /* a removal cut short (power lost mid-delete) leaves a hidden directory
      * the store never lists; the next start deletes it */
     snprintf(vd, sizeof(vd), "%s/planner/.removing.1.1.0.4242/model", store);

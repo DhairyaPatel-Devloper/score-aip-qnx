@@ -566,15 +566,15 @@ build/linux/scoreai pkg list | grep my-perception
 ```
 remove: VERSION_IN_USE (refused: it is the active version)
 remove: VERSION_IN_USE (refused: a rollback would select it)
-score-aip: package my-perception 1.1.0 removed from the store
-remove: OK
+score-aip: package my-perception 1.1.0 removed from the store (freed 68.6 KiB)
+remove: OK, freed 68.6 KiB
 my-perception  1.0.0        inactive    yes  aip-native-mlp 1.0.0     94d0163904d1bfae
 my-perception  1.2.0        active      yes  aip-native-mlp 1.0.0     94d0163904d1bfae
 ```
 
 1.2.0 is what runs, and 1.0.0 is where a rollback would go, so both stay,
-and the reply says which rule kept each one. 1.1.0 is gone, and the
-service logged it. The store kept one line about it, its hash: 1.1.0 can be
+and the reply says which rule kept each one. 1.1.0 is gone, the reply says
+how much space that freed, and the service logged it. The store kept one line about it, its hash: 1.1.0 can be
 registered again, but only with the same bytes, so a version number keeps
 meaning one model even after its files are deleted (this is our upstream
 finding F6, with the rule we propose for it).
