@@ -198,7 +198,8 @@ static int cmd_plan(int argc, char **argv)
     printf("planner %s (%s): %s, %u tokens, %.2f ms in runtime (%.2f ms CPU, priority %d), %.2f ms queued, "
            "%.2f ms total\n", info.version, info.runtime, scoreai_strerror(rc), r.progress, ms(r.latency_ns),
            ms(r.cpu_ns), r.served_prio, ms(r.queue_ns), ms(r.total_ns));
-    printf("%s%s", out, (r.output_size && out[r.output_size - 1] == '\n') ? "" : " ...\n");
+    if (r.output_size)                   /* the text so far; a partial plan ends without a newline */
+        printf("%s%s", out, out[r.output_size - 1] == '\n' ? "" : " ...\n");
     scoreai_close(c);
     return rc == SCOREAI_EOK || rc == SCOREAI_EPARTIAL ? 0 : 1;
 }
