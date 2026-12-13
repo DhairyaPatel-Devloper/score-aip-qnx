@@ -65,6 +65,15 @@ QNX message passing:
   **black box**, a flight recorder in shared memory that outlives the
   process, and reports what was in flight: `Last crash: pid 4402 (v0.3.0) died after
   36.3 s, killed by signal 9; in flight: planner for pid 4419`.
+- **A frozen AI service is caught too.** A hung server is worse than a dead
+  one: on QNX its clients stay blocked even past their deadlines, because
+  the kernel waits for the server to answer the unblock. The service beats
+  every 50 ms into shared memory the supervisor watches; after 500 ms
+  without a beat (stopped, or its core's lock deadlocked) the supervisor
+  kills and restarts it, which releases every client. Linux reference:
+  `scoreai freeze` at 200 Hz, perception back 0.75 s later, and the black box
+  says `hung, no heartbeat for 550 ms`. (Before: a frozen service held its
+  clients forever.)
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -186,6 +195,7 @@ answered later from a budgeted worker. Models come only from signed packages.
 | Give up privilege once running | One `procmgr_ability()` call with `PROCMGR_AOP_DENY \| PROCMGR_AOP_LOCK` for root and non-root drops 30 abilities after start-up | `os/qnx/aip_server_qnx.c`: `lockdown()` |
 | Know what a crashed service was doing | A lock-free ring in a named shared-memory object (`/dev/shmem`) that outlives the process; the supervisor passes the exit signal on; the next instance writes a post-mortem, `scoreai blackbox` reads the ring | `core/aip_blackbox.c`, `core/aip_supervise.c` |
 | Survive a crash of the AI service | The kernel drops a dead resource manager's pathname and fails its clients' messages at once (`ESRCH`); a `posix_spawn()` supervisor restarts it, and the client library reconnects and restores sessions | `core/aip_supervise.c`, `client/scoreai.c` (`reconnect_locked()`), `demo/demo_restart.c` |
+| Survive a hang of the AI service | A frozen server keeps reply-blocked clients waiting (`_NTO_CHF_UNBLOCK`); the service beats into a shared-memory object every 50 ms after a `pthread_mutex_trylock()` of its core lock, and the supervisor kills it after 500 ms without a beat, which releases every client | `core/aip_heartbeat.c`, `core/aip_supervise.c` |
 | No priority inversion inside the service | The core's locks use `PTHREAD_PRIO_INHERIT`, QNX's default for mutexes | `core/aip_util.c`: `aip_mutex_init_pi()` |
 | Clients must not serialise | Attribute lock released around inference | `qnx_devctl()` |
 | Reclaim a client that dies | `close_ocb` callout | `qnx_close_ocb()` |

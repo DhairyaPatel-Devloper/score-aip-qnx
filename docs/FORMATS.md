@@ -215,3 +215,22 @@ request has finished).
 `lat` holds the last 50 perception round trips in
 microseconds; `events` the last 8 decisions (kinds: `info`, `reject`, `breach`, `upgrade`, `health`,
 `rollback`, `fault`). The example values are illustrative.
+
+## Heartbeat object (alive supervision)
+
+`score-aip -W` creates `/scoreai-hb-<supervisor pid>` (POSIX shared memory,
+mode 0600) and passes its name to the service in `SCOREAI_HEARTBEAT`
+(core/aip_heartbeat.h):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `magic` | u32 | `0x53434842` ("SCHB") |
+| `period_ms` | u32 | beat period, 50 |
+| `beat_ns` | atomic u64 | `CLOCK_MONOTONIC` time of the last healthy beat; 0 before the first |
+| `stalls` | atomic u32 | beats skipped because the core's lock stayed busy |
+| `pid` | atomic i32 | the service that beats |
+
+The supervisor sets `beat_ns` to 0 before each start, kills the service
+when `beat_ns` is older than `SCOREAI_HANG_MS` (default 500, 0 = off), and
+unlinks the object when it exits.
+

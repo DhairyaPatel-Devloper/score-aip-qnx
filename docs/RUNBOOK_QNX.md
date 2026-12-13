@@ -92,8 +92,11 @@ What good looks like:
   then `service back after N ms`; `check_drive.txt` passes "perception came
   back after the crash test".
 - `restart.txt`: `demo_restart: PASS`, with the outage in milliseconds and
-  `black box: pid N (v0.3.0) died after ... killed by signal 9; in flight:
-  planner for pid M`.
+  `black box: pid N (v0.4.0) died after ... killed by signal 9; in flight:
+  planner for pid M`; then the hang: `froze the service (pid N) with
+  SIGSTOP`, `back after ... ms` (about the 500 ms hang limit plus the
+  restart) and `black box: ... hung, no heartbeat for ... ms`.
+  `service.log` has `supervisor: service pid N stopped answering`.
 - `safety_gate.txt`: `demo_safety_gate: PASS` (5 checks). If it says the
   service runs without the safety ability, `service.log` tells why
   `procmgr_ability_create()` failed.

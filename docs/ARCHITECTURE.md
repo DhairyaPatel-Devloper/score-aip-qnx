@@ -206,6 +206,38 @@ A crash of the service must not take the safety function with it.
 `demo_restart` measures the gap at 200 Hz; the drive scenario's crash test
 (`demo_drive -K 38`) shows it in the dashboard.
 
+### Hangs: alive supervision
+
+A service that hangs is worse than one that dies. `waitpid()` never fires,
+and on QNX its clients stay blocked: a client whose `TimerTimeout()` fires
+while it is reply-blocked waits for the server to answer the unblock pulse
+(the resource manager's channel has `_NTO_CHF_UNBLOCK`), so a frozen server
+keeps it blocked. Only the server's death releases it.
+
+So the supervisor also checks that the service is alive:
+
+- Before starting the service it creates a small shared-memory object
+  (`/scoreai-hb-<supervisor pid>`) and names it in `SCOREAI_HEARTBEAT`.
+- The service maps it and a thread beats every 50 ms: it stores the time if
+  the core's lock can be taken (`pthread_mutex_trylock()`, which never
+  waits). A lock that stays busy for 200 ms means a deadlock, because a
+  request thread never holds it for long (inference runs outside it), so the
+  thread stops beating. A stopped or stuck process stops beating anyway.
+- The supervisor polls `waitpid(WNOHANG)` every 50 ms and reads the beat.
+  When it is older than the hang limit (`SCOREAI_HANG_MS`, default 500 ms;
+  0 turns the check off) it kills the service with SIGKILL (which also ends a
+  stopped process) and starts a new one. Death releases every blocked
+  client at once, and the black box of the next instance says
+  `hung, no heartbeat for N ms`.
+- A hang kill does not count as a start-up failure: beats that stopped for
+  the hang limit mean the service was up.
+
+`scoreai freeze` stops the service with SIGSTOP to show it; `demo_restart`
+freezes the service after its crash test and checks that the same session
+answers again (Linux: about 0.75 s with the 500 ms limit). The heartbeat
+does not catch a hang during start-up, before the first beat; the start-up
+back-off covers a service that keeps failing there.
+
 ### Black box
 
 The new instance should also say what the old one was doing when it died,

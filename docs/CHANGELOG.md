@@ -21,6 +21,14 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
   timestamps alone, how long each perception client was blocked, whether
   anything preempted its request, which CPUs the LLM workers ran on and CPU
   time by role, with a timeline (`kernel_trace.md`, `kernel_trace.svg`).
+- **Alive supervision**: a frozen or deadlocked service is now caught, not
+  only a dead one. The service beats every 50 ms into shared memory the `-W`
+  supervisor created (only while its core's lock is not stuck); after
+  `SCOREAI_HANG_MS` (default 500 ms) without a beat the supervisor kills and
+  restarts it, which on QNX also releases clients a frozen server would hold
+  past their deadlines. The black box reports `hung, no heartbeat for N ms`.
+  `scoreai freeze` shows it; `demo_restart` now also freezes the service and
+  checks that the same session answers again (Linux: 0.75 s).
 - **Audit** (docs/AUDIT.md): gcc `-fanalyzer`, clang's analyzer and cppcheck
   over every source of ours, 200,000 hostile messages against an ASan and
   UBSan build, and a check that every QNX API the docs name is in the code.
