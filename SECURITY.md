@@ -21,6 +21,9 @@ them. This page states what it protects, how, and where it falls short.
 | Large inputs | The service writing into, or reading past, a client's buffer | QNX: single-use, read-only handle bound to the service PID; size checked against the object. Linux: memfd sealed against writes and resizing | `map_handle()`, `os/linux/aip_server_linux.c` |
 | What a model is asked | Inputs outside what it was trained on: out of range, unlike the training data, NaN or infinite | A signed operating-domain monitor checks a private copy of every request before the model runs, and the model runs on that copy, so what was checked is what is used; the answer is flagged, or refused with `SCOREAI_F_IN_DOMAIN` or `monitor=enforce` | `core/aip_monitor.c`, `run_job()` in `core/aip_core.c` |
 | The monitor itself | A malformed monitor file | Parsed only after the package's signature and every hash have been verified, and checked against the model's inputs (`INVALID_PACKAGE`) | step 5 of `verify_locked()` in `core/aip_pkg.c` |
+| Which code runs ONNX models | A package or a client choosing the library, or a library other than the one the integrator named | ONNX Runtime is opened once, at start-up, from `SCOREAI_ORT_LIB` (the service's environment, set by the integrator) or the loader path. Nothing in a package or a request names a library; a library named in the variable that fails is not replaced by another | `ort_init()` in `backends/backend_onnx.c` |
+| What ONNX Runtime runs | Model bytes changed between verification and load; files pulled in through external-data references | The verified bytes are handed over (`CreateSessionFromArray`), never a path | `onnx_model_load()` |
+| The safety lane, from QM runtimes | A runtime that allocates inside a run (ONNX Runtime) serving safety requests | `qm_only`: activation and load refuse it when the deployment config puts the package in the safety domain | `aip_core_pkg()`, the load path in `core/aip_core.c` |
 | Availability, when the service itself fails | A request that crashes the service, retried in a loop; a service that hangs, or hangs while starting | The `-W` supervisor restarts a crash at once, slows a crash storm (from the fifth restart in 10 s, 500 ms each), kills a service that stops beating or never comes up | `core/aip_supervise.c` |
 
 Verification of all of this: `tests/test_pkg.c` (156 checks, including every
@@ -30,8 +33,10 @@ hostile inputs to perception through a real session and its domain
 monitor: 224,348 messages and 100,000 inputs under ASan + UBSan with no
 finding, `results/linux-20261213/fuzz-0.6.7.txt`), the monitor parser
 against 3,000 mutated files (`tests/test_core.c`), `demo_stress` (SIGKILLed
-clients), the supervisor tests in `tests/e2e_linux.sh`, and the ASan, UBSan
-and TSan runs in CI.
+clients), the supervisor tests in `tests/e2e_linux.sh`, the ONNX Runtime
+rules in `tests/e2e_onnx.sh` and `tests/test_backends.c` (against the
+stand-in library `tests/fake_ort.c`), and the ASan, UBSan and TSan runs in
+CI.
 
 ## Known gaps
 
@@ -42,6 +47,13 @@ and TSan runs in CI.
   data. For a model with a domain monitor the gap is closed: the service
   copies the input before checking it and the model runs on the copy. The
   Linux build seals the buffer completely.
+- **ONNX Runtime runs inside the service.** It is a large third-party
+  runtime in the service's own address space. The adapter feeds it only
+  verified models, only in the QM domain, on one thread under the QM
+  budget, but does not isolate it: a defect in it can crash the service
+  (the supervisor restarts it at once and the black box keeps the
+  evidence). Moving QM runtimes into a separate process is the stronger
+  design.
 - **No key rotation or revocation.** The trust store is a directory of public
   keys. Removing a key stops new verifications but does not touch packages
   already verified.

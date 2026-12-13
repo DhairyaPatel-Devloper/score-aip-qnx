@@ -22,8 +22,11 @@ and [ai_platform PR #19](https://github.com/eclipse-score/ai_platform/pull/19).
 
 The feature request also asks for a mock adapter for testing without
 hardware (`aip-stub`, kept from v0.1) and names ONNX Runtime for QM models.
-score-aip has no ONNX Runtime backend yet (see [ROADMAP.md](ROADMAP.md)); the
-runtime interface is the place for it.
+Since 0.6.9 score-aip runs ONNX models through ONNX Runtime in the QM domain
+(`backends/backend_onnx.c`): any ONNX Runtime from 1.14 on, opened at
+start-up, one thread on the QM worker, refused in the safety domain. Its
+tests use a stand-in library with the same C API; a run with the real
+library is pending.
 
 ## AI Model Package draft (PR #19)
 
@@ -49,7 +52,7 @@ Load (F4), an explicit approve step for last-known-good (F5).
 | PRD | Requirement | Status |
 |---|---|---|
 | R1 | Real models (classifier, small language model) | Done |
-| R2 | Optional ONNX Runtime backend for QM | Not done; roadmap |
+| R2 | Optional ONNX Runtime backend for QM | Done in 0.6.9 (`backends/backend_onnx.c`; tested against a stand-in library, a run with the real library pending) |
 | R3 | Mock adapter | Done (`aip-stub`) |
 | R4 | Backends chosen at build time | Done |
 | R5 | Deadlines with clean cancellation, partial answers, queued-job cancel | Done |

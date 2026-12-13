@@ -78,9 +78,9 @@ ai_platform PR #19).
 | ID | Requirement | S-CORE trace | QNX mechanism | Target |
 |---|---|---|---|---|
 | R1 | Execute real ML models (classifier and a small language model) | `feat_req__ai_platform__workloads_execution` | Native C backends, no heap allocation per request | v0.2 |
-| R2 | Optional ONNX Runtime backend for QM models | AI Platform backends section (ONNX Runtime for non-safety use) | ORT C API; `RunOptionsSetTerminate()` for cancellation | v0.2 (Linux tested; QNX needs the qnx-ports ORT build) |
+| R2 | Optional ONNX Runtime backend for QM models | AI Platform backends section (ONNX Runtime for non-safety use) | `backends/backend_onnx.c`: ORT C API 14 opened with `dlopen()` before the lockdown, so any ONNX Runtime from 1.14 runs it; verified bytes in, never a path; one thread on the QM worker; `RunOptionsSetTerminate()` for cancel, deadline and client death; refused in the safety domain | 0.6.9 (the v0.2 entry here was wrong: its source never reached `backends/`). Tested against a stand-in library with the same C API (`tests/fake_ort.c`); a run with the real library is pending; QNX needs the qnx-ports ORT build |
 | R3 | Mock adapter for testing without hardware | AI Platform backends section | `stub` backend | v0.1 (kept) |
-| R4 | Backends chosen at build time | `feat_req__ai_platform__static_backend` | `make BACKENDS="stub mlp llm"`; no runtime `-b` flag | v0.2 |
+| R4 | Backends chosen at build time | `feat_req__ai_platform__static_backend` | `make BACKENDS="stub mlp llm onnx"` (the default since 0.6.9); no runtime `-b` flag | v0.2 |
 | R5 | Deadline-bound requests with clean cancellation | AI Platform safety section (bounded latency) | `TimerTimeout(SIGEV_UNBLOCK)` in the client, `_NTO_CHF_UNBLOCK` unblock pulse in the server, plus a server-side deadline check | v0.1 (cancel) → v0.2 (partial answers, queued-job cancel) |
 | R6 | Budgets per criticality domain | `feat_req__ai_platform__agent_execution` | Safety domain at the client's priority; QM domain on `SCHED_SPORADIC` workers with deferred `MsgReplyv()` | v0.2 |
 | R7 | Concurrent clients without head-of-line blocking | Safety section (freedom from interference) | Attribute lock released around inference; per-session state | v0.2 (fixes a v0.1 bug) |

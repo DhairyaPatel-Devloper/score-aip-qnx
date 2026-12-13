@@ -109,6 +109,14 @@ QNX message passing:
   speeds instead of 28% (no loss at normal speeds), and ships as a signed
   package: verified with its monitor, admitted on this computer, activated,
   with a rollback to 1.0.0 (`demo_odd -P models/packages`).
+- **ONNX models run too, in the QM lane.** S-CORE names ONNX Runtime for
+  non-safety work, and QNX lists it among the runtimes ported to QNX. The
+  service opens any ONNX Runtime from 1.14 on at start-up, before it gives
+  up its privileges. It hands the runtime the verified model bytes, never a
+  path, and runs it on one thread inside the QM allowance. A run that
+  passes its client's deadline is stopped inside the runtime. An ONNX model
+  in the safety lane is refused, because ONNX Runtime allocates memory
+  while it runs. `perception-onnx` is the brake network exported to ONNX.
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -159,7 +167,7 @@ behind the pedestrian.*
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 452 unit checks, end-to-end suite
+make && make test                   # build, 484 unit checks, end-to-end suites
 make codelab-check                  # run docs/CODELAB.md as written, check its outputs
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
@@ -259,7 +267,7 @@ rules that keep deferred replies safe when QNX reuses a receive ID.
 | S-CORE AI Platform requirement | Status |
 |---|---|
 | `workloads_execution`: run ML workloads | Native MLP and tiny-LLM runtimes on verified bytes |
-| `static_backend`: backends chosen at build time | `make BACKENDS="stub mlp llm"` |
+| `static_backend`: backends chosen at build time | `make BACKENDS="stub mlp llm onnx"` |
 | `safety_backends`, `agent_execution`: criticality and budgets | Safety domain inline at client priority; QM domain on sporadic workers |
 | `model_verification`, `model_lifecycle` | PR #19 lifecycle: register, verify, activate, rollback, load |
 | `qnx_linux_support` | Same core and API on QNX (resmgr) and Linux (socket) |
@@ -287,6 +295,10 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 - On QNX a read-only shared-memory handle stops the service from writing a
   client's buffer, but not the client from changing it mid-read. That can
   only spoil the client's own result. See [SECURITY.md](SECURITY.md).
+- The ONNX Runtime adapter is tested against a stand-in library with the
+  same C API (`tests/fake_ort.c`): loading, refusals, threads, deadlines
+  and the safety-lane rule. A run with the real ONNX Runtime is pending,
+  and the QNX image has no ONNX Runtime until QNX's port is built for it.
 - The operating-domain monitor's rates are measured on the synthetic
   generator the model was trained on. It does not catch tunnel walls (every
   value stays inside its trained range): 0.1%, while the model is wrong on
