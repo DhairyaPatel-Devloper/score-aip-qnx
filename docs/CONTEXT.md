@@ -8,7 +8,11 @@ score-aip implements the model execution and model lifecycle parts of the
 Eclipse S-CORE AI Platform as a QNX OS 8.0 resource manager
 (`/dev/score/aip`), with a Linux build of the same core for development and
 CI. Hackathon entry, category Automotive & Mobility; team Dhairya Patel and
-Harsh Bhanushali. v0.2 was merged into `main` from PR #57; new work goes on a branch with its own PR.
+Harsh Bhanushali. `main` holds release 0.5.0 (PR #61). From 0.6.0 the work
+ships as patch releases (0.6.1, 0.6.2, ...) that keep protocol 5, one branch
+and one pull request each (`harsh/v0.6.x`, PRs #62 on), each containing the
+ones before; the team decides when to merge and when the minor number
+changes (`docs/RELEASING.md`, `docs/SUBMISSION.md`).
 
 ## Map
 
@@ -17,13 +21,15 @@ Harsh Bhanushali. v0.2 was merged into `main` from PR #57; new work goes on a br
 | Understand the design | `docs/ARCHITECTURE.md` |
 | See what S-CORE asks and where it is done | `docs/SPEC_MAPPING.md` |
 | Build and run on QNX | `docs/RUNBOOK_QNX.md`, `scripts/qnx_run.sh` |
-| Learn the API by doing | `docs/CODELAB.md` |
+| Learn the API by doing | `docs/CODELAB.md` (`make codelab-check` runs it as written; `tools/codelab_to_claat.py` writes the QNX codelabs copy) |
 | Know a file format | `docs/FORMATS.md` |
 | See the numbers | `docs/RESULTS.md`, `results/`, `tools/compare_results.py` |
 | Prove a QNX property on a target | `demo_priority` (inheritance), `demo_budget` (sporadic budget), `cat /dev/score/status` (`PRIO`, `FROM`, `CPU s`) |
 | Know what is protected | `SECURITY.md` |
-| Cut a release, bump the version | `docs/RELEASING.md`, `include/scoreai_version.h`, `tools/check_version.sh` |
-| See why the service died | `scoreai status` ("Last crash"), `scoreai blackbox`, `/tmp/scoreai-postmortem-<pid>.txt` |
+| Cut a release, bump the version | `docs/RELEASING.md`, `include/scoreai_version.h`, `tools/check_version.sh`, `tools/release_dry_run.sh` (rehearses a tag) |
+| See why the service died | `scoreai status` ("Last crash"), `scoreai blackbox`, `scoreai-postmortem-<pid>.txt` in `$SCOREAI_POSTMORTEM_DIR` (default `/tmp`) |
+| Time restarts, or a crash storm | `tools/measure_restart.sh`, `results/linux-20261213/storm-0.6.6.txt` |
+| Know every command | `scoreai help`, `score-aip -h` (with the environment it reads) |
 
 ## Rules of the code
 
@@ -35,8 +41,16 @@ Harsh Bhanushali. v0.2 was merged into `main` from PR #57; new work goes on a br
   into the overlaid devctl buffer.
 - Every new QNX call must compile in `make qnx-check`; add its prototype to
   `tests/qnx_sysroot/` from the QNX documentation, not from memory.
-- `make test`, `make sanitize`, `make tsan` and `make qnx-check` must pass;
-  GitHub Actions runs all four.
+- `make test`, `make sanitize`, `make tsan`, `make qnx-check` and
+  `make codelab-check` must pass; GitHub Actions runs all five, and
+  rehearses the release (`tools/release_dry_run.sh`) on every push.
+  `make test` also checks every link, anchor and path the docs name
+  (`tools/check_links.py`): a renamed file breaks the build until the docs
+  follow.
+- A test is seen failing before its fix. This checkout has git-ignored
+  files a fresh one lacks (the signing keys), so before pushing a release,
+  `tools/release_dry_run.sh -t <tag> HEAD` runs the suite in a clean
+  worktree.
 - Packages are signed with the development key in `models/keys/` (never
   committed); `tools/build_models.sh` rebuilds them.
 - The version lives only in `include/scoreai_version.h`. A wire change bumps
