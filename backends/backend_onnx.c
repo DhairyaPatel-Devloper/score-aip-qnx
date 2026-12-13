@@ -85,7 +85,8 @@ static void ort_init(void)
         }
     }
     if (!h) {
-        aip_log("onnxruntime: cannot load %s (%s); ONNX packages are refused", name, err);
+        aip_log("onnxruntime: cannot load %s (%s); ONNX packages are refused",
+                names[0] ? names[0] : "libonnxruntime.so.1 or libonnxruntime.so", err);
         return;
     }
     const OrtApiBase *(*get_base)(void) = NULL;

@@ -102,6 +102,16 @@ cli pkg install models/packages/perception-1.0.0 > /dev/null 2>&1 && cli perceiv
     ok "and every other model is still served" || bad "the built-in perception model did not run"
 stop
 
+echo "-- without SCOREAI_ORT_LIB and without ONNX Runtime on the loader path"
+start SCOREAI_ORT_LIB=
+if grep -q "onnxruntime: .* loaded from libonnxruntime" "$W/log"; then
+    echo "skip an ONNX Runtime is installed on this computer"
+else
+    grep -q "onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (" "$W/log" &&
+        ok "the log names both libraries it looked for" || bad "the log does not name both default libraries"
+fi
+stop
+
 echo "-- with a library that is too old"
 start SCOREAI_ORT_LIB="$FAKE" FAKE_ORT_API=13
 cli status > "$W/out" 2>&1
