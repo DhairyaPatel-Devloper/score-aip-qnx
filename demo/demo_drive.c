@@ -839,12 +839,12 @@ int main(int argc, char **argv)
     printf("\nRESULT tag=%s os=%s demo=drive seconds=%.1f perception_n=%llu p50_us=%.1f p99_us=%.1f max_us=%.1f "
            "misses=%llu jitter_p99_us=%.1f jitter_max_us=%.1f collisions=%u plans=%u full=%u partial=%u "
            "timeout=%u assistants=%d assistant_reqs=%u rt_prio=%d restarts=%u outage_ms=%.1f unavail=%u "
-           "model_p50_us=%.1f ipc_p50_us=%.1f\n",
+           "model_p50_us=%.1f ipc_p50_us=%.1f dom_frames=%u dom_held=%u\n",
            g_tag, G.os, G.sc.t, (unsigned long long)G.lat_n, (double)fs.p50 / 1e3, (double)fs.p99 / 1e3,
            (double)G.lat_max / 1e3, (unsigned long long)G.misses, (double)fs.jit_p99 / 1e3,
            (double)G.jit_max / 1e3, G.sc.collisions, G.plan_n, G.plan_full,
            G.plan_partial, G.plan_timeout, g_assistants, G.load_reqs, G.prio_ok, G.restarts, G.outage_ms,
-           G.unavail, (double)fs.model_p50 / 1e3, (double)fs.ipc_p50 / 1e3);
+           G.unavail, (double)fs.model_p50 / 1e3, (double)fs.ipc_p50 / 1e3, G.dom_frames, G.dom_held_n);
     int ok = G.misses == 0 && G.sc.collisions == 0;
     pthread_mutex_unlock(&G.mtx);
     scoreai_unload(c, ps);

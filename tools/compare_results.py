@@ -39,6 +39,8 @@ def results(d):
             kind = "kernel_trace"
         elif kv.get("demo") == "death":
             kind = "death"
+        elif kv.get("demo") == "odd":
+            kind = "odd"
         elif "planners" in kv:
             kind = "mixed" if kv["planners"] != "0" else "mixed_idle"
         else:
@@ -135,6 +137,15 @@ def table(dirs):
         "(QNX: _PULSE_CODE_COIDDEATH; Linux: POLLHUP)",
         lambda d, r: (f"{float(r['death']['notice_ms']):.3f} ms; answers again after {float(r['death']['back_ms']):.0f} ms"
                       if float(r['death'].get('notice_ms', -1)) >= 0 else None))
+    row("Drive with the operating-domain monitor (0.6.0 on): answers flagged outside perception's "
+        "trained domain, frames the lane rule held",
+        lambda d, r: (f"{r['drive']['dom_frames']} flagged, {r['drive']['dom_held']} held"
+                      if 'dom_frames' in r.get('drive', {}) else None))
+    row("Operating-domain monitor (`demo_odd`): the service's verdict matches the offline one; "
+        "wrong answers flagged; out-of-domain request refused",
+        lambda d, r: (f"{r['odd']['agree']}/{r['odd']['scans']} match; {r['odd']['wrong_flagged']} of "
+                      f"{r['odd']['wrong']} wrong answers flagged; refused {r['odd']['refused']}"
+                      if 'agree' in r.get('odd', {}) else None))
     row("Black box after the crash: names the dead service and the request in flight",
         lambda d, r: ("yes: killed by signal 9, planner in flight"
                       if r['restart'].get('blackbox') == '1' and r['restart'].get('inflight_planner') == '1'
