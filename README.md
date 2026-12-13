@@ -108,7 +108,7 @@ results come from `scripts/qnx_run.sh test` into [`results/`](results/) and
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 297 unit checks, end-to-end suite
+make && make test                   # build, 322 unit checks, end-to-end suite
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
 ```

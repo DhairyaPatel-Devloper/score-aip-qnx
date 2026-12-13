@@ -12,7 +12,10 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- README and the Devpost text still gave 0.2.0's unit-check count (297);
+  0.3.0 has 322.
 
 ## [0.3.0] - 2026-12-13
 
