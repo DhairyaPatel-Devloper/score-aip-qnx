@@ -71,6 +71,7 @@ ifneq ($(filter onnx,$(BACKENDS)),)
 endif
 
 CORE_SRCS := core/aip_core.c core/aip_pkg.c core/aip_metrics.c core/aip_sha256.c core/aip_util.c \
+             core/aip_supervise.c \
              third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
 SRV_SRCS  := $(CORE_SRCS) $(BE_SRCS) $(wildcard $(OSDIR)/aip_*.c)
 LIB_SRCS  := client/scoreai.c $(OSDIR)/scoreai_transport_$(notdir $(OSDIR)).c
@@ -142,7 +143,7 @@ tsan:
 #     libsecpol, warnings as errors. A glibc-only call is an error here.
 #  2. No Linux-only call outside os/linux.
 QNX_CHECK_SRCS := $(wildcard os/qnx/*.c) core/aip_core.c core/aip_pkg.c core/aip_metrics.c \
-                  core/aip_sha256.c core/aip_util.c $(wildcard backends/backend_*.c) \
+                  core/aip_sha256.c core/aip_util.c core/aip_supervise.c $(wildcard backends/backend_*.c) \
                   backends/aip_backends.c client/scoreai.c tools/scoreai_cli.c $(wildcard demo/*.c)
 GCC_INC        := $(shell gcc -print-file-name=include)
 LINUX_ONLY     := memfd_create|accept4|SO_PEERCRED|F_ADD_SEALS|epoll_|eventfd|signalfd|getrandom|SOCK_SEQPACKET

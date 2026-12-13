@@ -1,6 +1,7 @@
 #ifndef _QNXSTUB_SIGNAL_H
 #define _QNXSTUB_SIGNAL_H
 #include <sys/types.h>
+typedef int sig_atomic_t;
 #define SIGINT 2
 #define SIGPIPE 13
 #define SIGTERM 15

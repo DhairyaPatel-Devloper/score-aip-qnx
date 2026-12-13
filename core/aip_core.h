@@ -123,6 +123,10 @@ int  aip_platform_start_qm_worker(pthread_t *t, void *(*fn)(void *), void *arg,
                                   const aip_qm_sched_t *s, char *desc, size_t desc_len);
 void aip_platform_trace(int event, uint32_t a, uint32_t b);
 const char *aip_platform_os(void);
+
+/* score-aip -W: run the service as a child and restart it when it dies
+ * (core/aip_supervise.c). Returns the supervisor's exit status. */
+int  aip_supervise(int argc, char **argv);
 /* Priority the calling thread runs at right now (QNX: sched_curpriority, which
  * includes message-driven priority inheritance), -1 if unknown. */
 int  aip_platform_cur_prio(void);

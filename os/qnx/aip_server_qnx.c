@@ -471,8 +471,11 @@ static size_t render_status(void)
     aip_msg_status_t st;
     aip_core_status(g_core, &st);
     size_t o = 0;
-    o = snap_printf(o, "score-aip 0.2.0 on %s, pid %d, up %.1f s, protocol v%u\n", st.os, (int)st.server_pid,
-                    (double)st.uptime_ns / 1e9, st.proto_version);
+    char sup[48] = "";
+    if (st.supervised)
+        snprintf(sup, sizeof(sup), ", supervised (%u restart%s)", st.restarts, st.restarts == 1 ? "" : "s");
+    o = snap_printf(o, "score-aip 0.2.0 on %s, pid %d, up %.1f s, protocol v%u%s\n", st.os, (int)st.server_pid,
+                    (double)st.uptime_ns / 1e9, st.proto_version, sup);
     o = snap_printf(o, "runtimes:   %s\nQM workers: %u, %s\naccess:     %s%s\n", st.backends, st.qm_workers,
                     st.qm_sched, g_access, st.dev_mode ? "; developer mode ON" : "");
     o = snap_printf(o, "requests %llu: ok %llu, partial %llu, timeout %llu, cancelled %llu, denied %llu, errors %llu\n",
@@ -579,8 +582,9 @@ static void usage(const char *p)
 {
     fprintf(stderr,
             "usage: %s [-p path] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s]\n"
-            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T] [-t threads] [-v]\n"
+            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T] [-t threads] [-v] [-W]\n"
             "  -p  device path (default " AIP_DEVICE_PATH ")\n"
+            "  -W  supervise: run the service as a child and restart it if it dies\n"
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
             "  -s  strict: require a loaded security policy (deny all without one)\n"
             "  -Q  QM workers: SCHED_SPORADIC at hi for budget_ms per period_ms, then lo\n", p);
@@ -598,7 +602,8 @@ int main(int argc, char **argv)
     cfg.max_sessions_per_conn = 8;
     cfg.qm = (aip_qm_sched_t){ .workers = 1, .hi_prio = 10, .lo_prio = 2,
                                .budget_us = 20000, .period_us = 100000 };
-    while ((opt = getopt(argc, argv, "p:S:K:c:DsQ:t:vVh")) != -1) {
+    int supervise = 0;
+    while ((opt = getopt(argc, argv, "p:S:K:c:DsQ:t:vVWh")) != -1) {
         switch (opt) {
         case 'p': path = optarg; break;
         case 'S': cfg.store_dir = optarg; break;
@@ -613,9 +618,11 @@ int main(int argc, char **argv)
         case 't': max_threads = atoi(optarg) < 2 ? 2 : atoi(optarg); break;
         case 'v': aip_verbose = 1; break;
         case 'V': printf("score-aip 0.2.0 (qnx)\n"); return 0;
+        case 'W': supervise = 1; break;
         default: usage(argv[0]); return opt == 'h' ? 0 : 2;
         }
     }
+    if (supervise) return aip_supervise(argc, argv);
     signal(SIGTERM, on_signal);
     signal(SIGINT, on_signal);
     signal(SIGPIPE, SIG_IGN);

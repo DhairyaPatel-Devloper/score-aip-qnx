@@ -115,6 +115,8 @@ typedef struct {
     char      backends[96];
     char      qm_sched[96];
     char      access[64];      /* access control in force */
+    uint32_t  supervised;      /* 1 when a supervisor restarts the service if it dies */
+    uint32_t  restarts;        /* how often it has been restarted */
 } scoreai_status_t;
 
 typedef struct {

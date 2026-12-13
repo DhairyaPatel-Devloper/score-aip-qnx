@@ -407,8 +407,9 @@ static void usage(const char *p)
 {
     fprintf(stderr,
             "usage: %s [-L socket] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s]\n"
-            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T] [-v]\n"
+            "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T] [-v] [-W]\n"
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
+            "  -W  supervise: run the service as a child and restart it if it dies\n"
             "  -s  strict: without SECPOL_*_GID variables only root may call\n", p);
 }
 
@@ -432,7 +433,8 @@ int main(int argc, char **argv)
                                .budget_us = 20000, .period_us = 100000 };
     char qmspec[128];
     int opt;
-    while ((opt = getopt(argc, argv, "L:S:K:c:DsQ:vVh")) != -1) {
+    int supervise = 0;
+    while ((opt = getopt(argc, argv, "L:S:K:c:DsQ:vVWh")) != -1) {
         switch (opt) {
         case 'L': sock = optarg; break;
         case 'S': cfg.store_dir = optarg; break;
@@ -448,9 +450,11 @@ int main(int argc, char **argv)
             break;
         case 'v': aip_verbose = 1; break;
         case 'V': printf("score-aip 0.2.0 (linux)\n"); return 0;
+        case 'W': supervise = 1; break;
         default: usage(argv[0]); return opt == 'h' ? 0 : 2;
         }
     }
+    if (supervise) return aip_supervise(argc, argv);
     g_uid = getuid();
     signal(SIGPIPE, SIG_IGN);
     struct sigaction sa = { 0 };

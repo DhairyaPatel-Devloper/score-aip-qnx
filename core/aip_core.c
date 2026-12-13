@@ -72,6 +72,8 @@ enum { JS_QUEUED = 1, JS_RUNNING = 2 };
 struct aip_core {
     pthread_mutex_t mtx;
     pthread_cond_t  qcv;
+    int      supervised;             /* started by score-aip -W */
+    uint32_t restarts;               /* restarts so far, from the supervisor */
     aip_core_config_t cfg;
     aip_pkg_store_t *store;
     deploy_rule_t rules[MAX_RULES];
@@ -153,6 +155,9 @@ aip_core_t *aip_core_create(const aip_core_config_t *cfg)
     c->next_session = 1;
     c->next_model = 1;
     c->t_start = aip_now_ns();
+    const char *sup = getenv("SCOREAI_SUPERVISED"), *rs = getenv("SCOREAI_RESTARTS");
+    c->supervised = sup && sup[0] == '1';
+    c->restarts = rs ? (uint32_t)strtoul(rs, NULL, 10) : 0;
     load_deploy(c, cfg->deploy_conf);
     c->store = aip_pkg_open(cfg->store_dir, cfg->trust_dir);
     if (!c->store) { free(c); return NULL; }
@@ -748,6 +753,8 @@ void aip_core_status(aip_core_t *c, aip_msg_status_t *st)
     st->qm_workers = (uint32_t)c->n_workers;
     st->dev_mode = (uint32_t)c->cfg.dev_mode;
     st->uptime_ns = aip_now_ns() - c->t_start;
+    st->supervised = (uint32_t)c->supervised;
+    st->restarts = c->restarts;
     st->invokes = c->invokes;
     st->ok = c->ok;
     st->timeouts = c->timeouts;

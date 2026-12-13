@@ -61,6 +61,9 @@ static int cmd_status(void)
     printf("runtimes:     %s\n", s.backends);
     printf("QM workers:   %u, %s\n", s.qm_workers, s.qm_sched);
     printf("Access:       %s\n", s.access);
+    if (s.supervised)
+        printf("Supervisor:   restarts the service if it dies (%u restart%s so far)\n", s.restarts,
+               s.restarts == 1 ? "" : "s");
     printf("models %u, sessions %u, connections %u, QM queue %u\n", s.models_loaded,
            s.sessions, s.connections, s.qm_queue_depth);
     printf("requests %llu: ok %llu, partial %llu, timeout %llu, cancelled %llu, denied %llu, errors %llu\n",

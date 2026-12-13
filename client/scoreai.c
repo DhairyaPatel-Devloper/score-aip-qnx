@@ -89,6 +89,8 @@ int scoreai_status(scoreai_t c, scoreai_status_t *out)
     put(out->backends, sizeof(out->backends), st.backends);
     put(out->qm_sched, sizeof(out->qm_sched), st.qm_sched);
     put(out->access, sizeof(out->access), st.access);
+    out->supervised = st.supervised;
+    out->restarts = st.restarts;
     return st.result;
 }
 

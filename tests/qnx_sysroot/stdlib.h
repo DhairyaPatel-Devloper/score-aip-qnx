@@ -6,6 +6,8 @@ void *calloc(size_t, size_t);
 void *realloc(void *, size_t);
 void free(void *);
 char *getenv(const char *);
+int setenv(const char *, const char *, int);
+int unsetenv(const char *);
 int atoi(const char *);
 long strtol(const char *, char **, int);
 unsigned long strtoul(const char *, char **, int);

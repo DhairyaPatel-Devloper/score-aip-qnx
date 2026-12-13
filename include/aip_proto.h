@@ -91,6 +91,8 @@ typedef struct {
     char     qm_sched[96];        /* out: how QM workers are scheduled */
     char     access[64];          /* out: access control in force (secpol, group rules) */
     int32_t  result;              /* out: SCOREAI_E* */
+    uint32_t restarts;            /* out: times the supervisor restarted the service */
+    uint32_t supervised;          /* out: 1 when started by score-aip -W */
     uint32_t reserved;
 } aip_msg_status_t;
 
