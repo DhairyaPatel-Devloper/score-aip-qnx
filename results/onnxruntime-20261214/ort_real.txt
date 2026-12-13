@@ -1,0 +1,15 @@
+-- without the library: the thread count to compare against
+-- with ONNX Runtime from /home/runner/work/_temp/ort/onnxruntime-linux-x64-1.29.1/lib/libonnxruntime.so.1
+ok   the service opened the library: ONNX Runtime 1.29.1
+ok   one network, two runtimes: the same class for 64 of 64 test vectors, scores within 7.63e-06; accuracy 62 and 62 of 64
+ok   the Loop model installs
+ok   it loads (the batch dimension of its input is open and runs as 1; the warm-up on zeros, 0 passes, finished) and answers at once at speed 0
+ok   a run of 2.5 billion passes was stopped inside ONNX Runtime at its client's 100 ms deadline (answer after 104 ms; ONNX Runtime logged: Exiting due to terminate flag being set to true)
+ok   the QM worker is free again afterwards
+ok   ONNX Runtime started no threads of its own: 2 threads without the library, 2 with it, 2 after every run above
+-- with -X: no new executable code after start-up
+ok   the service locked itself with ONNX Runtime 1.29.1 already open
+ok   under -X the two runtimes still agree: ONNX Runtime creates sessions and runs without new code
+ok   and a long run is still stopped at its deadline (answer after 104 ms)
+RESULT test=ort_real ort=1.29.1 checks=10 failed=0 agree=64/64 max_diff=7.63e-06 p50_native_us=51.1 p50_onnx_us=49.1 p99_onnx_us=66.8 stop_ms=104 threads=2/2/2 nocode=ok
+ort_real: PASS

@@ -1,0 +1,19 @@
+one network, two runtimes: aip-native-mlp and onnxruntime 1.29.1
+
+1. install both packages from /tmp/aip-ort.M72o23/pkgs
+  [PASS] perception 1.1.0 and perception-onnx 1.1.0 verified and active
+  [PASS] a session on each (aip-native-mlp 1.0.0: safety domain, served inline; onnxruntime 1.29.1: QM domain, on a QM worker)
+
+2. the 64 held-out test vectors through both
+  [PASS] both answered every vector (64 of 64)
+  [PASS] the same class from both runtimes on 64 of 64
+  [PASS] scores differ by at most 7.6e-06 between the runtimes
+  [PASS] and by at most 7.6e-06 (ONNX Runtime) and 7.6e-06 (built-in) from the trainer's
+  accuracy against the labels: built-in 62/64, ONNX Runtime 62/64
+
+3. round trip through the service, 5 rounds of 64 vectors each
+  built-in (safety domain, served inline):  p50 50.0 us, p99 66.8 us
+  ONNX Runtime (QM domain, on a QM worker):  p50 46.6 us, p99 64.1 us
+
+RESULT demo=onnx tag=ort-1.29.1-X ort=1.29.1 vectors=64 agree=64 max_diff=7.63e-06 max_diff_ref_onnx=7.63e-06 max_diff_ref_native=7.63e-06 right_native=62 right_onnx=62 p50_native_us=50.0 p99_native_us=66.8 p50_onnx_us=46.6 p99_onnx_us=64.1
+demo_onnx: PASS

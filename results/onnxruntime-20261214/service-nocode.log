@@ -1,0 +1,10 @@
+score-aip: black box: recording to shared memory /scoreai-bb_tmp_aip-ort_M72o23_nocode_sock
+score-aip: onnxruntime: 1.29.1 loaded from /home/runner/work/_temp/ort/onnxruntime-linux-x64-1.29.1/lib/libonnxruntime.so.1 (C API 14)
+score-aip: listening on /tmp/aip-ort.M72o23/nocode.sock (runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime 1.29.1; QM: SCHED_OTHER threads (Linux: no sporadic budget))
+score-aip: no new code after start-up (-X): seccomp: no executable mapping, no exec, on every thread
+score-aip: timing admission perception 1.1.0: admitted: p99 25 us within the 2.0 ms budget; p50 15 us, 300 runs, model + monitor
+score-aip: perception 1.1.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: perception-onnx 1.1.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: onnxruntime: the model's input "scan" has a dynamic batch dimension; served as a batch of one
+score-aip: onnxruntime: Non-zero status code returned while running Loop node. Name:'' Status Message: Exiting due to terminate flag being set to true.
+score-aip: shutting down
