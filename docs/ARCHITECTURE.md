@@ -1,168 +1,223 @@
 # Architecture
 
-## Overview
-
-score-aip-qnx is a QNX 8.0 resource manager that implements the
-Eclipse S-CORE AI Platform spec. It runs as a standalone process
-at `/dev/score/aip` and serves multiple client processes via a
-thread pool with priority inheritance.
-
-## Design Principles
-
-1. **Every spec requirement maps to a QNX kernel primitive.**
-   No user-space reimplementation of what the kernel already provides.
-
-2. **The service is a process, not a library.**
-   Crash isolation: if the inference backend crashes, the service
-   restarts (via QPLMS) without affecting clients.
-
-3. **Zero trust in callers.**
-   The caller's identity comes from `_msg_info`, which the kernel
-   fills. Access is checked via `secpol_check_permission()` and
-   per-process model ownership (`_msg_info.pid`).
-
-4. **Deadline enforcement is cooperative.**
-   The client arms `TimerTimeout`, the kernel sends an unblock pulse,
-   and the server cancels the backend job — all within milliseconds.
-
-## Request Flow
+score-aip is one process, `score-aip`, that owns every AI model on the
+machine. Applications link `libscoreai` and talk to it through the
+operating system's IPC: QNX message passing on the target, a UNIX socket on a
+Linux development host. The same core, runtimes, packages and API run on both;
+only the transport and the platform hooks differ, and those differences are
+the point of the QNX build.
 
 ```
-Client                    Kernel              Server (worker 1)    Server (worker 2)
-  │                         │                       │                     │
-  │ TimerTimeout(200ms)     │                       │                     │
-  │ devctl(INVOKE) ────────►│                       │                     │
-  │                         │ MsgSend ─────────────►│                     │
-  │                         │                       │ secpol_check()      │
-  │                         │                       │ lock, slot.busy=1   │
-  │                         │                       │ invoke(backend)     │
-  │                         │                       │   ...sleeping...    │
-  │                         │                       │                     │
-  │          200ms fires    │                       │                     │
-  │                         │ unblock pulse ────────┼────────────────────►│
-  │                         │                       │                     │ cancel_by_rcvid()
-  │                         │                       │                     │ backend.cancel()
-  │                         │                       │                     │ return NOREPLY
-  │                         │                       │ cancelled=1         │
-  │                         │                       │ return ETIMEOUT     │
-  │                         │ MsgReply ◄────────────│                     │
-  │ devctl returns ◄────────│                       │                     │
-  │ (ETIMEOUT, ~208ms)      │                       │                     │
+ perception (prio 30)   planner (prio 10)   assistants   scoreai CLI
+        |                      |                 |             |
+        +---------- libscoreai: scoreai_load / invoke / pkg_* ---+
+                               |
+              QNX: devctlv() on /dev/score/aip  (message passing)
+              Linux: SOCK_SEQPACKET socket      (development, CI)
+                               |
+  score-aip  +-----------------v------------------------------------+
+             | transport   os/qnx/aip_server_qnx.c  (resmgr)        |
+             |             os/linux/aip_server_linux.c              |
+             | access      secpol class "scoreai": load invoke      |
+             |             lifecycle admin                          |
+             +------------------------------------------------------+
+             | core        connections, sessions, models, jobs      |
+             |  safety     inline in the receiving thread           |
+             |  QM         queue -> SCHED_SPORADIC workers          |
+             | packages    store: register verify activate rollback |
+             | metrics     p50/p99 per model, trace events          |
+             +------------------------------------------------------+
+             | runtimes    stub | native MLP | native tiny Llama    |
+             +------------------------------------------------------+
 ```
 
-## Component Map
+## Criticality domains
 
-| Component | File | Responsibility |
+Each package is assigned a domain by the deployment configuration
+(`models/deploy.conf`), not by the package itself. Scheduling is an
+integration decision, and the S-CORE package draft keeps it out of the
+manifest too.
+
+| | Safety domain | QM domain |
 |---|---|---|
-| Entry point | `src/main.c` | CLI args, thread pool, devctl dispatch, unblock handler |
-| Model manager | `src/aip_model.c` | Load/unload/invoke with per-PID ownership, cancel by rcvid |
-| Security | `src/aip_secpol.c` | secpol integration via dlopen (optional, fail-open/closed) |
-| Sealed SHM | `src/aip_shm.c` | Zero-copy buffers with mprotect seal and handle revocation |
-| QPLMS | `src/aip_qplms.c` | Crash recovery registration via dlopen (optional) |
-| Stub backend | `backend/backend_stub.c` | Configurable-delay mock, 10 ms cancel polling |
-| Client library | `client/scoreai.c` | devctl wrappers, TimerTimeout arming, deadline helpers |
-| API header | `include/scoreai.h` | Public interface (error codes, types, functions) |
-| Wire protocol | `include/aip_proto.h` | 8 devctl commands and message structs |
+| Example | perception classifier | LLM co-pilot planner |
+| Where it runs | inline, in the resource manager thread that received the request | on budgeted QM worker threads |
+| At what priority | the client's (QNX message-driven priority inheritance) | `SCHED_SPORADIC`: hi priority for a budget per period, then low priority |
+| Reply | when the handler finishes | deferred: `_RESMGR_NOREPLY`, later `MsgReplyv()` |
+| Queueing | none | ordered by client priority, then deadline |
+| At the deadline | stopped at the next safe point, `ETIMEOUT` | the same, or a partial result if the caller allows it |
 
-## Thread Pool
+A safety request never waits behind an LLM generation: no queue, no shared
+worker, and on QNX the thread serving it runs at the priority of the thread
+that asked.
 
-```
-thread_pool_attr_t:
-  lo_water  = 2    (minimum idle threads)
-  hi_water  = 4    (grow up to this)
-  increment = 1    (add one at a time)
-  maximum   = 8    (hard cap)
-```
-
-While one worker is blocked inside a slow inference, another worker
-handles the unblock pulse or new client requests. Priority inheritance
-applies per worker thread (QNX default on message receive).
-
-## Backend Plugin Interface
-
-Backends implement `aip_backend_ops_t` (see `include/aip_model.h`):
-
-```c
-typedef struct aip_backend_ops {
-    const char *name;
-    int   (*init)(void **priv);
-    void  (*fini)(void *priv);
-    int   (*load)(void *priv, const char *path, const char *name,
-                  uint32_t max_batch, void **model_priv);
-    void  (*unload)(void *priv, void *model_priv);
-    int   (*invoke)(void *priv, void *model_priv,
-                    const void *input, size_t in_size,
-                    void *output, size_t out_cap, size_t *out_size);
-    int   (*cancel)(void *priv, void *model_priv);
-} aip_backend_ops_t;
-```
-
-The stub backend simulates inference with `nanosleep()` in 10 ms chunks,
-checking a `volatile int cancelled` flag each iteration. The delay is
-configurable via the path ("stub:500" = 500 ms) and clamped to 0-10000 ms.
-
-## Security Model
-
-### Layer 1: secpol (type-based access control)
+## A safety request on QNX
 
 ```
-secpol.conf:
-  class scoreai {
-    permission invoke;
-    permission load;
-  }
-
-  type perception_t {
-    allow scoreai invoke;
-    allow scoreai load;
-  }
-
-  type untrusted_t {
-    # no scoreai permissions → EACCES
-  }
+client thread (prio 30)              kernel                  score-aip pool thread
+ TimerTimeout(SEND|REPLY, 10 ms)
+ devctlv(AIP_CMD_INVOKE) ---------> MsgSendv ------------> MsgReceive (runs at prio 30)
+                                                           qnx_devctl()
+                                                             iofunc_attr_unlock()
+                                                             aip_access_check(invoke)
+                                                             do_invoke()
+                                                               resmgr_msgread(input)
+                                                               aip_core_submit()
+                                                                 runtime: polls aip_should_stop()
+                                                               MsgReplyv(header, output)
+ <---------------------------------------------------------
 ```
 
-Uses `secpol_check_permission(type_id, "scoreai", "invoke")` where
-`type_id` is from `_msg_info` (unforgeable by the kernel). Loaded via
-`dlopen("libsecpol.so")`. Fail-open by default; `-s` for fail-closed.
+The thread pool (`thread_pool_create`, 2 to 16 threads) matters: while one
+thread runs an inference, another must be free to receive the unblock pulse
+that stops it. v0.1 had a single thread and its deadlines took 2.2 s instead
+of 200 ms.
 
-### Layer 2: Per-process ownership
+## A QM request on QNX
 
-- `_msg_info.pid` recorded at model load
-- Unload/invoke/cancel check `owner_pid == caller_pid`
-- Cross-process access returns `EPERM`
+`aip_core_submit()` queues the job and returns `AIP_SUBMIT_QUEUED`;
+`do_invoke()` returns `_RESMGR_NOREPLY` and the pool thread goes back to
+`MsgReceive()`. The client stays reply-blocked. A QM worker
+(`aip_platform_start_qm_worker()`, `SCHED_SPORADIC`) takes the job, runs it and
+calls `qm_complete()`, which replies with `MsgReplyv()` and frees the job.
 
-### Layer 3: Input validation
+## Deadlines, in three layers
 
-- `msg->i.nbytes` validated against expected struct size → EINVAL
-- Empty name/path rejected
-- Stub delay clamped 0-10000 ms
+1. **Client.** `aipc_call()` arms `TimerTimeout(CLOCK_MONOTONIC,
+   _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, SIGEV_UNBLOCK)` for the
+   `MsgSendv()` inside `devctlv()`. If it fires before the service has
+   received the request, the kernel unblocks the client with `ETIMEDOUT`: the
+   request never ran.
+2. **Kernel unblock pulse.** If it fires after, the resmgr channel's
+   `_NTO_CHF_UNBLOCK` keeps the client blocked and sends the service a pulse.
+   `qnx_unblock()` confirms with `MsgInfo()` that `_NTO_MI_UNBLOCK_REQ` is
+   set and calls `aip_core_cancel(rcvid, AIP_STOP_DEADLINE)`. A queued job
+   completes at once with `ETIMEOUT`. A running job gets its cancel flag set
+   and its runtime interrupted; it stops at its next safe point (per layer,
+   per token) and its own thread replies, with the tokens produced so far if
+   the caller set `SCOREAI_F_PARTIAL_OK`.
+3. **Core.** The absolute deadline also travels in the request, and
+   `aip_should_stop()` checks it. That covers the short window between
+   `MsgReceive()` and `aip_core_submit()`, when there is no job to cancel yet.
 
-## Sealed Shared Memory
+On Linux, layer 2 is a `CANCEL` frame the client sends when its own timer
+expires; the service answers the same way.
 
-Zero-copy data transfer between client and service:
+### Two rules for deferred replies
 
-| Step | API | Purpose |
-|------|-----|---------|
-| Allocate | `shm_open` + `ftruncate` + `mmap` | Create buffer |
-| Write | `memcpy(buf.ptr, data, size)` | Fill with input data |
-| Seal | `mprotect(ptr, size, PROT_READ)` | Prevent producer tampering |
-| Transfer | Pass `handle` via devctl `input_shm` | Zero-copy to service |
-| Revoke | `shm_revoke(handle)` | Invalidate after use |
-| Free | `munmap` + `close` | Release resources |
+QNX gives a client thread the same receive ID (`rcvid`) for its next request
+once the previous one is answered. With deferred replies, two rules keep that
+safe:
 
-QNX 8.0 extensions (`shm_create_handle`, `SHMCTL_SEAL`, `shm_revoke`) are
-used when available; falls back to POSIX shm + mprotect for QEMU/dev.
+1. **Only the thread that owns a job replies to its rcvid.** `qnx_unblock()`
+   never falls back to `iofunc_unblock_default()`. That default answers
+   `EINTR`, which would let the client send its next request, probably with
+   the same rcvid, while our worker still holds the old one and would answer
+   the wrong request.
+2. **A job leaves the core's active list before its reply is sent**
+   (`job_complete_bookkeeping_locked()` runs before `complete()`). An unblock
+   pulse for a reused rcvid can never cancel a job that is already answered.
 
-## Threat Model
+## Concurrency inside the service
 
-| Attack Vector | Defence | Verified |
-|--------------|---------|----------|
-| Truncated devctl payload | nbytes validation → EINVAL | ✅ demo_fuzz |
-| Random garbage payloads | Service survives 2000 random requests | ✅ demo_fuzz |
-| Cross-process model theft | owner_pid check → EPERM | ✅ demo_fuzz |
-| Priority inversion | Thread pool + QNX priority inheritance | ✅ demo_priority |
-| Deadline evasion by slow backend | 10 ms cancel check loop | ✅ demo_deadline |
-| Resource exhaustion (delay) | Stub delay clamped 0-10000 ms | ✅ Code review |
-| No secpol in production | -s flag for fail-closed | ✅ Code review |
-| Sealed buffer tampering | mprotect(PROT_READ) after write | ✅ demo_shm |
+- **Attribute lock.** The resmgr layer locks the device's attribute structure
+  around each handler, and all clients share one. `qnx_devctl()` unlocks it
+  for the duration of the request, so a long inference cannot serialise
+  every client (a v0.1 bug).
+- **Open files and connections.** A core connection is created on an OCB's
+  first devctl and closed in `close_ocb`. Handlers run concurrently with the
+  attribute unlocked, so `close_ocb` can race a running handler on the same
+  OCB. The OCB map counts users, and whichever side leaves last closes the
+  connection.
+- **Core.** One mutex protects connections, sessions, models, the QM queue
+  and the active job list. Runtimes run outside it. Connections are
+  refcounted, so a job in flight keeps its connection alive after the client
+  is gone. `aip_conn_close()` frees idle sessions, completes queued jobs with
+  `ECANCEL` and tells running ones to stop.
+- **Never through the devctl buffer.** Requests are read with
+  `resmgr_msgread()` into our own memory, and replies are written from our
+  own iovs. `msg->i` and `msg->o` overlay each other, and v0.1 lost data by
+  writing into one while reading the other.
+
+## Model packages and the store
+
+Packages follow the S-CORE draft schema (vendored in
+`third_party/score_model_package`). A package directory holds
+`manifest.json`, `manifest.sig` (Ed25519 over the exact manifest bytes), the
+model files and an AI bill of materials. The service keeps its own store:
+
+```
+<store>/<name>/<version>/      copy of the package, published by rename()
+<store>/<name>/<version>/.verified   written by verify: key id, aggregate hash
+<store>/<name>/<version>/.lkg        written by approve: last-known-good
+<store>/<name>/ACTIVE                the active version (atomic write)
+<store>/<name>/HISTORY               activation history
+```
+
+| Operation | What it checks |
+|---|---|
+| register | schema, sorted unique paths, no traversal; same name and version with other bytes is `IDENTITY_CONFLICT`; staged in `.staging.*`, published by `rename()` |
+| verify | signature by a trusted key, every file's SHA-256, the aggregate hash, the BOM is a listed file, runtime constraint met; writes `.verified` |
+| activate | requires `.verified`, re-verifies, writes `ACTIVE` and `HISTORY` atomically |
+| approve | marks a verified version last-known-good |
+| rollback | newest approved, verified predecessor; refuses to go below the signed `rollback.min_version` (`ROLLBACK_FORBIDDEN`) |
+| load | resolves name + constraint (`*`, `=`, `>=`, `^`) to the active version and returns its verified bytes |
+
+Signed models stay resident after their last session closes, so the next
+load does not re-read and re-hash them. Loading another version of the same
+package evicts the old one. Developer-mode models (unsigned, raw backend
+paths, service started with `-D`, `admin` permission) are freed with their
+last session.
+
+## Runtimes
+
+A runtime (`core/aip_backend.h`) loads a model from verified bytes, creates
+per-session state and runs `invoke()` with a context that carries the
+deadline and a cancel flag. It must poll `aip_should_stop()` at safe points.
+Runtimes are compiled in, chosen with `make BACKENDS=...` (S-CORE
+`static_backend`): `aip-stub` for tests, `aip-native-mlp` (AIPW v1),
+`aip-native-llm` (AIPL v1, after llama2.c). Formats: [FORMATS.md](FORMATS.md).
+
+## Access control
+
+| Permission | Needed for |
+|---|---|
+| `load` | opening a session on a signed package |
+| `invoke` | running inference |
+| `lifecycle` | register, verify, activate, approve, rollback |
+| `admin` | developer-mode loads of unsigned models |
+
+On QNX (`SECPOL=1`, the default) these are permissions of the custom secpol
+class `scoreai`, checked with `secpol_check_permission()` against the
+`_msg_info` the kernel filled in for the message: the client cannot claim to
+be someone else. With a policy loaded, the client's type must be allowed
+(`allow <client_t> <score-aip type> : scoreai invoke;`). Without one,
+libsecpol applies its documented rule: the service's environment
+`SECPOL_scoreai_<perm>_GID`, then `SECPOL_scoreai_GID`, then `SECPOL_GID` names
+the group the client needs; if none is set the client must be root. `-s`
+refuses to run anything without a policy. `scoreai status` prints what is in
+force. The Linux server mimics the same group rules with `SO_PEERCRED`.
+
+## QNX and Linux side by side
+
+| | QNX OS 8.0 | Linux (development) |
+|---|---|---|
+| Transport | resource manager, `devctlv()` | `SOCK_SEQPACKET` UNIX socket |
+| Priority of the serving thread | the client's (inherited) | whatever the service thread has |
+| QM workers | `SCHED_SPORADIC` budget | plain threads |
+| Deadline delivery | kernel unblock pulse | client `CANCEL` frame |
+| Client identity | kernel `_msg_info` | `SO_PEERCRED` |
+| Access control | libsecpol | the same group rules, emulated |
+| Large inputs | `shm_create_handle()` for the service PID, read-only | memfd sealed against writes |
+| Trace | `trace_logi()` user events | none |
+
+## Observability
+
+- `scoreai status`: totals, QM scheduling, access control in force.
+- `scoreai top` and `scoreai models`: per-model invokes, timeouts, partials,
+  p50, p99 and max over the last 512 requests, memory.
+- Trace events (`_NTO_TRACE_USERFIRST` + n): 1 submit, 2 start, 3 done,
+  4 cancel, 5 partial. Capture with `tracelogger`, read with `traceprinter`
+  or the Momentics System Profiler next to the kernel's scheduling events.
+- `demo_drive -j`: one JSON state object every 100 ms, the trace format the
+  dashboard replays.
