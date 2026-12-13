@@ -9,6 +9,7 @@
   [PASS] no collision
   [PASS] plans produced
   [PASS] service reported the priority it ran at
+  [PASS] perception came back after the crash test (supervised restart)
   [PASS] planner CPU time measured
   [PASS] no perception deadline miss
-RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2100 p50_us=25.4 p99_us=70.3 max_us=2268.4 misses=0 jitter_p99_us=87.2 jitter_max_us=107.9 collisions=0 plans=42 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=2282 rt_prio=1
+RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2099 p50_us=72.1 p99_us=179.7 max_us=2367.8 misses=0 jitter_p99_us=37.7 jitter_max_us=224.8 collisions=0 plans=42 full=41 partial=0 timeout=0 assistants=2 assistant_reqs=2000 rt_prio=1 restarts=1 outage_ms=30.3 unavail=1 model_p50_us=14.3 ipc_p50_us=58.1
