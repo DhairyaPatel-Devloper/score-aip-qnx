@@ -84,12 +84,19 @@ static struct {
     unsigned qm_queue;
     int      prio_ok;
     int      perc_served_prio, plan_served_prio;  /* priority each ran at inside the service */
+    uint64_t model[LAT_RING], ipc[LAT_RING];      /* per answer: time in the model, time around it */
+    uint64_t ipc_n;
+    unsigned unavail;                /* perception frames with the service away (fail-safe ran) */
+    unsigned restarts;               /* service restarts the perception client came back from */
+    double   outage_ms;              /* the last one: from the kill (or first failed frame) to an answer */
+    double   kill_t, out_since;      /* when -K killed the service; first failed frame of an outage */
 } G = { .mtx = PTHREAD_MUTEX_INITIALIZER, .perc_served_prio = -1, .plan_served_prio = -1 };
 
 static atomic_int g_stop, g_plan_gen;
 static double g_t0_s;
 static int g_assistants = 2, g_plan_deadline = 400, g_prio = 30, g_seconds = 45;
 static int g_json, g_quiet, g_ascii, g_loop, g_port, g_render_hz = 10;
+static double g_kill_at;            /* -K: SIGKILL the service at this time (s), 0 = never */
 static const char *g_pkgs, *g_tag = "drive";
 
 static double now_s(void) { return (double)scoreai_clock_ns() / 1e9 - g_t0_s; }
@@ -322,23 +329,28 @@ static void *assistant_thread(void *arg)
 
 /* ---- dashboard ----------------------------------------------------------- */
 
-typedef struct { uint64_t p50, p99, jit_p99; } pstats_t;
+typedef struct { uint64_t p50, p99, jit_p99, model_p50, ipc_p50; } pstats_t;
 
 /* Percentiles of round trips and wake-up lateness. The rings are copied
  * under the lock and sorted outside it, so the safety loop never waits for a
  * sort (that matters on a slow, emulated target). */
 static void pstats(pstats_t *o)
 {
-    static uint64_t lt[LAT_RING], jt[LAT_RING];
+    static uint64_t lt[LAT_RING], jt[LAT_RING], mt[LAT_RING], it[LAT_RING];
     pthread_mutex_lock(&G.mtx);
     size_t n = G.lat_n < LAT_RING ? (size_t)G.lat_n : LAT_RING;
     size_t m = G.jit_n < LAT_RING ? (size_t)G.jit_n : LAT_RING;
+    size_t k = G.ipc_n < LAT_RING ? (size_t)G.ipc_n : LAT_RING;
     memcpy(lt, G.lat, n * sizeof(uint64_t));
     memcpy(jt, G.jit, m * sizeof(uint64_t));
+    memcpy(mt, G.model, k * sizeof(uint64_t));
+    memcpy(it, G.ipc, k * sizeof(uint64_t));
     pthread_mutex_unlock(&G.mtx);
     o->p50 = demo_pct(lt, n, 0.50);
     o->p99 = demo_pct(lt, n, 0.99);
     o->jit_p99 = demo_pct(jt, m, 0.99);
+    o->model_p50 = demo_pct(mt, k, 0.50);
+    o->ipc_p50 = demo_pct(it, k, 0.50);
 }
 
 static void json_escape(char *dst, size_t n, const char *s)
@@ -366,7 +378,8 @@ static size_t state_json(char *b, size_t n, unsigned *ev_sent)
         "{\"t\":%.2f,\"os\":\"%s\",\"tag\":\"%s\",\"v\":%.2f,\"obst\":%.1f,\"kind\":\"%s\",\"road\":\"%s\","
         "\"cls\":\"%s\",\"raw\":\"%s\",\"mode\":\"%s\",\"fault\":%d,\"collisions\":%u,"
         "\"perc\":{\"n\":%llu,\"last_us\":%.1f,\"p50_us\":%.1f,\"p99_us\":%.1f,\"max_us\":%.1f,"
-        "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d,\"served_prio\":%d,\"jit_p99_us\":%.1f,\"jit_max_us\":%.1f},"
+        "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d,\"served_prio\":%d,\"jit_p99_us\":%.1f,\"jit_max_us\":%.1f,"
+        "\"model_p50_us\":%.1f,\"ipc_p50_us\":%.1f,\"unavail\":%u},"
         "\"plan\":{\"text\":\"%s\",\"status\":\"%s\",\"ver\":\"%s\",\"ms\":%.1f,\"queue_ms\":%.1f,\"cpu_ms\":%.1f,\"served_prio\":%d,"
         "\"tokens\":%u,\"n\":%u,\"full\":%u,\"partial\":%u,\"timeout\":%u,\"deadline_ms\":%d},"
         "\"load\":{\"clients\":%d,\"reqs\":%u,\"tokens\":%llu,\"qm_cpu_pct\":%.1f},",
@@ -375,13 +388,15 @@ static size_t state_json(char *b, size_t n, unsigned *ev_sent)
         k_modes[G.sc.mode], G.sc.fault, G.sc.collisions,
         (unsigned long long)G.lat_n, (double)G.lat_last / 1e3, (double)ps.p50 / 1e3, (double)ps.p99 / 1e3,
         (double)G.lat_max / 1e3, (unsigned long long)G.misses, PERC_DEADLINE, g_prio, G.prio_ok, G.perc_served_prio,
-        (double)ps.jit_p99 / 1e3, (double)G.jit_max / 1e3,
+        (double)ps.jit_p99 / 1e3, (double)G.jit_max / 1e3, (double)ps.model_p50 / 1e3, (double)ps.ipc_p50 / 1e3,
+        G.unavail,
         plan, G.plan_status, G.plan_ver, G.plan_ms, G.plan_queue_ms, G.plan_cpu_ms, G.plan_served_prio, G.plan_tokens, G.plan_n,
         G.plan_full, G.plan_partial, G.plan_timeout, g_plan_deadline,
         g_assistants, G.load_reqs, (unsigned long long)G.load_tokens,
         G.sc.t > 0 ? (double)G.qm_cpu_ns / 1e9 / G.sc.t * 100.0 : 0.0);
     json_escape(esc, sizeof(esc), G.qm_sched);
-    o += (size_t)snprintf(b + o, n - o, "\"svc\":{\"qm_sched\":\"%s\",", esc);
+    o += (size_t)snprintf(b + o, n - o, "\"svc\":{\"restarts\":%u,\"outage_ms\":%.1f,\"qm_sched\":\"%s\",",
+                          G.restarts, G.outage_ms, esc);
     json_escape(esc, sizeof(esc), G.access);
     o += (size_t)snprintf(b + o, n - o,
         "\"access\":\"%s\"},\"models\":{\"perception\":\"%s\",\"planner\":\"%s\",\"lkg\":\"%s\"},\"lat\":[",
@@ -449,7 +464,12 @@ static void render(void)
     printf("   tick wake-up lateness: p99 %.3f ms, max %.3f ms   ran inside the service at prio %d%s\033[K\n",
            (double)ps.jit_p99 / 1e6, (double)G.jit_max / 1e6, G.perc_served_prio,
            G.prio_ok && G.perc_served_prio == g_prio ? " (inherited)" : "");
-    printf("   ");
+    printf("   median answer: model %.3f ms + trip through the service %.3f ms", (double)ps.model_p50 / 1e6,
+           (double)ps.ipc_p50 / 1e6);
+    if (G.restarts)
+        printf("  ·  service restarts %u, last back in %.0f ms (%u fail-safe frames)", G.restarts,
+               G.outage_ms, G.unavail);
+    printf("\033[K\n   ");
     size_t have = G.lat_n < 60 ? (size_t)G.lat_n : 60;
     for (size_t i = 0; i < have; i++) printf("%s", spark(G.lat[(G.lat_n - have + i) % LAT_RING]));
     printf("  (10 us .. 10 ms, log)\033[K\n\033[K\n");
@@ -491,6 +511,34 @@ static void *ui_thread(void *arg)
             if (g_port) drive_http_publish(js, n);
         }
     }
+    return NULL;
+}
+
+/* ---- crash test -------------------------------------------------------- */
+
+/* -K: at g_kill_at, SIGKILL the service as a crash would. The supervisor
+ * (score-aip -W) starts a new one and every client library reconnects on
+ * its next call; the perception loop runs its fail-safe meanwhile. */
+static void *kill_thread(void *arg)
+{
+    (void)arg;
+    sleep_to(g_kill_at);
+    if (atomic_load(&g_stop)) return NULL;
+    scoreai_t c;
+    scoreai_status_t st;
+    if (scoreai_open(&c, getenv("SCOREAI_PATH")) != SCOREAI_EOK) return NULL;
+    int rc = scoreai_status(c, &st);
+    scoreai_close(c);
+    if (rc != SCOREAI_EOK) return NULL;
+    if (!st.supervised) {
+        event("info", "crash test skipped: the service is not supervised (start it with score-aip -W)");
+        return NULL;
+    }
+    pthread_mutex_lock(&G.mtx);
+    G.kill_t = now_s();
+    pthread_mutex_unlock(&G.mtx);
+    event("fault", "crash test: score-aip (pid %d) killed with SIGKILL", (int)st.server_pid);
+    kill((pid_t)st.server_pid, SIGKILL);
     return NULL;
 }
 
@@ -565,13 +613,14 @@ static void on_sig(int s) { (void)s; atomic_store(&g_stop, 1); }
 static void usage(void)
 {
     fprintf(stderr, "usage: demo_drive [-P pkg_dir] [-t seconds] [-n assistants] [-d plan_deadline_ms]\n"
-                    "                  [-p prio] [-H port] [-R hz] [-j] [-q] [-a] [-l] [-T tag]\n");
+                    "                  [-p prio] [-H port] [-R hz] [-j] [-q] [-a] [-l] [-T tag] [-K kill_at_s]\n"
+                    "  -K  crash test: SIGKILL the (supervised) service at this time\n");
 }
 
 int main(int argc, char **argv)
 {
     int opt;
-    while ((opt = getopt(argc, argv, "P:t:n:d:p:H:R:jqalT:h")) != -1) {
+    while ((opt = getopt(argc, argv, "P:t:n:d:p:H:R:jqalT:K:h")) != -1) {
         switch (opt) {
         case 'P': g_pkgs = optarg; break;
         case 't': g_seconds = atoi(optarg); break;
@@ -585,6 +634,7 @@ int main(int argc, char **argv)
         case 'a': g_ascii = 1; break;
         case 'l': g_loop = 1; break;
         case 'T': g_tag = optarg; break;
+        case 'K': g_kill_at = atof(optarg); break;
         default: usage(); return opt == 'h' ? 0 : 2;
         }
     }
@@ -626,8 +676,9 @@ int main(int argc, char **argv)
     if (g_port && drive_http_start(g_port) != 0) fprintf(stderr, "http: cannot listen on %d\n", g_port);
 
     g_t0_s = (double)scoreai_clock_ns() / 1e9;
-    pthread_t ui, plan, ops, as[8];
+    pthread_t ui, plan, ops, kt, as[8];
     pthread_create(&ui, NULL, ui_thread, NULL);
+    if (g_kill_at > 0) pthread_create(&kt, NULL, kill_thread, NULL);
     pthread_create(&plan, NULL, planner_thread, NULL);
     if (g_pkgs) pthread_create(&ops, NULL, ops_thread, NULL);
     for (int i = 0; i < g_assistants; i++) pthread_create(&as[i], NULL, assistant_thread, (void *)(uintptr_t)(i + 1));
@@ -659,12 +710,35 @@ int main(int argc, char **argv)
         scoreai_result_t r;
         memset(&r, 0, sizeof(r));
         int rc = scoreai_invoke(c, ps, &rq, &r);
+        int unav = rc == SCOREAI_EUNAVAIL;          /* service away: the fail-safe answers */
         int raw = rc == SCOREAI_EOK ? demo_argmax4(y) : -1;
         int cls = arbitrate(raw, &dec, &calm, &calm_max);
-        int miss = rc != SCOREAI_EOK || r.total_ns > (uint64_t)PERC_DEADLINE * 1000000ull;
+        int miss = !unav && (rc != SCOREAI_EOK || r.total_ns > (uint64_t)PERC_DEADLINE * 1000000ull);
+        int back = 0;
+        unsigned out_frames = 0;
+        double out_ms = 0;
         pthread_mutex_lock(&G.mtx);
-        G.lat[G.lat_n % LAT_RING] = r.total_ns;
-        G.lat_n++;
+        if (unav) {
+            G.unavail++;
+            if (G.out_since == 0) G.out_since = now_s();
+        } else {
+            G.lat[G.lat_n % LAT_RING] = r.total_ns;
+            G.lat_n++;
+        }
+        if (rc == SCOREAI_EOK) {
+            G.model[G.ipc_n % LAT_RING] = r.latency_ns;
+            G.ipc[G.ipc_n % LAT_RING] = r.total_ns > r.latency_ns ? r.total_ns - r.latency_ns : 0;
+            G.ipc_n++;
+            if (G.out_since > 0) {                    /* first answer after an outage */
+                double from = G.kill_t > 0 && G.kill_t <= G.out_since ? G.kill_t : G.out_since;
+                out_ms = (now_s() - from) * 1000.0;
+                G.outage_ms = out_ms;
+                G.restarts++;
+                out_frames = G.unavail;
+                G.out_since = 0;
+                back = 1;
+            }
+        }
         G.jit[G.jit_n % LAT_RING] = late;
         G.jit_n++;
         if (late > G.jit_max) G.jit_max = late;
@@ -681,11 +755,16 @@ int main(int argc, char **argv)
         pthread_mutex_unlock(&G.mtx);
         if (crashed) event("breach", "COLLISION: the car did not stop in time");
         if (cls == 3 && last_cls != 3) event("fault", "perception: SENSOR_FAULT -> minimal-risk stop");
+        if (back)
+            event("info", "service back after %.0f ms: restarted by its supervisor, perception %s reloaded "
+                  "from the verified store; %u frame%s ran the fail-safe", out_ms, G.ver_perc, out_frames,
+                  out_frames == 1 ? "" : "s");
         last_cls = cls;
         demo_sleep_until(next);
     }
     atomic_store(&g_stop, 1);
     pthread_join(ui, NULL);
+    if (g_kill_at > 0) pthread_join(kt, NULL);
     pthread_join(plan, NULL);
     if (g_pkgs) pthread_join(ops, NULL);
     for (int i = 0; i < g_assistants; i++) pthread_join(as[i], NULL);
@@ -696,11 +775,13 @@ int main(int argc, char **argv)
     pthread_mutex_lock(&G.mtx);
     printf("\nRESULT tag=%s os=%s demo=drive seconds=%.1f perception_n=%llu p50_us=%.1f p99_us=%.1f max_us=%.1f "
            "misses=%llu jitter_p99_us=%.1f jitter_max_us=%.1f collisions=%u plans=%u full=%u partial=%u "
-           "timeout=%u assistants=%d assistant_reqs=%u rt_prio=%d\n",
+           "timeout=%u assistants=%d assistant_reqs=%u rt_prio=%d restarts=%u outage_ms=%.1f unavail=%u "
+           "model_p50_us=%.1f ipc_p50_us=%.1f\n",
            g_tag, G.os, G.sc.t, (unsigned long long)G.lat_n, (double)fs.p50 / 1e3, (double)fs.p99 / 1e3,
            (double)G.lat_max / 1e3, (unsigned long long)G.misses, (double)fs.jit_p99 / 1e3,
            (double)G.jit_max / 1e3, G.sc.collisions, G.plan_n, G.plan_full,
-           G.plan_partial, G.plan_timeout, g_assistants, G.load_reqs, G.prio_ok);
+           G.plan_partial, G.plan_timeout, g_assistants, G.load_reqs, G.prio_ok, G.restarts, G.outage_ms,
+           G.unavail, (double)fs.model_p50 / 1e3, (double)fs.ipc_p50 / 1e3);
     int ok = G.misses == 0 && G.sc.collisions == 0;
     pthread_mutex_unlock(&G.mtx);
     scoreai_unload(c, ps);
