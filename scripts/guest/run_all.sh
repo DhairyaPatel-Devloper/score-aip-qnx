@@ -54,7 +54,9 @@ run mixed_idle    demo_mixed -t 10 -r 50 -d 10 -n 0 -T qnx-qemu-no-planner
 # The LLM's CPU share alone, then with a priority-5 hog on every CPU: under
 # SCHED_SPORADIC it should get about its budget (20 ms per 100 ms) in phase 2.
 run budget        demo_budget -t 5 -T qnx-qemu
-run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -T qnx-qemu
+# the live state as a file mid-drive, before the crash test at 38 s restarts the service
+( sleep 30; cat /dev/score/status > $R/status_live.txt 2>&1 ) &
+run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -K 38 -T qnx-qemu
 run status_after  scoreai status
 run models        scoreai models
 run status_file   cat /dev/score/status            # the resource manager's text view

@@ -47,6 +47,10 @@ def main(path: str, strict: bool) -> int:
         if last.get("os") == "qnx" and perc.get("rt"):
             checks.append(("perception ran at its client's priority (QNX inheritance)",
                            bool(served) and all(p["served_prio"] == p.get("prio") for p in served)))
+    crash = [e for e in events.values() if e["text"].startswith("crash test: score-aip")]
+    if crash:
+        back = [e for e in events.values() if e["text"].startswith("service back after")]
+        checks.append(("perception came back after the crash test (supervised restart)", bool(back)))
     if "cpu_ms" in last.get("plan", {}):
         # the last plan may have expired in the queue, so look across the run
         checks.append(("planner CPU time measured", any(f["plan"].get("cpu_ms", 0) > 0 for f in frames)))

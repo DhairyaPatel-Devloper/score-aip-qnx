@@ -28,8 +28,8 @@ t "$BUILD/demo_restart" -T linux-e2e
 t "$BUILD/scoreai" status
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).
-echo "-- $BUILD/demo_drive (36 s scenario)"
-"$BUILD/demo_drive" -P "$SCOREAI_PKGS" -t 36 -n 1 -q -j -T e2e > "$W/drive.jsonl" 2> "$W/drive.err"
+echo "-- $BUILD/demo_drive (38 s scenario, crash test at 36 s)"
+"$BUILD/demo_drive" -P "$SCOREAI_PKGS" -t 38 -n 1 -q -j -K 36 -T e2e > "$W/drive.jsonl" 2> "$W/drive.err"
 case "$BUILD" in *asan*|*tsan*) STRICT="" ;; *) STRICT="--strict-rt" ;; esac
 python3 tests/check_drive.py "$W/drive.jsonl" $STRICT || { cat "$W/drive.err"; echo "FAILED: demo_drive"; fail=1; }
 if [ "$(id -u)" = 0 ]; then
