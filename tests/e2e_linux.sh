@@ -61,6 +61,8 @@ tail -n 1 "$W/out"
 [ $rc -eq 1 ] && grep -q "^scoreai: no service answered at $W/nobody within 1 s" "$W/out" \
     || { echo "FAILED ($rc): scoreai wait -t 1 did not time out cleanly"; fail=1; }
 t "$BUILD/scoreai" version
+"$BUILD/scoreai" status | grep -q "^Supervisor:   restarts the service at once if it dies, kills and restarts it if it hangs or never comes up, slows a crash storm" \
+    || { "$BUILD/scoreai" status | grep Supervisor; echo "FAILED: status does not say what the supervisor does"; fail=1; }
 "$BUILD/scoreai" version | grep -q "service score-aip $(sed -n 's/^#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' include/scoreai_version.h)" \
     || { echo "FAILED: the service did not report this release's version"; fail=1; }
 t "$BUILD/scoreai" pkg install models/packages/perception-1.0.0
