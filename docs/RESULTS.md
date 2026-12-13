@@ -54,9 +54,10 @@ planner is loaded:
 | `demo_mixed`, no planner, 10 s | 500 | 0.092 ms | 0.130 ms | 0.176 ms | 0 |
 | `demo_drive`, 2 assistants + planner + lifecycle, 42 s (seven runs) | 1,800 to 2,100 each | 0.024 to 0.070 ms | 0.070 to 3.8 ms | 1.0 to 7.8 ms | 0 |
 
-The LLM's CPU share (`demo_budget`, 2 planner clients, 3 s per phase, from
-the service's per-thread CPU clocks): 99% of one core with nothing else
-running, 8% with a real-time hog at priority 5 on each of the 2 CPUs. Linux
+The LLM's CPU share (`demo_budget`, one planner client with 100 ms deadlines,
+3 s per phase, from the service's per-thread CPU clocks): 99% of one core
+with nothing else running, 8% with a real-time hog at priority 5 on each of
+the 2 CPUs. Linux
 has no budget to guarantee the LLM a share: real-time hogs starve every
 ordinary thread, which only the kernel's real-time throttling (5% per CPU)
 keeps from reaching zero.

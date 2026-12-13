@@ -13,7 +13,12 @@
  *            then priority 2) now gets about its budget, no more and no less:
  *            the hogs cannot starve it and it cannot take more from them.
  *
- *   demo_budget [-t seconds per phase] [-n planners] [-H hog_prio] [-T tag]
+ *   demo_budget [-t seconds per phase] [-n planners] [-d request_deadline_ms]
+ *               [-H hog_prio] [-T tag]
+ *
+ * Each request has a 100 ms deadline with partial results allowed, so no
+ * request runs for long and the CPU totals, which the service adds up per
+ * finished request, follow the phases closely even on a slow target.
  *
  * On QNX the demo checks that the phase-2 share is close to the budget. On
  * Linux there is no sporadic budget: it reports what happened and checks
@@ -30,7 +35,7 @@
 #define MAX_HOGS 64
 
 static atomic_int g_stop_clients, g_stop_hogs, g_hogs_rt;
-static int g_hog_prio = 5;
+static int g_hog_prio = 5, g_deadline_ms = 100;
 
 static void *client(void *arg)
 {
@@ -47,7 +52,8 @@ static void *client(void *arg)
         for (unsigned i = 0; !atomic_load(&g_stop_clients); i++) {
             const char *sc = scenes[(i + id) % 4];
             scoreai_request_t rq = { .input = sc, .input_size = strlen(sc), .output = out,
-                                     .output_capacity = sizeof(out) };
+                                     .output_capacity = sizeof(out), .flags = SCOREAI_F_PARTIAL_OK,
+                                     .deadline_ns = scoreai_deadline_from_ms((uint32_t)g_deadline_ms) };
             scoreai_result_t r;
             scoreai_invoke(c, s, &rq, &r);
         }
@@ -93,22 +99,24 @@ static double share_pct(uint64_t cpu0, uint64_t cpu1, uint64_t t0, uint64_t t1)
 
 int main(int argc, char **argv)
 {
-    int secs = 4, planners = 2, opt;
+    int secs = 4, planners = 1, opt;
     const char *tag = "budget";
-    while ((opt = getopt(argc, argv, "t:n:H:T:")) != -1) {
+    while ((opt = getopt(argc, argv, "t:n:d:H:T:")) != -1) {
         switch (opt) {
         case 't': secs = atoi(optarg); break;
         case 'n': planners = atoi(optarg); break;
+        case 'd': g_deadline_ms = atoi(optarg); break;
         case 'H': g_hog_prio = atoi(optarg); break;
         case 'T': tag = optarg; break;
         default:
-            fprintf(stderr, "usage: demo_budget [-t seconds] [-n planners] [-H hog_prio] [-T tag]\n");
+            fprintf(stderr, "usage: demo_budget [-t seconds] [-n planners] [-d deadline_ms] [-H hog_prio] [-T tag]\n");
             return 2;
         }
     }
     if (secs < 1) secs = 1;
     if (planners < 1) planners = 1;
     if (planners > 8) planners = 8;
+    if (g_deadline_ms < 10) g_deadline_ms = 10;
 
     scoreai_t c = demo_open();
     scoreai_status_t st;
