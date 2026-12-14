@@ -105,6 +105,9 @@ def carry_docs():
         text = re.sub(r"\A# .*\n+", "", text)                        # the page shows its title
         text = re.sub(r"<picture>.*?</picture>", "", text, flags=re.S)
         text = re.sub(r"<!--.*?-->\n?", "", text, flags=re.S)       # checker hints and notes
+        # a heading is already a link to itself: a link inside it would nest one <a> in another
+        text = re.sub(r"^(#{1,6} .*)$", lambda m: re.sub(r"\[([^\]]+)\](\([^)]*\)|\[[^\]]*\])?", r"\1", m.group(1)),
+                      text, flags=re.M)
 
         def link(m):
             label, href = m.group(1), m.group(2)
