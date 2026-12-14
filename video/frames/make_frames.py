@@ -14,6 +14,7 @@ gradients. The numbers on them are the ones the narration says.
 SPDX-License-Identifier: Apache-2.0
 """
 import os
+import sys
 import shutil
 import subprocess
 from xml.sax.saxutils import escape
@@ -22,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1920, 1080
 NIGHT, GLASS, RULE, INK, MUTE = "#0e1a24", "#122230", "#213649", "#d9e4ec", "#7f93a6"
 GO, INFO, STOP, AMBER = "#3ddc97", "#4da3ff", "#ff4d4d", "#ffb000"
-FONT = "Fira Sans"
+FONT = "Barlow"          # the Twinlane type (docs/BRAND.md); install it before rendering
 
 
 def text(x, y, s, size=32, fill=INK, weight=400, anchor="start", extra=""):
@@ -136,7 +137,7 @@ def what():
         b.append(text(160, y + 102, sub, size=28, fill=MUTE))
         b.append(arrow(520, y + 65, 690, 545 if i == 1 else (470 if i == 0 else 620), color=c))
     b.append(rect(700, 270, 440, 560, stroke=INK, sw=3))
-    b.append(text(920, 360, "score-aip", size=48, weight=600, anchor="middle"))
+    b.append(text(920, 360, "Twinlane", size=48, weight=600, anchor="middle"))
     b.append(text(920, 410, "/dev/score/aip", size=30, fill=MUTE, anchor="middle"))
     b.append(text(920, 452, "one QNX resource manager", size=28, fill=MUTE, anchor="middle"))
     b.append(line(740, 500, 1100, 500))
@@ -158,10 +159,13 @@ def what():
 
 
 def close():
-    b = [text(160, 440, "score-aip", size=150, weight=600),
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "tools"))
+    import make_brand                      # the logo, drawn as outlines (tools/make_brand.py)
+    logo, _ = make_brand.lockup(os.path.expanduser("~/.fonts/Barlow-SemiBold.ttf"), 160, 262, 200, make_brand.LANE)
+    b = [logo,
          text(166, 530, "On-time, signed AI that knows its limits, on QNX OS 8.0.", size=44),
          text(166, 610, "github.com/DhairyaPatel-Devloper/score-aip-qnx", size=40, fill=INFO, weight=500),
-         text(166, 700, "Dhairya Patel · Harsh Bhanushali", size=30, fill=MUTE),
+         text(166, 700, "Dhairya Patel and Harsh Bhanushali. The code is score-aip.", size=30, fill=MUTE),
          line(166, 830, 1754, 830),
          text(166, 890, "Research prototype: simulated car, small models trained for the demo, QNX OS 8.0 in QEMU, not certified.",
               size=26, fill=MUTE)]

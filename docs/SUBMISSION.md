@@ -11,7 +11,7 @@ from a phone.
 - Done: every release is merged. PR #61 (0.5.0), then on 14 Dec PRs #62
   to #81 (0.6.0 to 0.6.19) in order, each with its own merge commit; since
   then each patch release is merged once its CI passes (0.6.20 in PR #82,
-  0.6.21 in PR #83).
+  0.6.21 in PR #83, 0.6.22 in PR #85).
   The `harsh/*` branches stay, so the tag commands below work as written.
 - Then tag from a laptop. Each release commit keeps its own tag; push at
   most three tags at once, or GitHub starts no workflow for them:
@@ -22,7 +22,7 @@ from a phone.
   then `git tag -a v0.6.11 origin/harsh/v0.6.11 -m "score-aip 0.6.11" && git tag -a v0.6.12 origin/harsh/v0.6.12 -m "score-aip 0.6.12" && git tag -a v0.6.13 origin/harsh/v0.6.13 -m "score-aip 0.6.13" && git push origin v0.6.11 v0.6.12 v0.6.13`
   then `git tag -a v0.6.14 origin/harsh/v0.6.14 -m "score-aip 0.6.14" && git tag -a v0.6.15 origin/harsh/v0.6.15 -m "score-aip 0.6.15" && git tag -a v0.6.16 origin/harsh/v0.6.16 -m "score-aip 0.6.16" && git push origin v0.6.14 v0.6.15 v0.6.16`
   then `git tag -a v0.6.17 origin/harsh/v0.6.17 -m "score-aip 0.6.17" && git tag -a v0.6.18 origin/harsh/v0.6.18 -m "score-aip 0.6.18" && git tag -a v0.6.19 origin/harsh/v0.6.19 -m "score-aip 0.6.19" && git push origin v0.6.17 v0.6.18 v0.6.19`
-  then `git tag -a v0.6.20 origin/harsh/v0.6.20 -m "score-aip 0.6.20" && git tag -a v0.6.21 origin/harsh/v0.6.21 -m "score-aip 0.6.21" && git push origin v0.6.20 v0.6.21`
+  then `git tag -a v0.6.20 origin/harsh/v0.6.20 -m "score-aip 0.6.20" && git tag -a v0.6.21 origin/harsh/v0.6.21 -m "score-aip 0.6.21" && git tag -a v0.6.22 origin/harsh/v0.6.22 -m "score-aip 0.6.22" && git push origin v0.6.20 v0.6.21 v0.6.22`
   (for a later patch release, tag its branch head the same way). The
   explicit fetch also works in a clone made with `--single-branch`. Claude
   rehearsed every tag with `tools/release_dry_run.sh` on 13 Dec (build,

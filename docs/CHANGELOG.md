@@ -14,6 +14,42 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.22] - 2026-12-14
+
+Protocol 5, unchanged; no code in the service changed. Theme: a name and a
+look. The product is **Twinlane**; the code, the commands and the repository
+stay score-aip. Branch `harsh/v0.6.22`.
+
+### Better than 0.6.21
+
+| | 0.6.21 | 0.6.22 |
+|---|---|---|
+| What judges see first | "score-aip", a code name | Twinlane, with a mark: a two-lane road, the solid amber centre line the co-pilot never crosses |
+| Logo, link card, Devpost thumbnail | none | `docs/brand/`, written by `tools/make_brand.py`, the name drawn as outlines |
+| The dashboard | the code name in the header | the mark and the name, a favicon, the code name in the subtitle |
+| The video | frames in Fira Sans, "score-aip" on the end card | frames in Barlow, the brand's type; the logo on the end card; the narration says Twinlane |
+
+### Added
+
+- `docs/BRAND.md`: when to write Twinlane and when score-aip, the files,
+  the colours (the dashboard's), the type (Barlow).
+- `tools/make_brand.py` and `docs/brand/`: the mark (SVG and PNG at 512,
+  180, 32 px), the logo for dark and light backgrounds, a 1200 x 630 link
+  card, a 1200 x 800 Devpost thumbnail.
+
+### Changed
+
+- README: the logo (light and dark) and the product name at the top.
+- Devpost text: the project name and the thumbnail to upload.
+- The storyboard and its frames.
+
+### Verified
+
+- `make test` passes, including the storyboard check after regenerating it.
+- The dashboard was replayed in a headless browser with no page errors.
+- Every brand file was looked at, the mark down to 16 px. Links checked;
+  the release rehearsal passes.
+
 ## [0.6.21] - 2026-12-14
 
 Protocol 5, unchanged. Theme: Dhairya's bug list. One real QNX build error,

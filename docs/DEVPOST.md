@@ -2,9 +2,18 @@
 
 Copy-ready text for the submission form. Category: **Automotive & Mobility**.
 
+## Project name
+
+Twinlane
+
+## Thumbnail
+
+`docs/brand/twinlane-thumb.png` (1200 x 800). The logo and the social card
+are in `docs/brand/` (`docs/BRAND.md`).
+
 ## Tagline
 
-One QNX service runs a car's safety AI and its LLM co-pilot side by side: the
+Twinlane: one QNX service runs a car's safety AI and its LLM co-pilot side by side: the
 safety model answers at its caller's priority within a hard deadline, the LLM
 gets a CPU budget, and every model is a signed package you can roll back.
 

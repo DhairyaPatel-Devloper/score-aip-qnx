@@ -1,5 +1,5 @@
 {
-  "title": "score-aip: safety AI and a language model side by side on QNX OS 8.0",
+  "title": "Twinlane: safety AI and a language model side by side on QNX OS 8.0",
   "limit_seconds": 178,
   "words_per_second": 2.6,
   "rules": [
@@ -25,7 +25,7 @@
       "narration": [
         "Fifty times a second, this car asks an AI one question: brake, or not?"
       ],
-      "on_screen": "score-aip · QNX OS 8.0",
+      "on_screen": "Twinlane on QNX OS 8.0",
       "label": "Simulated car and sensor. The service, the models and QNX are real."
     },
     {
@@ -67,11 +67,11 @@
     },
     {
       "id": "what",
-      "job": "What score-aip is, said by 0:45",
+      "job": "What Twinlane is, said by 0:45",
       "picture": "The architecture: apps send requests to /dev/score/aip; the safety lane (caller's priority, 10 ms deadline), the QM lane (SCHED_SPORADIC workers, 20% of a CPU), the signed package store.",
       "record": "`video/frames/what.png`.",
       "narration": [
-        "score-aip is one QNX service that runs both.",
+        "Twinlane is one QNX service that runs both.",
         "The brake model runs at its caller's priority, inside a hard deadline.",
         "The co-pilot gets a CPU allowance, and every model is signed and reversible."
       ],
@@ -263,7 +263,7 @@
       "picture": "End card: the name, one line, the repository URL, the honesty line. Hold it.",
       "record": "`video/frames/close.png`, held to the end; fade out over the last second.",
       "narration": [
-        "score-aip: AI that is on time, signed, and knows its limits. On QNX, open source."
+        "Twinlane: AI that is on time, signed, and knows its limits. On QNX, open source."
       ],
       "on_screen": "github.com/DhairyaPatel-Devloper/score-aip-qnx",
       "label": "Research prototype: simulated car, small models, QNX in QEMU, not certified.",

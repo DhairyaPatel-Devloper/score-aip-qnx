@@ -9,6 +9,7 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.22](CHANGELOG.md#0622---2026-12-14) | 2026-12-14 | 5 | The product gets its name and look, Twinlane: a logo, a link card, the Devpost thumbnail, the dashboard header, the video frames; the code stays score-aip |
 | [0.6.21](CHANGELOG.md#0621---2026-12-14) | 2026-12-14 | 5 | Fixes from Dhairya's bug list: the QNX build error in the server (a missing `<sys/trace.h>`), a service without a trusted key now says so, demos run by hand say what to set up, `scripts/run_demo.sh` |
 | [0.6.20](CHANGELOG.md#0620---2026-12-14) | 2026-12-14 | 5 | Every release merged into main; the QNX run writes the video storyboard with its own numbers, and `scripts/qnx_run.sh results` redoes its host-side steps without QNX |
 | [0.6.19](CHANGELOG.md#0619---2026-12-14) | 2026-12-14 | 5 | The dashboard shows a shadow's comparison live; the docs say up front how small the co-pilot model is; the storyboard counts its diagram frames from the files |
