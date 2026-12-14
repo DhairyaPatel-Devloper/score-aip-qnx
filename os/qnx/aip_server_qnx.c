@@ -56,6 +56,7 @@
 #include <sys/dispatch.h>
 #include <sys/resmgr.h>
 #include <sys/neutrino.h>
+#include <sys/trace.h>          /* _NTO_TRACE_USERFIRST: the trace base in trace_identity() */
 #include <devctl.h>
 
 #ifdef AIP_HAVE_SLOG2
