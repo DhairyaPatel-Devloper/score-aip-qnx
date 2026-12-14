@@ -65,7 +65,10 @@ enum {
     SCOREAI_PKG_BUDGET_EXCEEDED,
     /* score-aip extension: remove refused the active version, or the one a
      * rollback would select now */
-    SCOREAI_PKG_VERSION_IN_USE
+    SCOREAI_PKG_VERSION_IN_USE,
+    /* score-aip extension: activation refused until the version has run in
+     * shadow on the frames its deployment rule asks for (shadow_frames=N) */
+    SCOREAI_PKG_SHADOW_PENDING
 };
 
 #define SCOREAI_INLINE_MAX   16384u   /* largest inline input or output */
@@ -233,6 +236,31 @@ int  scoreai_pkg_approve(scoreai_t conn, const char *name, const char *version, 
  * can be registered again only with the same bytes. SCOREAI_ENOSYS when the
  * service does not know the operation (before 0.6.10). */
 int  scoreai_pkg_remove(scoreai_t conn, const char *name, const char *version, int *pkg_err);
+/* Shadow mode: run a verified version that is not active on copies of the
+ * active version's requests, on a QM worker, without ever answering, and
+ * compare its answers with the active version's. The copy is taken after the
+ * active version answered, so no request waits for the shadow; a full queue
+ * drops the frame and counts it. version "-" stops it; activating the
+ * version stops it too. A deployment rule shadow_frames=N holds back the
+ * activation of a new version until it has run in shadow on N frames
+ * (SCOREAI_PKG_SHADOW_PENDING); the first version and a rollback are never
+ * held back. SCOREAI_ENOSYS when the service is older than 0.6.18. */
+int  scoreai_pkg_shadow(scoreai_t conn, const char *name, const char *version, int *pkg_err);
+typedef struct {
+    int      watching;         /* still running on the requests */
+    char     version[32];      /* the shadow */
+    char     against[32];      /* the active version it was compared with */
+    uint64_t frames;           /* compared: agree + differ */
+    uint64_t agree, differ;
+    uint64_t dropped;          /* copies not taken: the queue was full */
+    uint64_t errors;           /* frames the shadow did not run to the end */
+    uint32_t queued;           /* frames waiting for a QM worker now */
+    uint32_t p99_us;           /* the shadow's run time, latest 256 frames */
+    uint32_t classes;          /* outputs compared by their largest score; 0: byte for byte */
+    float    max_diff;         /* the largest score difference seen */
+    uint32_t matrix[8][8];     /* [active version's class][shadow's class], when classes > 0 */
+} scoreai_shadow_report_t;
+int  scoreai_pkg_shadow_report(scoreai_t conn, const char *name, scoreai_shadow_report_t *r, int *pkg_err);
 int  scoreai_pkg_list(scoreai_t conn, uint32_t index, scoreai_pkg_info_t *info, uint32_t *count);
 
 /* ---- metrics ----------------------------------------------------------- */
