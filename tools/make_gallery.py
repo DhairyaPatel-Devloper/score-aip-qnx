@@ -52,6 +52,11 @@ def scaled(svg_text, k):
     w, h = int(m.group(1)), int(m.group(2))
     return svg_text.replace(m.group(0), f'width="{w * k:.0f}" height="{h * k:.0f}"', 1)
 
+GRAIN = ("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'>"
+         "<filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/>"
+         "<feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter>"
+         "<rect width='100%' height='100%' filter='url(%23n)'/></svg>")
+
 CSS = f"""
 * {{ box-sizing: border-box; margin: 0; padding: 0; }}
 html, body {{ width: {W}px; height: {H}px; overflow: hidden; background: {ASPHALT}; }}
@@ -89,14 +94,70 @@ h3 {{ color: {INK}; font: 600 20px/1.1 {DISPLAY}; letter-spacing: .005em; }}
          color: {MUTE}; font-size: 11.5px; }}
 .yblock {{ background: {PAINT}; color: {ASPHALT}; }}
 .rule {{ border-top: 1px solid {HAIR}; }}
+.bg {{ position: absolute; inset: 0; overflow: hidden; }}
+.bg::before {{ content: ""; position: absolute; inset: 0; background:
+    radial-gradient(760px 340px at 84% 104%, rgba(255, 212, 0, .16), transparent 72%),
+    radial-gradient(620px 420px at 104% -8%, rgba(243, 245, 246, .07), transparent 70%),
+    radial-gradient(520px 360px at -6% 18%, rgba(120, 150, 180, .06), transparent 70%); }}
+.bg::after {{ content: ""; position: absolute; inset: 0;
+    background: radial-gradient(1500px 1000px at 50% 46%, transparent 58%, rgba(0, 0, 0, .55) 100%); }}
+.bg .road {{ position: absolute; inset: 0; }}
+.grain {{ position: absolute; inset: 0; pointer-events: none; opacity: .06; mix-blend-mode: overlay;
+          background-image: url("{GRAIN}"); background-size: 220px 220px; }}
+h1 {{ background: linear-gradient(180deg, #FFFFFF 18%, #C9D0D7 100%); -webkit-background-clip: text;
+      background-clip: text; color: transparent; }}
+.panel, .shot {{ box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 30px 60px -30px rgba(0, 0, 0, .85); }}
+.glow {{ position: absolute; border-radius: 50%; filter: blur(60px); background: rgba(255, 212, 0, .20); }}
+.browser {{ position: absolute; border: 1px solid {HAIR2}; border-radius: 14px; overflow: hidden; background: {S1};
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 40px 80px -24px rgba(0, 0, 0, .9); }}
+.browser .bar {{ height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 14px;
+                 background: linear-gradient(180deg, #151D25, #10161C); border-bottom: 1px solid {HAIR}; }}
+.browser .bar i {{ width: 11px; height: 11px; border-radius: 50%; background: {HAIR2}; }}
+.browser .url {{ margin-left: 14px; flex: 1; height: 22px; border-radius: 7px; background: {ASPHALT};
+                 border: 1px solid {HAIR}; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+                 color: {MUTE}; font: 500 11.5px/1 {MONO}; }}
+.browser .url b {{ color: {INK2}; font-weight: 500; }}
+.browser img {{ display: block; width: 100%; }}
 """
 
 
-def page(body, foot_left, foot_right=None, top_right=""):
+def road_svg(vx=1010, vy=250):
+    """Two lanes running to a vanishing point, the safety lane tinted in road paint: the brand's
+    mark as a road, faint behind every picture."""
+    left, mid, right = (520, 800), (960, 800), (1400, 800)
+
+    def at(p, k):            # a point k of the way from the vanishing point to p
+        return vx + (p[0] - vx) * k, vy + (p[1] - vy) * k
+    dashes = []
+    k = 0.06
+    while k < 1.0:
+        a, b = at(mid, k), at(mid, min(1.0, k * 1.32))
+        dashes.append(f'<line x1="{a[0]:.1f}" y1="{a[1]:.1f}" x2="{b[0]:.1f}" y2="{b[1]:.1f}" stroke="url(#fade)" '
+                      f'stroke-width="{1 + 5 * k:.2f}"/>')
+        k *= 1.62
+    return (f'<svg class="road" width="{W}" height="{H}" viewBox="0 0 {W} {H}" aria-hidden="true">'
+            f'<defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="{vy}" x2="0" y2="{H}">'
+            f'<stop offset="0" stop-color="#F3F5F6" stop-opacity="0"/><stop offset="1" stop-color="#F3F5F6" stop-opacity=".42"/></linearGradient>'
+            f'<linearGradient id="paint" gradientUnits="userSpaceOnUse" x1="0" y1="{vy}" x2="0" y2="{H}">'
+            f'<stop offset="0" stop-color="{PAINT}" stop-opacity="0"/><stop offset="1" stop-color="{PAINT}" stop-opacity=".09"/></linearGradient>'
+            f'<linearGradient id="tar" gradientUnits="userSpaceOnUse" x1="0" y1="{vy}" x2="0" y2="{H}">'
+            f'<stop offset="0" stop-color="#0E141A" stop-opacity="0"/><stop offset="1" stop-color="#0E141A" stop-opacity=".9"/></linearGradient></defs>'
+            f'<polygon points="{vx},{vy} {left[0]},{left[1]} {right[0]},{right[1]}" fill="url(#tar)"/>'
+            f'<polygon points="{vx},{vy} {left[0]},{left[1]} {mid[0]},{mid[1]}" fill="url(#paint)"/>'
+            f'<line x1="{vx}" y1="{vy}" x2="{left[0]}" y2="{left[1]}" stroke="url(#fade)" stroke-width="3"/>'
+            f'<line x1="{vx}" y1="{vy}" x2="{right[0]}" y2="{right[1]}" stroke="url(#fade)" stroke-width="3"/>'
+            f'{"".join(dashes)}</svg>')
+
+
+
+
+
+def page(body, foot_left, foot_right=None, top_right="", road=True):
     fr = foot_right if foot_right is not None else esc(REPO_URL.replace("https://", ""))
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>{CSS}</style></head><body>'
+            f'<div class="bg">{road_svg() if road else ""}</div>'
             f'<div class="top"><div class="brand">{mark_svg(20)}Twinlane</div><div class="topr">{top_right}</div></div>'
-            f'{body}<div class="foot"><span>{foot_left}</span><span>{fr}</span></div></body></html>')
+            f'{body}<div class="foot"><span>{foot_left}</span><span>{fr}</span></div><div class="grain"></div></body></html>')
 
 
 # ------------------------------------------------------------------ frames
@@ -258,7 +319,7 @@ served on the spot at the caller's priority; LLM requests queue for workers the 
   <h3 style="font-size:18px">QNX OS 8.0 microkernel</h3>
   <span class="small mute">message passing with priority inheritance, sporadic scheduling, kernel timeouts, abilities, tracing</span>
 </div>"""
-    return page(body, "Every API named here is in the code; docs/AUDIT.md checks each against the QNX 8.0 documentation.")
+    return page(body, "Every API named here is in the code; docs/AUDIT.md checks each against the QNX 8.0 documentation.", road=False)
 
 
 def f_whyqnx(q, lx):
@@ -310,7 +371,7 @@ def f_whyqnx(q, lx):
 <p class="abs lede" style="left:56px; top:154px; width:1088px">Nine QNX OS 8.0 mechanisms Twinlane is built on, what each does
 for the car, and what it measured on QNX (Linux, same code, in grey).</p>
 <div class="abs" style="left:56px; top:208px; width:1088px; display:grid; grid-template-columns:repeat(3, 1fr); gap:12px">{cards}</div>"""
-    return page(body, source_line(q) + f". Linux: results/{esc(lx['name'])}, on the host.")
+    return page(body, source_line(q) + f". Linux: results/{esc(lx['name'])}, a 2-vCPU cloud VM.", road=False)
 
 
 def f_glance(q, lx):
@@ -319,7 +380,7 @@ def f_glance(q, lx):
 <p class="abs lede" style="left:56px; top:154px; width:1088px">What the QNX OS 8.0 run measured, each against its limit or goal.
 Yellow is QNX; the grey tick is the same code on Linux.</p>
 <div class="abs" style="left:56px; top:206px">{scorecard_chart(q, lx, 1088, 42)}</div>"""
-    return page(body, source_line(q) + f". Linux: results/{esc(lx['name'])}, on the host.")
+    return page(body, source_line(q) + f". Linux: results/{esc(lx['name'])}, a 2-vCPU cloud VM.", road=False)
 
 
 def f_ontime(q, lx):
@@ -343,7 +404,7 @@ while the planner and two assistant clients kept the LLM busy. Log scale; the de
   <h3 style="font-size:17px; margin-bottom:8px">Where the CPU went, by the QNX kernel trace (2 s)</h3>
   {cpu_bars(q, 484)}
 </div>"""
-    return page(body, source_line(q) + ". Each dot is one answer (drive_trace.jsonl).")
+    return page(body, source_line(q) + ". Each dot is one answer (drive_trace.jsonl).", road=False)
 
 
 def f_faults(q, lx):
@@ -372,7 +433,7 @@ def f_faults(q, lx):
 failed upgrade, a blinded sensor, and the service killed at 38 s. Speed, the brake decision, and what was done when.</p>
 <div class="abs" style="left:56px; top:206px">{chart}</div>
 <div class="abs" style="left:56px; top:528px; width:1088px; display:grid; grid-template-columns:repeat(3, 1fr); gap:16px">{cc}</div>"""
-    return page(body, source_line(q) + ". Decision: green clear, amber caution or fault, red brake.")
+    return page(body, source_line(q) + ". Decision: green clear, amber caution or fault, red brake.", road=False)
 
 
 def f_vslinux(q, lx):
@@ -410,11 +471,11 @@ system makes, measured by the same demos.</p>
 <div class="abs" style="left:56px; top:214px; width:1088px; display:grid; grid-template-columns:1fr 1fr; gap:16px">{grid}</div>
 <div class="abs" style="left:56px; top:584px; width:1088px; padding:16px 20px; border:1px solid {HAIR2}; border-radius:12px">
   <h3 style="font-size:17px">What Linux did better here, and why</h3>
-  <p class="xs" style="margin-top:5px">Linux ran on the host, QNX in a virtual machine, so raw speed favours Linux: drive p99
+  <p class="xs" style="margin-top:5px">Linux ran natively on a cloud VM, QNX inside QEMU on a laptop, so raw speed favours Linux: drive p99
   {p99l:.3f} ms against {p99q:.3f} ms, crash recovery {ol:.1f} ms against {oq:.1f} ms. Both stay far inside the 10 ms deadline{misses_txt}.
   What QNX adds is the guarantees above, not speed.</p>
 </div>"""
-    return page(body, source_line(q) + f". Linux: results/{esc(lx['name'])}.")
+    return page(body, source_line(q) + f". Linux: results/{esc(lx['name'])}, a 2-vCPU cloud VM.", road=False)
 
 
 def f_lifecycle(q, lx):
@@ -472,12 +533,12 @@ new version through these steps on the car's own computer before it may answer, 
     <p class="xs" style="margin-top:5px">Packages follow the S-CORE AI platform's draft; our fixes to it are upstream as
     ai_platform PR #34.</p></div>
 </div>"""
-    return page(body, source_line(q) + ". Compliance is the carmaker's process.")
+    return page(body, source_line(q) + ". Compliance is the carmaker's process.", road=False)
 
 
 def f_dashboard(q, lx, boxes):
     scale = 760 / boxes["vw"]
-    left, top = 56, 172
+    left, top = 56, 206
     keys = [("tell", "The car, the pedestrian it sees, and the brake decision"),
             ("safety", "Every brake answer against its 10 ms deadline; none late"),
             ("copilot", "The LLM's advice, on its own lane and CPU budget"),
@@ -499,9 +560,12 @@ def f_dashboard(q, lx, boxes):
                      f'<p class="small">{esc(text)}</p></div>')
     body = f"""
 <h1 class="abs" style="left:56px; top:90px">See it run: the live dashboard, served by QNX</h1>
-<div class="shot" style="left:{left}px; top:{top}px; width:760px"><img src="dash-annotated.png"></div>
+<div class="glow" style="left:{left + 120}px; top:{top + 140}px; width:520px; height:300px"></div>
+<div class="browser" style="left:{left}px; top:{top - 34}px; width:760px"><div class="bar"><i></i><i></i><i></i>
+  <div class="url">{icon("SquareLock01", 12, MUTE)}<b>localhost:8080</b> served by QNX OS 8.0 from the target</div></div>
+  <img src="dash-annotated.png"></div>
 {''.join(dots)}
-<div class="abs" style="left:846px; top:168px; width:298px">
+<div class="abs" style="left:846px; top:172px; width:298px">
   <p class="small" style="margin-bottom:10px">Built into the demo: open the QNX target's address in a browser and the drive
   streams in live. Here, the QNX run at {boxes["t"]:.1f} s.</p>
   {''.join(items)}
@@ -673,7 +737,7 @@ def main():
                 pg.wait_for_timeout(150)
                 over = pg.evaluate("""() => [...document.querySelectorAll('body *')].filter(e => {
                     const r = e.getBoundingClientRect(); return r.width && (r.right > 1200.5 || r.bottom > 800.5)
-                      && !e.closest('.shot') && !e.closest('.yblock'); }).map(e => e.tagName + '.' + e.className).slice(0, 5)""")
+                      && !e.closest('.shot') && !e.closest('.yblock') && !e.closest('.bg') && !e.closest('.browser'); }).map(e => e.tagName + '.' + e.className).slice(0, 5)""")
                 pg.screenshot(path=os.path.join(a.out, name + ".png"))
                 print(f"make_gallery: {os.path.relpath(os.path.join(a.out, name + '.png'), ROOT)}"
                       + (f"  (past the edge: {over})" if over else ""))
