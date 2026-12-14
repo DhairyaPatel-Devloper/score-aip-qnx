@@ -121,7 +121,7 @@ QNX message passing:
   while it runs. `perception-onnx` is the brake network exported to ONNX:
   with the real ONNX Runtime 1.29.1 it picks the same class as the
   built-in network for 64 of 64 test vectors, scores within 7.6e-06, and a
-  run that would take hours stops 104 ms after a 100 ms deadline
+  run that would take 48 minutes stops 104 ms after a 100 ms deadline
   (`tests/ort_real.sh`, run in CI on request).
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
@@ -317,7 +317,7 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.6.15**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.6.16**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.

@@ -9,6 +9,7 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.16](CHANGELOG.md#0616---2026-12-14) | 2026-12-14 | 5 | The run stopped at its deadline would have taken 48 minutes, measured (0.6.15 said hours); a second real-library run, 11 of 11 |
 | [0.6.15](CHANGELOG.md#0615---2026-12-14) | 2026-12-14 | 5 | The real ONNX Runtime 1.29.1 runs the adapter in CI on request: 10 of 10, the same class as the built-in runtime for 64 of 64 test vectors; the warm-up moved out of the core lock |
 | [0.6.14](CHANGELOG.md#0614---2026-12-14) | 2026-12-14 | 5 | The QNX run's doctor compiles the newest code against the real SDP first, each part with a switch that builds without it (`NOCODE=0`, `BACKENDS=...`) |
 | [0.6.13](CHANGELOG.md#0613---2026-12-14) | 2026-12-14 | 5 | ONNX models with a dynamic batch dimension load (served as a batch of one); the Devpost text and the safety case say what has shipped |

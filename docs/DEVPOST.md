@@ -136,7 +136,7 @@ every lifecycle decision.
   client's deadline with `RunOptionsSetTerminate()`, and refused in the
   safety lane because it allocates while it runs. Against the real ONNX
   Runtime 1.29.1 it picks the same class as our built-in network for 64 of
-  64 test vectors, and a run that would take hours stops 104 ms after a
+  64 test vectors, and a run that would take 48 minutes stops 104 ms after a
   100 ms deadline.
 - **The S-CORE package draft** (ai_platform PR #19): manifest, aggregate
   hash, register/verify/activate/rollback/load, the same error codes, and its
