@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the Devpost gallery, thumbnail and link card from a QNX results folder.
 
-  python3 tools/make_gallery.py --results results/qnx-20261214-1736 \\
+  python3 tools/make_gallery.py --results results/qnx-20261214-1801 \\
       [--linux results/linux-20261213] [--test-log make-test.log]
 
 Writes docs/gallery/NN-*.png (2400x1600, 3:2, Devpost's gallery ratio),
@@ -187,8 +187,8 @@ on the same chip. Twinlane gives each its own lane, so the brake is never late.<
      grid-template-columns: 1fr 1fr 1fr; gap:44px; padding:26px 56px 0">
   <div><div style="font:600 64px/.9 {DISPLAY}">{int(float(d['misses']))}</div>
        <div style="margin-top:10px; font-size:16px; font-weight:600">late brake answers out of {n:,}, on QNX OS 8.0</div></div>
-  <div><div style="font:600 64px/.9 {DISPLAY}">{out_ms:.1f} ms</div>
-       <div style="margin-top:10px; font-size:16px; font-weight:600">to answer again after the software was killed</div></div>
+  <div><div style="font:600 64px/.9 {DISPLAY}">{int(num(q, "kernel_trace", "preempted", 0))} of {int(num(q, "kernel_trace", "safety_jobs", 0))}</div>
+       <div style="margin-top:10px; font-size:16px; font-weight:600">brake requests preempted, by the QNX kernel's own trace</div></div>
   <div><div style="font:600 64px/.9 {DISPLAY}">{budget:.0f}%</div>
        <div style="margin-top:10px; font-size:16px; font-weight:600">CPU the LLM kept to, even beside a CPU hog</div></div>
 </div>"""
