@@ -1,0 +1,1147 @@
+score-aip: supervisor: alive supervision on: a beat every 50 ms, hang limit 500 ms
+score-aip: supervisor: service started as pid 806933
+score-aip: trust: 2 public keys in /data/scoreai/trust
+score-aip: black box: recording to shared memory /scoreai-bb_dev_score_aip
+score-aip: heartbeat: alive supervision by the -W supervisor
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (Library cannot be found); ONNX packages are refused
+score-aip: lockdown: 30 abilities denied and locked (spawn, fork, phys mem, I/O, interrupts, path space, setuid, able_create...)
+score-aip: score-aip 0.6.24 listening on /dev/score/aip (status: /dev/score/status; runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1; access: secpol, no policy: SECPOL_scoreai_<perm>_GID or root; developer mode)
+score-aip: pkg op 1 planner 1.0.0 -> OK
+score-aip: pkg op 2 planner 1.0.0 -> OK
+score-aip: pkg op 5 planner 1.0.0 -> OK
+score-aip: pkg op 3 planner 1.0.0 -> OK
+score-aip: load planner 1.0.0 -> session 1 (aip-native-llm 1.0.0, qm)
+score-aip: load planner 1.0.0 -> session 2 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 1 planner 1.1.0 -> OK
+score-aip: pkg op 3 planner 1.1.0 -> NOT_VERIFIED
+score-aip: pkg op 2 planner 1.1.0 -> OK
+score-aip: pkg op 3 planner 1.1.0 -> OK
+score-aip: load planner 1.1.0 -> session 3 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 1 tamper-bad-model 1.0.0 -> OK
+score-aip: pkg op 2 tamper-bad-model 1.0.0 -> HASH_MISMATCH
+score-aip: pkg op 1 tamper-bad-sig 1.0.0 -> OK
+score-aip: pkg op 2 tamper-bad-sig 1.0.0 -> SIGNATURE_INVALID
+score-aip: pkg op 1 tamper-bad-manifest 1.0.0 -> OK
+score-aip: pkg op 2 tamper-bad-manifest 1.0.0 -> SIGNATURE_INVALID
+score-aip: pkg op 1 tamper-untrusted 1.0.0 -> OK
+score-aip: pkg op 2 tamper-untrusted 1.0.0 -> SIGNATURE_INVALID
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1 planner 1.0.0 -> IDENTITY_CONFLICT
+score-aip: pkg op 4 planner 1.0.0 -> OK
+score-aip: load planner 1.0.0 -> session 4 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 5 planner 1.1.0 -> OK
+score-aip: pkg op 1 planner 1.2.0 -> OK
+score-aip: pkg op 2 planner 1.2.0 -> OK
+score-aip: pkg op 3 planner 1.2.0 -> OK
+score-aip: pkg op 4 planner  -> ROLLBACK_FORBIDDEN
+score-aip: load planner 1.2.0 -> session 5 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 3 planner 1.0.0 -> OK
+score-aip: pkg op 1 perception 1.0.0 -> OK
+score-aip: pkg op 2 perception 1.0.0 -> OK
+score-aip: timing admission perception 1.0.0: admitted: p99 31 us within the 2.0 ms budget; p50 20 us, 300 runs, model + monitor
+score-aip: pkg op 3 perception 1.0.0 -> OK
+score-aip: pkg op 5 perception 1.0.0 -> OK
+score-aip: pkg op 1 perception-xl 1.0.0 -> OK
+score-aip: pkg op 2 perception-xl 1.0.0 -> OK
+score-aip: timing admission perception-xl 1.0.0: refused: p99 6.5 ms over the 2.0 ms budget; p50 5.0 ms, 20 runs
+score-aip: pkg op 3 perception-xl 1.0.0 -> BUDGET_EXCEEDED
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: load perception 1.0.0 -> session 6 (aip-native-mlp 1.0.0, safety)
+score-aip: load planner 1.0.0 -> session 7 (aip-native-llm 1.0.0, qm)
+score-aip: load stub-slow 0.0.0-dev -> session 8 (aip-stub 1.0.0, safety)
+score-aip: unblock rcvid 4646588919834476545: job stopped
+score-aip: load stub-urgent 0.0.0-dev -> session 9 (aip-stub 1.0.0, safety)
+score-aip: load stub-urgent 0.0.0-dev -> session 10 (aip-stub 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 11 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 12 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 13 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 14 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 15 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 16 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 17 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 18 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 19 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 20 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 21 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 22 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 23 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 24 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 25 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 26 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 27 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 28 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 29 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 30 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 31 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 32 (aip-native-mlp 1.0.0, safety)
+score-aip: unblock rcvid 6465198744362024961: job stopped
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 M~h^gQqeFf#'IOdT[m>~rEs[`}G] M~h^gQqeFf#'IOdT[m>~rEs[`}G] -> INVALID_ARGUMENT
+score-aip: pkg op 2 zGSrIVSMQ;U'rs^wIcsyu:d|@YkWmA+GU;3lRvcW|{M%9rv zGSrIVSMQ;U'rs^wIcsyu:d|@YkWmA+ -> INVALID_ARGUMENT
+score-aip: pkg op 2 ;ra({*YcelQk+y3EL ;ra({*YcelQk+y3EL -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 k\E6G:Bqk7LGSboKg^tvR@U k\E6G:Bqk7LGSboKg^tvR@U -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ;[mc/nH~%yEl:=HOWtFp(j_7d;$u)iekvM0%v68So]kJ'_Ame6i-dp-L3scxUn\ ;[mc/nH~%yEl:=HOWtFp(j_7d;$u)ie -> INVALID_ARGUMENT
+score-aip: pkg op 2 P]^M<&fC[]D}*FMf6 P]^M<&fC[]D}*FMf6 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 j8;M<1M+rD'N<qS!CkI'Z+=cm+C}L|@t|SzpQpn,.& j8;M<1M+rD'N<qS!CkI'Z+=cm+C}L|@ -> INVALID_ARGUMENT
+score-aip: pkg op 2 %` 'wa}\r4P6j:S)Iv?sKJ0SNi=/6E1%|TNv&1yT}[TI~6tH]_nx;E RxIL6Nz; %` 'wa}\r4P6j:S)Iv?sKJ0SNi=/6E1 -> INVALID_ARGUMENT
+score-aip: pkg op 2  R6[,;/`Y A&F)[bV8dtp>`MHl*}7yVhhL|  R6[,;/`Y A&F)[bV8dtp>`MHl*}7yV -> INVALID_ARGUMENT
+score-aip: pkg op 2 ;TIq@a""S.QAd(:<w<[Bywb5G=ER.]|`A\zS~L ;TIq@a""S.QAd(:<w<[Bywb5G=ER.]| -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 )fm2d;gQ-V|9#\{hX.EQPr5~sWQ"l$|a0U|)n&_YNvxE1=0r )fm2d;gQ-V|9#\{hX.EQPr5~sWQ"l$| -> INVALID_ARGUMENT
+score-aip: pkg op 2  j;KOS4Iw/MXHa]-,TF}J\K%EClMo`"$3q*0yB.5hG]f0i*ak|k)eCP)BfPUEn   j;KOS4Iw/MXHa]-,TF}J\K%EClMo`" -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 V"Mkd@q`,iE-?T(9)18MZf"ccv;?1 V"Mkd@q`,iE-?T(9)18MZf"ccv;?1 -> INVALID_ARGUMENT
+score-aip: pkg op 2 u24[<}GWEi05o8fIFLh09*||P)^dKib<z=uo0 SS#.5vns.]^:X{-ZE995) u24[<}GWEi05o8fIFLh09*||P)^dKib -> INVALID_ARGUMENT
+score-aip: pkg op 2 B0 xp78B9;E"hJv=Vx B0 xp78B9;E"hJv=Vx -> INVALID_ARGUMENT
+score-aip: pkg op 2 )8M1b1FZ:mvk;REGN>2`.wCYHx3AsU9-Ff"@}T[:,&Qw,kW<p50dRQim<<:hI>+ )8M1b1FZ:mvk;REGN>2`.wCYHx3AsU9 -> INVALID_ARGUMENT
+score-aip: pkg op 2 /Q,,{, >[6exFrq42wTQ/sQ%HdwQeI8off dGM( /Q,,{, >[6exFrq42wTQ/sQ%HdwQeI8 -> INVALID_ARGUMENT
+score-aip: pkg op 2 ):4=sh<+,N8O)8c/]uO%|lw[Iw`}Y[:h7 ):4=sh<+,N8O)8c/]uO%|lw[Iw`}Y[: -> INVALID_ARGUMENT
+score-aip: pkg op 2 /xY<I45R9hVqK*&;VRTqm3O+DWXR2EVF$dv=wMn^(x.oC&i53UVwL$Y}@Xriw_6 /xY<I45R9hVqK*&;VRTqm3O+DWXR2EV -> INVALID_ARGUMENT
+score-aip: pkg op 2 hfR[_oK>o6~f;<*P$4R!ulbK(w3A^e hfR[_oK>o6~f;<*P$4R!ulbK(w3A^e -> INVALID_ARGUMENT
+score-aip: pkg op 2 >`Ao$My@$Xw?O6j:g;z(~&_4i}ogEJ >`Ao$My@$Xw?O6j:g;z(~&_4i}ogEJ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 GVT40p-)_kL:6[_SdYWPW/6?bxZaw&X GVT40p-)_kL:6[_SdYWPW/6?bxZaw&X -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 >GaC<9um7Sgd^|58ZcMa >GaC<9um7Sgd^|58ZcMa -> INVALID_ARGUMENT
+score-aip: pkg op 2 OD@gFP%e'A3$HW6M OD@gFP%e'A3$HW6M -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 o"M(Q4eyj'3;)0hn\kiJxz2qo+&<oM BiDK!6uYhO2D1$yY>aK o"M(Q4eyj'3;)0hn\kiJxz2qo+&<oM  -> INVALID_ARGUMENT
+score-aip: pkg op 2 2vpc^ q_}J|4V5x;i 2vpc^ q_}J|4V5x;i -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 Le{Z?Ew"vi*3R8/c[+~<?IkGDo)[5K<BCXboy1CfX\)*%oYh(>LITL/5UxY Le{Z?Ew"vi*3R8/c[+~<?IkGDo)[5K< -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 eIZvhYRD?!0$u6FND&amh!CG]L`v3_C/n'<ze4dDv lMFR[\vP7\c&~(9)R`RF+ eIZvhYRD?!0$u6FND&amh!CG]L`v3_C -> INVALID_ARGUMENT
+score-aip: pkg op 2 s$UcTl]/fy(#nDo+G0ffbbV23{ s$UcTl]/fy(#nDo+G0ffbbV23{ -> INVALID_ARGUMENT
+score-aip: pkg op 2 "Pp/CiECu?bE&BS]VN)Hhc8G1l)OE$y8^ "Pp/CiECu?bE&BS]VN)Hhc8G1l)OE$y -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ]SgCQ)V}Q' ]SgCQ)V}Q' -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 HTA$mtZh'YDc2Zgaocvd9FISQ'R|1Xm;mtri+ HTA$mtZh'YDc2Zgaocvd9FISQ'R|1Xm -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 RFFqo]1Z(:x@0<q 4ytZb[9@Ttg(ZhGov8sC{|h@BHzaQQ12f.]#b*i/~e+e%d RFFqo]1Z(:x@0<q 4ytZb[9@Ttg(ZhG -> INVALID_ARGUMENT
+score-aip: pkg op 2   -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 C^@n3joDmH+bO#88J`dLzRewry88 C^@n3joDmH+bO#88J`dLzRewry88 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 CYfu>EhKtRuXL8(h2S|R>u<R-$'BxrcMN}h&s7i5^;*oZR?2GJscc"?Igj~wo"a CYfu>EhKtRuXL8(h2S|R>u<R-$'Bxrc -> INVALID_ARGUMENT
+score-aip: pkg op 2 iw0.9*g`|@@f}Y:6|7_6\tp1jHRD1(izj"f8[9l iw0.9*g`|@@f}Y:6|7_6\tp1jHRD1(i -> INVALID_ARGUMENT
+score-aip: pkg op 2 ^lsl<Qm66#<1';PM(Z'e^I+kJ%9BHSAhUH+oON\SAv9#N$r`|J;x ^lsl<Qm66#<1';PM(Z'e^I+kJ%9BHSA -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 %"X{[K?',!!@ HUzeR}/v2:2II;SvU`hky~;)HUaMRP$v?i?ShF_XO{-BA@= %"X{[K?',!!@ HUzeR}/v2:2II;SvU` -> INVALID_ARGUMENT
+score-aip: pkg op 2 Z$BJj<"H\v?"`DgFw*x\S%NrSK!q%rlwSB]VG<?r[x@f0c(5Cg,2YjleF Z$BJj<"H\v?"`DgFw*x\S%NrSK!q%rl -> INVALID_ARGUMENT
+score-aip: pkg op 2 ,3y`[= 2^E!rk=VA ,3y`[= 2^E!rk=VA -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 &0~(vso.jP|4q$T5?HGJ1Htou%rT`.C}rEa3R2Bsb.VqS;j-5Ds\wP~K%A`< &0~(vso.jP|4q$T5?HGJ1Htou%rT`.C -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 SM'9YOam[^;<<*xyhvQg.Y6{$.h'hC_Y{] SM'9YOam[^;<<*xyhvQg.Y6{$.h'hC_ -> INVALID_ARGUMENT
+score-aip: pkg op 2 k%6U[*T18H k%6U[*T18H -> INVALID_ARGUMENT
+score-aip: pkg op 2 X1T04L6ibFZeIRpTKN.f9:">~3:Gq)(%6*w2vaPX+ X1T04L6ibFZeIRpTKN.f9:">~3:Gq)( -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_ARGUMENT
+score-aip: pkg op 2 >NSq.bGKh5C^EUPn[ )H;Q}ok{o1OB+#[+_z~Y-M%R_u|X9!2@+$<gl14ZXMJL: >NSq.bGKh5C^EUPn[ )H;Q}ok{o1OB+ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 E&('{7Jh`D$]P*Yes0"Xy-z4Ryp4)C$x`k@|Qt=Hqm3CdTU-{KE%?ApSt E&('{7Jh`D$]P*Yes0"Xy-z4Ryp4)C$ -> INVALID_ARGUMENT
+score-aip: pkg op 2 Zc=_SMuL`H~`:?~Vx4{^%_RTW8{`]HMw('/E+NAn\ Zc=_SMuL`H~`:?~Vx4{^%_RTW8{`]HM -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 f hwXi_Y[usYg~*} C/WAo  f hwXi_Y[usYg~*} C/WAo  -> INVALID_ARGUMENT
+score-aip: pkg op 2 5j8Maw&n]Vx0Hd0X|klc=XZ\ru{m)VHyS;DR P7$r;H-1<R=x&>rX$ 5j8Maw&n]Vx0Hd0X|klc=XZ\ru{m)VH -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 nYHelHUas%Bx+_^+.4(JRykLw;N nYHelHUas%Bx+_^+.4(JRykLw;N -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 )cyn/0SXr|tlbpsye+A4~ef#$ILlk9y^l+4<xu8zSPydi]8`x@6M3NQ|r`wOY`# )cyn/0SXr|tlbpsye+A4~ef#$ILlk9y -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 kw?n8l0&~T'xNgZN0+i6%apOs7W/A7'EV0P~!-^ kw?n8l0&~T'xNgZN0+i6%apOs7W/A7' -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ~ "he9,Nw_5?!Oc^u*$rLz1#YHw3bAo_qy, ~ "he9,Nw_5?!Oc^u*$rLz1#YHw3bAo -> INVALID_ARGUMENT
+score-aip: pkg op 2 0V^J,;EL2\8I1_}q{v<*Ja:{Pt2Ov;]zvy|2PxK7OGnj3`G*)K=Wmf3$LlEF(ME 0V^J,;EL2\8I1_}q{v<*Ja:{Pt2Ov;] -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 LL8H LL8H -> INVALID_ARGUMENT
+score-aip: pkg op 2 !=s~5Gayj?^JZq0GFM70_G7+.n\\dom J&@a%+#Wzd~htB8.^FHt:u9=g !=s~5Gayj?^JZq0GFM70_G7+.n\\dom -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 #W}Tl" #W}Tl" -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ^LZ*|r`PRORz&(<!EKF#H@x#('M.8DM.?w*(Tl<_*N`V:.IF5MYE/<1PW]:fAnH ^LZ*|r`PRORz&(<!EKF#H@x#('M.8DM -> INVALID_ARGUMENT
+score-aip: pkg op 2 D!`<}hes<e<b 3*R.!r~6l;-IBM5' D!`<}hes<e<b 3*R.!r~6l;-IBM5' -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ixJa7!ePV8)t#1\HhB%B+h0SwvmlWg*5pR"iOeTX]<]X.>dzWVvH}u[,HQL!Cp ixJa7!ePV8)t#1\HhB%B+h0SwvmlWg* -> INVALID_ARGUMENT
+score-aip: pkg op 2 HW@[Os>&I$h_l$Y.:Vf_&M\"_~Me!M=K+",|T HW@[Os>&I$h_l$Y.:Vf_&M\"_~Me!M= -> INVALID_ARGUMENT
+score-aip: pkg op 2 tsrB}4@b~dGz3yhYEVLZf>+< tsrB}4@b~dGz3yhYEVLZf>+< -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 qrE8gICc%Z4mFWkcDEju{tUC' #Wp=kJoj>EV~2A qrE8gICc%Z4mFWkcDEju{tUC' #Wp=k -> INVALID_ARGUMENT
+score-aip: pkg op 2 qli$*kpx2S[+Se={Nv7!SiFy7n1~czdU7HuM4UbbGO\W4/o3W$-#x.Mle0MK|f! qli$*kpx2S[+Se={Nv7!SiFy7n1~czd -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 r+%d}}Jk2RV!9i2Wga\!74^&_/aS r+%d}}Jk2RV!9i2Wga\!74^&_/aS -> INVALID_ARGUMENT
+score-aip: pkg op 2 V*(3i)!n+^nc"n V*(3i)!n+^nc"n -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 i91=n{;jkx<Lt%{^#hwK.*ZR05t'hnjper7d i91=n{;jkx<Lt%{^#hwK.*ZR05t'hnj -> INVALID_ARGUMENT
+score-aip: pkg op 2 gjO}P)= gjO}P)= -> INVALID_ARGUMENT
+score-aip: pkg op 2 dx((^}x}<?>AKO\%[&OZEul1Ox6.Oi%e(3>)gFe*$}WA6,quK{t\{Bg#eJ?|A dx((^}x}<?>AKO\%[&OZEul1Ox6.Oi% -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 N=vlxx#&7kH N=vlxx#&7kH -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 acRzs'i:23^^Dw{)_-5+GS(#9gJ+*[y~`5{gR^R~!{W-8D*94hXnk|^:]?Z_,3< acRzs'i:23^^Dw{)_-5+GS(#9gJ+*[y -> INVALID_ARGUMENT
+score-aip: pkg op 2 xWsJv>IC}mYtu@d&&& xWsJv>IC}mYtu@d&&& -> INVALID_ARGUMENT
+score-aip: pkg op 2 |`_.n.$m!7n)MWeT|u}Z%_'n\\|f|ya29*V~'N x/=<p[BD`B(~ |`_.n.$m!7n)MWeT|u}Z%_'n\\|f|ya -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 I\_!A%v$869n9[dX`<fN1G~i^VF-y;HS{.[@m!(%U>gGit& I\_!A%v$869n9[dX`<fN1G~i^VF-y;H -> INVALID_ARGUMENT
+score-aip: pkg op 2 ./#/0Y?rIb%#sSM"a2F4u]X q[}N\4 G9p+woO 1`pQ! ./#/0Y?rIb%#sSM"a2F4u]X q[}N\4  -> INVALID_ARGUMENT
+score-aip: pkg op 2 d)y.ILWI(<%IUCRlD.(C=nEe8Z d)y.ILWI(<%IUCRlD.(C=nEe8Z -> INVALID_ARGUMENT
+score-aip: pkg op 2   -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 9SvNraAdi8_DrP&h9N&e-33bv3eI@rLH~m>cP8N]~et5K~DI&:~Ta=1Wp-BwbqP 9SvNraAdi8_DrP&h9N&e-33bv3eI@rL -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ^2j0!J;f'J~OdtlBvdk)L5pZjui;_wlw=H`1'WR#anZ/XA!* ^2j0!J;f'J~OdtlBvdk)L5pZjui;_wl -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 uC@ uC@ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 r8V"qumQ\Q#Yvc1i>znC'go?3 ]~.,L, r8V"qumQ\Q#Yvc1i>znC'go?3 ]~.,L -> INVALID_ARGUMENT
+score-aip: pkg op 2 /o=BEqo4 /o=BEqo4 -> INVALID_ARGUMENT
+score-aip: pkg op 2 (t5 XbUaY`I|~JP.rt (t5 XbUaY`I|~JP.rt -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 1or8r_)LuFZh,d~yc""?~|{ vHo^,*yG,~55E4M&~4_VX$Qz2$</U0=C^*t 1or8r_)LuFZh,d~yc""?~|{ vHo^,*y -> INVALID_ARGUMENT
+score-aip: pkg op 2 dh\<"_0G[FFT]CuB.gj*Il[}*;7<UyQ?Lt,2g2n'?q$:`IO~ r\tFI%Y(iZ]O&A dh\<"_0G[FFT]CuB.gj*Il[}*;7<UyQ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 S_7:] S_7:] -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_ARGUMENT
+score-aip: pkg op 2 9)9N(<,]N%!xZnuqJ$^9WRb8I0fL'y^aayl>ijRvtJDHa5M&9kh\y~S+|Vk-9e' 9)9N(<,]N%!xZnuqJ$^9WRb8I0fL'y^ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 hOtDA/m=Gp_oA('O{+R:)lgyl]hJP10@h hOtDA/m=Gp_oA('O{+R:)lgyl]hJP10 -> INVALID_ARGUMENT
+score-aip: pkg op 2 1;!p&,B<uvyU$kY*SWwGVbV`S*dG<qDp38g28vs*VB*esmD~hRH= yQ$`qki\aw 1;!p&,B<uvyU$kY*SWwGVbV`S*dG<qD -> INVALID_ARGUMENT
+score-aip: pkg op 2 1p.Kc}fNuaUp6^IHmh^G%qD1j!5$q'&/'c`k`QS<5,oe"1@85uYYs:o@q`{\v0f 1p.Kc}fNuaUp6^IHmh^G%qD1j!5$q'& -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 HFrs'_;(Vbo3uWL7jc7t#A9]W}*3b=!(@MMVHR[*)fud-2g_(^"NEJb?C=}7)`4 HFrs'_;(Vbo3uWL7jc7t#A9]W}*3b=! -> INVALID_ARGUMENT
+score-aip: pkg op 2 D]Db>S4Z"[//sp%g@=F++v%xO;W#,3N';rD{z/z)M3= D]Db>S4Z"[//sp%g@=F++v%xO;W#,3N -> INVALID_ARGUMENT
+score-aip: pkg op 2 gEX'sijZx2 smG]!c.Z>N)^fD#;:S+<W9&X _`q`u<2J!/XzTU gEX'sijZx2 smG]!c.Z>N)^fD#;:S+< -> INVALID_ARGUMENT
+score-aip: pkg op 2 hV7>3]ACLkK6]_)O(6K}r?,.)DbfG- hV7>3]ACLkK6]_)O(6K}r?,.)DbfG- -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 u4QjXbm7 u4QjXbm7 -> INVALID_ARGUMENT
+score-aip: pkg op 2 *tCeX&>PCz#blNi|I *tCeX&>PCz#blNi|I -> INVALID_ARGUMENT
+score-aip: pkg op 2 4{lJDR\E(a_*+FK' M:*n 4{lJDR\E(a_*+FK' M:*n -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 m0%IZt__/tjc1o-g:adYPa\O?h:Fk.z/Gz= m0%IZt__/tjc1o-g:adYPa\O?h:Fk.z -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 l#MPAqmit?-%3./x?_[PA+h?<f|XF#SWXGG`8RmE$phCW,Bz~ 5jx39aLG* l#MPAqmit?-%3./x?_[PA+h?<f|XF#S -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ~P|S8`qUB"OW{]vG3)4vSa[% ~P|S8`qUB"OW{]vG3)4vSa[% -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 l0gLh'<(l'2(&s~3?/-=8-3_EC6=?}PoSv/X>UWUs$S4J6HJ%H7jw4p%?w^L!~a l0gLh'<(l'2(&s~3?/-=8-3_EC6=?}P -> INVALID_ARGUMENT
+score-aip: pkg op 2 c56yeW450&FaxFeN7\_zfMKK c56yeW450&FaxFeN7\_zfMKK -> INVALID_ARGUMENT
+score-aip: pkg op 2 Um`}=;K.a Um`}=;K.a -> INVALID_ARGUMENT
+score-aip: pkg op 2 9JuVu(IA~)|L.#+Tt`;c:^2 9JuVu(IA~)|L.#+Tt`;c:^2 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 Zp.4TXD+5:]v+k2OJ*c1mI6F`8j11R-ww\djcBM' Zp.4TXD+5:]v+k2OJ*c1mI6F`8j11R- -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 +9B-0urt__@5T>2>;?kN<K@kKNd4:+bq_T YH_qASA]=22 +9B-0urt__@5T>2>;?kN<K@kKNd4:+b -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ;2($_P5\99&=[u9f;1t[Q|+pTfD-3{n<4X`=9-(a'KG>u` ;2($_P5\99&=[u9f;1t[Q|+pTfD-3{n -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 _4h _4h -> INVALID_ARGUMENT
+score-aip: pkg op 2 PZ PZ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 SEzO8_OWqa3G0xi'q|n SEzO8_OWqa3G0xi'q|n -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 z[Sp{O @ZX=v74N"ghw%wK-1zGxZ{rD"H .zSGY1I`=S8+J9&G)D9|azvOzA7YT z[Sp{O @ZX=v74N"ghw%wK-1zGxZ{rD -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 uQb/ uQb/ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 NSHT6&?"NX*+IvXl"wX!&uO&V&IW8gFNNw~K3>s:-#p+dH<kyh8GNW6.pBYuK(S NSHT6&?"NX*+IvXl"wX!&uO&V&IW8gF -> INVALID_ARGUMENT
+score-aip: pkg op 2 3/B`[u{4w\l[Sy| 3/B`[u{4w\l[Sy| -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 rG=* rG=* -> INVALID_ARGUMENT
+score-aip: pkg op 2 di1'Mdx6WmgA2 H|i4dcfvU;Dk5>Q(_ZCPM]@NfSy+:7n6;AD%$EU"Lhx?mW)!G di1'Mdx6WmgA2 H|i4dcfvU;Dk5>Q(_ -> INVALID_ARGUMENT
+score-aip: pkg op 2 D(,|8FYI`lO+_3yQFFFz IXg]@ON$# D(,|8FYI`lO+_3yQFFFz IXg]@ON$# -> INVALID_ARGUMENT
+score-aip: pkg op 2 YKR)rY+rKH_5[@f'%fg YKR)rY+rKH_5[@f'%fg -> INVALID_ARGUMENT
+score-aip: pkg op 2 z z -> NOT_FOUND
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 whV whV -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 Lyj`]$".F Lyj`]$".F -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 _)Wdjd5Ak-oxHocWH6WVdChT2{Ys*|<~EXVhMz _)Wdjd5Ak-oxHocWH6WVdChT2{Ys*|< -> INVALID_ARGUMENT
+score-aip: pkg op 2 8&-St-4[lU9grHF\( 8&-St-4[lU9grHF\( -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 l.;Us`pi}K_\AidM#dSFER>3qp)~d(YWj3#}G(U$6ICz9Y"s_q"` l.;Us`pi}K_\AidM#dSFER>3qp)~d(Y -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 wd wd -> NOT_FOUND
+score-aip: pkg op 2 kaq?crWL7bR=Fp)/  kaq?crWL7bR=Fp)/  -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ;1CwWT'^ToaX6^J|QC8**JE*`_KI>H!U2!C4X( ;1CwWT'^ToaX6^J|QC8**JE*`_KI>H! -> INVALID_ARGUMENT
+score-aip: pkg op 2 "B=h#L>F|[Sf9Ud "B=h#L>F|[Sf9Ud -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 =M?W=3L\_X#)K*JkI+(:7RS/w8/C1T)~u =M?W=3L\_X#)K*JkI+(:7RS/w8/C1T) -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 rY rY -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 _2*{*Nt0|rI{c 6V=tB8iO[vSS{,hWJ4p=ND.HM[lXNyAXu"JJ#;LG)VB>>b,y} _2*{*Nt0|rI{c 6V=tB8iO[vSS{,hWJ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 (eT_xnIRnn<A\8V%}P\; (eT_xnIRnn<A\8V%}P\; -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 xmoQ!BXa~]D6R>&yVl?<|Rc'OykA0wAa2-&[\50 (|cOJ z/@$dKb]k&IAINrnM xmoQ!BXa~]D6R>&yVl?<|Rc'OykA0wA -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2  BnE]~lk6IBxx22,Z-~Z.v[{,jkHGLN0~!^Mo<*=[MA5x,!p1W^^"u#8J(me[SB  BnE]~lk6IBxx22,Z-~Z.v[{,jkHGLN -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 QBsqd& QBsqd& -> INVALID_ARGUMENT
+score-aip: pkg op 2 f+vg^b}{8it\AL@L"R*MY f+vg^b}{8it\AL@L"R*MY -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 uV>y2)OIT]vEB<L$XK<iidmqsO18Q8|8J-@`q6T]1wjo^ hU8@?L;KQQ+b@H}\2 uV>y2)OIT]vEB<L$XK<iidmqsO18Q8| -> INVALID_ARGUMENT
+score-aip: pkg op 2 ie|UidH/tsa)?{jE-#_E ie|UidH/tsa)?{jE-#_E -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_ARGUMENT
+score-aip: pkg op 2 6xw%G%@BVpX|mH`h#%s- 6xw%G%@BVpX|mH`h#%s- -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 lyn lyn -> NOT_FOUND
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 z-;NXpe=us(TfgT@%ca v z-;NXpe=us(TfgT@%ca v -> INVALID_ARGUMENT
+score-aip: pkg op 2 <@~zl[\[(4"f5+4{~Hh;-.?"Zx(;\)iOUP{%QGq]^2lsRS>oZPhnESb~/X Fv-z <@~zl[\[(4"f5+4{~Hh;-.?"Zx(;\)i -> INVALID_ARGUMENT
+score-aip: pkg op 2 7 W0M^SdoS|rYmvni%1G?"m3mOQqUTJ|4|Wpecm&=g}.&{ 7 W0M^SdoS|rYmvni%1G?"m3mOQqUTJ -> INVALID_ARGUMENT
+score-aip: pkg op 2 f^i#NtG-|\:4ct#N~TW-;|m'O2Wib4SNn.OxvXg^)f9`lKH[G/ f^i#NtG-|\:4ct#N~TW-;|m'O2Wib4S -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_ARGUMENT
+score-aip: pkg op 2 !{]v|$e1o=`1;=sjZN.A<v~%ZXf$S-6|w'[OQHJV=p^Oa7v4H%%B(B3,_]\4Z!b !{]v|$e1o=`1;=sjZN.A<v~%ZXf$S-6 -> INVALID_ARGUMENT
+score-aip: pkg op 2 oeM%9>%K<ss;-_i4X^{NmGBvb!8eX35%Sg}S;2%-O5ldqX}C! oeM%9>%K<ss;-_i4X^{NmGBvb!8eX35 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 *_/;yD!4Pn1AF;b5qA~R^Vz<\SCUxTB| LyN9xoyadh`$1{ *_/;yD!4Pn1AF;b5qA~R^Vz<\SCUxTB -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 9P4,05 tNeXc)hHj$ezV*913":w{WpFS`q Q(#<X3"*p"Bwn<9rm 9P4,05 tNeXc)hHj$ezV*913":w{WpF -> INVALID_ARGUMENT
+score-aip: pkg op 2 Z'E|E,a;P s+`]G3Syw'#g?M?jK*[-0gW0)mA Z'E|E,a;P s+`]G3Syw'#g?M?jK*[-0 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 {cHQV^%a6YY%kh<D\WxqaFTh@fQ[L7[rI/0Qs.DZsBI {cHQV^%a6YY%kh<D\WxqaFTh@fQ[L7[ -> INVALID_ARGUMENT
+score-aip: pkg op 2 Hw0xK*P*tQt+@LFD69%03Ag@k,G1R\)i|&m)60aDgm~.ED%viOO)R8H+Hm]u&]` Hw0xK*P*tQt+@LFD69%03Ag@k,G1R\) -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 E$}6W$m0(.LQ4b)BMYbTZh=SgFW1Lk$VNDA&^LImO4?8NVcKewB8OBT+)+J)0G[ E$}6W$m0(.LQ4b)BMYbTZh=SgFW1Lk$ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 nbwmQ1sISgf"Gk2)}W%aB-~<NO!&?/`ZZ4q6dS5=vo.Q[%0RJ nbwmQ1sISgf"Gk2)}W%aB-~<NO!&?/` -> INVALID_ARGUMENT
+score-aip: pkg op 2 )hiw'FW<&U'"v^iL][Fbn0lhaHO4p(v:Fi3/6HFFz8Y/F|}qdv;vOK25g?!QB_& )hiw'FW<&U'"v^iL][Fbn0lhaHO4p(v -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2   -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ?f[hfxL"i,lX!<p] ?f[hfxL"i,lX!<p] -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 a,XkC8~X_b4~+RxB|G{Z+uT=&_$/P+tUU{-Ib=rc3_d LG'T=a3:=Dg}Vptbh-J a,XkC8~X_b4~+RxB|G{Z+uT=&_$/P+t -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 m-'RU,)#L bJL)/LE4+g|vd]/_%OQmU m-'RU,)#L bJL)/LE4+g|vd]/_%OQmU -> INVALID_ARGUMENT
+score-aip: pkg op 2 ixg=d[ gI#`]TL@umu[:=Xa]nO'uW\]@InsTQG(7u[AR"$Wggz8;&mx)5&`13&5 ixg=d[ gI#`]TL@umu[:=Xa]nO'uW\] -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 kg`:wUofc-|D!z1}$c.C(-N8 kg`:wUofc-|D!z1}$c.C(-N8 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 vZPMDOIJr'z5*&JK#}'*Ef#f;ijF4-33Q*_)TLJJj{]dZJ9kSk&36aFRV,c'qm} vZPMDOIJr'z5*&JK#}'*Ef#f;ijF4-3 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ,{~zPk2D->8mv^c@+)*nUS<|-C9Fz8XaSgA*#A9<x>'[1)@g~1I=Rzuw{2)*z-1 ,{~zPk2D->8mv^c@+)*nUS<|-C9Fz8X -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 _F,8%Os`PnRA`#yWFHPWy`W9\\8ct@lH>& _F,8%Os`PnRA`#yWFHPWy`W9\\8ct@l -> INVALID_ARGUMENT
+score-aip: pkg op 2   -> INVALID_ARGUMENT
+score-aip: pkg op 2 /&i9q2e@d^q~FLwFra[$ /&i9q2e@d^q~FLwFra[$ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 d"Ev/]8Oz*M#byxZigvbRO^nR'FRziZ,&yu^XZH#%1+T^srfCVrK;(%~V0UfV^D d"Ev/]8Oz*M#byxZigvbRO^nR'FRziZ -> INVALID_ARGUMENT
+score-aip: pkg op 2 g(s_5:,_"b&jb*s]T9G"x/<@#llip@o4HF1}T|l` g(s_5:,_"b&jb*s]T9G"x/<@#llip@o -> INVALID_ARGUMENT
+score-aip: pkg op 2 l{3 l{3 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 D)mRZ cg%A%SEHw#jn(B< MUx30kr`(no|]=%l?Y1.sQ[e:ff?x=xc@uB9hri3{ D)mRZ cg%A%SEHw#jn(B< MUx30kr`( -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 0br'+F^}46Cy%:,S$x>#b,-(A/}:5%)gzWgaa)[AUhyOhQ0QuUoi1t 0br'+F^}46Cy%:,S$x>#b,-(A/}:5%) -> INVALID_ARGUMENT
+score-aip: pkg op 2 g`v)hc;,lIOLTq<Y1~T;!*1Z\.X=lLy g`v)hc;,lIOLTq<Y1~T;!*1Z\.X=lLy -> INVALID_ARGUMENT
+score-aip: pkg op 2 )O.8S0~U7m*x{88HlNb<~G5+H' )O.8S0~U7m*x{88HlNb<~G5+H' -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 u6-oh263M!Qzk*Ys*wa-"``Q3k u6-oh263M!Qzk*Ys*wa-"``Q3k -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 N*{B$>us?P*b[20U;P=jB Qn>a>X1/^A7.b<Uu(6g)70ys:1Y/bt N*{B$>us?P*b[20U;P=jB Qn>a>X1/^ -> INVALID_ARGUMENT
+score-aip: pkg op 2 fnb$lg5bpJiLb-;:g5sCRzT}6{XHZ0c)In9VBhE/zjL9&a\dF\`n4s fnb$lg5bpJiLb-;:g5sCRzT}6{XHZ0c -> INVALID_ARGUMENT
+score-aip: pkg op 2 )hNJk^cy}7I.Ur`)G/r}(n.P`+,X#`pcNXCvbjKXt!v?hVy)@saviX#cwN@8p(` )hNJk^cy}7I.Ur`)G/r}(n.P`+,X#`p -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 zB~12..lk\+QF9-Y<]yaCB,e66, zB~12..lk\+QF9-Y<]yaCB,e66, -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 >nH2x)'Gi|R})"@~'s7 >nH2x)'Gi|R})"@~'s7 -> INVALID_ARGUMENT
+score-aip: pkg op 2 [#L0C`EXHTJz.zlkg-j@Y`Xa.npA|2f|L26vh|]o\ [#L0C`EXHTJz.zlkg-j@Y`Xa.npA|2f -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 =la-X&Ma#ec5"9lV`'@]'r;5F~rr%Aj<j+&`_^S>g^1}`dL;D(lW2VeM`n}8/W4 =la-X&Ma#ec5"9lV`'@]'r;5F~rr%Aj -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 V|@.;Osj/hkC8(C<'@yy]Deo)8=B~TnNY~h(9Ic|NsugnI?Dc=l=Z;Imw_y^%fF V|@.;Osj/hkC8(C<'@yy]Deo)8=B~Tn -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 8 8 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 0R;' 7>L9M!9Akni&P(1a"<zN1(L,t]kj~\w[w% 0R;' 7>L9M!9Akni&P(1a"<zN1(L,t] -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 `ZTI1o5gA*vA L&O9zHF}0.9=QZJ8lWWtRqK%R#~=]1>c{chXRo,U;J<'uP_E%r `ZTI1o5gA*vA L&O9zHF}0.9=QZJ8lW -> INVALID_ARGUMENT
+score-aip: pkg op 2 5NIr9dsdS,.g0H;<=gWW53;==yllzlw~"')g 5NIr9dsdS,.g0H;<=gWW53;==yllzlw -> INVALID_ARGUMENT
+score-aip: pkg op 2 }z9v:R'heCI,-#nvazi=`~$Q$!mT$;U'u9-Qo-z"&G%3<LuJ9+</,Z&u<5WVH&( }z9v:R'heCI,-#nvazi=`~$Q$!mT$;U -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 #UNa1wRd)=-l*qZ|(%.Y-pk`mNnQTI{&|612m3Eb7[>k?Pa;^Bll?z^JF:"a=Bp #UNa1wRd)=-l*qZ|(%.Y-pk`mNnQTI{ -> INVALID_ARGUMENT
+score-aip: pkg op 2 o]UFBz 5FFI-{KTg,kD. \r+8iN>8SG3Nwtt(ycF;3hhHDSn'+c:$"7c <: o]UFBz 5FFI-{KTg,kD. \r+8iN>8SG -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 `NCb#?:@W:~uyKS P^cErzNBLvbz)5&o,X?v/Tq<BFd|<6#*6x TyJQEz@},5}S `NCb#?:@W:~uyKS P^cErzNBLvbz)5& -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 [-hp^tncsY#JedF|!8nBhocnq8RAig [-hp^tncsY#JedF|!8nBhocnq8RAig -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 sX;I2z{iu&e{@2/<bGSefe9DZj sX;I2z{iu&e{@2/<bGSefe9DZj -> INVALID_ARGUMENT
+score-aip: pkg op 2 kaeFLJRuwh9W1\Kae&%!,8:#9f9"3R*PEg i.&\2;CIWW9+QczJ- kaeFLJRuwh9W1\Kae&%!,8:#9f9"3R* -> INVALID_ARGUMENT
+score-aip: pkg op 2 zbz%UY/Tc+ _ 1{_Y[o(g30%JiKz$avdEr|8zV[}pUl{ zbz%UY/Tc+ _ 1{_Y[o(g30%JiKz$av -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 a 9_XX a 9_XX -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 H0uEq-sW@lK;(\%"R/30 H0uEq-sW@lK;(\%"R/30 -> INVALID_ARGUMENT
+score-aip: pkg op 2 ^??hDW8m`~s=NS1 7!Vu]O ^??hDW8m`~s=NS1 7!Vu]O -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 % GB:]8Xj#,;[v/[#k].'E)(9=szO@X5U>tq])~qoa~0aAbOXy(GT&vd4zRLJAq % GB:]8Xj#,;[v/[#k].'E)(9=szO@X -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 = = -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ~Q0#bO8.TT+GXv+O(n7"tV4#f|4l.H("HvD|BLX>I!>t^'TGErsuUO8kW]S|K'' ~Q0#bO8.TT+GXv+O(n7"tV4#f|4l.H( -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 Pltu@\N3*!t Pltu@\N3*!t -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 jR8,X;Y}4WvdfqHf2.mQfi>]W/-'-u<5H%~<+rE(e)$g0J!B\IW7Ppi/TRK Igm jR8,X;Y}4WvdfqHf2.mQfi>]W/-'-u< -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 >?m{LRkzNgChVR#SkLF7Pje >?m{LRkzNgChVR#SkLF7Pje -> INVALID_ARGUMENT
+score-aip: pkg op 2 XE0GF7G[G|PeW#\| >9],wFaJai2:$X0KZ| _Sw?:KxRT#|oB?iO XE0GF7G[G|PeW#\| >9],wFaJai2:$X -> INVALID_ARGUMENT
+score-aip: pkg op 2 6R}u_F$7r9uJ/ 6R}u_F$7r9uJ/ -> INVALID_ARGUMENT
+score-aip: pkg op 2 `j_hYmy"2VywE{D:@@ilG|wW#%iB;9qs `j_hYmy"2VywE{D:@@ilG|wW#%iB;9q -> INVALID_ARGUMENT
+score-aip: pkg op 2 n~rVj*;"p&\ n~rVj*;"p&\ -> INVALID_ARGUMENT
+score-aip: pkg op 2 6'B@}6MD<7Z)+{7@! 8^m<BmLq-rGQB%RM9^LHez2(9NPiVMb9C5zW}6tD 6'B@}6MD<7Z)+{7@! 8^m<BmLq-rGQB -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 .hX[HBBhb\b/r-Oii{g!rkxbKOV#OF+buf1ht>!e:*-k .hX[HBBhb\b/r-Oii{g!rkxbKOV#OF+ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 6GDc-_zYUfu@ZXVav{o7&Kzm$ 6GDc-_zYUfu@ZXVav{o7&Kzm$ -> INVALID_ARGUMENT
+score-aip: pkg op 2 =uDp~y(v-R>CNJ+cWY_p2{X6xP'N }dcmwpqApweMQgO=)!cmw`CuhAj`l{gonH =uDp~y(v-R>CNJ+cWY_p2{X6xP'N }d -> INVALID_ARGUMENT
+score-aip: pkg op 2 _/tC)Goy(cHo|U'pSj8Wka0$TshIk7#[ARs/WjR8{c6RKr'ME1XF _/tC)Goy(cHo|U'pSj8Wka0$TshIk7# -> INVALID_ARGUMENT
+score-aip: pkg op 2 S\Zq!CL)GY(E}GxnGwUi S\Zq!CL)GY(E}GxnGwUi -> INVALID_ARGUMENT
+score-aip: pkg op 2 ujN 4XFC!|`B?\0Z8$aw62U+e+9o|'@H;0BLF@C4g*[":[h8-Cu ujN 4XFC!|`B?\0Z8$aw62U+e+9o|'@ -> INVALID_ARGUMENT
+score-aip: pkg op 2 *OgRX}=T!<sSm;#"EnSI_KNFc$czlh_,j|291gZ[$[52pz\25KGE<WT *OgRX}=T!<sSm;#"EnSI_KNFc$czlh_ -> INVALID_ARGUMENT
+score-aip: pkg op 2 o7yrEf]8m(d 1DvU]B'B?y!7~WH0tr6\7nX{>QeU$bU)MXoc o7yrEf]8m(d 1DvU]B'B?y!7~WH0tr6 -> INVALID_ARGUMENT
+score-aip: pkg op 2 ]OP:x]!0L#t+'qR,[+2wn>rQ:*1&n0Q3t6~r d:&[e[ O ]OP:x]!0L#t+'qR,[+2wn>rQ:*1&n0Q -> INVALID_ARGUMENT
+score-aip: pkg op 2 t,ESrF[3H%vexQ!n_`SkY3.4x3wg'(Vq8C" It:X(?yPb]7G t,ESrF[3H%vexQ!n_`SkY3.4x3wg'(V -> INVALID_ARGUMENT
+score-aip: pkg op 2 blv4b.R-yGTLo7-ra_N=r 8T=ti>.),^~, GFy?j}2IQ+)'<8gL>Rx< blv4b.R-yGTLo7-ra_N=r 8T=ti>.), -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 n5I+s.ESYqmd,9W0qeZtfKJPnq=m1F"M"Z%tL;@N~.x n5I+s.ESYqmd,9W0qeZtfKJPnq=m1F" -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 #<SZ#4aF?\FI6,ya6I35u&T!=$n.TuSK/>k[T__'6dX5XI(KT;?d6r1YZq{&L)H #<SZ#4aF?\FI6,ya6I35u&T!=$n.TuS -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2   -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 5 5 -> INVALID_ARGUMENT
+score-aip: pkg op 2 }fI:LXGM4=U94SfO;=yZ3.mOSh^6EL1b"Wj9gu1BW }fI:LXGM4=U94SfO;=yZ3.mOSh^6EL1 -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 X77t~X-&CW?X*5pK:B\'bDVg4?3P};tT:RG^>y5-wb4Ch@h0pg9-UcjQ#QpK X77t~X-&CW?X*5pK:B\'bDVg4?3P};t -> INVALID_ARGUMENT
+score-aip: pkg op 2 " " -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 f7};pCE]uj6gF)'%q1x f7};pCE]uj6gF)'%q1x -> INVALID_ARGUMENT
+score-aip: pkg op 2 rYzL{9Yj*bu@boMZ2e"<<Cf#)u%Gmw!<+qF(w(A!%@2~J#cw2Cy!iBO&dl%%5u_ rYzL{9Yj*bu@boMZ2e"<<Cf#)u%Gmw! -> INVALID_ARGUMENT
+score-aip: pkg op 2 W@Zo}g$|b3mZe5?YG[ W@Zo}g$|b3mZe5?YG[ -> INVALID_ARGUMENT
+score-aip: pkg op 2 )L@lhdVJ~Oo )L@lhdVJ~Oo -> INVALID_ARGUMENT
+score-aip: pkg op 2 jUz=l`>`ID/=}xTqCG)hA0g jUz=l`>`ID/=}xTqCG)hA0g -> INVALID_ARGUMENT
+score-aip: pkg op 2 0 lq6AO$GM^sf>S:`]xKtR$`%Gq;'*Vz4_~ 0 lq6AO$GM^sf>S:`]xKtR$`%Gq;'*V -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 h:\+rkx>Tl h:\+rkx>Tl -> INVALID_ARGUMENT
+score-aip: pkg op 2 i~(j}FdxMvm'%K|B6!+&%y wdY)4I1KI#4Tz2W<ky\p i~(j}FdxMvm'%K|B6!+&%y wdY)4I1K -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 vQ+w[ CYe.$0%b&D&'*.Km9ROc((DR S"l<~ib.ZXJ}lO@F$"cpBa_%$Jx+ekc1 vQ+w[ CYe.$0%b&D&'*.Km9ROc((DR  -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 `C:XDuTPz1A~OR#|LFpi `C:XDuTPz1A~OR#|LFpi -> INVALID_ARGUMENT
+score-aip: pkg op 2 :S :S -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 jI<o<hzI'Q`I:5/rTvO=9(ltlpeM]FHn jI<o<hzI'Q`I:5/rTvO=9(ltlpeM]FH -> INVALID_ARGUMENT
+score-aip: pkg op 2 [s.3<{Z(,1,!e|s [s.3<{Z(,1,!e|s -> INVALID_ARGUMENT
+score-aip: pkg op 2 |C|r{+=tRQ.}P_CNBa"dnJxTTa270:}#vzjyt{z$;W9|Kpgvw\{VaLGrK|R`5jk |C|r{+=tRQ.}P_CNBa"dnJxTTa270:} -> INVALID_ARGUMENT
+score-aip: pkg op 2 _<:dJ>)P8q&J_BR8eO-59oQm%25CWeXW/ _<:dJ>)P8q&J_BR8eO-59oQm%25CWeX -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 %#H"WATP.`KW'w`45=?xR8wr?QbT.W.>{2&x0jz'1-\Jhwlu6=]6V?\rgOFV/(b %#H"WATP.`KW'w`45=?xR8wr?QbT.W. -> INVALID_ARGUMENT
+score-aip: pkg op 2 qi#e0oN&kDO:!I&s$4`2"?H( q^'@R+`P'=h5MW9-f$$[jt?[B!W#</ 17Ryd qi#e0oN&kDO:!I&s$4`2"?H( q^'@R+ -> INVALID_ARGUMENT
+score-aip: pkg op 2 rjTXCMHE69*p^45Zpo%Y0-/7T1<KD^d7:,<J0ukJ \jL;o5qS3zgt:;u_o7#?EY rjTXCMHE69*p^45Zpo%Y0-/7T1<KD^d -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 &@%|>^{] &@%|>^{] -> INVALID_ARGUMENT
+score-aip: pkg op 2 YWS_3x8S0*YJm>s92yDt;gqX YWS_3x8S0*YJm>s92yDt;gqX -> INVALID_ARGUMENT
+score-aip: pkg op 2 ~H,_DQftRK'HcGe+cp*q32tD*;?4 f;)UKg!?Ms{/v?aSEF}(9Jt5gg^nA='cgJ ~H,_DQftRK'HcGe+cp*q32tD*;?4 f; -> INVALID_ARGUMENT
+score-aip: pkg op 2 W` W` -> INVALID_ARGUMENT
+score-aip: pkg op 2 g_HF@c|Rws*p>o)U=/oI GqAgm:;.}>ICI g_HF@c|Rws*p>o)U=/oI GqAgm:;.}> -> INVALID_ARGUMENT
+score-aip: pkg op 2 !N"L(!C{=q?!G\8MA+<1"6c*-Vu=sgpLm5"8ZsVyfMu4-%MD4Tx>`|bux~*gh:0 !N"L(!C{=q?!G\8MA+<1"6c*-Vu=sgp -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 ,_kuGKEQ Zt!&FdpML0  7 ,_kuGKEQ Zt!&FdpML0  7 -> INVALID_ARGUMENT
+score-aip: pkg op 2 uE=:T-:&aNHJ3,`O+|w\!WbPs0o2wl\z{YxQpF uE=:T-:&aNHJ3,`O+|w\!WbPs0o2wl\ -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 >H?^.a`~pzJ1ORN%StE{gf)<"(6lS[/ >H?^.a`~pzJ1ORN%StE{gf)<"(6lS[/ -> INVALID_ARGUMENT
+score-aip: pkg op 2 bj$L IIM'w(=set[];G Ir{{HDxT \s00!WC9ysAf#!6Jhn4},.  bj$L IIM'w(=set[];G Ir{{HDxT \s -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 $vEVVcoj]u<l5w$-l5]_sW $vEVVcoj]u<l5w$-l5]_sW -> INVALID_ARGUMENT
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 1   -> INVALID_PACKAGE
+score-aip: pkg op 2 bk;&m;15g>fX-y;&Q{om\}g_w,<XQ!)}4(ZWK`X_dy 2)\%x|i bk;&m;15g>fX-y;&Q{om\}g_w,<XQ!) -> INVALID_ARGUMENT
+score-aip: load perception 1.0.0 -> session 33 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 34 (aip-native-mlp 1.0.0, safety)
+score-aip: load planner 1.0.0 -> session 35 (aip-native-llm 1.0.0, qm)
+score-aip: load planner 1.0.0 -> session 36 (aip-native-llm 1.0.0, qm)
+score-aip: load perception 1.0.0 -> session 37 (aip-native-mlp 1.0.0, safety)
+score-aip: load planner 1.0.0 -> session 38 (aip-native-llm 1.0.0, qm)
+score-aip: load planner 1.0.0 -> session 39 (aip-native-llm 1.0.0, qm)
+score-aip: unblock rcvid 8232861598105010177: job stopped
+score-aip: unblock rcvid 8236239297825538049: job stopped
+score-aip: unblock rcvid 8237083722755670017: job stopped
+score-aip: unblock rcvid 8238209622662512641: job stopped
+score-aip: unblock rcvid 8239616997546065921: job stopped
+score-aip: unblock rcvid 8240742897452908545: job stopped
+score-aip: unblock rcvid 8244120597173436417: job stopped
+score-aip: pkg op 1 perception 1.0.0 -> OK
+score-aip: pkg op 2 perception 1.0.0 -> OK
+score-aip: timing admission perception 1.0.0: admitted: p99 30 us within the 2.0 ms budget; p50 18 us, 300 runs, model + monitor
+score-aip: pkg op 3 perception 1.0.0 -> OK
+score-aip: pkg op 5 perception 1.0.0 -> OK
+score-aip: pkg op 1 planner 1.0.0 -> OK
+score-aip: pkg op 2 planner 1.0.0 -> OK
+score-aip: pkg op 3 planner 1.0.0 -> OK
+score-aip: pkg op 5 planner 1.0.0 -> OK
+score-aip: pkg op 1 perception 1.1.0 -> OK
+score-aip: pkg op 2 perception 1.1.0 -> OK
+score-aip: shadow perception 1.1.0: watching the requests of 1.0.0 (compared by class)
+score-aip: pkg op 7 perception 1.1.0 -> OK
+score-aip: load perception 1.0.0 -> session 40 (aip-native-mlp 1.0.0, safety)
+score-aip: load planner 1.0.0 -> session 41 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: load planner 1.0.0 -> session 42 (aip-native-llm 1.0.0, qm)
+score-aip: load planner 1.0.0 -> session 43 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 1 planner 1.0.0 -> IDENTITY_CONFLICT
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 1 tamper-bad-model 1.0.0 -> OK
+score-aip: pkg op 2 tamper-bad-model 1.0.0 -> HASH_MISMATCH
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 1 tamper-untrusted 1.0.0 -> OK
+score-aip: pkg op 2 tamper-untrusted 1.0.0 -> SIGNATURE_INVALID
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 1 planner 1.1.0 -> OK
+score-aip: pkg op 2 planner 1.1.0 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 3 planner 1.1.0 -> OK
+score-aip: load planner 1.1.0 -> session 44 (aip-native-llm 1.0.0, qm)
+score-aip: load planner 1.1.0 -> session 45 (aip-native-llm 1.0.0, qm)
+score-aip: load planner 1.1.0 -> session 46 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 4 planner 1.0.0 -> OK
+score-aip: load planner 1.0.0 -> session 47 (aip-native-llm 1.0.0, qm)
+score-aip: load planner 1.0.0 -> session 48 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: load planner 1.0.0 -> session 49 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: pkg op 7 perception ? -> OK
+score-aip: pkg op 7 perception ?r0 -> OK
+score-aip: pkg op 7 perception ?r1 -> OK
+score-aip: pkg op 7 perception ?r2 -> OK
+score-aip: pkg op 7 perception ?r3 -> OK
+score-aip: supervisor: service pid 806933 killed by signal 9 after 85.6 s; restarting
+score-aip: supervisor: service restarted as pid 1208340 (restart 1)
+score-aip: trust: 2 public keys in /data/scoreai/trust
+score-aip: black box: previous instance pid 806933 (v0.6.24) died after 85.5 s, killed by signal 9; in flight: planner for pid 1179670; last event 26.2 ms before this start
+score-aip: black box:  -299.930 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -299.902 ms  end     perception        pid 1179670  session 40    safety  ok  25 us
+score-aip: black box:  -294.413 ms  end     planner           pid 1179670  session 48    qm  ok  19715 us
+score-aip: black box:  -294.359 ms  start   planner           pid 1179670  session 47    qm  prio 2
+score-aip: black box:  -279.908 ms  end     planner           pid 1179670  session 47    qm  ok  14433 us
+score-aip: black box:  -279.907 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -279.886 ms  end     perception        pid 1179670  session 40    safety  ok  19 us
+score-aip: black box:  -279.856 ms  start   planner           pid 1179670  session 48    qm  prio 2
+score-aip: black box:  -262.976 ms  end     planner           pid 1179670  session 48    qm  ok  16860 us
+score-aip: black box:  -262.923 ms  start   planner           pid 1179670  session 47    qm  prio 2
+score-aip: black box:  -259.923 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -259.905 ms  end     perception        pid 1179670  session 40    safety  ok  16 us
+score-aip: black box:  -247.091 ms  end     planner           pid 1179670  session 47    qm  ok  15807 us
+score-aip: black box:  -247.020 ms  start   planner           pid 1179670  session 48    qm  prio 2
+score-aip: black box:  -239.928 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -239.908 ms  end     perception        pid 1179670  session 40    safety  ok  19 us
+score-aip: black box:  -227.219 ms  end     planner           pid 1179670  session 48    qm  ok  19775 us
+score-aip: black box:  -227.158 ms  start   planner           pid 1179670  session 47    qm  prio 2
+score-aip: black box:  -219.903 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -219.884 ms  end     perception        pid 1179670  session 40    safety  ok  17 us
+score-aip: black box:  -205.070 ms  end     planner           pid 1179670  session 47    qm  ok  22071 us
+score-aip: black box:  -204.998 ms  start   planner           pid 1179670  session 48    qm  prio 10
+score-aip: black box:  -199.932 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -199.913 ms  end     perception        pid 1179670  session 40    safety  ok  17 us
+score-aip: black box:  -188.811 ms  end     planner           pid 1179670  session 48    qm  ok  16166 us
+score-aip: black box:  -188.724 ms  start   planner           pid 1179670  session 47    qm  prio 2
+score-aip: black box:  -179.964 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -179.945 ms  end     perception        pid 1179670  session 40    safety  ok  17 us
+score-aip: black box:  -166.757 ms  end     planner           pid 1179670  session 47    qm  ok  21887 us
+score-aip: black box:  -166.685 ms  start   planner           pid 1179670  session 48    qm  prio 2
+score-aip: black box:  -159.902 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -159.883 ms  end     perception        pid 1179670  session 40    safety  ok  18 us
+score-aip: black box:  -145.353 ms  end     planner           pid 1179670  session 48    qm  ok  21312 us
+score-aip: black box:  -145.273 ms  start   planner           pid 1179670  session 47    qm  prio 2
+score-aip: black box:  -139.888 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -139.868 ms  end     perception        pid 1179670  session 40    safety  ok  18 us
+score-aip: black box:  -123.212 ms  end     planner           pid 1179670  session 47    qm  ok  22042 us
+score-aip: black box:  -123.153 ms  start   planner           pid 1179670  session 48    qm  prio 2
+score-aip: black box:  -119.925 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -119.907 ms  end     perception        pid 1179670  session 40    safety  ok  16 us
+score-aip: black box:  -100.452 ms  end     planner           pid 1179670  session 48    qm  ok  22679 us
+score-aip: black box:  -100.367 ms  start   planner           pid 1179670  session 47    qm  prio 10
+score-aip: black box:  -100.059 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:  -100.043 ms  end     perception        pid 1179670  session 40    safety  ok  15 us
+score-aip: black box:   -79.896 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:   -79.873 ms  end     perception        pid 1179670  session 40    safety  ok  21 us
+score-aip: black box:   -79.553 ms  end     planner           pid 1179670  session 47    qm  ok  20801 us
+score-aip: black box:   -79.500 ms  start   planner           pid 1179670  session 48    qm  prio 2
+score-aip: black box:   -60.041 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:   -60.024 ms  end     perception        pid 1179670  session 40    safety  ok  15 us
+score-aip: black box:   -58.425 ms  end     planner           pid 1179670  session 48    qm  ok  21044 us
+score-aip: black box:   -58.350 ms  start   planner           pid 1179670  session 47    qm  prio 2
+score-aip: black box:   -43.885 ms  end     planner           pid 1179670  session 47    qm  ok  14448 us
+score-aip: black box:   -43.815 ms  start   planner           pid 1179670  session 48    qm  prio 2
+score-aip: black box:   -39.902 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:   -39.885 ms  end     perception        pid 1179670  session 40    safety  ok  16 us
+score-aip: black box:   -20.706 ms  end     planner           pid 1179670  session 48    qm  ok  23078 us
+score-aip: black box:   -20.638 ms  start   planner           pid 1179670  session 47    qm  prio 2
+score-aip: black box:   -19.873 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:   -19.853 ms  end     perception        pid 1179670  session 40    safety  ok  19 us
+score-aip: black box:    -0.607 ms  end     planner           pid 1179670  session 47    qm  ok  20018 us
+score-aip: black box:    -0.538 ms  start   planner           pid 1179670  session 48    qm  prio 10
+score-aip: black box:    -0.018 ms  start   perception        pid 1179670  session 40    safety  prio 30
+score-aip: black box:    -0.000 ms  end     perception        pid 1179670  session 40    safety  ok  17 us
+score-aip: black box: post-mortem written to /tmp/scoreai-postmortem-806933.txt
+score-aip: black box: recording to shared memory /scoreai-bb_dev_score_aip
+score-aip: heartbeat: alive supervision by the -W supervisor
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (Library cannot be found); ONNX packages are refused
+score-aip: lockdown: 30 abilities denied and locked (spawn, fork, phys mem, I/O, interrupts, path space, setuid, able_create...)
+score-aip: score-aip 0.6.24 listening on /dev/score/aip (status: /dev/score/status; runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1; access: secpol, no policy: SECPOL_scoreai_<perm>_GID or root; developer mode)
+score-aip: load planner 1.0.0 -> session 1 (aip-native-llm 1.0.0, qm)
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: load perception 1.0.0 -> session 2 (aip-native-mlp 1.0.0, safety)
+score-aip: load planner 1.0.0 -> session 3 (aip-native-llm 1.0.0, qm)
+score-aip: load planner 1.0.0 -> session 4 (aip-native-llm 1.0.0, qm)
+score-aip: pkg op 7 perception ? -> NOT_FOUND
+score-aip: pkg op 7 perception ? -> NOT_FOUND
+score-aip: pkg op 7 perception ? -> NOT_FOUND
+score-aip: pkg op 7 perception ? -> NOT_FOUND
+score-aip: load perception 1.0.0 -> session 5 (aip-native-mlp 1.0.0, safety)
+score-aip: load planner 1.0.0 -> session 6 (aip-native-llm 1.0.0, qm)
+score-aip: load planner 1.0.0 -> session 7 (aip-native-llm 1.0.0, qm)
+score-aip: load perception 1.0.0 -> session 8 (aip-native-mlp 1.0.0, safety)
+score-aip: load planner 1.0.0 -> session 9 (aip-native-llm 1.0.0, qm)
+score-aip: safety gate: pid 1425432 lacks ability scoreai/safety; may not open safety model perception
+score-aip: load planner 1.0.0 -> session 10 (aip-native-llm 1.0.0, qm)
+score-aip: safety gate: pid 1425432 lacks ability scoreai/safety; may not open safety model perception
+score-aip: load planner 1.0.0 -> session 11 (aip-native-llm 1.0.0, qm)
+score-aip: load perception 1.0.0 -> session 12 (aip-native-mlp 1.0.0, safety)
+score-aip: load planner 1.0.0 -> session 13 (aip-native-llm 1.0.0, qm)
+score-aip: supervisor: service pid 1208340 killed by signal 9 after 11.6 s; restarting
+score-aip: supervisor: service restarted as pid 1450004 (restart 2)
+score-aip: trust: 2 public keys in /data/scoreai/trust
+score-aip: black box: previous instance pid 1208340 (v0.6.24) died after 11.6 s, killed by signal 9; in flight: planner for pid 1441815; last event 15.5 ms before this start
+score-aip: black box:  -221.436 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -221.417 ms  end     perception        pid 1441815  session 12    safety  ok  17 us
+score-aip: black box:  -215.602 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -215.583 ms  end     perception        pid 1441815  session 12    safety  ok  17 us
+score-aip: black box:  -209.700 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -209.679 ms  end     perception        pid 1441815  session 12    safety  ok  19 us
+score-aip: black box:  -203.619 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -203.596 ms  end     perception        pid 1441815  session 12    safety  ok  20 us
+score-aip: black box:  -197.479 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -197.460 ms  end     perception        pid 1441815  session 12    safety  ok  17 us
+score-aip: black box:  -191.683 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -191.664 ms  end     perception        pid 1441815  session 12    safety  ok  17 us
+score-aip: black box:  -185.658 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -185.642 ms  end     perception        pid 1441815  session 12    safety  ok  14 us
+score-aip: black box:  -179.629 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -179.613 ms  end     perception        pid 1441815  session 12    safety  ok  14 us
+score-aip: black box:  -173.146 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -173.115 ms  end     perception        pid 1441815  session 12    safety  ok  27 us
+score-aip: black box:  -167.691 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -167.674 ms  end     perception        pid 1441815  session 12    safety  ok  15 us
+score-aip: black box:  -161.669 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -161.652 ms  end     perception        pid 1441815  session 12    safety  ok  16 us
+score-aip: black box:  -155.363 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -155.343 ms  end     perception        pid 1441815  session 12    safety  ok  17 us
+score-aip: black box:  -149.572 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -149.553 ms  end     perception        pid 1441815  session 12    safety  ok  17 us
+score-aip: black box:  -143.663 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -143.646 ms  end     perception        pid 1441815  session 12    safety  ok  15 us
+score-aip: black box:  -137.452 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -137.435 ms  end     perception        pid 1441815  session 12    safety  ok  15 us
+score-aip: black box:  -131.590 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -131.573 ms  end     perception        pid 1441815  session 12    safety  ok  15 us
+score-aip: black box:  -125.652 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -125.635 ms  end     perception        pid 1441815  session 12    safety  ok  14 us
+score-aip: black box:  -119.180 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -119.163 ms  end     perception        pid 1441815  session 12    safety  ok  15 us
+score-aip: black box:  -113.600 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -113.583 ms  end     perception        pid 1441815  session 12    safety  ok  15 us
+score-aip: black box:  -107.634 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -107.612 ms  end     perception        pid 1441815  session 12    safety  ok  20 us
+score-aip: black box:  -101.487 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:  -101.467 ms  end     perception        pid 1441815  session 12    safety  ok  17 us
+score-aip: black box:   -95.518 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:   -95.502 ms  end     perception        pid 1441815  session 12    safety  ok  14 us
+score-aip: black box:   -89.608 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:   -89.592 ms  end     perception        pid 1441815  session 12    safety  ok  14 us
+score-aip: black box:   -83.572 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:   -83.554 ms  end     perception        pid 1441815  session 12    safety  ok  14 us
+score-aip: black box:   -77.550 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:   -77.532 ms  end     perception        pid 1441815  session 12    safety  ok  16 us
+score-aip: black box:   -71.670 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:   -71.655 ms  end     perception        pid 1441815  session 12    safety  ok  14 us
+score-aip: black box:   -65.567 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:   -65.549 ms  end     perception        pid 1441815  session 12    safety  ok  16 us
+score-aip: black box:   -59.592 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:   -59.576 ms  end     perception        pid 1441815  session 12    safety  ok  14 us
+score-aip: black box:   -53.632 ms  start   perception        pid 1441815  session 12    safety  prio 30
+score-aip: black box:   -53.587 ms  end     perception        pid 1441815  session 12    safety  ok  36 us
+score-aip: black box:   -47.113 ms  load    planner           pid 1441815  session 13    qm  ok
+score-aip: black box:   -47.075 ms  start   planner           pid 1441815  session 13    qm  prio 10
+score-aip: black box:   -24.374 ms  end     planner           pid 1441815  session 13    qm  ok  22688 us
+score-aip: black box:   -24.328 ms  start   planner           pid 1441815  session 13    qm  prio 2
+score-aip: black box:    -0.124 ms  end     planner           pid 1441815  session 13    qm  ok  24074 us
+score-aip: black box:    -0.000 ms  start   planner           pid 1441815  session 13    qm  prio 2
+score-aip: black box: post-mortem written to /tmp/scoreai-postmortem-1208340.txt
+score-aip: black box: recording to shared memory /scoreai-bb_dev_score_aip
+score-aip: heartbeat: alive supervision by the -W supervisor
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (Library cannot be found); ONNX packages are refused
+score-aip: lockdown: 30 abilities denied and locked (spawn, fork, phys mem, I/O, interrupts, path space, setuid, able_create...)
+score-aip: score-aip 0.6.24 listening on /dev/score/aip (status: /dev/score/status; runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1; access: secpol, no policy: SECPOL_scoreai_<perm>_GID or root; developer mode)
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: load perception 1.0.0 -> session 1 (aip-native-mlp 1.0.0, safety)
+score-aip: supervisor: service pid 1450004 stopped answering: no heartbeat for 504 ms; killing it
+score-aip: supervisor: service pid 1450004 hung after 0.7 s; restarting
+score-aip: supervisor: service restarted as pid 1454100 (restart 3)
+score-aip: trust: 2 public keys in /data/scoreai/trust
+score-aip: black box: previous instance pid 1450004 (v0.6.24) died after 0.2 s, hung, no heartbeat for 504 ms; nothing in flight; last event 472.2 ms before this start
+score-aip: black box:  -187.112 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -187.093 ms  end     perception        pid 1441815  session 1     safety  ok  16 us
+score-aip: black box:  -181.062 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -181.039 ms  end     perception        pid 1441815  session 1     safety  ok  19 us
+score-aip: black box:  -175.096 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -175.072 ms  end     perception        pid 1441815  session 1     safety  ok  20 us
+score-aip: black box:  -169.124 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -169.106 ms  end     perception        pid 1441815  session 1     safety  ok  16 us
+score-aip: black box:  -163.124 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -163.105 ms  end     perception        pid 1441815  session 1     safety  ok  18 us
+score-aip: black box:  -157.165 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -157.148 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:  -151.186 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -151.168 ms  end     perception        pid 1441815  session 1     safety  ok  16 us
+score-aip: black box:  -145.184 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -145.167 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:  -139.240 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -139.221 ms  end     perception        pid 1441815  session 1     safety  ok  16 us
+score-aip: black box:  -133.161 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -133.144 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:  -127.161 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -127.143 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:  -121.082 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -121.064 ms  end     perception        pid 1441815  session 1     safety  ok  16 us
+score-aip: black box:  -115.041 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -115.023 ms  end     perception        pid 1441815  session 1     safety  ok  16 us
+score-aip: black box:  -108.879 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -108.857 ms  end     perception        pid 1441815  session 1     safety  ok  18 us
+score-aip: black box:  -102.662 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:  -102.621 ms  end     perception        pid 1441815  session 1     safety  ok  37 us
+score-aip: black box:   -97.182 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -97.165 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:   -90.601 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -90.577 ms  end     perception        pid 1441815  session 1     safety  ok  21 us
+score-aip: black box:   -85.214 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -85.195 ms  end     perception        pid 1441815  session 1     safety  ok  17 us
+score-aip: black box:   -79.254 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -79.237 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:   -72.552 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -72.521 ms  end     perception        pid 1441815  session 1     safety  ok  25 us
+score-aip: black box:   -67.168 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -67.151 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:   -61.227 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -61.208 ms  end     perception        pid 1441815  session 1     safety  ok  16 us
+score-aip: black box:   -55.135 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -55.116 ms  end     perception        pid 1441815  session 1     safety  ok  16 us
+score-aip: black box:   -49.160 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -49.142 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:   -43.216 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -43.198 ms  end     perception        pid 1441815  session 1     safety  ok  16 us
+score-aip: black box:   -37.219 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -37.202 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:   -31.205 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -31.187 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:   -25.069 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -25.051 ms  end     perception        pid 1441815  session 1     safety  ok  17 us
+score-aip: black box:   -19.026 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -19.005 ms  end     perception        pid 1441815  session 1     safety  ok  19 us
+score-aip: black box:   -13.229 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:   -13.212 ms  end     perception        pid 1441815  session 1     safety  ok  15 us
+score-aip: black box:    -6.406 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:    -6.386 ms  end     perception        pid 1441815  session 1     safety  ok  18 us
+score-aip: black box:    -0.040 ms  start   perception        pid 1441815  session 1     safety  prio 30
+score-aip: black box:    -0.000 ms  end     perception        pid 1441815  session 1     safety  ok  33 us
+score-aip: black box: post-mortem written to /tmp/scoreai-postmortem-1450004.txt
+score-aip: black box: recording to shared memory /scoreai-bb_dev_score_aip
+score-aip: heartbeat: alive supervision by the -W supervisor
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (Library cannot be found); ONNX packages are refused
+score-aip: lockdown: 30 abilities denied and locked (spawn, fork, phys mem, I/O, interrupts, path space, setuid, able_create...)
+score-aip: score-aip 0.6.24 listening on /dev/score/aip (status: /dev/score/status; runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1; access: secpol, no policy: SECPOL_scoreai_<perm>_GID or root; developer mode)
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: load perception 1.0.0 -> session 1 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 2 (aip-native-mlp 1.0.0, safety)
+score-aip: supervisor: service pid 1454100 killed by signal 9 after 1.0 s; restarting
+score-aip: supervisor: service restarted as pid 1490964 (restart 4)
+score-aip: trust: 2 public keys in /data/scoreai/trust
+score-aip: black box: previous instance pid 1454100 (v0.6.24) died after 1.0 s, killed by signal 9; nothing in flight; last event 6.2 ms before this start
+score-aip: black box:  -619.979 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -619.950 ms  end     perception        pid 1482775  session 2     safety  ok  27 us
+score-aip: black box:  -600.075 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -600.033 ms  end     perception        pid 1482775  session 2     safety  ok  38 us
+score-aip: black box:  -580.019 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -579.970 ms  end     perception        pid 1482775  session 2     safety  ok  44 us
+score-aip: black box:  -559.811 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -559.771 ms  end     perception        pid 1482775  session 2     safety  ok  37 us
+score-aip: black box:  -540.086 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -540.062 ms  end     perception        pid 1482775  session 2     safety  ok  22 us
+score-aip: black box:  -520.117 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -520.098 ms  end     perception        pid 1482775  session 2     safety  ok  16 us
+score-aip: black box:  -500.222 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -500.208 ms  end     perception        pid 1482775  session 2     safety  ok  12 us
+score-aip: black box:  -480.231 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -480.216 ms  end     perception        pid 1482775  session 2     safety  ok  13 us
+score-aip: black box:  -460.062 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -460.047 ms  end     perception        pid 1482775  session 2     safety  ok  14 us
+score-aip: black box:  -439.870 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -439.855 ms  end     perception        pid 1482775  session 2     safety  ok  13 us
+score-aip: black box:  -420.194 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -420.180 ms  end     perception        pid 1482775  session 2     safety  ok  13 us
+score-aip: black box:  -400.002 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -399.970 ms  end     perception        pid 1482775  session 2     safety  ok  29 us
+score-aip: black box:  -379.988 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -379.960 ms  end     perception        pid 1482775  session 2     safety  ok  25 us
+score-aip: black box:  -359.752 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -359.693 ms  end     perception        pid 1482775  session 2     safety  ok  55 us
+score-aip: black box:  -339.830 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -339.744 ms  end     perception        pid 1482775  session 2     safety  ok  79 us
+score-aip: black box:  -319.881 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -319.842 ms  end     perception        pid 1482775  session 2     safety  ok  35 us
+score-aip: black box:  -300.016 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -299.984 ms  end     perception        pid 1482775  session 2     safety  ok  29 us
+score-aip: black box:  -280.043 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -280.027 ms  end     perception        pid 1482775  session 2     safety  ok  13 us
+score-aip: black box:  -259.805 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -259.791 ms  end     perception        pid 1482775  session 2     safety  ok  12 us
+score-aip: black box:  -240.105 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -240.085 ms  end     perception        pid 1482775  session 2     safety  ok  18 us
+score-aip: black box:  -219.908 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -219.866 ms  end     perception        pid 1482775  session 2     safety  ok  38 us
+score-aip: black box:  -199.395 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -199.338 ms  end     perception        pid 1482775  session 2     safety  ok  53 us
+score-aip: black box:  -179.936 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -179.904 ms  end     perception        pid 1482775  session 2     safety  ok  29 us
+score-aip: black box:  -160.065 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -160.032 ms  end     perception        pid 1482775  session 2     safety  ok  30 us
+score-aip: black box:  -139.753 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -139.695 ms  end     perception        pid 1482775  session 2     safety  ok  54 us
+score-aip: black box:  -119.684 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -119.631 ms  end     perception        pid 1482775  session 2     safety  ok  49 us
+score-aip: black box:  -100.058 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:  -100.034 ms  end     perception        pid 1482775  session 2     safety  ok  21 us
+score-aip: black box:   -80.057 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:   -80.042 ms  end     perception        pid 1482775  session 2     safety  ok  14 us
+score-aip: black box:   -59.682 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:   -59.642 ms  end     perception        pid 1482775  session 2     safety  ok  35 us
+score-aip: black box:   -39.901 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:   -39.885 ms  end     perception        pid 1482775  session 2     safety  ok  14 us
+score-aip: black box:   -20.026 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:   -19.991 ms  end     perception        pid 1482775  session 2     safety  ok  32 us
+score-aip: black box:    -0.025 ms  start   perception        pid 1482775  session 2     safety  prio 30
+score-aip: black box:    -0.000 ms  end     perception        pid 1482775  session 2     safety  ok  22 us
+score-aip: black box: post-mortem written to /tmp/scoreai-postmortem-1454100.txt
+score-aip: black box: recording to shared memory /scoreai-bb_dev_score_aip
+score-aip: heartbeat: alive supervision by the -W supervisor
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (Library cannot be found); ONNX packages are refused
+score-aip: lockdown: 30 abilities denied and locked (spawn, fork, phys mem, I/O, interrupts, path space, setuid, able_create...)
+score-aip: score-aip 0.6.24 listening on /dev/score/aip (status: /dev/score/status; runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1; access: secpol, no policy: SECPOL_scoreai_<perm>_GID or root; developer mode)
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: load perception 1.0.0 -> session 1 (aip-native-mlp 1.0.0, safety)
+score-aip: load perception 1.0.0 -> session 2 (aip-native-mlp 1.0.0, safety)
+score-aip: pkg op 1 perception 1.1.0 -> OK
+score-aip: pkg op 2 perception 1.1.0 -> OK
+score-aip: timing admission perception 1.1.0: admitted: p99 18 us within the 2.0 ms budget; p50 11 us, 300 runs, model + monitor
+score-aip: pkg op 3 perception 1.1.0 -> OK
+score-aip: perception 1.1.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: load perception 1.1.0 -> session 3 (aip-native-mlp 1.0.0, safety)
+score-aip: pkg op 4 perception 1.0.0 -> OK
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: load perception 1.0.0 -> session 4 (aip-native-mlp 1.0.0, safety)
+score-aip: shutting down

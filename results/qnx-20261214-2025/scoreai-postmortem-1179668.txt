@@ -1,0 +1,68 @@
+score-aip black box of pid 1179668 (v0.6.21), up 1.051 s, killed by signal 9
+pid 1179668 (v0.6.21) died after 1.1 s, killed by signal 9; nothing in flight; last event 13.5 ms before this start
+
+last 64 events, times relative to the last one:
+ -620.407 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -620.336 ms  end     perception        pid 1208343  session 2     safety  ok  66 us
+ -600.867 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -600.809 ms  end     perception        pid 1208343  session 2     safety  ok  53 us
+ -580.210 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -580.155 ms  end     perception        pid 1208343  session 2     safety  ok  51 us
+ -560.589 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -560.533 ms  end     perception        pid 1208343  session 2     safety  ok  52 us
+ -540.468 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -540.422 ms  end     perception        pid 1208343  session 2     safety  ok  41 us
+ -520.377 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -520.288 ms  end     perception        pid 1208343  session 2     safety  ok  82 us
+ -500.021 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -499.956 ms  end     perception        pid 1208343  session 2     safety  ok  60 us
+ -480.117 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -480.039 ms  end     perception        pid 1208343  session 2     safety  ok  71 us
+ -460.054 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -459.990 ms  end     perception        pid 1208343  session 2     safety  ok  59 us
+ -440.458 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -440.354 ms  end     perception        pid 1208343  session 2     safety  ok  88 us
+ -420.384 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -420.334 ms  end     perception        pid 1208343  session 2     safety  ok  44 us
+ -399.561 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -399.425 ms  end     perception        pid 1208343  session 2     safety  ok  126 us
+ -380.354 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -380.269 ms  end     perception        pid 1208343  session 2     safety  ok  79 us
+ -359.160 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -359.109 ms  end     perception        pid 1208343  session 2     safety  ok  47 us
+ -340.497 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -340.417 ms  end     perception        pid 1208343  session 2     safety  ok  73 us
+ -320.811 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -320.751 ms  end     perception        pid 1208343  session 2     safety  ok  55 us
+ -300.608 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -300.563 ms  end     perception        pid 1208343  session 2     safety  ok  40 us
+ -280.142 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -280.081 ms  end     perception        pid 1208343  session 2     safety  ok  55 us
+ -260.351 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -260.300 ms  end     perception        pid 1208343  session 2     safety  ok  46 us
+ -239.628 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -239.355 ms  end     perception        pid 1208343  session 2     safety  ok  62 us
+ -220.557 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -220.509 ms  end     perception        pid 1208343  session 2     safety  ok  43 us
+ -200.046 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -200.009 ms  end     perception        pid 1208343  session 2     safety  ok  33 us
+ -180.757 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -180.702 ms  end     perception        pid 1208343  session 2     safety  ok  50 us
+ -160.310 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -160.220 ms  end     perception        pid 1208343  session 2     safety  ok  82 us
+ -140.593 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -140.549 ms  end     perception        pid 1208343  session 2     safety  ok  40 us
+ -120.488 ms  start   perception        pid 1208343  session 2     safety  prio 30
+ -120.346 ms  end     perception        pid 1208343  session 2     safety  ok  137 us
+  -99.697 ms  start   perception        pid 1208343  session 2     safety  prio 30
+  -99.633 ms  end     perception        pid 1208343  session 2     safety  ok  57 us
+  -80.075 ms  start   perception        pid 1208343  session 2     safety  prio 30
+  -80.022 ms  end     perception        pid 1208343  session 2     safety  ok  47 us
+  -60.338 ms  start   perception        pid 1208343  session 2     safety  prio 30
+  -60.282 ms  end     perception        pid 1208343  session 2     safety  ok  51 us
+  -40.415 ms  start   perception        pid 1208343  session 2     safety  prio 30
+  -40.354 ms  end     perception        pid 1208343  session 2     safety  ok  56 us
+  -20.753 ms  start   perception        pid 1208343  session 2     safety  prio 30
+  -20.707 ms  end     perception        pid 1208343  session 2     safety  ok  41 us
+   -0.058 ms  start   perception        pid 1208343  session 2     safety  prio 30
+   -0.000 ms  end     perception        pid 1208343  session 2     safety  ok  52 us

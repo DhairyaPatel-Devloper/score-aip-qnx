@@ -1,0 +1,16 @@
+safety lane on qnx: ability scoreai/safety (root by default, others by policy)
+  brake controller (root)      perception (safety): opened
+  brake controller (root)      planner (QM):        opened
+  infotainment (no ability)    perception (safety): denied by the access policy
+  infotainment (no ability)    planner (QM):        opened
+  infotainment (no ability)    takes the ability back:  call returned EOK (locked, so nothing changed)
+  infotainment (after retry)   perception (safety): denied by the access policy
+  infotainment (after retry)   planner (QM):        opened
+RESULT tag=qnx-qemu os=qnx demo=safety_gate brake_safety=1 info_safety=0 info_qm=1 retake_safety=0
+  [PASS] a client holding scoreai/safety opens the safety model
+  [PASS] the child could drop its ability
+  [PASS] without the ability the safety model is refused
+  [PASS] the same client still opens the QM planner
+  [PASS] a locked ability cannot be taken back: still refused
+
+demo_safety_gate: PASS (0 failed checks)

@@ -1,0 +1,114 @@
+c[?7l[2J[0mSeaBIOS (version 1.16.3-debian-1.16.3-2)
+
+
+iPXE (https://ipxe.org) 00:03.0 CA00 PCI2.10 PnP PMM+3EFCAD00+3EF0AD00 CA00
+Press Ctrl-B to configure iPXE (PCI 00:03.0)...                                                                               
+
+
+Booting from ROM..
+non UEFI or UEFI+CSM boot
+ACPI table not found (0x4746434d)
+overriding mask for controller 2, vector_base 0
+---> Starting slogger2
+---> Starting PCI Services
+---> Starting fsevmgr
+# ---> Starting devb
+---> Mounting file systems
+Path=0 - Intel 82371SB---> Mounting file systems
+
+ target=0 lun=0     Direct-Access(0) -          QEMU HARDDISK    Rev: 2.5+
+ target=1 lun=0     Direct-Access(0) -          QEMU HARDDISK    Rev: 2.5+
+Path=1 - Intel 82371SB
+ target=0 lun=0            CD-ROM(5) - QEMU     QEMU DVD-ROM     Rev: 2.5+
+---> Starting Networking
+---> Starting sshd
+---> Starting misc
+
+To exit QEMU, type <ctrl>a x
+
+[?7hProcess count:23
+Startup complete
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+mount -t dos /dev/hd1t6 /mnt 2>/dev/null || mount -t dos /dev/hd1 /mnt
+# sh /mnt/run_all.sh
+== status: scoreai status
+models 0, sessions 0, connections 1, QM queue 0
+requests 0: ok 0, partial 0, timeout 0, cancelled 0, denied 0, errors 0
+== lifecycle: demo_lifecycle /data/scoreai/packages
+
+demo_lifecycle: PASS (0 failed checks)
+== install: scoreai pkg install /data/scoreai/packages/perception-1.0.0
+installed perception 1.0.0 (registered, verified, approved, active)
+timing admission: admitted: p99 31 us within the 2.0 ms budget; p50 20 us, 300 runs, model + monitor
+== admission: sh -c scoreai pkg install /mnt/xl/perception-xl-1.0.0; echo "install rc=$? (3: refused)"; scoreai pkg list; grep "^admission" /dev/score/status
+tamper-untrusted 1.0.0        registered                                
+admission:  perception-xl 1.0.0 refused: p99 6.5 ms over the 2.0 ms budget; p50 5.0 ms, 20 runs
+== deadline: demo_deadline
+
+demo_deadline: PASS (0 failed checks)
+== priority: demo_priority
+
+demo_priority: PASS (0 failed checks)
+== shm: demo_shm
+
+demo_shm: PASS (0 failed checks)
+== stress: demo_stress
+
+demo_stress: PASS (0 failed checks)
+== fuzz: demo_fuzz 1500
+
+demo_fuzz: PASS (0 failed checks)
+== mixed: demo_mixed -t 15 -r 50 -d 10 -n 2 -T qnx-qemu
+planner:    831 requests (831 full, 0 partial, 0 timeout, 0 other), 40617 tokens, 2708 tokens/s
+RESULT tag=qnx-qemu os=qnx planners=2 rate_hz=50 deadline_ms=10 n=750 p50_us=1023.5 p99_us=1651.2 max_us=3886.6 misses=0 planner_reqs=831 planner_partial=0 planner_tokens=40617 rt_prio=1
+== mixed_idle: demo_mixed -t 10 -r 50 -d 10 -n 0 -T qnx-qemu-no-planner
+perception: 500 requests, p50 0.645 ms, p99 1.502 ms, max 2.587 ms, deadline misses 0
+RESULT tag=qnx-qemu-no-planner os=qnx planners=0 rate_hz=50 deadline_ms=10 n=500 p50_us=645.3 p99_us=1501.8 max_us=2587.4 misses=0 planner_reqs=0 planner_partial=0 planner_tokens=0 rt_prio=1
+== budget: demo_budget -t 5 -T qnx-qemu
+
+demo_budget: PASS (0 failed checks)
+== drive: demo_drive -P /data/scoreai/packages -t 42 -n 2 -q -j -K 38 -S 1.1.0 -T qnx-qemu
+
+RESULT tag=qnx-qemu os=qnx demo=drive seconds=42.0 perception_n=2098 p50_us=84.2 p99_us=771.0 max_us=2200.9 misses=0 jitter_p99_us=1542.4 jitter_max_us=4300.6 collisions=0 plans=43 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=1781 rt_prio=1 restarts=1 outage_ms=49.0 unavail=2 model_p50_us=19.0 ipc_p50_us=64.9 dom_frames=1055 dom_held=111 shadow_n=1851 shadow_agree=1622 shadow_differ=229 shadow_dropped=0 shadow_p99_us=31
+== status_after: scoreai status
+requests 368: ok 368, partial 0, timeout 0, cancelled 0, denied 0, errors 0
+Last crash:   pid 806933 (v0.6.24) died after 85.5 s, killed by signal 9; in flight: planner for pid 1179670; last event 26.2 ms before...
+== models: scoreai models
+  domain monitor (flags): checked 197, outside bounds 189, novel 0, refused 0; latest: ego_speed 2.91 m/s below the trained 2.92
+planner        1.0.0      aip-native-llm 1.0.0   qm        0      171       0       0       0    45.171    83.881    87.969     3.96     2    10
+== status_file: cat /dev/score/status
+tamper-bad-sig 1.0.0     registered      
+tamper-untrust 1.0.0     registered      
+== blackbox_live: scoreai blackbox
+    -2.625  unload                    1179670  4        -       
+    -0.000  unload                    1179670  2        -       
+== slog2: slog2info -b score-aip
+== secpol: demo_secpol
+
+demo_secpol: PASS (0 failed checks)
+== nocode: sh -c scoreai -p /dev/score/aip3 perceive 25 20 &&
+                         scoreai -p /dev/score/aip3 plan -d 300 'SCENE pedestrian 18m ego 42kmh wet' &&
+                         cat /dev/score/aip3.status && cat /mnt/results/service3.log
+score-aip: score-aip 0.6.24 listening on /dev/score/aip3 (status: /dev/score/aip3.status; runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2; access: secpol, no policy: SECPOL_scoreai_<perm>_GID or root)
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+== async: demo_async -t 6 -T qnx-qemu
+
+demo_async: PASS (0 failed checks)
+== safety_gate: demo_safety_gate -T qnx-qemu
+
+demo_safety_gate: PASS (0 failed checks)
+== restart: demo_restart -T qnx-qemu
+
+demo_restart: PASS (0 failed checks)
+== status_restarted: scoreai status
+requests 1: ok 1, partial 0, timeout 0, cancelled 0, denied 0, errors 0
+Last crash:   pid 1450004 (v0.6.24) died after 0.2 s, hung, no heartbeat for 504 ms; nothing in flight; last event 472.2 ms before this start
+== death: demo_death -T qnx-qemu
+
+demo_death: PASS (0 failed checks)
+== odd: demo_odd -P /data/scoreai/packages
+
+demo_odd: PASS (0 failed checks)
+umount(/mnt) failed: Resource busy 
+===ALL_DONE===
+# qemu-system-x86_64: terminating on signal 15 from pid 477 (/bin/bash)

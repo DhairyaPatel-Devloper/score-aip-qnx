@@ -15,7 +15,7 @@ Every number here has a file behind it.
    or replay the drive recorded on QNX in your browser at
    [twinlane.dualmindlab.tech/demo](https://twinlane.dualmindlab.tech/demo):
    jump to the brake, the forged update, the crash.
-2. **See what QNX changed:** `results/qnx-20261214-1801/compare.md` puts the
+2. **See what QNX changed:** `results/qnx-20261214-2025/compare.md` puts the
    QNX run next to the Linux reference, line by line ([RESULTS.md](RESULTS.md));
    the site draws every result against its limit
    ([twinlane.dualmindlab.tech/docs/results](https://twinlane.dualmindlab.tech/docs/results)).
