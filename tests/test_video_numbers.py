@@ -52,6 +52,12 @@ check("agreed on 88 percent of 1,850 scans" in text, "the shadow's agreement com
 check("Rewrite before recording" not in text and not warn, "a QNX run that shows everything: no rewrite, no warning")
 check("<from the QNX run>" not in text, "no number is left empty")
 check("(not in this results folder)" not in text, "every source file the scenes name is in the run's folder")
+import json as _json, os as _os
+_ids = [sc["id"] for sc in _json.load(open(_os.path.join(video_numbers.ROOT, "video", "script.json")))["scenes"]]
+_framed = [str(k) for k, i in enumerate(_ids, 1) if _os.path.exists(_os.path.join(video_numbers.ROOT, "video", "frames", i + ".png"))]
+_want = ", ".join(_framed[:-1]) + " and " + _framed[-1]
+check(f"diagram frames for scenes {_want} are in" in text,
+      f"the scenes with a diagram frame are counted from video/frames ({_want})")
 
 text, warn = run(3)
 check("Rewrite before recording" in text and any("misses == 0" in w for w in warn),

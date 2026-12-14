@@ -240,6 +240,8 @@ replays it (`?trace=`, or baked in with `tools/make_replay.py`).
  "load": {"clients": 2, "reqs": 310, "tokens": 15000, "qm_cpu_pct": 96.0},
  "svc": {"restarts": 1, "outage_ms": 30.3, "qm_sched": "SCHED_SPORADIC ...", "access": "secpol ..."},
  "models": {"perception": "1.0.0", "planner": "1.1.0", "lkg": "1.0.0"},
+ "shadow": {"live": 1, "ver": "1.1.0", "against": "1.0.0", "n": 1005, "agree": 825, "dropped": 0,
+            "p99_us": 27, "top_n": 97, "top_was": "CAUTION", "top_said": "CLEAR"},
  "lat": [48, 51, 47],
  "events": [{"t": 8.0, "kind": "reject", "text": "refused planner 1.0.0 at register: ..."}]}
 ```
@@ -263,7 +265,12 @@ requests ran at inside the service (QNX: equal to `perc.prio` through
 message-driven priority inheritance). `plan.cpu_ms` is the CPU time of the
 last plan (per-thread CPU clock);
 `load.qm_cpu_pct` is the CPU time of all planner and assistant requests so
-far as a share of one core. Asynchronous requests (QNX only) add two messages. `aip_msg_invoke_async_t`
+far as a share of one core. `shadow` (0.6.19 on, only with `demo_drive -S`)
+is the latest report of the perception version running in shadow, read once
+a second: frames compared, how many agreed, copies dropped, its p99, and its
+commonest disagreement (it said `top_said` where the active version said
+`top_was`, `top_n` times). `live` is 0 once the service has restarted,
+which ends a shadow; the numbers are then its last report. Asynchronous requests (QNX only) add two messages. `aip_msg_invoke_async_t`
 is an invoke header, then the client's registered `struct sigevent` in a
 64-byte field, then the ticket and result the service fills in; inline input
 follows it. `aip_msg_collect_t` carries the ticket in and an invoke-style

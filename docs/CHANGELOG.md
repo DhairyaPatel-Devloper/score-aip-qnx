@@ -14,6 +14,52 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.19] - 2026-12-14
+
+Protocol 5, unchanged. Theme: what a judge sees. The shadow from 0.6.18
+shows on the dashboard as it counts, the co-pilot is described as what it
+is from the first paragraph, and the storyboard can no longer point at the
+wrong scene. No code in the service changed. Branch `harsh/v0.6.19`.
+
+### Better than 0.6.18
+
+| | 0.6.18 | 0.6.19 |
+|---|---|---|
+| The shadow on the dashboard | two lines on the timeline, at 0 s and 37 s | a Shadow row in the Models panel, counting as it goes: 1,005 scans and 82.1% agreement at 20 s; after the crash test it says the shadow ended with the service and keeps its last numbers |
+| When the dashboard says the shadow ended | up to a second after the crash | the frame in which the drive sees the restart |
+| How big the co-pilot is | "LLM co-pilot" in the opening; 449,760 parameters only further down | said in the opening: a small language model, small on purpose so the demo runs in a QNX virtual machine, handled as a large one would be |
+| Scenes with a diagram frame | written by hand, and wrong since 0.6.18 (said 14 for the end card, now scene 15) | counted from `video/frames/`; a test holds the storyboard to it |
+
+### Added
+
+- Drive frames carry `shadow` (frames compared, agreed, dropped, p99, the
+  commonest disagreement, `live`), documented in `docs/FORMATS.md`;
+  `tests/check_drive.py` checks the frames carried it.
+
+### Changed
+
+- README and Devpost text: the co-pilot's size in the opening paragraphs.
+- Storyboard: the shadow scene's picture is the live Shadow row.
+
+### Fixed
+
+- The storyboard and `docs/SUBMISSION.md` named scene 14 for the end card's
+  diagram frame; it is scene 15.
+- `test_core`'s planner shadow check failed under ThreadSanitizer when a
+  plan took over a second (1.19 s): its requests had no deadline, so each
+  shadow frame got the 1 s default and one timed out. They carry a 60 s
+  deadline now; the shadow's budget follows a request's own deadline.
+
+### Verified
+
+- `make tsan`: all tests pass, no warnings. One earlier run also failed
+  `demo_stress` under the sanitizer (the service briefly unavailable,
+  1,567 of 2,000 answers within 50 ms); it passed on the rerun and on every
+  run before, so we record it rather than claim a cause.
+- `make test`, the storyboard check and its tests; a 38 s
+  drive with a shadow replayed in the dashboard and looked at in a browser
+  at 20 s and after the crash test; links checked; the release rehearsal.
+
 ## [0.6.18] - 2026-12-14
 
 Protocol 5, unchanged: one new package op (7) and one new error code (16);
