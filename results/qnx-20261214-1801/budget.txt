@@ -1,0 +1,8 @@
+QM scheduling: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1 (1 worker)
+phase 1, nothing else running: the planner used 100% of one core
+phase 2, 2 hog threads at priority 5 on 2 CPUs: the planner used 20% of one core (budget 20%)
+RESULT tag=qnx-qemu os=qnx demo=budget cpus=2 planners=1 hog_prio=5 hogs_rt=1 sporadic=1 budget_pct=20.0 free_pct=99.8 hogs_pct=19.6
+  [PASS] the hogs did not starve the LLM: 20% of a core, budget 20%
+  [PASS] the LLM stayed near its budget under the hogs: 20%, budget 20%
+
+demo_budget: PASS (0 failed checks)

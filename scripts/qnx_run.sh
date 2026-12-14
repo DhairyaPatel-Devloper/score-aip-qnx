@@ -138,7 +138,7 @@ qemu() {    # $1: extra -nic options
                -kernel "$IMAGE_DIR/ifs.bin"
                -drive file="$IMAGE_DIR/disk-qemu",format=raw,if=ide
                -drive file="$EXTRA",format=raw,if=ide
-               -nic "user,model=e1000$1" -rtc base=utc)
+               -nic "user,model=virtio-net-pci$1" -rtc base=utc)
 }
 
 # What the run does on this computer once the guest is done; `results DIR`
@@ -219,7 +219,7 @@ do_live() {
     qemu ",hostfwd=tcp::$PORT-:8080"
     say "booting QNX with the console here. When the shell prompt appears, type:"
     echo
-    echo "    mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; sh /mnt/live.sh"
+    echo "    mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; . /mnt/live.sh"
     echo
     say "then open http://localhost:$PORT in a browser on this machine. Quit QEMU: Ctrl-A x"
     exec qemu-system-x86_64 "${exec_args[@]}" -serial mon:stdio
@@ -264,7 +264,7 @@ do_demo() {
         sleep 2
         echo "mount -t dos /dev/hd1t6 /mnt 2>/dev/null || mount -t dos /dev/hd1 /mnt"
         sleep 3
-        echo "sh /mnt/live.sh"
+        echo ". /mnt/live.sh"
         sleep 86400
     } > "$fifo" &
     local t=0

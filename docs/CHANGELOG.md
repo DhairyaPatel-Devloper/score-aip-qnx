@@ -86,6 +86,27 @@ that explains it. Branch `harsh/v0.6.23`.
   qnx6 partition another copy could not be staged (`STORAGE_ERROR`). Every run
   now starts from an empty store and syncs after removing it, since qnx6
   reuses freed blocks only after its next snapshot.
+- **The live demo's signed upgrade failed after a run.** `live.sh` kept the
+  store too, so after `scripts/qnx_run.sh all`, or when run a second time, the
+  drive's upgrade to perception 1.1.0 found it installed already, and copying
+  the packages over the old copies filled the 60 MB partition (`No space left
+  on device`, then `HASH_MISMATCH` on the half-copied packages). It now stops
+  the old demo and service and removes the old store and package copies before
+  copying, so running it again also restarts the drive at 0 s.
+- **The commands the live demo suggests were not found.** `sh /mnt/live.sh`
+  put `/data/bin` on PATH and the payload's libraries on LD_LIBRARY_PATH in
+  its own shell only, so `scoreai status`, `scoreai crash` (the storyboard's
+  second crash take) and the other commands it lists failed in the QNX shell
+  with `cannot execute`. The live line now sources it, `. /mnt/live.sh`, so
+  the shell keeps both.
+- **The QNX build kept stale objects.** qcc ignores `-MMD -MP` and writes no
+  dependency file, so on QNX a changed header rebuilt nothing: after 0.6.22
+  the service and the CLI still said 0.6.21. The QNX build now passes them to
+  the preprocessor (`-Wp,-MMD,...`), so header changes rebuild what uses them.
+- **The live dashboard was not reachable from the host.** `qnx_run.sh` gave
+  QEMU an e1000 network card, but the `mkqnximage` QEMU image has only the
+  virtio driver (`devs-vtnet_pci.so`), so QNX had no network interface and
+  the port forward to 8080 led nowhere. QEMU now gets a virtio-net card.
 - **`scripts/qnx_run.sh test` hung after the run.** It killed the console
   feeder but not the `sleep` it was running, which kept the fifo open, so the
   wait for QEMU lasted up to `TIMEOUT_S`. It now stops every process the run

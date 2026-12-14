@@ -29,6 +29,9 @@ NOCODE    ?= 1
 
 ifeq ($(TARGET),qnx)
   CC       := qcc -Vgcc_nto$(ARCH)
+  # qcc ignores -MMD/-MP (it writes no .d file), so a changed header would
+  # rebuild nothing; give them to the preprocessor, with the object's real path.
+  DEPFLAGS  = -Wp,-MMD,$(@:.o=.d) -Wp,-MP -Wp,-MT,$@
   AR       := $(shell command -v nto$(subst aarch64le,aarch64,$(ARCH))-ar 2>/dev/null || echo ar)
   OSDIR    := os/qnx
   BUILD    := build/qnx-$(ARCH)
@@ -45,6 +48,7 @@ ifeq ($(TARGET),qnx)
   endif
 else
   CC       ?= gcc
+  DEPFLAGS := -MMD -MP
   AR       ?= ar
   OSDIR    := os/linux
   BUILD    ?= build/linux
@@ -130,7 +134,7 @@ demo/drive_ui.h: demo/drive_ui.html tools/embed_html.py
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
+	$(CC) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
 
 # Header dependencies (-MMD): a changed header rebuilds every object using it.
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
