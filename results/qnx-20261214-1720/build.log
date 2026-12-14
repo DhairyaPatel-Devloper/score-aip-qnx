@@ -1,0 +1,12 @@
+# QNX build of score-aip, 2026-12-14 17:20 UTC, commit c67ff7c
+# QNX_HOST=/home/harshu/qnx800/host/linux/x86_64  QNX_TARGET=/home/harshu/qnx800/target/qnx
+# qcc -V:
+#   cc: targets available in /home/harshu/qnx800/host/linux/x86_64/etc/qcc:
+#   	12.2.0,gcc_ntoaarch64le
+#   	12.2.0,gcc_ntox86_64_cxx
+#   	12.2.0,gcc_ntoaarch64le_gpp
+#   	12.2.0,gcc_ntox86_64	(default)
+#   	12.2.0,gcc_ntox86_64_gpp
+#   	12.2.0,gcc_ntoaarch64le_cxx
+make: gcc: No such file or directory
+make: Nothing to be done for 'all'.

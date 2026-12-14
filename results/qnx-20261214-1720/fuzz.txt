@@ -1,0 +1,9 @@
+  [PASS] sent 1500 malformed raw messages
+  [PASS] made 1500 random API calls
+  [PASS] 1500 hostile inputs to perception: 676 answered, 626 refused outside its domain, 198 rejected as invalid, 0 timed out, 0 other
+  [PASS] the domain monitor refused some and the model rejected the wrong sizes
+  [PASS] service still answers
+  [PASS] no leaked sessions (0)
+  [PASS] no leaked connections (1)
+
+demo_fuzz: PASS (0 failed checks)

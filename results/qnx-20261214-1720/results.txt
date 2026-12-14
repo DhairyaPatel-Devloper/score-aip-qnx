@@ -1,0 +1,10 @@
+RESULT tag=qnx-qemu os=qnx demo=async seconds=6 ticks=299 misses=0 late_max_us=1635.9 plans=151 started=153 pulses=151 stray=0 errors=0 rt_prio=1
+RESULT tag=qnx-qemu os=qnx demo=budget cpus=2 planners=1 hog_prio=5 hogs_rt=1 sporadic=1 budget_pct=20.0 free_pct=99.1 hogs_pct=20.0
+RESULT tag=qnx-qemu os=qnx demo=death notice_ms=0.040 named=1 back_ms=47.0 failsafe_ticks=1 ok_before=50
+RESULT tag=qnx-qemu os=qnx demo=drive seconds=42.0 perception_n=2098 p50_us=152.6 p99_us=485.5 max_us=2046.7 misses=0 jitter_p99_us=1625.7 jitter_max_us=7177.3 collisions=0 plans=43 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=1008 rt_prio=1 restarts=1 outage_ms=66.9 unavail=2 model_p50_us=38.0 ipc_p50_us=99.2 dom_frames=1055 dom_held=111 shadow_n=1851 shadow_agree=1622 shadow_differ=229 shadow_dropped=0 shadow_p99_us=42
+RESULT tag=qnx-qemu os=qnx planners=2 rate_hz=50 deadline_ms=10 n=750 p50_us=557.2 p99_us=1366.9 max_us=8923.2 misses=0 planner_reqs=483 planner_partial=0 planner_tokens=23623 rt_prio=1
+RESULT tag=qnx-qemu-no-planner os=qnx planners=0 rate_hz=50 deadline_ms=10 n=500 p50_us=1507.2 p99_us=2737.1 max_us=3820.8 misses=0 planner_reqs=0 planner_partial=0 planner_tokens=0 rt_prio=1
+RESULT os=qnx demo=odd scans=6 agree=6 flagged=4 wrong=5 wrong_flagged=4 refused=1 worst_model_us=52 upgrade=1 inside_1_1=1 right_1_1=1 rolled_back=1
+RESULT tag=qnx-qemu os=qnx demo=restart outage_ms=28.6 unavail=3 late=0 other=0 reconnects=2 old_pid=933908 new_pid=1175572 ok_before=40 ok_after=40 blackbox=1 inflight_planner=1 hang_ms=492.6 hang_blackbox=1
+RESULT tag=qnx-qemu os=qnx demo=safety_gate brake_safety=1 info_safety=0 info_qm=1 retake_safety=0
+RESULT os=qnx demo=kernel_trace safety_jobs=100 preempted=0 qm_jobs=66 qm_cpus=1 blocked_p50_us=81.9 blocked_p99_us=327.8 model_p50_us=28.3 model_p99_us=193.2 unblocks=0 window_ms=2000.3

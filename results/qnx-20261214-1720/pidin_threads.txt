@@ -1,0 +1,45 @@
+--- snapshot 1
+     pid tid name                         prio STATE          Blocked                     
+  524306   1 data/bin/score-aip            10r SIGWAITINFO                                
+  532501   1 data/bin/score-aip            10r RECEIVE        1                           
+  532501   2 data/bin/score-aip             2s RUNNING                                    
+  532501   3 data/bin/score-aip            10r NANOSLEEP                                  
+  532501   4 data/bin/score-aip            10r RECEIVE        1                           
+  532501   8 data/bin/score-aip            10r RECEIVE        1                           
+  532501  12 data/bin/score-aip            30r RECEIVE        1                           
+--- snapshot 2
+     pid tid name                         prio STATE          Blocked                     
+  524306   1 data/bin/score-aip            10r SIGWAITINFO                                
+  532501   1 data/bin/score-aip            10r RECEIVE        1                           
+  532501   2 data/bin/score-aip             2s RUNNING                                    
+  532501   3 data/bin/score-aip            10r NANOSLEEP                                  
+  532501   4 data/bin/score-aip            30r RECEIVE        1                           
+  532501   8 data/bin/score-aip            10r RECEIVE        1                           
+  532501  12 data/bin/score-aip            10r RECEIVE        1                           
+--- snapshot 3
+     pid tid name                         prio STATE          Blocked                     
+  524306   1 data/bin/score-aip            10r SIGWAITINFO                                
+  532501   1 data/bin/score-aip            10r RECEIVE        1                           
+  532501   2 data/bin/score-aip             2s RUNNING                                    
+  532501   3 data/bin/score-aip            10r NANOSLEEP                                  
+  532501   4 data/bin/score-aip            30r RECEIVE        1                           
+  532501   8 data/bin/score-aip            10r RECEIVE        1                           
+  532501  12 data/bin/score-aip            10r RECEIVE        1                           
+--- snapshot 4
+     pid tid name                         prio STATE          Blocked                     
+  524306   1 data/bin/score-aip            10r SIGWAITINFO                                
+  532501   1 data/bin/score-aip            10r RECEIVE        1                           
+  532501   2 data/bin/score-aip             2s RUNNING                                    
+  532501   3 data/bin/score-aip            10r NANOSLEEP                                  
+  532501   4 data/bin/score-aip            30r RECEIVE        1                           
+  532501   8 data/bin/score-aip            10r RECEIVE        1                           
+  532501  12 data/bin/score-aip            10r RECEIVE        1                           
+--- snapshot 5
+     pid tid name                         prio STATE          Blocked                     
+  524306   1 data/bin/score-aip            10r SIGWAITINFO                                
+  532501   1 data/bin/score-aip            10r RECEIVE        1                           
+  532501   2 data/bin/score-aip             2s RUNNING                                    
+  532501   3 data/bin/score-aip            10r NANOSLEEP                                  
+  532501   4 data/bin/score-aip            30r RECEIVE        1                           
+  532501   8 data/bin/score-aip            10r RECEIVE        1                           
+  532501  12 data/bin/score-aip            30r RECEIVE        1                           

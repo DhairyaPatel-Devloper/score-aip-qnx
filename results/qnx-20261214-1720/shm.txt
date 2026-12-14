@@ -1,0 +1,6 @@
+  [PASS] allocated a 4 KiB shared buffer
+  [PASS] sealed the buffer (contents and size can no longer change)
+  [PASS] inference read the input from shared memory: success, class BRAKE, 0.381 ms
+  [PASS] request larger than the buffer refused
+
+demo_shm: PASS (0 failed checks)

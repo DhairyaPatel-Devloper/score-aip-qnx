@@ -1,0 +1,8 @@
+commit: c67ff7c
+qemu accel: kvm
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Mon Dec 14 17:21:10 UTC 2026
+CPU:X86_64 Release:8.0.0  FreeMem:872MB/1023MB BootTime:Dec 14 17:20:40 UTC 2026
+Processes: 19, Threads: 105
+Processor1: 721582 Intel 686 F6M186S2 2495MHz FPU 
+Processor2: 721582 Intel 686 F6M186S2 2495MHz FPU 

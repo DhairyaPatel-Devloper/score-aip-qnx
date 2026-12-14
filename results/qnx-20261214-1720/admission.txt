@@ -1,0 +1,13 @@
+activate: BUDGET_EXCEEDED (refused: p99 8.2 ms over the 2.0 ms budget; p50 7.3 ms, 20 runs)
+install rc=3 (3: refused)
+NAME           VERSION      STATE       LKG  RUNTIME                  KEY
+perception     1.0.0        active      yes  aip-native-mlp 1.0.0     309a3b86535f889a
+perception-xl  1.0.0        verified         aip-native-mlp 1.0.0     857217dab0028a58
+planner        1.0.0        active      yes  aip-native-llm 1.0.0     309a3b86535f889a
+planner        1.1.0        inactive    yes  aip-native-llm 1.0.0     309a3b86535f889a
+planner        1.2.0        inactive         aip-native-llm 1.0.0     309a3b86535f889a
+tamper-bad-manifest 1.0.0        registered                                
+tamper-bad-model 1.0.0        registered                                
+tamper-bad-sig 1.0.0        registered                                
+tamper-untrusted 1.0.0        registered                                
+admission:  perception-xl 1.0.0 refused: p99 8.2 ms over the 2.0 ms budget; p50 7.3 ms, 20 runs

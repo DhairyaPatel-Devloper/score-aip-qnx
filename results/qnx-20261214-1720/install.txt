@@ -1,0 +1,2 @@
+installed perception 1.0.0 (registered, verified, approved, active)
+timing admission: admitted: p99 463 us within the 2.0 ms budget; p50 89 us, 300 runs, model + monitor

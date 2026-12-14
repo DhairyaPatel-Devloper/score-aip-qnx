@@ -1,0 +1,21 @@
+score-aip on qnx, runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable
+
+1. perception, 10 ms deadline
+  [PASS] perception 1.0.0: 20/20 answered in time, worst 0.171 ms
+  [PASS] obstacle at 12 m at 25 m/s classified BRAKE 10/10 times
+
+2. planner, no deadline
+  PLAN EMERGENCY BRAKE, sound horn, extra gap on wet road.
+  [PASS] planner 1.0.0 (aip-native-llm 1.0.0): full plan, 57 tokens in 31.69 ms
+
+3. planner, deadline at 50% of that, partial answers allowed
+  PLAN EMERGENCY  ...
+  [PASS] deadline 15.84 ms: returned after 16.08 ms with 15 tokens of the plan
+
+4. same deadline without SCOREAI_F_PARTIAL_OK
+  [PASS] result: deadline reached, no result after 16.20 ms
+
+5. mock 2000 ms job, 200 ms deadline
+  [PASS] deadline reached, no result after 200.1 ms (job cancelled, worker free)
+
+demo_deadline: PASS (0 failed checks)

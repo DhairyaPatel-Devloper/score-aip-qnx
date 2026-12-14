@@ -1,0 +1,68 @@
+score-aip black box of pid 532501 (v0.6.21), up 89.107 s, killed by signal 9
+pid 532501 (v0.6.21) died after 89.1 s, killed by signal 9; in flight: planner for pid 905240; last event 32.1 ms before this start
+
+last 64 events, times relative to the last one:
+ -420.162 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -420.037 ms  end     perception        pid 905240   session 40    safety  ok  122 us
+ -399.816 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -399.703 ms  end     perception        pid 905240   session 40    safety  ok  110 us
+ -390.017 ms  end     planner           pid 905240   session 47    qm  ok  32201 us
+ -387.401 ms  start   planner           pid 905240   session 48    qm  prio 2
+ -379.935 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -379.831 ms  end     perception        pid 905240   session 40    safety  ok  101 us
+ -359.875 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -359.772 ms  end     perception        pid 905240   session 40    safety  ok  101 us
+ -346.960 ms  end     planner           pid 905240   session 48    qm  ok  40416 us
+ -346.844 ms  start   planner           pid 905240   session 47    qm  prio 2
+ -340.147 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -340.112 ms  end     perception        pid 905240   session 40    safety  ok  33 us
+ -320.164 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -320.130 ms  end     perception        pid 905240   session 40    safety  ok  31 us
+ -304.525 ms  end     planner           pid 905240   session 47    qm  ok  42297 us
+ -304.375 ms  start   planner           pid 905240   session 48    qm  prio 10
+ -300.149 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -300.115 ms  end     perception        pid 905240   session 40    safety  ok  32 us
+ -279.427 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -279.390 ms  end     perception        pid 905240   session 40    safety  ok  33 us
+ -260.118 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -260.080 ms  end     perception        pid 905240   session 40    safety  ok  35 us
+ -255.165 ms  end     planner           pid 905240   session 48    qm  ok  49176 us
+ -255.025 ms  start   planner           pid 905240   session 47    qm  prio 2
+ -240.161 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -240.028 ms  end     perception        pid 905240   session 40    safety  ok  128 us
+ -219.963 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -219.856 ms  end     perception        pid 905240   session 40    safety  ok  105 us
+ -211.274 ms  end     planner           pid 905240   session 47    qm  ok  43726 us
+ -211.140 ms  start   planner           pid 905240   session 48    qm  prio 10
+ -199.881 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -199.769 ms  end     perception        pid 905240   session 40    safety  ok  110 us
+ -179.777 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -179.665 ms  end     perception        pid 905240   session 40    safety  ok  110 us
+ -165.869 ms  end     planner           pid 905240   session 48    qm  ok  45232 us
+ -165.764 ms  start   planner           pid 905240   session 47    qm  prio 2
+ -159.776 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -159.662 ms  end     perception        pid 905240   session 40    safety  ok  111 us
+ -140.152 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -140.117 ms  end     perception        pid 905240   session 40    safety  ok  32 us
+ -123.315 ms  end     planner           pid 905240   session 47    qm  ok  42421 us
+ -123.230 ms  start   planner           pid 905240   session 48    qm  prio 2
+ -120.106 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -120.071 ms  end     perception        pid 905240   session 40    safety  ok  32 us
+ -100.144 ms  start   perception        pid 905240   session 40    safety  prio 30
+ -100.110 ms  end     perception        pid 905240   session 40    safety  ok  31 us
+  -85.676 ms  end     planner           pid 905240   session 48    qm  ok  37537 us
+  -85.591 ms  start   planner           pid 905240   session 47    qm  prio 2
+  -80.170 ms  start   perception        pid 905240   session 40    safety  prio 30
+  -80.125 ms  end     perception        pid 905240   session 40    safety  ok  42 us
+  -60.138 ms  start   perception        pid 905240   session 40    safety  prio 30
+  -60.103 ms  end     perception        pid 905240   session 40    safety  ok  33 us
+  -57.934 ms  end     planner           pid 905240   session 47    qm  ok  27637 us
+  -57.808 ms  start   planner           pid 905240   session 48    qm  prio 2
+  -40.143 ms  start   perception        pid 905240   session 40    safety  prio 30
+  -40.108 ms  end     perception        pid 905240   session 40    safety  ok  32 us
+  -21.330 ms  end     planner           pid 905240   session 48    qm  ok  36452 us
+  -21.272 ms  start   planner           pid 905240   session 47    qm  prio 2
+  -20.132 ms  start   perception        pid 905240   session 40    safety  prio 30
+  -20.097 ms  end     perception        pid 905240   session 40    safety  ok  33 us
+   -0.070 ms  start   perception        pid 905240   session 40    safety  prio 30
+   -0.000 ms  end     perception        pid 905240   session 40    safety  ok  63 us

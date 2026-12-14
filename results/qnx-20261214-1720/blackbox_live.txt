@@ -1,0 +1,66 @@
+black box /scoreai-bb_dev_score_aip: score-aip 0.6.21, pid 933908, running
+        ms  EVENT   MODEL             PID      SESSION  DOMAIN  DETAIL
+ -1341.890  start   perception        905240   2        safety  prio 30
+ -1341.857  end     perception        905240   2        safety  success, 30 us
+ -1338.977  end     planner           905240   1        qm      success, 46203 us
+ -1338.917  start   planner           905240   3        qm      prio 2
+ -1321.803  start   perception        905240   2        safety  prio 30
+ -1321.697  end     perception        905240   2        safety  success, 104 us
+ -1310.829  end     planner           905240   3        qm      success, 28058 us
+ -1310.731  start   planner           905240   1        qm      prio 10
+ -1301.736  start   perception        905240   2        safety  prio 30
+ -1301.634  end     perception        905240   2        safety  success, 100 us
+ -1281.788  start   perception        905240   2        safety  prio 30
+ -1281.751  end     perception        905240   2        safety  success, 35 us
+ -1275.757  end     planner           905240   1        qm      success, 34941 us
+ -1275.674  start   planner           905240   3        qm      prio 2
+ -1261.086  start   perception        905240   2        safety  prio 30
+ -1261.046  end     perception        905240   2        safety  success, 37 us
+ -1241.836  start   perception        905240   2        safety  prio 30
+ -1241.800  end     perception        905240   2        safety  success, 34 us
+ -1223.497  end     planner           905240   3        qm      success, 52156 us
+ -1223.418  start   planner           905240   1        qm      prio 10
+ -1222.002  start   perception        905240   2        safety  prio 30
+ -1221.971  end     perception        905240   2        safety  success, 29 us
+ -1201.896  start   perception        905240   2        safety  prio 30
+ -1201.867  end     perception        905240   2        safety  success, 27 us
+ -1181.834  start   perception        905240   2        safety  prio 30
+ -1181.804  end     perception        905240   2        safety  success, 28 us
+ -1178.580  end     planner           905240   1        qm      success, 44790 us
+ -1178.477  start   planner           905240   3        qm      prio 2
+ -1161.844  domain  perception        905240   2        safety  back inside the trained domain
+ -1161.843  start   perception        905240   2        safety  prio 30
+ -1161.812  end     perception        905240   2        safety  success, 29 us
+ -1149.528  end     planner           905240   3        qm      success, 28927 us
+ -1149.463  start   planner           905240   1        qm      prio 2
+ -1142.105  start   perception        905240   2        safety  prio 30
+ -1142.014  end     perception        905240   2        safety  success, 78 us
+ -1121.922  start   perception        905240   2        safety  prio 30
+ -1121.888  end     perception        905240   2        safety  success, 30 us
+ -1104.251  end     planner           905240   1        qm      success, 45188 us
+ -1104.152  start   planner           905240   3        qm      prio 10
+ -1101.880  start   perception        905240   2        safety  prio 30
+ -1101.850  end     perception        905240   2        safety  success, 28 us
+ -1081.866  start   perception        905240   2        safety  prio 30
+ -1081.837  end     perception        905240   2        safety  success, 27 us
+ -1076.219  end     planner           905240   3        qm      success, 27906 us
+ -1076.157  start   planner           905240   1        qm      prio 2
+ -1061.858  start   perception        905240   2        safety  prio 30
+ -1061.819  end     perception        905240   2        safety  success, 37 us
+ -1051.816  end     planner           905240   1        qm      success, 24318 us
+ -1051.755  start   planner           905240   3        qm      prio 2
+ -1041.849  start   perception        905240   2        safety  prio 30
+ -1041.820  end     perception        905240   2        safety  success, 27 us
+ -1021.745  start   perception        905240   2        safety  prio 30
+ -1021.704  end     perception        905240   2        safety  success, 37 us
+ -1002.166  end     planner           905240   3        qm      success, 49552 us
+ -1002.053  start   planner           905240   4        qm      prio 10
+  -954.135  end     planner           905240   4        qm      success, 47871 us
+  -954.074  start   planner           905240   1        qm      prio 2
+  -910.987  end     planner           905240   1        qm      success, 43064 us
+  -910.890  start   planner           905240   3        qm      prio 10
+  -910.646  unload                    905240   1        -       
+  -862.938  end     planner           905240   3        qm      success, 47920 us
+  -862.866  unload                    905240   3        -       
+    -2.684  unload                    905240   4        -       
+    -0.000  unload                    905240   2        -       
