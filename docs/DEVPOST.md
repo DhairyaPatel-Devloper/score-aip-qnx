@@ -60,6 +60,8 @@ model on the machine. Applications call it through `libscoreai`.
 - **A hijacked service can do little:** once running, the service denies
   and locks 30 abilities it never needs again (spawn, fork, physical memory,
   I/O, interrupts, new paths, setuid...). Not even root can give them back.
+  With `-X` it also drops `prot_exec` and `prot_write_and_exec`, so it can
+  never again load a library or make memory executable.
 - **Crash recovery:** kill the AI service with SIGKILL mid-drive and the car
   keeps braking safely. A supervisor (`score-aip -W`) restarts it, the
   client library reconnects and reloads the verified models on the next
@@ -138,7 +140,7 @@ every lifecycle decision.
   JSON schema in our tests.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 509 unit checks, 100,000 hostile inputs to the
+- **Verification:** 519 unit checks, 100,000 hostile inputs to the
   perception model and its domain monitor under the sanitizers, end-to-end tests of every demo, the
   codelab run in CI exactly as written (every command, every output shown),
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
@@ -250,6 +252,7 @@ packaging: PyTorch, ONNX, cryptography), Monocypher, jsmn, GitHub Actions.
 | Crash recovery: supervisor, kernel clean-up of a dead resource manager (`ESRCH`/`EBADF`), client reconnect | `core/aip_supervise.c`, `client/scoreai.c`, `demo/demo_restart.c`; `results/qnx-*/restart.txt`, the drive's crash test |
 | Safety lane: custom ability created by the service, checked per load against the kernel's record of the sender | `os/qnx/aip_server_qnx.c` (`safety_gate_init`: `procmgr_ability_create()`; `safety_allowed`: `ConnectClientInfoAble()`), `demo/demo_safety_gate.c` (`procmgr_ability_lookup()`, deny + lock in a child); `results/qnx-*/safety_gate.txt` |
 | Lockdown: 30 abilities denied and locked for root and non-root after start-up | `os/qnx/aip_server_qnx.c` (`lockdown`: `procmgr_ability(... PROCMGR_AOP_DENY \| PROCMGR_AOP_LOCK ...)`); `scoreai status` "Lockdown" line |
+| No new code after start-up (`-X`): `prot_exec` and `prot_write_and_exec` denied and locked | `os/qnx/aip_nocode_qnx.c`; status file `code:` line; `nocode.txt` from the QNX run |
 | Black box in `/dev/shmem` that survives the crash, read by the next instance | `core/aip_blackbox.c`, `include/aip_blackbox.h`, `core/aip_supervise.c`; `results/qnx-*/status_restarted.txt`, `blackbox_live.txt`, `scoreai-postmortem-*.txt` |
 | The LLM's budget under priority-5 hogs on every CPU | `demo/demo_budget.c`; `results/qnx-*/budget.txt` |
 | `/dev/score/status` read handler (`iofunc_read_verify`, `MsgReply`), slog2 logging | `os/qnx/aip_server_qnx.c` (`status_read`, `render_status`, `slog_init`) |

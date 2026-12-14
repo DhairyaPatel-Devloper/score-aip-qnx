@@ -53,7 +53,9 @@ QNX message passing:
 - **A hijacked service can do little.** Once running, the service gives up
   30 abilities it never needs again (spawn, fork, physical memory, I/O ports,
   interrupts, new paths, setuid...) and locks them, so not even root can hand
-  them back.
+  them back. With `-X` it also gives up `prot_exec` and
+  `prot_write_and_exec`: from then on it can neither load a library nor make
+  memory executable, so an attacker cannot bring code of their own.
 - **If the AI service crashes, the car keeps braking safely.** Kill it with
   SIGKILL mid-drive: its supervisor (`score-aip -W`) starts a new one, and
   each app's client library reconnects and reloads its verified models on
@@ -167,7 +169,7 @@ behind the pedestrian.*
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 509 unit checks, end-to-end suites
+make && make test                   # build, 519 unit checks, end-to-end suites
 make codelab-check                  # run docs/CODELAB.md as written, check its outputs
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
@@ -245,7 +247,7 @@ answered later from a budgeted worker. Models come only from signed packages.
 | Know what each model really costs | Per-thread CPU clock (`CLOCK_THREAD_CPUTIME_ID`) read around every runtime call; QNX 8.0 has no adaptive partitioning and points to sporadic scheduling plus per-thread runtime clocks instead | `core/aip_core.c`: `run_job()` |
 | One thread for a safety loop and the LLM | `scoreai_invoke_async()`: the answer is a pulse (`MsgDeliverEvent()`) of a secure event the client registered with `MsgRegisterEvent()`, ticket in the value (`SIGEV_MAKE_UPDATEABLE`); the app's channel has `_NTO_CHF_FIXED_PRIORITY` so a low-priority pulse cannot lower its loop | `os/qnx/aip_server_qnx.c`: `do_invoke_async()`, `async_finish()`; `demo/demo_async.c` |
 | Only trusted apps may open the safety model | A custom ability made by the service, `procmgr_ability_create("scoreai/safety")`, checked on every safety load with `ConnectClientInfoAble()` against what the kernel keeps for the sender; `demo_safety_gate` drops it in a child, which is refused perception, keeps the planner and cannot take the ability back | `os/qnx/aip_server_qnx.c`: `safety_gate_init()`, `safety_allowed()`; `demo/demo_safety_gate.c` |
-| Give up privilege once running | One `procmgr_ability()` call with `PROCMGR_AOP_DENY \| PROCMGR_AOP_LOCK` for root and non-root drops 30 abilities after start-up | `os/qnx/aip_server_qnx.c`: `lockdown()` |
+| Give up privilege once running | One `procmgr_ability()` call with `PROCMGR_AOP_DENY \| PROCMGR_AOP_LOCK` for root and non-root drops 30 abilities after start-up; `-X` also drops `prot_exec` and `prot_write_and_exec` (no new code) | `os/qnx/aip_server_qnx.c`: `lockdown()`, `os/qnx/aip_nocode_qnx.c` |
 | Know what a crashed service was doing | A lock-free ring in a named shared-memory object (`/dev/shmem`) that outlives the process; the supervisor passes the exit signal on; the next instance writes a post-mortem, `scoreai blackbox` reads the ring | `core/aip_blackbox.c`, `core/aip_supervise.c` |
 | Survive a crash of the AI service | The kernel drops a dead resource manager's pathname and fails its clients' messages at once (`ESRCH`); a `posix_spawn()` supervisor restarts it, and the client library reconnects and restores sessions | `core/aip_supervise.c`, `client/scoreai.c` (`reconnect_locked()`), `demo/demo_restart.c` |
 | Survive a hang of the AI service | A frozen server keeps reply-blocked clients waiting (`_NTO_CHF_UNBLOCK`); the service beats into a shared-memory object every 50 ms after a `pthread_mutex_trylock()` of its core lock, and the supervisor kills it after 500 ms without a beat, which releases every client | `core/aip_heartbeat.c`, `core/aip_supervise.c` |
@@ -309,7 +311,7 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.6.10**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.6.11**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.

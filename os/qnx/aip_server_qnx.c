@@ -68,6 +68,7 @@
 #include "aip_blackbox.h"
 #include "aip_core.h"
 #include "aip_heartbeat.h"
+#include "aip_nocode.h"
 #include "aip_util.h"
 #include "scoreai.h"
 
@@ -535,6 +536,7 @@ static int do_collect(resmgr_context_t *ctp, ocb_ent_t *e)
 #define AIP_SAFETY_ABILITY "scoreai/safety"
 static int g_safety_able = -1;
 static unsigned g_locked;          /* abilities given up after start-up */
+static int g_nocode;               /* -X: no new code after start-up */
 
 static void safety_gate_init(char *desc, size_t len)
 {
@@ -769,6 +771,8 @@ static size_t render_status(void)
                     (unsigned long long)st.timeouts, (unsigned long long)st.cancels,
                     (unsigned long long)st.denials, (unsigned long long)st.errors);
     o = snap_printf(o, "lockdown:   %u abilities denied and locked after start-up\n", st.abilities_locked);
+    o = snap_printf(o, "code:       %s\n", g_nocode ? "no new code after start-up (-X: prot_exec and "
+                    "prot_write_and_exec denied and locked)" : "new code can still be mapped (-X forbids it)");
     char hb[128];
     aip_hb_desc(hb, sizeof(hb));
     o = snap_printf(o, "heartbeat:  %s\n", hb);
@@ -888,12 +892,14 @@ static void parse_qm(char *s, aip_qm_sched_t *q)
 static void usage(const char *p)
 {
     fprintf(stderr,
-            "usage: %s [-p path] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s]\n"
+            "usage: %s [-p path] [-S store] [-K trust_dir] [-c deploy.conf] [-D] [-s] [-X]\n"
             "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T,cpu=C] [-t threads] [-v] [-W]\n"
             "  -p  device path (default " AIP_DEVICE_PATH ")\n"
             "  -W  supervise: run the service as a child and restart it if it dies\n"
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
             "  -s  strict: require a loaded security policy (deny all without one)\n"
+            "  -X  no new code once serving: after the lockdown, also deny and lock prot_exec and\n"
+            "      prot_write_and_exec (no library loads, no executable memory); exits if refused\n"
             "  -Q  QM workers: SCHED_SPORADIC at hi for budget_ms per period_ms, then lo;\n"
             "      cpu=C confines them to CPU C (a ThreadCtl runmask)\n"
             "environment:\n"
@@ -949,7 +955,7 @@ int main(int argc, char **argv)
     cfg.qm = (aip_qm_sched_t){ .workers = 1, .hi_prio = 10, .lo_prio = 2,
                                .budget_us = 20000, .period_us = 100000 };
     int supervise = 0;
-    while ((opt = getopt(argc, argv, "p:S:K:c:DsQ:t:vVWh")) != -1) {
+    while ((opt = getopt(argc, argv, "p:S:K:c:DsQ:t:vVWXh")) != -1) {
         switch (opt) {
         case 'p': path = optarg; break;
         case 'S': cfg.store_dir = optarg; break;
@@ -957,6 +963,7 @@ int main(int argc, char **argv)
         case 'c': cfg.deploy_conf = optarg; break;
         case 'D': cfg.dev_mode = 1; break;
         case 's': strict = 1; break;
+        case 'X': g_nocode = 1; break;
         case 'Q':
             aip_strlcpy(qmspec, optarg, sizeof(qmspec));
             parse_qm(qmspec, &cfg.qm);
@@ -1031,6 +1038,16 @@ int main(int argc, char **argv)
      * running, the safety ability created, libraries opened. Give the rest
      * up for good. */
     g_locked = lockdown();
+    if (g_nocode) {
+        int e = aip_nocode_lock();
+        if (e) {
+            aip_log("-X: no new code after start-up could not be put in force (%s); not serving without it",
+                    strerror(-e));
+            return 1;
+        }
+        g_locked += 2;
+        aip_log("no new code after start-up (-X): %s", aip_nocode_desc());
+    }
 
     aip_log("score-aip %s listening on %s (status: %s; runtimes: %s; QM: %s; access: %s%s)",
             SCOREAI_VERSION_STRING, path, spath, be, aip_core_qm_desc(g_core), g_access,

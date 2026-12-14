@@ -355,6 +355,21 @@ peer memory, signals and public channels, which shared-memory handles and
 event delivery may involve. If the call fails the service logs it and keeps
 running; status reports how many abilities are locked.
 
+**No new code after start-up (`-X`).** Runtimes open their libraries when
+the service lists them, just before the lockdown, so once it serves the
+service needs no new executable code at all. `-X` then also denies and
+locks `prot_exec` (mapping a file as code, which `dlopen()` does) and
+`prot_write_and_exec` (any other executable mapping or `mprotect()`), both
+unprivileged abilities a process holds by default (QNX 8.0 Abilities
+Reference). A hijacked service can then bring no code of its own: no
+library, no executable memory, and, with spawn and fork already gone, no
+other program. The status file shows a `code:` line and 32 locked
+abilities. If the call fails the service exits instead of serving without
+what was asked for. The Linux build gets the same rule from a seccomp
+filter on every thread (`os/linux/aip_nocode_linux.c`), which is how CI
+tests it (`tests/test_nocode.c`). It is off by default until a QNX run has
+shown it in the field (`nocode.txt`).
+
 ## Model packages and the store
 
 Packages follow the S-CORE draft schema (vendored in

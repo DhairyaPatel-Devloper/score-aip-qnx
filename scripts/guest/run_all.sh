@@ -96,6 +96,17 @@ export SCOREAI_DEVICE
 run secpol        demo_secpol
 unset SCOREAI_DEVICE
 
+# No new code after start-up (-X): a third instance also denies and locks
+# prot_exec and prot_write_and_exec once it is up, so it can neither load a
+# library nor make memory executable. It must still answer both models; its
+# status file shows the "code:" line and 32 abilities locked. Kept apart from
+# the main service, so a surprise here cannot spoil the other results.
+score-aip -X -p /dev/score/aip3 -S $D/store -K $D/trust -c $D/deploy.conf > $R/service3.log 2>&1 &
+scoreai -p /dev/score/aip3 wait -t 15 >> $R/wait.txt 2>&1
+run nocode        sh -c "scoreai -p /dev/score/aip3 perceive 25 20 &&
+                         scoreai -p /dev/score/aip3 plan -d 300 'SCENE pedestrian 18m ego 42kmh wet' &&
+                         cat /dev/score/aip3.status && cat $R/service3.log"
+
 # One thread: a 50 Hz safety loop plus LLM answers arriving as pulses
 # (scoreai_invoke_async, secure events registered with MsgRegisterEvent).
 run async         demo_async -t 6 -T qnx-qemu
