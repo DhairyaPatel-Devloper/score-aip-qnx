@@ -1,0 +1,8 @@
+score-aip: trust: 2 public keys in /data/scoreai/trust
+score-aip: black box: recording to shared memory /scoreai-bb_dev_score_aip3
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (Library cannot be found); ONNX packages are refused
+score-aip: lockdown: 30 abilities denied and locked (spawn, fork, phys mem, I/O, interrupts, path space, setuid, able_create...)
+score-aip: no new code after start-up (-X): prot_exec and prot_write_and_exec denied and locked
+score-aip: score-aip 0.6.22 listening on /dev/score/aip3 (status: /dev/score/aip3.status; runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2; access: secpol, no policy: SECPOL_scoreai_<perm>_GID or root)
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged
+score-aip: shutting down

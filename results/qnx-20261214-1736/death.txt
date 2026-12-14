@@ -1,9 +1,0 @@
-killed the service (pid 1179668) between two 20 ms ticks; the loop was told by a _PULSE_CODE_COIDDEATH pulse 0.390 ms later, naming the library's own connection
-perception answered again 59.3 ms after the kill; 2 ticks ran the fail-safe meanwhile
-RESULT tag=qnx-qemu os=qnx demo=death notice_ms=0.390 named=1 back_ms=59.3 failsafe_ticks=2 ok_before=50
-  [PASS] perception answered before the kill (50 of 50 ticks)
-  [PASS] the death was noticed before the next tick was even due (0.390 ms, by a _PULSE_CODE_COIDDEATH pulse)
-  [PASS] the notice named the connection to the service (3)
-  [PASS] perception answered again after the supervisor's restart (59.3 ms)
-
-demo_death: PASS (0 failed checks)
