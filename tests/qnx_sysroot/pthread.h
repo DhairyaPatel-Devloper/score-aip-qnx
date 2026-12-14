@@ -10,6 +10,9 @@ typedef struct { int __flags; } pthread_mutexattr_t;
 typedef struct { int __flags; } pthread_condattr_t;
 #define PTHREAD_MUTEX_INITIALIZER { -0x80000000, 0 }
 #define PTHREAD_COND_INITIALIZER { -3, 0 }
+typedef struct { int __once; pthread_mutex_t __mutex; } pthread_once_t;
+#define PTHREAD_ONCE_INIT { 0, PTHREAD_MUTEX_INITIALIZER }
+int pthread_once(pthread_once_t *once_control, void (*init_routine)(void));
 #define PTHREAD_EXPLICIT_SCHED 2
 #define PTHREAD_INHERIT_SCHED 0
 #define PTHREAD_CREATE_DETACHED 1

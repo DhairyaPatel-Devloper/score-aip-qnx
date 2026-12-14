@@ -48,7 +48,7 @@ for c in status wait top models pkg plan perceive crash freeze blackbox version 
 done
 "$BUILD/scoreai" --help | cmp -s - "$W/help.txt" || { echo "FAILED: scoreai --help differs from scoreai help"; fail=1; }
 "$BUILD/score-aip" -h > "$W/svc_help.txt" 2>&1
-for v in SCOREAI_HANG_MS SCOREAI_START_MS SCOREAI_POSTMORTEM_DIR SECPOL_scoreai_; do
+for v in SCOREAI_HANG_MS SCOREAI_START_MS SCOREAI_POSTMORTEM_DIR SCOREAI_ORT_LIB SECPOL_scoreai_; do
     grep -q "$v" "$W/svc_help.txt" || { echo "FAILED: score-aip -h does not mention $v"; fail=1; }
 done
 # scoreai wait: returns once the service just started answers (QNX: waitfor)

@@ -128,12 +128,17 @@ every lifecycle decision.
   accuracy, 0.99 fault recall) on synthetic range scans, and a 450k-parameter
   character-level Llama planner. Our C runtimes reproduce PyTorch's greedy
   output exactly on 40 golden prompts, and allocate nothing per request.
+- **ONNX Runtime for QM models:** an adapter for any ONNX Runtime from 1.14
+  on (the version QNX's port can build), opened before the service gives up
+  its privileges, run on one thread inside the QM allowance, stopped at the
+  client's deadline with `RunOptionsSetTerminate()`, and refused in the
+  safety lane because it allocates while it runs.
 - **The S-CORE package draft** (ai_platform PR #19): manifest, aggregate
   hash, register/verify/activate/rollback/load, the same error codes, and its
   JSON schema in our tests.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 452 unit checks, 100,000 hostile inputs to the
+- **Verification:** 484 unit checks, 100,000 hostile inputs to the
   perception model and its domain monitor under the sanitizers, end-to-end tests of every demo, the
   codelab run in CI exactly as written (every command, every output shown),
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
@@ -208,14 +213,14 @@ latency tail moves from run to run.
 ## What's next
 
 Road-geometry attributes for the operating-domain monitor (the tunnel gap),
-ONNX Runtime as a QM backend (with the community QNX port), version removal
-for small targets, a tested policy-enabled image, and proposing our package
+ONNX Runtime built from QNX's port and run on the target, a lockdown that
+also forbids new code after start-up, version removal for small targets, a tested policy-enabled image, and proposing our package
 findings to the S-CORE AI Platform team (docs/ROADMAP.md).
 
 ## Built with
 
-C, QNX SDP 8.0 (qcc), QEMU, Python (training and packaging: PyTorch,
-cryptography), Monocypher, jsmn, GitHub Actions.
+C, QNX SDP 8.0 (qcc), QEMU, ONNX Runtime (C API), Python (training and
+packaging: PyTorch, ONNX, cryptography), Monocypher, jsmn, GitHub Actions.
 
 ## Build and run instructions
 

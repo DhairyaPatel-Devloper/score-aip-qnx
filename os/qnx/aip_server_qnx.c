@@ -900,6 +900,8 @@ static void usage(const char *p)
             "  SCOREAI_HANG_MS=500         -W: kill a service whose heartbeat is this old (0: off)\n"
             "  SCOREAI_START_MS=10000      -W: kill a service that has not come up in this long (0: off)\n"
             "  SCOREAI_POSTMORTEM_DIR=/tmp where the next instance writes a crashed one's black box report\n"
+            "  SCOREAI_ORT_LIB=path      the ONNX Runtime library (default libonnxruntime.so.1 or .so on the\n"
+            "                            loader path); without one, ONNX packages are refused\n"
             "  SECPOL_scoreai_<perm>_GID   without a loaded policy, libsecpol lets only this group <perm>\n", p);
 }
 
@@ -1020,12 +1022,16 @@ int main(int argc, char **argv)
     if (resmgr_attach(dpp, &rattr, spath, _FTYPE_ANY, 0, &scfuncs, &siofuncs, &g_status_attr) == -1)
         aip_log("status file %s not attached: %s", spath, strerror(errno));
 
+    /* Listing the runtimes asks each for its version, and a runtime that
+     * opens a library (ONNX Runtime) does it now, with start-up abilities. */
+    char be[160];
+    aip_backend_list(be, sizeof(be));
+
     /* Everything that needed privilege is done: paths attached, workers
-     * running, the safety ability created. Give the rest up for good. */
+     * running, the safety ability created, libraries opened. Give the rest
+     * up for good. */
     g_locked = lockdown();
 
-    char be[96];
-    aip_backend_list(be, sizeof(be));
     aip_log("score-aip %s listening on %s (status: %s; runtimes: %s; QM: %s; access: %s%s)",
             SCOREAI_VERSION_STRING, path, spath, be, aip_core_qm_desc(g_core), g_access,
             cfg.dev_mode ? "; developer mode" : "");

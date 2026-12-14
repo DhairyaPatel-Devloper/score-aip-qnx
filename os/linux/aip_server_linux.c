@@ -453,6 +453,8 @@ static void usage(const char *p)
             "  SCOREAI_HANG_MS=500         -W: kill a service whose heartbeat is this old (0: off)\n"
             "  SCOREAI_START_MS=10000      -W: kill a service that has not come up in this long (0: off)\n"
             "  SCOREAI_POSTMORTEM_DIR=/tmp where the next instance writes a crashed one's black box report\n"
+            "  SCOREAI_ORT_LIB=path      the ONNX Runtime library (default libonnxruntime.so.1 or .so on the\n"
+            "                            loader path); without one, ONNX packages are refused\n"
             "  SECPOL_scoreai_<perm>_GID   only this group may <perm>: load, invoke, lifecycle, admin, safety\n", p);
 }
 
@@ -531,7 +533,7 @@ int main(int argc, char **argv)
      * that has beaten is past its start-up, so its death is a crash to
      * restart at once, not a start-up failure to slow down. */
     if (aip_hb_start(g_core) > 0) aip_log("heartbeat: alive supervision by the -W supervisor");
-    char be[96];
+    char be[160];
     aip_backend_list(be, sizeof(be));
     aip_log("listening on %s (runtimes: %s; QM: %s%s)", sock, be, aip_core_qm_desc(g_core),
             cfg.dev_mode ? "; developer mode" : "");

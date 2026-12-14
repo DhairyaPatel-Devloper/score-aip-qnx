@@ -30,6 +30,8 @@ changes (`docs/RELEASING.md`, `docs/SUBMISSION.md`).
 | See why the service died | `scoreai status` ("Last crash"), `scoreai blackbox`, `scoreai-postmortem-<pid>.txt` in `$SCOREAI_POSTMORTEM_DIR` (default `/tmp`) |
 | Time restarts, or a crash storm | `tools/measure_restart.sh`, `results/linux-20261213/storm-0.6.6.txt` |
 | Know every command | `scoreai help`, `score-aip -h` (with the environment it reads) |
+| Run ONNX models | `backends/backend_onnx.c` (QM only), `SCOREAI_ORT_LIB`, `models/packages/perception-onnx-1.1.0`; tests against `tests/fake_ort.c`, a stand-in library (`tests/e2e_onnx.sh`) |
+| Change what CI installs | `scripts/ci_tools.sh` (a down package source of the runner image does not fail the job) |
 
 ## Rules of the code
 
@@ -52,7 +54,14 @@ changes (`docs/RELEASING.md`, `docs/SUBMISSION.md`).
   `tools/release_dry_run.sh -t <tag> HEAD` runs the suite in a clean
   worktree.
 - Packages are signed with the development key in `models/keys/` (never
-  committed); `tools/build_models.sh` rebuilds them.
+  committed). `tools/build_models.sh` makes a new key and re-signs every
+  package; to add one package, run its `tools/aipkg.py build` line alone
+  with `--key models/keys/dev.key`.
+- A runtime that allocates inside `invoke()` or runs code we cannot bound
+  sets `qm_only`; the core keeps it out of the safety domain. A runtime
+  that opens a library does it when `version()` is first called, which the
+  QNX service does before `lockdown()`. ONNX Runtime's tests use a stand-in
+  library; say so wherever a result needs the real one.
 - The version lives only in `include/scoreai_version.h`. A wire change bumps
   `AIP_PROTO_VERSION` too, and the changelog's `[Unreleased]` section says so.
 - New privileged work in the QNX service goes before `lockdown()` in

@@ -493,7 +493,30 @@ per-session state and runs `invoke()` with a context that carries the
 deadline and a cancel flag. It must poll `aip_should_stop()` at safe points.
 Runtimes are compiled in, chosen with `make BACKENDS=...` (S-CORE
 `static_backend`): `aip-stub` for tests, `aip-native-mlp` (AIPW v1),
-`aip-native-llm` (AIPL v1, after llama2.c). Formats: [FORMATS.md](FORMATS.md).
+`aip-native-llm` (AIPL v1, after llama2.c) and `onnxruntime` (ONNX models,
+QM only). Formats: [FORMATS.md](FORMATS.md).
+
+### ONNX Runtime, for QM models
+
+S-CORE's feature request names ONNX Runtime for non-safety work, and QNX
+lists it among the inference runtimes ported to QNX. `backends/backend_onnx.c`
+runs a model with one float32 input and one float32 output, both with fixed
+shapes, through ONNX Runtime's C API. Each rule has a reason:
+
+| Rule | Why |
+|---|---|
+| Compiled against the C API header of ONNX Runtime 1.14 (`third_party/onnxruntime`) | The compiler allows only what C API 14 has, so any ONNX Runtime from 1.14 on runs it, QNX's port included |
+| The library is opened with `dlopen()` at start-up: `SCOREAI_ORT_LIB`, else `libonnxruntime.so.1` or `.so` on the loader path. A library named in the variable that fails is not replaced by another | Nothing from ONNX Runtime is needed to build. On QNX the service opens it before the lockdown, so loading never depends on the abilities left after start-up. No package or client can choose the library |
+| No library, or one without C API 14: the runtime is listed "unavailable" and ONNX packages fail verification (`RUNTIME_INCOMPATIBLE`) | A missing QM runtime never stops the safety model or any other |
+| The model goes in as the verified bytes (`CreateSessionFromArray`), never as a path | What ONNX Runtime runs is what was hashed, and a model cannot reach files in the store through external-data references |
+| One intra-op thread, one inter-op thread, sequential execution, no spinning | Inference runs on the QM worker thread that took the request, under its `SCHED_SPORADIC` budget. ONNX Runtime starts no threads of its own that would compete with the safety lane at a priority nobody chose |
+| `interrupt()` calls `RunOptionsSetTerminate()` | Cancel, the client's deadline (QNX unblock pulse, Linux CANCEL) and client death stop a run in progress. A run past a 100 ms deadline is answered after 103 ms (`tests/e2e_onnx.sh`) |
+| The input is copied into a session buffer, the output tensor is bound to another, and `session_create()` runs one warm-up inference | The client may still be writing a shared-memory input; the arena reaches its working size before the first request |
+| `qm_only`: activation and load refuse the runtime when the deployment config puts the package in the safety domain | ONNX Runtime allocates inside `Run()`, which breaks the rule the safety lane's runtimes keep |
+
+Its log lines go to the service log (slogger2 on QNX). The tests load
+`tests/fake_ort.c`, a stand-in library with the same C API signatures, the
+way the real one is loaded; a run with the real library is pending.
 
 ## Access control
 

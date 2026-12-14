@@ -19,18 +19,19 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: tools
-        run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
+      - name: tools (a package source we do not use cannot fail this step)
+        run: scripts/ci_tools.sh
       - name: build
+        id: build
         run: make -j"$(nproc)"
-      - name: test (452 unit checks, end-to-end, drive scenario, version check)
+      - name: test (484 unit checks, end-to-end, ONNX adapter, drive scenario, version check)
         run: make test
       - name: codelab, run as written (every command of docs/CODELAB.md, every output it shows)
         run: make codelab-check
       - name: release rehearsal (the release workflow's build, version check, tarballs and notes)
         run: tools/release_dry_run.sh "v$(make -s version)" HEAD
       - name: drive scenario trace
-        if: always()
+        if: always() && steps.build.outcome == 'success'
         run: |
           W=$(mktemp -d); mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
           build/linux/score-aip -L "$W/sock" -S "$W/store" -K "$W/trust" -c models/deploy.conf &
@@ -40,7 +41,7 @@ jobs:
           grep RESULT drive_trace.jsonl || true
           python3 tests/check_drive.py drive_trace.jsonl
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.build.outcome == 'success'
         with:
           name: drive-trace-linux
           path: drive_trace.jsonl
@@ -56,8 +57,8 @@ jobs:
           - { name: "TSan", target: tsan }
     steps:
       - uses: actions/checkout@v4
-      - name: tools
-        run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
+      - name: tools (a package source we do not use cannot fail this step)
+        run: scripts/ci_tools.sh
       - name: allow TSan's memory layout (newer kernels randomise too much)
         run: sudo sysctl -w vm.mmap_rnd_bits=28
       - name: ${{ matrix.name }}
@@ -80,8 +81,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: tools
-        run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
+      - name: tools (a package source we do not use cannot fail this step)
+        run: scripts/ci_tools.sh
       - name: schema and signatures of every shipped package
         run: |
           python3 tests/test_manifest_schema.py

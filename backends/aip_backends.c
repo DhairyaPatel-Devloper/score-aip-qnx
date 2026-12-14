@@ -60,8 +60,9 @@ void aip_backend_list(char *out, size_t cap)
     size_t o = 0;
     out[0] = '\0';
     for (int i = 0; registry[i]; i++) {
+        const char *v = registry[i]->version();
         int n = snprintf(out + o, cap - o, "%s%s %s", i ? "," : "", registry[i]->id,
-                         registry[i]->version());
+                         strcmp(v, "0.0.0") == 0 ? "unavailable" : v);
         if (n < 0 || (size_t)n >= cap - o) break;
         o += (size_t)n;
     }

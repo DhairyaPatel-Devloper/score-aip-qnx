@@ -75,7 +75,15 @@ typedef struct aip_backend {
     /* Developer mode: build a model blob from a path string ("stub:500").
      * Optional; NULL means dev paths are read as files. */
     int    (*dev_blob)(const char *path, uint8_t **blob, size_t *len);
+    /* 1 for a runtime that breaks a rule above for safety work (allocates in
+     * invoke(), or runs code whose timing we cannot bound): the service does
+     * not activate or load its models in the safety domain. */
+    int    qm_only;
 } aip_backend_t;
+
+/* version() returns "0.0.0" for a runtime that is compiled in but cannot run
+ * on this computer (a library is missing): its packages fail verification
+ * with RUNTIME_INCOMPATIBLE, and aip_backend_list() shows it "unavailable". */
 
 /* Registry of compiled-in backends (backends/aip_backends.c) */
 const aip_backend_t *aip_backend_find(const char *id);
