@@ -258,9 +258,12 @@ reference: told within 2 ms by `POLLHUP`, answering again after 40 ms.
 
 `scoreai freeze` stops the service with SIGSTOP to show it; `demo_restart`
 freezes the service after its crash test and checks that the same session
-answers again (Linux: about 0.55 s with the 500 ms limit). The heartbeat
-does not catch a hang during start-up, before the first beat; the start-up
-back-off covers a service that keeps failing there.
+answers again (Linux: about 0.55 s with the 500 ms limit). A service that
+hangs during start-up never beats, so the beat's age says nothing; the
+supervisor kills one that has not beaten `SCOREAI_START_MS` (default 10 s,
+0 = off) after its spawn, and counts it as a start-up failure: retried
+with the growing pause, given up on after five (end-to-end test: a service
+blocked opening its `deploy.conf`).
 
 What the heartbeat bounds is how long a frozen server can hold a client, not
 whether it holds it: a synchronous call waits until the supervisor has
@@ -280,7 +283,10 @@ the way an event data recorder does for a car.
   0600, holding a header (writer pid, version, start time, clean-exit flag)
   and a ring of the last 64 events: session opened, request started (with
   the priority it runs at), request ended (status, time in the runtime),
-  session closed, safety load refused. Layout: `include/aip_blackbox.h`.
+  session closed, safety load refused, and each time a session's input
+  crosses its model's trained domain (out, with the monitor's flags and
+  novelty, and back in), so a post-mortem shows whether the model was
+  answering outside its training before the service died. Layout: `include/aip_blackbox.h`.
 - **Writing without a lock.** A request thread claims a slot with one
   atomic add on the head counter, writes the entry, then publishes it by
   storing its sequence number last (release order). A reader copies an

@@ -448,7 +448,12 @@ static void usage(const char *p)
             "          [-Q workers=N,hi=P,lo=P,budget_ms=B,period_ms=T,cpu=C] [-v] [-W]\n"
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
             "  -W  supervise: run the service as a child and restart it if it dies\n"
-            "  -s  strict: without SECPOL_*_GID variables only root may call\n", p);
+            "  -s  strict: without SECPOL_*_GID variables only root may call\n"
+            "environment:\n"
+            "  SCOREAI_HANG_MS=500         -W: kill a service whose heartbeat is this old (0: off)\n"
+            "  SCOREAI_START_MS=10000      -W: kill a service that has not come up in this long (0: off)\n"
+            "  SCOREAI_POSTMORTEM_DIR=/tmp where the next instance writes a crashed one's black box report\n"
+            "  SECPOL_scoreai_<perm>_GID   only this group may <perm>: load, invoke, lifecycle, admin, safety\n", p);
 }
 
 static void parse_qm(const char *s, aip_qm_sched_t *q)

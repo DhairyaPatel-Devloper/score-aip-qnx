@@ -188,6 +188,44 @@ the candidate on the target (p99 over up to 300 runs) and refuses it with
 (docs/ARCHITECTURE.md, "Timing admission"; tests in `tests/test_core.c`
 and `tests/e2e_linux.sh`).
 
+### F11. A package cannot say what its model was trained on (medium, proposal)
+
+Not posted yet. The draft says who made a model, which version it is and
+which runtime it needs, but not the inputs it was trained for. A model
+answers just as confidently outside that range: our perception network,
+trained on 3 to 35 m/s, says CLEAR at 38.6 m/s for an obstacle that needs
+BRAKE. ISO 34503 describes an operational design domain's attributes and
+has a clause on monitoring them at run time (docs/SAFETY_CASE.md); the
+package is the one place that travels with the model, is signed with it,
+and is checked before the model runs.
+
+Suggested text: "A package MAY carry an operating-domain description of
+its model's inputs as one more file listed in the manifest (so the
+signature covers it), for example per-input bounds and a novelty model
+fitted to the training data. An implementation that supports it MUST
+validate it at verification against the model's declared inputs, MAY
+check each request against it before inference, and MUST make the
+verdict available to the caller. Whether an input outside the domain is
+answered with a flag or refused is a deployment decision, not the
+package's."
+
+Our implementation: `monitor/domain.aipm` (format AIPM v1 in
+docs/FORMATS.md: bounds per input element, groups with a "0 means no
+reading" flag, and a 65-64-16-64-65 autoencoder whose threshold is the
+99.9th percentile of the training data). The service checks a private copy
+of each request in 4.7 us before the model runs; every answer carries the
+flags, the novelty and a detail ("ego_speed 41.20 m/s above the trained
+35.08"); `SCOREAI_F_IN_DOMAIN` per request or `monitor=enforce` per
+deployment refuses instead. A package whose monitor does not match its
+model's inputs fails verification (`INVALID_PACKAGE`). Measured on 5,000
+scans per condition: speeds outside training flagged 100%, wider roads
+96.4%, spray 31.5%, 0.1% false alarms; tunnel walls are not caught. Using
+it on our own drive found that 42% of frames were below the trained
+speeds, which perception 1.1.0 then closed through the normal signed
+lifecycle (`tools/train/compare_models.py`). Tests: `tests/test_core.c`,
+`tests/test_pkg.c`, `tests/test_aipkg_monitor.py`, `demo/demo_odd.c`,
+codelab step 15.
+
 ### Answers to the draft's open questions, from our build
 
 | Open question | What we did on QNX |

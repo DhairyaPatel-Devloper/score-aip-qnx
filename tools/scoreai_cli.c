@@ -24,6 +24,7 @@
  *                                          -W supervisor's heartbeat check restarts it
  *   scoreai blackbox                       the service's flight recorder: its last
  *                                          64 events, readable even after it died
+ *   scoreai help                           every command (also -h, --help)
  */
 #include <fcntl.h>
 #include <math.h>
@@ -97,7 +98,8 @@ static int cmd_wait(int argc, char **argv)
     uint64_t t0 = mono_ns(), limit = (uint64_t)secs * 1000000000u;
     for (;;) {
         scoreai_t c;
-        if (scoreai_open(&c, g_path) == SCOREAI_EOK) {
+        int orc = scoreai_open(&c, g_path);
+        if (orc == SCOREAI_EOK) {
             scoreai_status_t st;
             int rc = scoreai_status(c, &st);
             scoreai_close(c);
@@ -106,6 +108,10 @@ static int cmd_wait(int argc, char **argv)
                        ms(mono_ns() - t0));
                 return 0;
             }
+        } else if (orc != SCOREAI_EUNAVAIL) {     /* it answered, but cannot be used: waiting won't help */
+            fprintf(stderr, "scoreai: a service answered at %s but cannot be used: %s\n", endpoint(),
+                    scoreai_strerror(orc));
+            return 1;
         }
         if (mono_ns() - t0 >= limit) {
             fprintf(stderr, "scoreai: no service answered at %s within %d s\n", endpoint(), secs);
@@ -453,7 +459,7 @@ static int cmd_freeze(int argc, char **argv)
 
 static const char *bb_event(uint32_t e)
 {
-    static const char *const n[] = { "?", "start", "end", "load", "unload", "denied" };
+    static const char *const n[] = { "?", "start", "end", "load", "unload", "denied", "domain" };
     return e < sizeof(n) / sizeof(n[0]) ? n[e] : "?";
 }
 
@@ -493,8 +499,9 @@ static int cmd_blackbox(void)
         char m[sizeof(ev[i].model) + 1];
         memcpy(m, ev[i].model, sizeof(ev[i].model));
         m[sizeof(ev[i].model)] = '\0';
-        char d[64] = "";
+        char d[96] = "";
         if (ev[i].event == AIP_BB_START) snprintf(d, sizeof(d), "prio %d", (int)ev[i].prio);
+        else if (ev[i].event == AIP_BB_DOMAIN) aip_bb_domain_desc(&ev[i], d, sizeof(d));
         else if (ev[i].event == AIP_BB_END) snprintf(d, sizeof(d), "%s, %u us", scoreai_strerror(ev[i].status), ev[i].dur_us);
         else if (ev[i].event != AIP_BB_UNLOAD) snprintf(d, sizeof(d), "%s", scoreai_strerror(ev[i].status));
         printf("%10.3f  %-6s  %-16s  %-7d  %-7u  %-6s  %s\n", -(double)(end - ev[i].t_ns) / 1e6,
@@ -506,14 +513,42 @@ static int cmd_blackbox(void)
     return 0;
 }
 
+static int cmd_help(void)
+{
+    printf("scoreai: talk to score-aip, the AI platform service\n"
+           "\n"
+           "usage: scoreai [-p path] <command> [options]\n"
+           "  -p path   the service (QNX: $SCOREAI_DEVICE or /dev/score/aip;\n"
+           "            Linux: $SCOREAI_SOCKET or /tmp/scoreai.sock)\n"
+           "\n"
+           "commands:\n"
+           "  status                          version, uptime, access rules, requests, last crash\n"
+           "  wait [-t s]                     block until the service answers (default 5 s)\n"
+           "  top [-i ms] [-n count]          live per-model metrics\n"
+           "  models                          loaded models, one line each, with monitor counts\n"
+           "  pkg list | install <dir> | register <dir> | verify|activate|approve <name> <version>\n"
+           "      | rollback <name>           packages and the S-CORE lifecycle\n"
+           "  plan [-d ms] \"<scene>\"          ask the planner (an LLM), with a deadline\n"
+           "  perceive [-d ms] [-s] [-m package] <obstacle_m> <speed_mps>\n"
+           "                                  run a perception model; -s refuses an input\n"
+           "                                  outside what it was trained on\n"
+           "  crash [-f]                      SIGKILL the service, as a crash would\n"
+           "  freeze [-f]                     SIGSTOP the service, as a hang would\n"
+           "  blackbox                        the flight recorder: the service's last 64 events\n"
+           "  version                         library, protocol and service versions\n"
+           "  help                            this text (also -h, --help)\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "-p")) { g_path = argv[2]; argc -= 2; argv += 2; }
     if (argc < 2) {
-        fprintf(stderr, "usage: scoreai [-p path] status|wait|top|models|pkg|plan|perceive|crash|freeze|blackbox|version ...\n");
+        fprintf(stderr, "usage: scoreai [-p path] status|wait|top|models|pkg|plan|perceive|crash|freeze|blackbox|version|help ...\n");
         return 2;
     }
     const char *cmd = argv[1];
+    if (!strcmp(cmd, "help") || !strcmp(cmd, "--help") || !strcmp(cmd, "-h")) return cmd_help();
     if (!strcmp(cmd, "version") || !strcmp(cmd, "--version")) return cmd_version();
     if (!strcmp(cmd, "status")) return cmd_status();
     if (!strcmp(cmd, "wait")) return cmd_wait(argc - 1, argv + 1);

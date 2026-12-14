@@ -23,7 +23,9 @@ pidin info >> $R/target.txt 2>&1
 # drive scenario kill it on purpose near the end)
 # -Q cpu=1: the QM (LLM) workers stay on CPU 1 (a ThreadCtl runmask), so CPU 0
 # belongs to the safety path whatever the LLM is asked to do
-score-aip -W -Q cpu=1 -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
+# SCOREAI_START_MS: the supervisor kills a service that has not come up in
+# this long; QEMU without KVM starts far slower than hardware (default 10 s)
+SCOREAI_START_MS=60000 score-aip -W -Q cpu=1 -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
 # wait for the resource manager to answer on /dev/score/aip (not a fixed sleep);
 # wait.txt records how long its start-up took under this QEMU
 scoreai wait -t 15 > $R/wait.txt 2>&1

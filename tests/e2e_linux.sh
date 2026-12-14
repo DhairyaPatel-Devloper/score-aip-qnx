@@ -25,6 +25,31 @@ bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3" "$W/sock4" "$W/sock6"; do r
 trap 'kill $SRV 2>/dev/null; bbclean; rm -rf "$W"' EXIT
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
+# wait stops at once when what answers cannot be used (a fake service that
+# refuses the handshake, as one of another protocol does), instead of
+# waiting out its timeout and saying that nothing answered
+python3 tests/fake_old_service.py "$W/oldsock" > /dev/null 2>&1 &
+OLDPID=$!
+echo "-- scoreai wait -t 3 against a service of another protocol (must stop at once)"
+t0=$(date +%s%N)
+SCOREAI_SOCKET="$W/oldsock" "$BUILD/scoreai" wait -t 3 > "$W/out" 2>&1; rc=$?
+ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+kill $OLDPID 2>/dev/null; wait $OLDPID 2>/dev/null
+tail -n 1 "$W/out"
+[ $rc -eq 1 ] && [ $ms -lt 1500 ] && grep -q "different protocol versions" "$W/out" \
+    || { echo "FAILED ($rc, ${ms} ms): wait did not report the protocol mismatch at once"; fail=1; }
+# help: every command the CLI dispatches is listed, and the service's -h
+# names the environment variables an operator sets
+echo "-- scoreai help, score-aip -h"
+"$BUILD/scoreai" help > "$W/help.txt" 2>&1 || { echo "FAILED: scoreai help exited non-zero"; fail=1; }
+for c in status wait top models pkg plan perceive crash freeze blackbox version help; do
+    grep -q "^  $c\b" "$W/help.txt" || { echo "FAILED: scoreai help does not list $c"; fail=1; }
+done
+"$BUILD/scoreai" --help | cmp -s - "$W/help.txt" || { echo "FAILED: scoreai --help differs from scoreai help"; fail=1; }
+"$BUILD/score-aip" -h > "$W/svc_help.txt" 2>&1
+for v in SCOREAI_HANG_MS SCOREAI_START_MS SCOREAI_POSTMORTEM_DIR SECPOL_scoreai_; do
+    grep -q "$v" "$W/svc_help.txt" || { echo "FAILED: score-aip -h does not mention $v"; fail=1; }
+done
 # scoreai wait: returns once the service just started answers (QNX: waitfor)
 t "$BUILD/scoreai" wait
 grep -q "^score-aip .* is up (pid [0-9]*) after [0-9.]* ms$" "$W/out" \
@@ -44,6 +69,8 @@ grep -q "^timing admission: admitted: p99 .* within the 2.0 ms budget" "$W/out" 
 t "$BUILD/scoreai" perceive -m perception 40 45
 grep -q "^  domain monitor: OUTSIDE what the model was trained on: ego_speed 45.00 m/s above the trained" "$W/out" \
     || { echo "FAILED: perceive -m perception did not show the monitor's verdict"; fail=1; }
+"$BUILD/scoreai" blackbox | grep -Eq "domain +perception .*outside the trained domain \(bounds" \
+    || { "$BUILD/scoreai" blackbox | tail -n 4; echo "FAILED: the black box did not record the input leaving the domain"; fail=1; }
 echo "-- scoreai perceive -m nosuch (must fail, naming the package)"
 "$BUILD/scoreai" perceive -m nosuch 40 25 > "$W/out" 2>&1; rc=$?
 tail -n 1 "$W/out"
@@ -146,6 +173,19 @@ tail -n 1 "$W/server5.log"
 [ $rc -eq 1 ] && grep -q "failed 5 times during start-up; giving up" "$W/server5.log" \
     && grep -q "start-up failure 4 in a row; next start in 800 ms" "$W/server5.log" \
     || { cat "$W/server5.log"; echo "FAILED ($rc): a start-up crash loop was not slowed and given up on"; fail=1; }
+# A service that hangs during start-up never beats, so the heartbeat alone
+# would never catch it. Here it blocks opening its deploy.conf, a FIFO with
+# no writer: the supervisor must kill it after SCOREAI_START_MS, count it as
+# a start-up failure and give up after five (timeout: a regression must not
+# hang the suite).
+mkfifo "$W/hang.conf"
+echo "-- a service that hangs during start-up: killed after 300 ms, five times, then given up on"
+SCOREAI_START_MS=300 timeout 30 "$BUILD/score-aip" -W -L "$W/sock7" -S "$W/store7" -K "$W/trust" \
+    -c "$W/hang.conf" > "$W/server7.log" 2>&1; rc=$?
+tail -n 1 "$W/server7.log"
+[ $rc -eq 1 ] && grep -q "did not come up within 300 ms; killing it" "$W/server7.log" \
+    && grep -q "failed 5 times during start-up; giving up" "$W/server7.log" \
+    || { cat "$W/server7.log"; echo "FAILED ($rc): a start-up hang was not caught"; fail=1; }
 # An orderly stop is not a crash: after SIGTERM the next instance on the
 # same endpoint finds the black box marked clean and reports nothing.
 S6="$W/sock6"

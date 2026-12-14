@@ -88,15 +88,21 @@ int aip_hb_start(aip_core_t *core)
     return 1;
 }
 
-unsigned aip_hb_hang_ms(void)
+static unsigned env_ms(const char *name, unsigned dflt)
 {
-    const char *v = getenv(AIP_HB_HANG_ENV);
-    if (!v || !*v) return AIP_HB_HANG_MS;
+    const char *v = getenv(name);
+    if (!v || !*v) return dflt;
     char *end;
     unsigned long ms = strtoul(v, &end, 10);
-    if (*end || ms > 600000ul) return AIP_HB_HANG_MS;
+    if (*end || ms > 600000ul) return dflt;
     return (unsigned)ms;
 }
+
+unsigned aip_hb_hang_ms(void) { return env_ms(AIP_HB_HANG_ENV, AIP_HB_HANG_MS); }
+
+/* How long a starting service may take to beat for the first time (it beats
+ * once its endpoint is up); 0 turns the check off. */
+unsigned aip_hb_start_ms(void) { return env_ms(AIP_HB_START_ENV, AIP_HB_START_MS); }
 
 void aip_hb_desc(char *out, unsigned len)
 {

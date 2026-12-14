@@ -1,0 +1,12 @@
+# 0.6.3 against 0.6.4, same machine, same client (build/linux/scoreai of 0.6.4)
+
+## A supervised service that hangs during start-up
+# deploy.conf is a FIFO with no writer, so the service blocks in open()
+# before its endpoint is up; SCOREAI_START_MS=300, outer timeout 20 s
+0.6.3: start-up hang: rc 124 after 20005 ms; 0 kills (the supervisor was still waiting when timeout stopped it)
+0.6.4: start-up hang: rc 1 after 3512 ms; 5 kills; score-aip: supervisor: the service failed 5 times during start-up; giving up
+
+## scoreai wait -t 3 against a service that refuses the handshake
+# tests/fake_old_service.py: every frame answered with ENOSYS, as a service of another protocol
+0.6.3: rc 1 after 3008 ms: scoreai: no service answered at .../oldsock within 3 s
+0.6.4: rc 1 after 3 ms: scoreai: a service answered at .../old but cannot be used: client and service speak different protocol versions

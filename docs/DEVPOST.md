@@ -64,8 +64,9 @@ model on the machine. Applications call it through `libscoreai`.
   keeps braking safely. A supervisor (`score-aip -W`) restarts it, the
   client library reconnects and reloads the verified models on the next
   call, and calls fail fast in the gap so the safety loop runs its
-  fail-safe. QNX cleans up a dead resource manager at once, which is what
-  makes the gap short.
+  fail-safe. QNX cleans up a dead resource manager at once, and the
+  supervisor is woken by the death itself, which is what makes the gap
+  short: on Linux the service is back about 5 ms after a crash.
 - **Hang recovery:** a frozen service is worse than a dead one, because on
   QNX its clients stay blocked past their deadlines while the kernel waits
   for it to answer the unblock. The service beats every 50 ms into shared
@@ -74,8 +75,9 @@ model on the machine. Applications call it through `libscoreai`.
 - **A black box:** the service records every request in a lock-free ring in
   shared memory that outlives the process. The restarted service reads the
   dead one's ring and reports what it was doing: "killed by signal 9; in
-  flight: planner for pid 4419", plus a post-mortem with every event.
-  `scoreai blackbox` reads it at any time.
+  flight: planner for pid 4419", plus a post-mortem with every event,
+  including each time perception's input left its trained domain and came
+  back. `scoreai blackbox` reads it at any time.
 - **A model too slow for the car's computer is refused:** activation runs
   a new version on the target first and refuses it if its p99 is over the
   integrator's budget. An 8.5-million-parameter perception network is
@@ -131,7 +133,7 @@ every lifecycle decision.
   JSON schema in our tests.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 442 unit checks, end-to-end tests of every demo, the
+- **Verification:** 448 unit checks, end-to-end tests of every demo, the
   codelab run in CI exactly as written (every command, every output shown),
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
   for both transports, and a compile check of every QNX source against a stub
@@ -158,6 +160,15 @@ every lifecycle decision.
   confidence, energy) caught at most 6.6% of them, while the model is wrong
   on 62%. We ship the bounds and an autoencoder, publish the miss, and name
   the fix: an explicit road-geometry attribute.
+- **Running our own codelab exactly as written.** Once CI ran every command
+  of the codelab in one shell, as a reader pasting them would, it failed at
+  step 5: the install ran before the service was listening. Fixing that
+  turned up three bugs in crash handling: the supervisor held back, and
+  after five tries gave up on, a service that crashed soon after starting
+  fine; an orderly stop was reported as a crash; crash reports were cut
+  mid-word. Measuring the fix found a fourth: every restart waited up to
+  50 ms for the supervisor's next poll. All four are fixed with tests, and
+  a crash now restarts in about 5 ms instead of 51.
 - **A gap in the package draft.** Writing our codelab, we found that if the
   first upload of a version is tampered, the draft's rules let it block the
   genuine package forever. We fixed it by binding identity to an authentic
@@ -168,9 +179,10 @@ every lifecycle decision.
 
 - A safety model and an LLM sharing one service with zero deadline misses,
   and a design where the LLM cannot take the CPU no matter what it is asked.
-- Nine concrete findings for the S-CORE package draft, each implemented and
-  tested (docs/UPSTREAM.md). Fixes for three of them are open upstream as
-  ai_platform#34.
+- Eleven concrete findings for the S-CORE package draft, each implemented
+  and tested (docs/UPSTREAM.md): nine posted, two written up as proposals
+  (timing admission, the operating-domain monitor). Fixes for three of them
+  are open upstream as ai_platform#34.
 - Turning the monitor on in our own drive scenario found a real problem we
   had not seen: 42% of the frames were below the trained speeds, and at 23 s
   the car crawled towards a pedestrian on an untrained CLEAR. The drive now
@@ -179,8 +191,10 @@ every lifecycle decision.
   misses 8.5% of brakes at creeping speeds instead of 28%, and ships as a
   signed package with a rollback.
 - A codelab that takes a developer from a model file to a signed, deadline-
-  bound, access-controlled service in about 50 minutes, now submitted to
-  QNX's official codelabs (qnx/codelabs#146).
+  bound, access-controlled service that says what its model was trained on,
+  in about 55 minutes. CI runs every command in it exactly as written and
+  checks every output it shows; it is submitted to QNX's official codelabs
+  (qnx/codelabs#146).
 
 ## What we learned
 

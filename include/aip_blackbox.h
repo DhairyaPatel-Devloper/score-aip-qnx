@@ -22,6 +22,9 @@
 #include <stddef.h>
 #include <stdatomic.h>
 #include <string.h>
+#include <stdio.h>
+
+#include "scoreai.h"
 
 #define AIP_BB_MAGIC   0x53434242u   /* "SCBB" */
 #define AIP_BB_LAYOUT  1u
@@ -32,7 +35,10 @@ enum aip_bb_event {
     AIP_BB_END    = 2,   /* it ended (status, dur_us = time in the runtime) */
     AIP_BB_LOAD   = 3,   /* a session was opened (status) */
     AIP_BB_UNLOAD = 4,
-    AIP_BB_DENY   = 5    /* a request was refused by the access policy or the safety gate */
+    AIP_BB_DENY   = 5,   /* a request was refused by the access policy or the safety gate */
+    AIP_BB_DOMAIN = 6    /* the session's input crossed its model's trained domain: status =
+                            the SCOREAI_MON_* flags when it went outside, 0 when it came back;
+                            dur_us = novelty in thousandths of the threshold (0.6.4) */
 };
 
 typedef struct {
@@ -73,6 +79,19 @@ static inline void aip_bb_name(const char *endpoint, char *out, size_t len)
 }
 
 /* Copy the ring's events in the order they happened. Returns how many. */
+/* What a DOMAIN event says, for scoreai blackbox and the post-mortem. */
+static inline void aip_bb_domain_desc(const aip_bb_entry_t *e, char *out, size_t cap)
+{
+    if (!e->status) {
+        snprintf(out, cap, "back inside the trained domain");
+        return;
+    }
+    snprintf(out, cap, "outside the trained domain (%s%s%s), novelty %.2fx",
+             (e->status & SCOREAI_MON_BOUNDS) ? "bounds" : "",
+             (e->status & SCOREAI_MON_BOUNDS) && (e->status & SCOREAI_MON_NOVEL) ? ", " : "",
+             (e->status & SCOREAI_MON_NOVEL) ? "novel" : "", (double)e->dur_us / 1000.0);
+}
+
 static inline size_t aip_bb_snapshot(const aip_bb_t *bb, aip_bb_entry_t *out, size_t cap)
 {
     uint64_t head = atomic_load_explicit(&((aip_bb_t *)bb)->head, memory_order_acquire);

@@ -895,7 +895,12 @@ static void usage(const char *p)
             "  -D  developer mode: allow unsigned raw-path loads (admin permission)\n"
             "  -s  strict: require a loaded security policy (deny all without one)\n"
             "  -Q  QM workers: SCHED_SPORADIC at hi for budget_ms per period_ms, then lo;\n"
-            "      cpu=C confines them to CPU C (a ThreadCtl runmask)\n", p);
+            "      cpu=C confines them to CPU C (a ThreadCtl runmask)\n"
+            "environment:\n"
+            "  SCOREAI_HANG_MS=500         -W: kill a service whose heartbeat is this old (0: off)\n"
+            "  SCOREAI_START_MS=10000      -W: kill a service that has not come up in this long (0: off)\n"
+            "  SCOREAI_POSTMORTEM_DIR=/tmp where the next instance writes a crashed one's black box report\n"
+            "  SECPOL_scoreai_<perm>_GID   without a loaded policy, libsecpol lets only this group <perm>\n", p);
 }
 
 /* ---- give up what start-up needed ----------------------------------- */
