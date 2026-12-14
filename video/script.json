@@ -8,7 +8,7 @@
     "Say what it is in the first 30 seconds, show it working, narrate it."
   ],
   "before_recording": [
-    "`scripts/qnx_run.sh live`, then in the QNX shell: `mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; sh /mnt/live.sh`.",
+    "`scripts/qnx_run.sh live`, then in the QNX shell: `mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; . /mnt/live.sh`.",
     "Browser at http://localhost:8080, full screen, 1920x1080. QNX console next to it, font 18 pt or larger.",
     "Record the screen at 1080p and 30 fps. Speak slowly and leave a beat after each number.",
     "Restart `live.sh` just before recording so the drive starts at 0 s: the refused packages come at 8, 11 and 14 s, the upgrade at 17 s, the slow-pedestrian hold at 23 s, the rollback at 27 s, the sensor fault at 33 s, the crash at 38 s.",

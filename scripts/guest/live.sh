@@ -3,12 +3,27 @@
 # drive demo with its dashboard served on port 8080 (QEMU forwards it to the
 # host).
 #
-#   sh /mnt/live.sh        demo in the background, this shell stays free for
+#   . /mnt/live.sh         demo in the background, this shell stays free for
 #                          pidin -p score-aip, scoreai top, scoreai models ...
-#   sh /mnt/live.sh tty    terminal dashboard in the foreground (Ctrl-C stops)
+#   . /mnt/live.sh tty     terminal dashboard in the foreground (Ctrl-C stops)
+#
+# Source it (.), do not run it with sh: it puts /data/bin on PATH and the
+# payload's libraries on LD_LIBRARY_PATH, and only a sourced script leaves
+# them in this shell for the scoreai commands it suggests. Sourcing it again
+# restarts the drive at 0 s.
 #
 # SPDX-License-Identifier: Apache-2.0
 D=/data/scoreai
+# Stop a demo and service started before, then clear what an earlier run left
+# (scripts/qnx_run.sh all, or this script run before): /data survives reboots,
+# old packages in the store make the drive's signed upgrade fail with
+# IDENTITY_CONFLICT, and on this 60 MB qnx6 partition copying over the old
+# package copies runs out of space, since qnx6 reuses freed blocks only after
+# its next snapshot. So remove them first, and sync.
+slay -f demo_drive > /dev/null 2>&1
+slay -f score-aip > /dev/null 2>&1
+rm -rf $D/store $D/packages
+sync
 mkdir -p $D/store $D/trust /data/bin
 cp /mnt/bin/* /data/bin/ && chmod 755 /data/bin/*
 cp /mnt/trust/*.pub $D/trust/     # dev.pub, and xl.pub for the timing-admission demo
@@ -17,8 +32,6 @@ cp /mnt/deploy.conf $D/
 PATH=/data/bin:$PATH
 export PATH
 . /mnt/libs.sh
-slay -f demo_drive > /dev/null 2>&1
-slay -f score-aip > /dev/null 2>&1
 score-aip -W -Q cpu=1 -S $D/store -K $D/trust -c $D/deploy.conf -D > /data/score-aip.log 2>&1 &
 sleep 2
 scoreai status

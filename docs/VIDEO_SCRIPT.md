@@ -14,7 +14,7 @@ The words live in `video/script.json` and the numbers in the results folder;
 
 ## Before recording
 
-1. `scripts/qnx_run.sh live`, then in the QNX shell: `mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; sh /mnt/live.sh`.
+1. `scripts/qnx_run.sh live`, then in the QNX shell: `mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; . /mnt/live.sh`.
 2. Browser at http://localhost:8080, full screen, 1920x1080. QNX console next to it, font 18 pt or larger.
 3. Record the screen at 1080p and 30 fps. Speak slowly and leave a beat after each number.
 4. Restart `live.sh` just before recording so the drive starts at 0 s: the refused packages come at 8, 11 and 14 s, the upgrade at 17 s, the slow-pedestrian hold at 23 s, the rollback at 27 s, the sensor fault at 33 s, the crash at 38 s.
