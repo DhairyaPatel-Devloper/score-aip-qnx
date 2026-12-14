@@ -1,0 +1,23 @@
+perception 1.0.0 answering from service pid 1208340: 40/40 ok
+planner requests running back to back when the service is killed
+killed the service with SIGKILL
+back after 20.6 ms: 3 calls failed fast with "service unavailable (restarting?); the next call reconnects", 0 timed out, 0 other errors (0 answered by the old service before it died)
+new service pid 1450004, restarts 2, this connection reconnected 1 time
+black box: pid 1208340 (v0.6.24) died after 11.6 s, killed by signal 9; in flight: planner for pid 1441815; last event 15.5 ms before...
+froze the service (pid 1450004) with SIGSTOP
+back after 473.3 ms: 0 calls timed out against the frozen service, 2 failed fast once it was killed, 0 other errors; new service pid 1454100
+black box: pid 1450004 (v0.6.24) died after 0.2 s, hung, no heartbeat for 504 ms; nothing in flight; last event 472.2 ms before this start
+RESULT tag=qnx-qemu os=qnx demo=restart outage_ms=20.6 unavail=3 late=0 other=0 reconnects=2 old_pid=1208340 new_pid=1450004 ok_before=40 ok_after=40 blackbox=1 inflight_planner=1 hang_ms=473.3 hang_blackbox=1
+  [PASS] the same session handle answered again after the restart (20.6 ms)
+  [PASS] a new service process took over (pid 1450004, restart 2)
+  [PASS] no call during the outage failed with anything but 'unavailable' or a timeout
+  [PASS] all 40 requests after the restart succeeded (40)
+  [PASS] the new instance read the dead one's black box: killed by signal 9
+  [PASS] the black box names the planner request that was in flight
+  [PASS] the service could be frozen with SIGSTOP
+  [PASS] a frozen service was noticed and replaced; the same session answered again after 473.3 ms
+  [PASS] a new service process took over from the frozen one (pid 1454100, restart 3)
+  [PASS] no call during the hang failed with anything but a timeout or 'unavailable'
+  [PASS] the new instance's black box says the old one hung (no heartbeat)
+
+demo_restart: PASS (0 failed checks)

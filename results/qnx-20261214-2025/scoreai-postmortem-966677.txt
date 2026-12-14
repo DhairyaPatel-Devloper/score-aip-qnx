@@ -1,0 +1,68 @@
+score-aip black box of pid 966677 (v0.6.22), up 41.008 s, killed by signal 9
+pid 966677 (v0.6.22) died after 41.0 s, killed by signal 9; in flight: planner for pid 978964; last event 44.6 ms before this start
+
+last 64 events, times relative to the last one:
+ -459.644 ms  end     planner           pid 978964   session 9     qm  ok  32689 us
+ -459.324 ms  start   planner           pid 978964   session 8     qm  prio 2
+ -441.134 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -441.097 ms  end     perception        pid 978964   session 1     safety  ok  33 us
+ -420.617 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -420.577 ms  end     perception        pid 978964   session 1     safety  ok  37 us
+ -419.798 ms  end     planner           pid 978964   session 8     qm  ok  39492 us
+ -419.700 ms  start   planner           pid 978964   session 9     qm  prio 2
+ -401.045 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -401.006 ms  end     perception        pid 978964   session 1     safety  ok  37 us
+ -381.035 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -380.973 ms  end     perception        pid 978964   session 1     safety  ok  58 us
+ -364.520 ms  end     planner           pid 978964   session 9     qm  ok  55085 us
+ -364.303 ms  start   planner           pid 978964   session 8     qm  prio 2
+ -361.477 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -361.431 ms  end     perception        pid 978964   session 1     safety  ok  43 us
+ -340.999 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -340.929 ms  end     perception        pid 978964   session 1     safety  ok  65 us
+ -321.033 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -320.916 ms  end     perception        pid 978964   session 1     safety  ok  111 us
+ -306.344 ms  end     planner           pid 978964   session 8     qm  ok  57823 us
+ -306.057 ms  start   planner           pid 978964   session 9     qm  prio 10
+ -301.174 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -301.101 ms  end     perception        pid 978964   session 1     safety  ok  68 us
+ -280.836 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -280.760 ms  end     perception        pid 978964   session 1     safety  ok  70 us
+ -260.757 ms  end     planner           pid 978964   session 9     qm  ok  45194 us
+ -260.696 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -260.463 ms  end     perception        pid 978964   session 1     safety  ok  207 us
+ -260.309 ms  start   planner           pid 978964   session 8     qm  prio 2
+ -240.707 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -240.623 ms  end     perception        pid 978964   session 1     safety  ok  79 us
+ -220.828 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -220.735 ms  end     perception        pid 978964   session 1     safety  ok  87 us
+ -211.699 ms  end     planner           pid 978964   session 8     qm  ok  48412 us
+ -211.335 ms  start   planner           pid 978964   session 9     qm  prio 2
+ -200.710 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -200.609 ms  end     perception        pid 978964   session 1     safety  ok  95 us
+ -180.701 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -180.594 ms  end     perception        pid 978964   session 1     safety  ok  100 us
+ -161.269 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -161.222 ms  end     perception        pid 978964   session 1     safety  ok  44 us
+ -140.845 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -140.773 ms  end     perception        pid 978964   session 1     safety  ok  68 us
+ -136.959 ms  end     planner           pid 978964   session 9     qm  ok  74349 us
+ -136.777 ms  start   planner           pid 978964   session 8     qm  prio 2
+ -120.930 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -120.854 ms  end     perception        pid 978964   session 1     safety  ok  72 us
+ -101.390 ms  start   perception        pid 978964   session 1     safety  prio 30
+ -101.356 ms  end     perception        pid 978964   session 1     safety  ok  31 us
+  -80.903 ms  start   perception        pid 978964   session 1     safety  prio 30
+  -80.800 ms  end     perception        pid 978964   session 1     safety  ok  97 us
+  -64.970 ms  end     planner           pid 978964   session 8     qm  ok  71763 us
+  -64.752 ms  start   planner           pid 978964   session 9     qm  prio 2
+  -60.977 ms  start   perception        pid 978964   session 1     safety  prio 30
+  -60.933 ms  end     perception        pid 978964   session 1     safety  ok  41 us
+  -41.517 ms  start   perception        pid 978964   session 1     safety  prio 30
+  -41.470 ms  end     perception        pid 978964   session 1     safety  ok  44 us
+  -21.152 ms  start   perception        pid 978964   session 1     safety  prio 30
+  -21.104 ms  end     perception        pid 978964   session 1     safety  ok  45 us
+   -7.901 ms  end     planner           pid 978964   session 9     qm  ok  56823 us
+   -7.785 ms  start   planner           pid 978964   session 8     qm  prio 2
+   -0.114 ms  start   perception        pid 978964   session 1     safety  prio 30
+   -0.000 ms  end     perception        pid 978964   session 1     safety  ok  108 us

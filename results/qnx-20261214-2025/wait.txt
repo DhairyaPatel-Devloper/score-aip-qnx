@@ -1,0 +1,3 @@
+score-aip 0.6.24 is up (pid 806933) after 5.8 ms
+score-aip 0.6.24 is up (pid 1302549) after 5.7 ms
+score-aip 0.6.24 is up (pid 1343510) after 6.2 ms

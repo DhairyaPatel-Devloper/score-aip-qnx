@@ -1,0 +1,66 @@
+black box /scoreai-bb_dev_score_aip: score-aip 0.6.24, pid 1208340, running
+        ms  EVENT   MODEL             PID      SESSION  DOMAIN  DETAIL
+ -1322.863  end     planner           1179670  1        qm      success, 36919 us
+ -1322.779  start   planner           1179670  3        qm      prio 10
+ -1322.272  start   perception        1179670  2        safety  prio 30
+ -1322.246  end     perception        1179670  2        safety  success, 24 us
+ -1303.188  start   perception        1179670  2        safety  prio 30
+ -1303.166  end     perception        1179670  2        safety  success, 20 us
+ -1291.285  end     planner           1179670  3        qm      success, 31443 us
+ -1291.205  start   planner           1179670  1        qm      prio 2
+ -1283.078  start   perception        1179670  2        safety  prio 30
+ -1283.057  end     perception        1179670  2        safety  success, 19 us
+ -1262.730  start   perception        1179670  2        safety  prio 30
+ -1262.704  end     perception        1179670  2        safety  success, 23 us
+ -1254.517  end     planner           1179670  1        qm      success, 36650 us
+ -1254.448  start   planner           1179670  3        qm      prio 2
+ -1243.147  start   perception        1179670  2        safety  prio 30
+ -1243.120  end     perception        1179670  2        safety  success, 23 us
+ -1223.124  start   perception        1179670  2        safety  prio 30
+ -1223.102  end     perception        1179670  2        safety  success, 20 us
+ -1219.577  end     planner           1179670  3        qm      success, 34851 us
+ -1219.491  start   planner           1179670  1        qm      prio 10
+ -1202.986  start   perception        1179670  2        safety  prio 30
+ -1202.959  end     perception        1179670  2        safety  success, 25 us
+ -1198.683  end     planner           1179670  1        qm      success, 20786 us
+ -1198.643  start   planner           1179670  3        qm      prio 2
+ -1183.100  start   perception        1179670  2        safety  prio 30
+ -1183.079  end     perception        1179670  2        safety  success, 19 us
+ -1171.316  end     planner           1179670  3        qm      success, 27246 us
+ -1171.234  start   planner           1179670  1        qm      prio 2
+ -1162.952  domain  perception        1179670  2        safety  back inside the trained domain
+ -1162.950  start   perception        1179670  2        safety  prio 30
+ -1162.849  end     perception        1179670  2        safety  success, 99 us
+ -1143.025  start   perception        1179670  2        safety  prio 30
+ -1142.927  end     perception        1179670  2        safety  success, 95 us
+ -1135.317  end     planner           1179670  1        qm      success, 35875 us
+ -1135.233  start   planner           1179670  3        qm      prio 2
+ -1122.052  start   perception        1179670  2        safety  prio 30
+ -1122.025  end     perception        1179670  2        safety  success, 24 us
+ -1103.138  start   perception        1179670  2        safety  prio 30
+ -1103.094  end     perception        1179670  2        safety  success, 41 us
+ -1098.783  end     planner           1179670  3        qm      success, 36427 us
+ -1098.709  start   planner           1179670  1        qm      prio 2
+ -1082.641  start   perception        1179670  2        safety  prio 30
+ -1082.619  end     perception        1179670  2        safety  success, 20 us
+ -1074.502  end     planner           1179670  1        qm      success, 24168 us
+ -1074.414  start   planner           1179670  3        qm      prio 2
+ -1063.075  start   perception        1179670  2        safety  prio 30
+ -1063.050  end     perception        1179670  2        safety  success, 23 us
+ -1043.068  start   perception        1179670  2        safety  prio 30
+ -1043.045  end     perception        1179670  2        safety  success, 20 us
+ -1042.202  end     planner           1179670  3        qm      success, 32208 us
+ -1042.149  start   planner           1179670  1        qm      prio 2
+ -1023.112  start   perception        1179670  2        safety  prio 30
+ -1023.088  end     perception        1179670  2        safety  success, 22 us
+ -1013.207  end     planner           1179670  1        qm      success, 28891 us
+ -1013.100  start   planner           1179670  3        qm      prio 10
+  -991.232  end     planner           1179670  3        qm      success, 21852 us
+  -991.201  unload                    1179670  3        -       
+  -991.015  start   planner           1179670  4        qm      prio 2
+  -959.501  end     planner           1179670  4        qm      success, 31490 us
+  -959.451  start   planner           1179670  1        qm      prio 2
+  -932.945  end     planner           1179670  1        qm      success, 26477 us
+  -932.884  unload                    1179670  1        -       
+    -2.625  unload                    1179670  4        -       
+    -0.000  unload                    1179670  2        -       

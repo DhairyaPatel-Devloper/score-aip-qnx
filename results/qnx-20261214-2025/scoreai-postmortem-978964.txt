@@ -1,0 +1,68 @@
+score-aip black box of pid 978964 (v0.6.22), up 41.210 s, killed by signal 9
+pid 978964 (v0.6.22) died after 41.2 s, killed by signal 9; in flight: planner for pid 991250; last event 35.8 ms before this start
+
+last 64 events, times relative to the last one:
+ -439.903 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -439.855 ms  end     perception        pid 991250   session 1     safety  ok  44 us
+ -419.702 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -419.636 ms  end     perception        pid 991250   session 1     safety  ok  61 us
+ -399.932 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -399.891 ms  end     perception        pid 991250   session 1     safety  ok  38 us
+ -391.448 ms  end     planner           pid 991250   session 9     qm  ok  54249 us
+ -391.264 ms  start   planner           pid 991250   session 8     qm  prio 10
+ -379.957 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -379.916 ms  end     perception        pid 991250   session 1     safety  ok  38 us
+ -359.849 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -359.779 ms  end     perception        pid 991250   session 1     safety  ok  66 us
+ -358.204 ms  end     planner           pid 991250   session 8     qm  ok  32992 us
+ -358.036 ms  start   planner           pid 991250   session 9     qm  prio 2
+ -339.708 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -339.642 ms  end     perception        pid 991250   session 1     safety  ok  61 us
+ -319.794 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -319.742 ms  end     perception        pid 991250   session 1     safety  ok  48 us
+ -299.659 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -299.605 ms  end     perception        pid 991250   session 1     safety  ok  50 us
+ -297.690 ms  end     planner           pid 991250   session 9     qm  ok  60292 us
+ -297.372 ms  start   planner           pid 991250   session 8     qm  prio 10
+ -279.980 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -279.921 ms  end     perception        pid 991250   session 1     safety  ok  55 us
+ -259.945 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -259.912 ms  end     perception        pid 991250   session 1     safety  ok  31 us
+ -243.663 ms  end     planner           pid 991250   session 8     qm  ok  53656 us
+ -243.484 ms  start   planner           pid 991250   session 9     qm  prio 2
+ -239.945 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -239.905 ms  end     perception        pid 991250   session 1     safety  ok  37 us
+ -219.879 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -219.842 ms  end     perception        pid 991250   session 1     safety  ok  33 us
+ -200.583 ms  end     planner           pid 991250   session 9     qm  ok  42876 us
+ -200.432 ms  start   planner           pid 991250   session 8     qm  prio 10
+ -200.092 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -200.038 ms  end     perception        pid 991250   session 1     safety  ok  51 us
+ -179.819 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -179.765 ms  end     perception        pid 991250   session 1     safety  ok  51 us
+ -164.637 ms  end     planner           pid 991250   session 8     qm  ok  35760 us
+ -164.489 ms  start   planner           pid 991250   session 9     qm  prio 2
+ -159.819 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -159.768 ms  end     perception        pid 991250   session 1     safety  ok  47 us
+ -139.708 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -139.641 ms  end     perception        pid 991250   session 1     safety  ok  62 us
+ -122.638 ms  end     planner           pid 991250   session 9     qm  ok  41845 us
+ -122.542 ms  start   planner           pid 991250   session 8     qm  prio 2
+ -119.757 ms  start   perception        pid 991250   session 1     safety  prio 30
+ -119.714 ms  end     perception        pid 991250   session 1     safety  ok  40 us
+  -99.947 ms  start   perception        pid 991250   session 1     safety  prio 30
+  -99.901 ms  end     perception        pid 991250   session 1     safety  ok  43 us
+  -79.933 ms  start   perception        pid 991250   session 1     safety  prio 30
+  -79.890 ms  end     perception        pid 991250   session 1     safety  ok  40 us
+  -79.821 ms  end     planner           pid 991250   session 8     qm  ok  42697 us
+  -79.672 ms  start   planner           pid 991250   session 9     qm  prio 2
+  -60.015 ms  start   perception        pid 991250   session 1     safety  prio 30
+  -59.974 ms  end     perception        pid 991250   session 1     safety  ok  38 us
+  -39.815 ms  start   perception        pid 991250   session 1     safety  prio 30
+  -39.771 ms  end     perception        pid 991250   session 1     safety  ok  41 us
+  -37.829 ms  end     planner           pid 991250   session 9     qm  ok  41818 us
+  -37.688 ms  start   planner           pid 991250   session 8     qm  prio 2
+  -19.871 ms  start   perception        pid 991250   session 1     safety  prio 30
+  -19.829 ms  end     perception        pid 991250   session 1     safety  ok  37 us
+   -0.065 ms  start   perception        pid 991250   session 1     safety  prio 30
+   -0.000 ms  end     perception        pid 991250   session 1     safety  ok  62 us
