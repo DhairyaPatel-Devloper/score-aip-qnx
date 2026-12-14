@@ -184,7 +184,7 @@ build/linux/scoreai plan -d 15 "SCENE pedestrian 18m ego 42kmh wet"
 build/linux/scoreai plan -d 5 "SCENE pedestrian 18m ego 42kmh wet"
 ```
 
-<!-- check: loose (how far the planner gets in 15 ms depends on the machine) -->
+<!-- check: loose, optional 4 (how far the planner gets in 15 ms depends on the machine; a slow one may not get past the prompt) -->
 ```
 planner 1.0.0 (aip-native-llm 1.0.0): success, 57 tokens, 20.35 ms in runtime (20.33 ms CPU, priority 0), 0.02 ms queued, 20.46 ms total
 PLAN EMERGENCY BRAKE, sound horn, extra gap on wet road.

@@ -24,6 +24,10 @@ before a fence:
   <!-- check: loose (why) -->   an output block whose content depends on
                                 the machine's speed: only the first word of
                                 each of its lines is compared
+  <!-- check: loose, optional 4 (why) -->
+                                line 4 of the block may be missing (output a
+                                slower machine does not reach, such as a
+                                partial plan before a short deadline)
 
 The reason in parentheses is optional and only for the reader of the source.
 
@@ -64,7 +68,7 @@ def parse(path):
         line = lines[i]
         if line.startswith("## "):
             step, pending = line[3:].strip(), None
-        m = re.fullmatch(r"<!--\s*check:\s*([a-z]+(?:\s*,\s*[a-z]+)*)(?:\s+\(.*\))?\s*-->", line.strip())
+        m = re.fullmatch(r"<!--\s*check:\s*([a-z]+(?: \d+)*(?:\s*,\s*[a-z]+(?: \d+)*)*)(?:\s+\(.*\))?\s*-->", line.strip())
         if m:
             flags |= {f.strip() for f in m.group(1).split(",")}
             i += 1
@@ -119,16 +123,20 @@ def compare(expected, actual):
     """None if every expected line appears in order in actual, else the first
     expected line that does not."""
     loose = "loose" in expected.flags
+    optional = {int(n) for f in expected.flags if f.startswith("optional") for n in f.split()[1:]}
     pos = 0
-    for want in expected.lines:
+    for k, want in enumerate(expected.lines, 1):
         if not want.strip() or want.strip() == "...":
             continue
         ok = matcher(want, loose)
-        while pos < len(actual) and not ok(actual[pos]):
-            pos += 1
-        if pos == len(actual):
+        at = pos
+        while at < len(actual) and not ok(actual[at]):
+            at += 1
+        if at == len(actual):
+            if k in optional:
+                continue      # a line a slower machine does not reach
             return want
-        pos += 1
+        pos = at + 1
     return None
 
 

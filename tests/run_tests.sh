@@ -17,6 +17,7 @@ run env SCOREAI_ORT_LIB="$PWD/$BUILD/libfakeort.so" FAKE_ORT_LOG="$FX/fakeort.lo
     "$BUILD/test_backends" models/src/perception-1.0.0/perception.aipw \
     models/src/planner-1.0.0/planner.aipl tests/golden
 run "$BUILD/test_nocode" "$PWD/$BUILD/libfakeort.so"    # -X: no new code after start-up
+run "$BUILD/test_demo_verdict"                             # the demos' verdict on deadline misses
 run python3 tests/test_manifest_schema.py
 run python3 tests/test_aipkg_monitor.py "$FX"
 run python3 tests/test_kernel_trace.py
@@ -25,6 +26,7 @@ run python3 tools/check_links.py
 run python3 tools/video_numbers.py --check docs/VIDEO_SCRIPT.md
 run python3 tests/test_video_numbers.py
 run python3 tests/test_compare_results.py
+run python3 tests/test_check_codelab.py          # the codelab checker's loose and optional lines
 run sh tests/test_qnx_results.sh
 run env BUILD="$BUILD" sh tests/test_run_demo.sh
 run sh tests/test_ci_tools.sh

@@ -16,6 +16,7 @@
  * perception client met every deadline.
  */
 #include "demo_common.h"
+#include "demo_verdict.h"
 
 #include <stdatomic.h>
 
@@ -186,5 +187,9 @@ int main(int argc, char **argv)
     free(lat);
     free(sm);
     scoreai_close(c);
-    return misses ? 1 : 0;
+    int verdict = demo_deadline_verdict(misses, n, prio_ok);
+    if (misses && !verdict)
+        printf("  note: %zu late answer(s) without real-time priority: reported, not failed "
+               "(more than 2%% late would fail; with real-time priority any miss fails)\n", misses);
+    return verdict;
 }

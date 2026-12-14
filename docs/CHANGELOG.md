@@ -12,8 +12,62 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ## [Unreleased]
 
+## [0.6.23] - 2026-12-15
+
 Protocol 5, unchanged. Theme: the first full run on QNX OS 8.0 in QEMU
-(SDP 8.0, KVM), and what it took to get every step to pass there.
+(SDP 8.0, KVM) with every step passing, one command to run it, and a site
+that explains it. Branch `harsh/v0.6.23`.
+
+### Better than 0.6.22
+
+| | 0.6.22 | 0.6.23 |
+|---|---|---|
+| Run it | several scripts, in the right order | `./twinlane`: QNX in QEMU, a QNX board over ssh, or Linux |
+| The QNX run | not committed | `results/qnx-20261214-1801`, a clean build: 26 of 26 steps, 21 of 21 drive checks, 0 of 2,092 brake answers late |
+| Read it | Markdown files in the repository | a docs site (Fumadocs) whose home page is the landing page: 35 pages, diagrams, every endpoint, the recorded drive replayed in the browser |
+| The dashboard | paragraphs of text | numbers, a real car and obstacles, only the sensor beams that hit something, replay controls |
+| The gallery | ten pictures | twelve, with every result on one chart, the story told in pictures anyone reads, a night-road look |
+
+### Added
+
+- `./twinlane`, one command: `qnx` (check the computer, make the QNX image if
+  missing, build with `qcc`, boot QNX, start the service and the drive, open
+  the dashboard served by QNX), `linux`, `install HOST` (a QNX board over
+  ssh, `ARCH=aarch64le` for a Raspberry Pi), `test` (the full QNX run) and
+  `check`. `scripts/qnx_run.sh` gains `demo`, `image` and `stage`, and
+  `scripts/qnx_install.sh` copies and starts it on a board.
+- The site (`site/`): Fumadocs on Next.js, exported as static files and
+  written by `tools/make_site.py` from the repository. The landing page is
+  its home; `/demo` replays the QNX and the Linux drive with their moments;
+  `/gallery` shows the twelve pictures. The docs: an introduction, the
+  problem, try it, why QNX, seven pages on how it works with sequence, flow
+  and state diagrams, four results pages, the guides, the reference (CLI,
+  service, C API, protocol, HTTP endpoints with every field of a frame) and
+  every project document. Search, llms.txt, a preview image per page.
+- The dashboard: a header with the operating system, a road view with the
+  car (brake lights on BRAKE) and its obstacle, number tiles, chips that
+  explain themselves, and in a replay a transport bar (play, 5 s jumps,
+  speeds, a scrubber, keys), `?t=`, `?still`, `?embed` and a `postMessage`
+  API so another page can drive it. Its fonts are inside the page.
+- `tools/illustrations.py`: the story in five pictures (one lane, two lanes,
+  a crash, a signed model, what the model sees), used by the gallery, the
+  site and the docs.
+- A scorecard chart: every result of the run against its limit, QNX in road
+  paint, Linux as a grey tick.
+- `tools/check_codelab.py`: a step can name lines a slower machine may not
+  reach (`optional N`), so the codelab check passes on slow CI runners.
+
+### Changed
+
+- The brand, Twinlane 2: two lanes in road paint, the safety lane yellow;
+  Barlow Condensed for display type; docs/BRAND.md rewritten.
+- The gallery: twelve pictures drawn from the QNX run, on one night scene.
+- `demo_mixed` judges deadline misses by whether the run had real-time
+  priority: with it, any miss fails; without it (a CI runner), more than 2%
+  fails (`demo/demo_verdict.h`, tested).
+- README and the Devpost text: the one command, the site, the gallery and
+  its captions; docs/RESULTS.md describes the committed QNX run and where
+  each run really ran.
 
 ### Fixed
 
@@ -64,6 +118,24 @@ Protocol 5, unchanged. Theme: the first full run on QNX OS 8.0 in QEMU
   the first good answer after an outage now counts as part of the outage (a
   fail-safe frame), so the outage time and its fail-safe frames say what
   happened, and misses count only a running service that answered late.
+
+### Verified
+
+- The QNX run on QNX OS 8.0 in QEMU with KVM, 2 vCPUs, from a clean build
+  of 0.6.22 (`results/qnx-20261214-1801`): 26 of 26 steps rc=0, 21 of 21
+  drive checks, 0 of 2,092 brake answers late (p99 0.720 ms, worst 1.581
+  ms), served at priority 30 for a priority-30 client, the LLM at 19.6% of a
+  core beside the hogs (budget 20%), back 167 ms after SIGKILL with the
+  fail-safe running and 0 collisions, 0 of 100 brake requests preempted in
+  the kernel trace. The site, the gallery and the docs read this run.
+- `make test` on Linux: all tests pass, 595 unit checks, including
+  `check_version` for 0.6.23, the codelab check and the storyboard check.
+- The site builds as static files with no errors, and each of its 38
+  pages opens in a headless browser with no page or console error.
+- `./twinlane linux` served the dashboard and streamed frames, and exited
+  cleanly on Ctrl-C. `./twinlane qnx` is to be confirmed on the laptop
+  with the SDP.
+- Links checked (`tools/check_links.py`: 0 broken).
 
 ## [0.6.22] - 2026-12-14
 

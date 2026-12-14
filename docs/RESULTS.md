@@ -158,7 +158,9 @@ clean build of commit 832ac07 run with KVM, so the guest runs on the real
 CPU. With TCG (the default, which runs anywhere) QEMU emulates the CPU in
 software and absolute times are several times slower. Either way the
 comparison that matters is the tail against the median and against the
-deadline under load.
+deadline under load. The Linux reference ran natively on a shared 2-vCPU
+cloud VM, so its absolute times are not comparable with a virtual machine's
+either: what carries over is what each kernel guarantees.
 
 All 26 steps passed (`summary.txt`), and all 21 drive checks
 (`check_drive.txt`). As expected on QNX, perception was served at its

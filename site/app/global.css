@@ -1,0 +1,167 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/black.css';
+@import 'fumadocs-ui/css/preset.css';
+@import './landing.css';
+
+/* Twinlane's palette over Fumadocs' (docs/BRAND.md): asphalt surfaces, lane
+   white, road-paint yellow as the one accent. Dark only. */
+@theme {
+  --font-sans: var(--font-barlow), 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jbm), ui-monospace, monospace;
+}
+
+:root,
+.dark {
+  --color-fd-background: #05080b;
+  --color-fd-foreground: #e6eaee;
+  --color-fd-muted: #10161c;
+  --color-fd-muted-foreground: #8a949e;
+  --color-fd-popover: #0b1015;
+  --color-fd-popover-foreground: #f3f5f6;
+  --color-fd-card: #0b1015;
+  --color-fd-card-foreground: #f3f5f6;
+  --color-fd-border: #1e2730;
+  --color-fd-primary: #ffd400;
+  --color-fd-primary-foreground: #05080b;
+  --color-fd-secondary: #10161c;
+  --color-fd-secondary-foreground: #f3f5f6;
+  --color-fd-accent: #151d25;
+  --color-fd-accent-foreground: #f3f5f6;
+  --color-fd-ring: #ffd400;
+}
+
+html {
+  scrollbar-gutter: stable;
+  background: #05080b;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* headings in the highway-sign condensed face */
+#nd-page h1,
+.prose h1,
+.prose h2,
+.prose h3 {
+  font-family: var(--font-display), 'Arial Narrow', sans-serif;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.prose h2 {
+  font-size: 1.75rem;
+}
+.prose h3 {
+  font-size: 1.3rem;
+}
+#nd-page h1 {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.prose :where(a):not(:where(.not-prose *)) {
+  text-decoration-color: #ffd400;
+}
+.tl-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #f3f5f6;
+}
+
+/* the generator's charts and pictures, and Mermaid diagrams */
+.tl-svg svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.tl-figure {
+  margin: 1.5rem 0;
+  padding: 1.25rem 1.25rem 1rem;
+  border: 1px solid #1e2730;
+  border-radius: 14px;
+  background: #0b1015;
+}
+.tl-figure figcaption {
+  margin-top: 0.6rem;
+  color: #8a949e;
+  font-size: 0.85rem;
+}
+.tl-mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  overflow-x: auto;
+  border: 1px solid #1e2730;
+  border-radius: 14px;
+  background: #0b1015;
+  min-height: 120px;
+}
+.tl-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* pages enter softly (none if reduced motion) */
+@keyframes tl-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+#nd-page,
+.tl main {
+  animation: tl-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  #nd-page,
+  .tl main {
+    animation: none;
+  }
+}
+
+/* key numbers in a row */
+.tl-stats {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .tl-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* the drive demo, under the page contents */
+.tl-toc-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 1.25rem;
+  padding: 12px 14px;
+  border: 1px solid #2b3540;
+  border-left: 3px solid #ffd400;
+  border-radius: 10px;
+  background: #0b1015;
+  color: #f3f5f6;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+.tl-toc-demo:hover {
+  background: #151d25;
+}
+.tl-toc-demo small {
+  color: #8a949e;
+  font-size: 0.78rem;
+  font-weight: 400;
+}

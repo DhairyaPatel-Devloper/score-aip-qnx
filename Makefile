@@ -140,7 +140,7 @@ $(BUILD)/%.o: %.c
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 
 # ---- Linux tests -------------------------------------------------------
-TEST_BINS := $(BUILD)/test_core $(BUILD)/test_pkg $(BUILD)/test_backends $(BUILD)/test_nocode
+TEST_BINS := $(BUILD)/test_core $(BUILD)/test_pkg $(BUILD)/test_backends $(BUILD)/test_nocode $(BUILD)/test_demo_verdict
 $(BUILD)/test_%: $(BUILD)/tests/test_%.o $(filter-out $(BUILD)/$(OSDIR)/aip_server_linux.o,$(SRV_OBJS))
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(OSLIBS)
 

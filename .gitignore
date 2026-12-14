@@ -7,3 +7,21 @@ models/keys/
 __pycache__/
 *.pt
 /brake          # built by the codelab
+
+# the site (site/, Fumadocs): dependencies, build output, and what
+# tools/make_site.py generates from the repository before a build
+site/node_modules/
+site/.next/
+site/.source/
+site/out/
+site/next-env.d.ts
+site/lib/gen/
+site/content/docs/guides/
+site/content/docs/project/
+site/content/docs/reference/
+site/public/replay/
+site/public/gallery/
+site/public/story/
+site/public/results/
+site/public/brand/
+site/public/favicon.svg

@@ -1,10 +1,11 @@
 # libs.sh - sourced ON THE QNX TARGET by run_all.sh and live.sh.
 # score-aip links libslog2 and libsecpol, the demos libsocket. A trimmed
 # image may lack one of them, so the payload carries the SDP's copies in
-# /mnt/lib; each is used only if the image has no library of that name.
+# $S/lib (S: the payload, /mnt by default); each is used only if the image
+# has no library of that name.
 #
 # SPDX-License-Identifier: Apache-2.0
-for l in /mnt/lib/*; do
+for l in ${S:-/mnt}/lib/*; do
     [ -f "$l" ] || continue
     n=${l##*/}
     found=
