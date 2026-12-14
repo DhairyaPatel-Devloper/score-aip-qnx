@@ -275,7 +275,7 @@ The chapters group scenes so that each lasts 10 s or more, which YouTube needs b
 
 **Tags:** QNX, QNX OS 8.0, real-time, RTOS, automotive, software-defined vehicle, AI, LLM, emergency braking, Eclipse S-CORE, QNX hackathon, Twinlane
 
-**Thumbnail:** `docs/brand/twinlane-thumb.png` (1200 x 800; YouTube shows it at 1280 x 720), or a frame of the dashboard at the first BRAKE with the words "The brake never waits".
+**Thumbnail:** `docs/brand/twinlane-youtube.png` (1280 x 720, made with the gallery): the headline beside the dashboard at the first BRAKE.
 
 **Visibility:** Public. Category: Science & Technology. Made for kids: no. Captions: paste the narration into YouTube's subtitle editor and let it set the timing.
 
