@@ -108,6 +108,18 @@ def kernel_cpu(folder):
     return rows
 
 
+def first_brake(frames):
+    """The drive's first emergency brake: the car's speed, the pedestrian's distance and the
+    co-pilot's load at that frame (the moment the README, the gallery and the film open on)."""
+    f = next((f for f in frames if f.get("cls") == "BRAKE" and f.get("v", 0) > 0 and f.get("obst", -1) > 0), None)
+    if not f:
+        return None
+    load = f.get("load", {})
+    return {"t": f["t"], "kmh": f["v"] * 3.6, "m": f["obst"], "s": f["obst"] / f["v"],
+            "cpu": float(load["qm_cpu_pct"]) if load.get("qm_cpu_pct") is not None else None,
+            "clients": load.get("clients")}
+
+
 def load_run(folder):
     r = compare_results.results(folder)
     summary = _read(folder, "summary.txt")
@@ -130,6 +142,7 @@ def load_run(folder):
         "target": os_line,
         "accel": (re.search(r"qemu accel: (\S+)", target) or [None, ""])[1],
         "frames": frames,
+        "brake": first_brake(frames),
         "samples": samples_of(frames),
         "events": events_of(frames),
         "last": last,
