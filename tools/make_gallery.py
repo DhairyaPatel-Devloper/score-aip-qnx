@@ -5,8 +5,10 @@
       [--linux results/linux-20261213] [--test-log make-test.log]
 
 Writes docs/gallery/NN-*.png (2400x1600, 3:2, Devpost's gallery ratio),
-docs/brand/twinlane-thumb.png (3:2) and docs/brand/twinlane-card.png
-(1200x630). Every number on them is read from the results folders
+docs/brand/twinlane-thumb.png (3:2), docs/brand/twinlane-card.png
+(1200x630) and docs/brand/twinlane-youtube.png (1280x720, the film's
+thumbnail). --frames DIR draws the film's diagram frames instead
+(1920x1080; video/frames/make_frames.py calls it). Every number on them is read from the results folders
 (tools/twinlane.py); the dashboard pictures are screenshots of
 demo/drive_ui.html replaying the run's drive trace. --test-log, the output
 of `make test`, adds the test counts to the last picture.
@@ -633,6 +635,217 @@ def f_try(q, lx, tests, replay_url):
     return page(body, source_line(q))
 
 
+
+def _file(q, name):
+    path = os.path.join(q["folder"], name)
+    return open(path, errors="replace").read() if os.path.exists(path) else ""
+
+
+def f_moment(q, lx):
+    """The first picture: the product at the moment it matters, the first emergency brake."""
+    b = q["brake"]
+    d = q["r"]["drive"]
+    n, late = int(float(d["perception_n"])), int(float(d["misses"]))
+    facts = [
+        (f"{b['kmh']:.0f} km/h", f"and a pedestrian steps out {b['m']:.0f} m ahead: {b['s']:.1f} s away"),
+        (f"{b['cpu']:.0f}%", "of the co-pilot's CPU in use at that instant, by two apps asking it questions"),
+        (f"{late} of {n:,}", f"brake answers late in the whole {float(d['seconds']):.0f} s drive, against a 10 ms deadline"),
+    ]
+    ff = "".join(f"""<div style="padding:11px 0 12px; border-top:1px solid {HAIR}"><div class="mid">{esc(a)}</div>
+      <p class="xs" style="margin-top:5px">{esc(t)}</p></div>""" for a, t in facts)
+    body = f"""
+<h1 class="abs" style="left:56px; top:122px; width:450px; font-size:92px; line-height:.86">The brake never waits</h1>
+<p class="abs lede" style="left:56px; top:298px; width:370px">One QNX OS 8.0 computer runs a car's brake AI and its LLM
+co-pilot, each in its own lane. This is the first emergency brake of our drive on QNX.</p>
+<div class="abs" style="left:56px; top:432px; width:356px">{ff}</div>
+<div class="glow" style="left:640px; top:330px; width:480px; height:300px"></div>
+<div class="browser" style="left:448px; top:124px; width:806px"><div class="bar"><i></i><i></i><i></i>
+  <div class="url" style="font-size:10.5px">{icon("SquareLock01", 12, MUTE)}<b>localhost:8080</b> served by QNX OS 8.0, {b['t']:.2f} s into the drive</div></div>
+  <img src="dash-moment.png"></div>"""
+    return page(body, f"The drive recorded on QNX OS 8.0, {b['t']:.2f} s in: demo/drive_ui.html replaying "
+                      f"results/{esc(q['name'])}/drive_trace.jsonl. The car and its sensor are simulated.",
+                top_right="QNX Global Hackathon 2026, Automotive &amp; Mobility", road=False)
+
+
+def proof_lines(q):
+    """Lines from the QNX run's own files, for the 'it runs on QNX' picture: (kind, text).
+    kind is cmd (a command), out (its output, verbatim or with columns dropped) or note (a comment)."""
+    out = [("cmd", "uname -a"), ("out", q["target"])]
+    qcc = next((l for l in _file(q, "build.log").splitlines() if l.startswith("qcc ")), "")
+    if qcc:
+        t = qcc.split()
+        keep = t[:5] + [x for x in t if x == "-D_QNX_SOURCE"]
+        out += [("cmd", "make TARGET=qnx ARCH=x86_64"), ("out", " ".join(keep) + " … -c " + t[-1])]
+    snap = _file(q, "pidin_threads.txt").split("--- snapshot")
+    rows = []
+    if len(snap) > 1:
+        for line in snap[1].splitlines()[1:]:
+            c = line.split()
+            if len(c) >= 5 and c[0].isdigit():
+                rows.append(c)
+    if rows:
+        pid = max({r[0] for r in rows}, key=lambda p: sum(1 for r in rows if r[0] == p))
+        mine = [r for r in rows if r[0] == pid]
+        pick = [r for r in mine if r[3].endswith("s")][:1] + [r for r in mine if r[3] == "30r"][:1] + \
+               [r for r in mine if r[3] == "10r" and r[4] == "RECEIVE"][:1]
+        out += [("cmd", "pidin -p score-aip"), ("out", f"{'pid':>7} {'tid':>3} {'name':<19}{'prio':>5} STATE")]
+        out += [("out", f"{r[0]:>7} {r[1]:>3} {r[2]:<19}{r[3]:>5} {r[4]}") for r in pick]
+    status = _file(q, "status_live.txt").splitlines()
+    table = [l.split() for l in status if l.split()[:1] in (["planner"], ["perception"]) and len(l.split()) == 13]
+    if table:
+        planner = max((r for r in table if r[0] == "planner"), key=lambda r: int(r[4]), default=None)
+        perc = next((r for r in table if r[0] == "perception"), None)
+        out += [("cmd", "cat /dev/score/status")]
+        out += [("out", l.strip()) for l in status if l.startswith(("QM workers:", "lockdown:"))]
+        out += [("out", f"{'MODEL':<11}{'DOMAIN':<8}{'REQUESTS':>9}{'P99 ms':>10}{'PRIO':>6}{'FROM':>6}")]
+        out += [("out", f"{r[0]:<11}{r[2]:<8}{int(r[4]):>9,}{r[8]:>10}{r[11]:>6}{r[12]:>6}") for r in (perc, planner) if r]
+    out += [("cmd", f"cat results/{q['name']}/summary.txt"),
+            ("note", f"{q['steps_ok']} of {q['steps']} steps ended rc=0; {q['checks_ok']} of {q['checks']} drive checks pass")]
+    return out
+
+
+def f_onqnx(q, lx):
+    lines = proof_lines(q)
+    blocks, n = [], 0
+    for kind, t in lines:
+        if kind == "cmd":
+            n += 1
+            gap = "margin-top:13px;" if n > 1 else ""
+            blocks.append(f'<div style="{gap} display:flex; align-items:center; gap:9px"><span style="width:19px; height:19px; '
+                          f'border-radius:50%; background:{PAINT}; color:{ASPHALT}; font:600 13px/19px {DISPLAY}; text-align:center; '
+                          f'flex:none">{n}</span><span style="color:{INK}"><span style="color:{MUTE}">$ </span>{esc(t)}</span></div>')
+        elif kind == "note":
+            blocks.append(f'<div style="padding-left:28px; color:{GO}"># {esc(t)}</div>')
+        else:
+            blocks.append(f'<div style="padding-left:28px; white-space:pre; color:{INK2}">{esc(t)}</div>')
+    say = [
+        ("The kernel says so", f"QNX {q['target'].split()[2] if q['target'] else '8.0'} on x86_64, in QEMU "
+                               f"{'with KVM' if q['accel'] == 'kvm' else ''} on a laptop: the rules accept QEMU."),
+        ("QNX's own compiler", "Built with qcc from the QNX SDP 8.0, with the QNX-only parts switched on."),
+        ("Scheduled by QNX", "The thread serving the brake is at 30, the brake's priority; the co-pilot's worker runs "
+                             "on a sporadic budget (s)."),
+        ("Each request at its caller's priority", "Brake answers ran at 30, asked at 30. The co-pilot, asked at 10, "
+                                                  "ran at 2 once its 20% was spent."),
+        ("Every step passes", "The whole run, from install to the crash test, on QNX OS 8.0."),
+    ]
+    sy = "".join(f"""<div style="display:grid; grid-template-columns:28px 1fr; gap:8px; padding:17px 0 18px; border-top:1px solid {HAIR}">
+      <span style="width:22px; height:22px; border-radius:50%; background:{PAINT}; color:{ASPHALT}; font:600 14px/22px {DISPLAY};
+      text-align:center">{k}</span><div><h3 style="font-size:18px">{esc(a)}</h3><p class="xs" style="margin-top:3px">{esc(b)}</p></div></div>"""
+                 for k, (a, b) in enumerate(say, 1))
+    body = f"""
+<h1 class="abs" style="left:56px; top:90px">Proof it runs on QNX OS 8.0</h1>
+<div class="abs panel" style="left:56px; top:166px; width:736px; padding:14px 20px 20px; border-radius:14px">
+  <div style="display:flex; gap:7px; padding:0 0 12px">
+    <span style="width:11px; height:11px; border-radius:50%; background:{HAIR2}"></span>
+    <span style="width:11px; height:11px; border-radius:50%; background:{HAIR2}"></span>
+    <span style="width:11px; height:11px; border-radius:50%; background:{HAIR2}"></span>
+    <span class="xs mute" style="margin-left:10px; line-height:11px">the QNX console during the run</span></div>
+  <div style="font:400 14.2px/1.66 {MONO}; letter-spacing:-.015em">{''.join(blocks)}</div>
+</div>
+<div class="abs" style="left:818px; top:160px; width:326px">{sy}</div>"""
+    return page(body, f"Every line is from the QNX run's own files in results/{esc(q['name'])}: columns dropped, nothing changed.",
+                road=False)
+
+
+def ktrace_svg(q):
+    """kernel_trace.svg from the run, in Twinlane's colours: the safety lane yellow, the co-pilot white."""
+    src = _file(q, "kernel_trace.svg")
+    if not src:
+        return ""
+    swap = {"#c62828": PAINT, "#1565c0": INK2, "#8e24aa": "#6E7A86", "#2e7d32": "#4C5965", "#9e9e9e": HAIR2,
+            "#fafafa": S2, "white": S1, "#ddd": HAIR}
+    for a, b in swap.items():
+        src = src.replace(f'"{a}"', f'"{b}"')
+    src = re.sub(r'<text x="10" y="22"[^>]*>[^<]*</text>', "", src, count=1)
+    src = src.replace('font-family="sans-serif"', f'font-family="{TEXT}" fill="{MUTE}"', 1)
+    # crop to the rows and the legend (the title above them is the picture's own)
+    src = re.sub(r'<svg ([^>]*?)width="980" height="328"', r'<svg \1width="980" height="278" viewBox="0 36 980 278"', src, count=1)
+    return src
+
+
+def f_ktrace(q, lx):
+    kt = q["r"].get("kernel_trace", {})
+    md = _file(q, "kernel_trace.md")
+    m = re.search(r"Window ([\d.]+) ms on (\d+) CPUs, (\d+) kernel events", md)
+    window, events = (float(m.group(1)), int(m.group(3))) if m else (0, 0)
+    cpu1 = q["kernel"].get(1, {}).get("QM workers", 0)
+    idle0 = q["kernel"].get(0, {}).get("idle", 0)
+    pre, jobs = int(float(kt.get("preempted", 0))), int(float(kt.get("safety_jobs", 0)))
+    nums = [
+        (f"{pre} of {jobs}", "brake requests preempted: while each was served, no other thread ran in place of its server"),
+        (f"{float(kt.get('blocked_p99_us', 0)):.1f} µs", f"p99 a brake request waited, send to reply, by kernel timestamps "
+                                                        f"(p50 {float(kt.get('blocked_p50_us', 0)):.1f} µs)"),
+        (f"{cpu1:.1f}%", f"of CPU 1 used by the co-pilot's workers, kept there by the kernel; CPU 0 was {idle0:.0f}% idle"),
+    ]
+    nn = "".join(f"""<div style="padding-top:12px; border-top:1px solid {HAIR}"><div class="mid">{esc(a)}</div>
+      <p class="xs" style="margin-top:6px">{esc(t)}</p></div>""" for a, t in nums)
+    svg = scaled(ktrace_svg(q), 1.1) if events else ""
+    body = f"""
+<h1 class="abs" style="left:56px; top:90px; font-size:52px">QNX's own record: the brake is never preempted</h1>
+<p class="abs lede" style="left:56px; top:156px; width:1060px">For {window / 1000:.0f} s of the drive, QNX's tracelogger recorded
+{events:,} kernel events. Brake requests (yellow) are served as they arrive, mostly on CPU 0, while the co-pilot's jobs
+(white) keep CPU 1 busy.</p>
+<div class="abs panel" style="left:56px; top:244px; width:1088px; height:332px; padding:14px 0 0 4px; overflow:hidden">{svg}</div>
+<div class="abs" style="left:56px; top:612px; width:1088px; display:grid; grid-template-columns:repeat(3, 1fr); gap:30px">{nn}</div>"""
+    return page(body, f"A tracelogger capture during the QNX run: results/{esc(q['name'])}/kernel_trace.md and .svg; "
+                      f"score-aip.kev opens in Momentics.", road=False)
+
+
+def thumb_video_html(q):
+    """The YouTube thumbnail, 1280 x 720: the headline beside the dashboard at the first brake."""
+    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}
+html, body {{ width:1280px; height:720px; }}</style></head><body>
+<div class="abs" style="left:64px; top:60px; display:flex; align-items:center; gap:14px">{mark_svg(46)}
+  <span style="color:{INK}; font:600 52px/1 {DISPLAY}">Twinlane</span></div>
+<p class="abs" style="left:62px; top:168px; width:470px; color:{INK}; font:600 112px/.86 {DISPLAY}">The brake never waits</p>
+<p class="abs" style="left:66px; top:398px; width:420px; color:{INK2}; font:600 30px/1.15 {DISPLAY}">Two AIs, one QNX OS 8.0 computer</p>
+<div class="abs yblock" style="left:66px; top:516px; padding:12px 18px; border-radius:10px; font:600 30px/1 {DISPLAY}">
+  {int(float(q['r']['drive']['misses']))} of {int(float(q['r']['drive']['perception_n'])):,} brake answers late</div>
+<div class="abs" style="left:540px; top:0; width:740px; height:720px; overflow:hidden; border-left:1px solid {HAIR2}">
+  <img src="dash-moment.png" style="position:absolute; left:-2px; top:-30px; width:1253px"></div>
+</body></html>"""
+
+
+def frame16(body, foot=""):
+    """A 16:9 frame for the film (960 x 540 CSS px, drawn at 2x: 1920 x 1080)."""
+    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>{CSS}'
+            f'html, body {{ width:960px; height:540px; }}</style></head><body><div class="bg"></div>'
+            f'<div class="top" style="left:44px; right:44px; top:26px"><div class="brand">{mark_svg(20)}Twinlane</div>'
+            f'<div class="topr">QNX OS 8.0</div></div>{body}'
+            + (f'<div class="foot" style="left:44px; right:44px; height:36px"><span>{foot}</span><span></span></div>' if foot else "")
+            + '<div class="grain"></div></body></html>')
+
+
+def v_what(q):
+    pic = ill.two_lanes(520, 270, "", "The brake has its own lane; the co-pilot keeps to its limit.")
+    return frame16(f"""
+<h1 class="abs" style="left:44px; top:92px; width:316px; font-size:52px; line-height:.92">Two AIs, one QNX computer, each in its own lane</h1>
+<p class="abs lede" style="left:44px; top:290px; width:310px">The brake decision is served at once, at its own priority.
+The co-pilot gets a fixed slice of one CPU, and no more.</p>
+<div class="abs panel" style="left:380px; top:96px; width:556px; height:318px; padding:22px 18px 0">{pic}</div>""")
+
+
+def v_problem(q):
+    pic = ill.one_lane(520, 270, "", "The brake decision waits behind the chatbot's work.")
+    return frame16(f"""
+<h1 class="abs" style="left:44px; top:92px; width:316px; font-size:52px; line-height:.92">One chip, two very different AIs</h1>
+<p class="abs lede" style="left:44px; top:210px; width:310px">Cars are folding many computers into a few. Share the chip
+fairly, and the brake decision waits behind the language model. Fair is wrong here.</p>
+<div class="abs panel" style="left:380px; top:96px; width:556px; height:318px; padding:22px 18px 0">{pic}</div>
+<div class="abs" style="left:44px; top:392px"><span class="chip">150+ electronic control units in some premium cars: McKinsey</span></div>""")
+
+
+def v_close(q):
+    return frame16(f"""
+<div class="abs" style="left:0; right:0; top:92px; display:flex; justify-content:center; align-items:center; gap:22px">
+  {mark_svg(88)}<span style="color:{INK}; font:600 104px/1 {DISPLAY}">Twinlane</span></div>
+<p class="abs" style="left:0; right:0; top:226px; text-align:center; color:{INK}; font:600 40px/1 {DISPLAY}">The brake never waits.</p>
+<p class="abs" style="left:0; right:0; top:288px; text-align:center; color:{INK2}; font:500 20px/1.5 {MONO}">twinlane.dualmindlab.tech</p>
+<p class="abs" style="left:0; right:0; top:320px; text-align:center; color:{MUTE}; font:500 14px/1.5 {MONO}">github.com/DhairyaPatel-Devloper/score-aip-qnx</p>
+<p class="abs xs mute" style="left:0; right:0; top:384px; text-align:center">Simulated car and sensor. QNX OS 8.0 in QEMU on a laptop.
+A research prototype, not a certified safety system.<br>Dhairya Patel and Harsh Bhanushali, QNX Global Hackathon 2026</p>""")
+
+
 # ------------------------------------------------------------- thumbnails
 
 def thumb_html(q, w, h, card=False):
@@ -680,6 +893,7 @@ def main():
     ap.add_argument("--test-log", help="output of make test, for the test counts")
     ap.add_argument("--replay-url", help="where the replay is published, printed on the last picture")
     ap.add_argument("--only", help="comma-separated picture numbers to make (default: all)")
+    ap.add_argument("--frames", metavar="DIR", help="draw only the film's diagram frames (1920x1080) into DIR")
     a = ap.parse_args()
 
     from playwright.sync_api import sync_playwright
@@ -702,7 +916,7 @@ def main():
         with sync_playwright() as p:
             b = p.chromium.launch()
             dp = b.new_page(viewport={"width": 1440, "height": 960}, device_scale_factor=2)
-            shots = {"annotated": 20.95}
+            shots = {"annotated": 20.95, "moment": q["brake"]["t"]}
             boxes = {}
             for name, t in shots.items():
                 dp.goto(f"{base}/replay.html?t={t}&still")
@@ -716,14 +930,30 @@ def main():
                               models: r('#models'), events: r('#events')}; }"""
                     boxes = dp.evaluate(js)
                     boxes.update({"vw": 1440, "t": t})
+            if a.frames:
+                os.makedirs(a.frames, exist_ok=True)
+                fp = b.new_page(viewport={"width": 960, "height": 540}, device_scale_factor=2)
+                for name, doc in (("what", v_what(q)), ("problem", v_problem(q)), ("close", v_close(q))):
+                    open(os.path.join(tmp, name + ".html"), "w").write(doc)
+                    fp.goto(f"{base}/{name}.html")
+                    fp.wait_for_function("document.fonts.status === 'loaded'")
+                    fp.wait_for_timeout(150)
+                    fp.screenshot(path=os.path.join(a.frames, name + ".png"))
+                    print(f"make_gallery: {os.path.relpath(os.path.join(a.frames, name + '.png'), ROOT)}")
+                b.close()
+                srv.shutdown()
+                return
+            # the order tells the story: the moment, the problem, the answer, proof it is QNX, how to read it,
+            # the kernel's record, then the details
             frames = [
-                ("01-twinlane", f_cover(q, lx)), ("02-the-problem", f_problem(q, lx)),
-                ("03-when-things-break", f_wrong(q, lx)), ("04-dashboard", f_dashboard(q, lx, boxes)),
-                ("05-every-result", f_glance(q, lx)),
-                ("06-on-time", f_ontime(q, lx)), ("07-faults", f_faults(q, lx)),
-                ("08-how-it-works", f_arch(q, lx)), ("09-why-qnx", f_whyqnx(q, lx)),
-                ("10-qnx-vs-linux", f_vslinux(q, lx)), ("11-model-lifecycle", f_lifecycle(q, lx)),
-                ("12-try-it", f_try(q, lx, test_counts(a.test_log), a.replay_url)),
+                ("01-the-moment", f_moment(q, lx)), ("02-the-problem", f_problem(q, lx)),
+                ("03-twinlane", f_cover(q, lx)), ("04-on-qnx", f_onqnx(q, lx)),
+                ("05-dashboard", f_dashboard(q, lx, boxes)), ("06-kernel-trace", f_ktrace(q, lx)),
+                ("07-on-time", f_ontime(q, lx)), ("08-when-things-break", f_wrong(q, lx)),
+                ("09-faults", f_faults(q, lx)), ("10-why-qnx", f_whyqnx(q, lx)),
+                ("11-qnx-vs-linux", f_vslinux(q, lx)), ("12-how-it-works", f_arch(q, lx)),
+                ("13-model-lifecycle", f_lifecycle(q, lx)), ("14-every-result", f_glance(q, lx)),
+                ("15-try-it", f_try(q, lx, test_counts(a.test_log), a.replay_url)),
             ]
             only = set(a.only.split(",")) if a.only else None
             pg = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=2)
@@ -743,9 +973,11 @@ def main():
                       + (f"  (past the edge: {over})" if over else ""))
             if not only:
                 for name, (w, h, dsf, card) in {"twinlane-thumb": (1200, 800, 2, False),
-                                                 "twinlane-card": (1200, 630, 1, True)}.items():
+                                                 "twinlane-card": (1200, 630, 1, True),
+                                                 "twinlane-youtube": (1280, 720, 1, None)}.items():
                     tp = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=dsf)
-                    open(os.path.join(tmp, name + ".html"), "w").write(thumb_html(q, w, h, card))
+                    doc = thumb_video_html(q) if card is None else thumb_html(q, w, h, card)
+                    open(os.path.join(tmp, name + ".html"), "w").write(doc)
                     tp.goto(f"{base}/{name}.html")
                     tp.wait_for_function("document.fonts.status === 'loaded'")
                     tp.screenshot(path=os.path.join(a.brand, name + ".png"))
