@@ -256,6 +256,20 @@ Each QNX feature, the code that uses it, and the output that shows it in
 | QNX build and QEMU run | `Makefile` (`TARGET=qnx`), `scripts/qnx_run.sh`, `scripts/guest/run_all.sh`, `./twinlane` | `build.log` (qcc), `target.txt` (`QNX noname 8.0.0 ... x86pc x86_64`), `summary.txt` (26 of 26) |
 | Demo on QNX | `scripts/guest/live.sh`, `demo/demo_drive.c`, `demo/drive_http.h` | the video; `./twinlane qnx` |
 
+## Try it out links
+
+These go in the form's "Try it out" field, in this order:
+
+1. https://twinlane.dualmindlab.tech/demo (the drive recorded on QNX, in the real dashboard)
+2. https://twinlane.dualmindlab.tech (the docs)
+3. https://github.com/DhairyaPatel-Devloper/score-aip-qnx (the code, results and codelab)
+
+## Codelab URL
+
+For the form's codelab field (the Best Codelab prize):
+https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/CODELAB.md,
+submitted to QNX's codelabs as https://github.com/qnx/codelabs/pull/146.
+
 ## Links
 
 - Repository: https://github.com/DhairyaPatel-Devloper/score-aip-qnx
