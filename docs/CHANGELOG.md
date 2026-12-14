@@ -43,6 +43,15 @@ leaves the video ready to record. Branch `harsh/v0.6.20`.
 - `docs/SUBMISSION.md` and `docs/CONTEXT.md` describe the merged state; the
   checklist starts at tagging and runs the QNX run on main.
 
+### Fixed
+
+- The end-to-end crash-storm check failed once in CI under ThreadSanitizer
+  although the supervisor had paused: it timed the restart with
+  `scoreai wait`, which starts only after `scoreai crash` has exited, while
+  the 500 ms pause starts when the service dies (about 190 ms earlier on
+  that runner). It now times from the crash command and requires the
+  supervisor's log to show both pauses; with the pause removed it fails.
+
 ### Verified
 
 - `make test` (with the new test), the release rehearsal, links checked;
