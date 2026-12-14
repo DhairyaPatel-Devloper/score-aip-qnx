@@ -114,6 +114,16 @@ QNX message passing:
   speeds instead of 28% (no loss at normal speeds), and ships as a signed
   package: verified with its monitor, admitted on this computer, activated,
   with a rollback to 1.0.0 (`demo_odd -P models/packages`).
+- **A new model proves itself before it drives.** A signature says who
+  built a model and the timing admission says it is fast enough; neither
+  says it answers right on this car's inputs. In shadow mode (`scoreai pkg
+  shadow perception 1.1.0`) the new version gets a copy of every request
+  the active one answers, runs on a QM worker and never answers, and the
+  service compares the classes they pick. A deployment rule
+  (`shadow_frames=N`) can refuse the activation until N frames have been
+  compared. In the reference drive, 1.1.0 compared 1,850 scans beside
+  1.0.0, dropped none and agreed on 87.6%, most often saying CAUTION where
+  1.0.0 said CLEAR; the brake loop never waited for it.
 - **ONNX models run too, in the QM lane.** S-CORE names ONNX Runtime for
   non-safety work, and QNX lists it among the runtimes ported to QNX. The
   service opens any ONNX Runtime from 1.14 on at start-up, before it gives
@@ -168,6 +178,7 @@ served by the target itself (`scripts/qnx_run.sh live`).*
 | always | Every 20 ms the forward range scan goes to the perception model | Safety domain: served inline at priority 30, 10 ms deadline; its class drives the brakes, a more severe one at once, a milder one only after 500 ms of agreement |
 | every 1 s | The LLM planner writes advice for the current scene | QM domain: sporadic workers, 400 ms deadline, partial results allowed |
 | always | Two assistant clients hammer the same planner | Their load stays in the QM budget |
+| 0 s | Perception 1.1.0 starts in shadow beside 1.0.0 (`-S 1.1.0`) | It gets a copy of every scan 1.0.0 answers, runs on a QM worker, never answers |
 | 8 s | A forged `planner 1.0.0` with different bytes is pushed | Refused at register: `IDENTITY_CONFLICT` |
 | 11 s | A package whose model was edited after signing | Refused at verify: `HASH_MISMATCH` |
 | 14 s | A package signed by an unknown key | Refused at verify: `SIGNATURE_INVALID` |
@@ -175,6 +186,7 @@ served by the target itself (`scripts/qnx_run.sh live`).*
 | 27 s | Its health check fails (injected) | Rolled back to the approved last-known-good 1.0.0 |
 | 23 s | The car has slowed to walking pace, a pedestrian 13 m ahead | Below its trained speeds perception's answers are flagged; outside that domain a CLEAR needs the scan to show the lane clear for 20 m, so the car holds |
 | 33 s | The sensor is blinded for 1.5 s | Perception says `SENSOR_FAULT`; minimal-risk stop |
+| 37 s | The shadow's report | 1.1.0 agreed with 1.0.0 on 87.6% of 1,850 scans, most often CAUTION where 1.0.0 said CLEAR |
 | 38 s | The AI service is killed with SIGKILL (`-K 38`) | Supervisor restarts it; clients reconnect and reload; the gap runs the fail-safe |
 
 On the Linux development build (2 vCPU) every run so far had **0 deadline
@@ -201,7 +213,7 @@ behind the pedestrian.*
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 527 unit checks, end-to-end suites
+make && make test                   # build, 582 unit checks, end-to-end suites
 make codelab-check                  # run docs/CODELAB.md as written, check its outputs
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
@@ -218,7 +230,7 @@ scripts/qnx_run.sh live    # boot QNX with the dashboard served to http://localh
 
 [docs/RUNBOOK_QNX.md](docs/RUNBOOK_QNX.md) has every step and the expected
 output. [docs/CODELAB.md](docs/CODELAB.md) walks through building your own
-safety and QM models on score-aip in about 57 minutes.
+safety and QM models on score-aip in about 62 minutes.
 
 ## Review it in ten minutes
 
@@ -236,7 +248,8 @@ safety and QM models on score-aip in about 57 minutes.
 4. **Run it without QNX:** `make && make test && scripts/linux_demo.sh web`.
 5. **Build on it:** the [codelab](docs/CODELAB.md) takes a model file to a
    signed, deadline-bound, access-controlled service that says what its
-   model was trained on, in about 57 minutes. CI runs every command in it
+   model was trained on, and lets a new version prove itself in shadow, in
+   about 62 minutes. CI runs every command in it
    as written and checks every output it shows (`make codelab-check`).
 
 ## How it works

@@ -43,7 +43,7 @@ call our docs name, 32 of them, is in the code, and the rarest ones were
 checked against their QNX 8.0 reference pages
 ([AUDIT.md](AUDIT.md#prototype-check-against-the-qnx-80-documentation-13-december-060)).
 
-**How we know it works.** 527 unit checks and end-to-end suites on every
+**How we know it works.** 582 unit checks and end-to-end suites on every
 push, also under AddressSanitizer + UBSan and ThreadSanitizer; the QNX code
 compiled on every push against a stub sysroot written from the QNX 8.0
 documentation; 100,000 hostile inputs sent to a real model through its
@@ -60,9 +60,10 @@ ONNX Runtime 1.29.1 (`results/onnxruntime-20261214/`). Results:
 | See it live | `cat /dev/score/status`, `scoreai status`, or the dashboard | every model, its priority, deadlines, CPU time, the lockdown, the last crash |
 | Ship a model | `tools/aipkg.py build ... --key ...` | a signed package: Ed25519, SHA-256, an AI bill of materials, its trained domain |
 | Install it | `scoreai pkg install <dir>` | registered, verified, timed on this computer, activated, or refused with the reason |
+| Try a new version on real requests first | `scoreai pkg shadow <name> <version>` | it runs beside the active version on copies of its requests and never answers; `scoreai pkg shadow <name>` shows where they differ |
 | Undo it | `scoreai pkg rollback <name>` | the last approved version, never one the floor or the timing check refused |
 | Free space | `scoreai pkg remove <name> <version>` | refused for the active version and the rollback target |
-| Learn it | [CODELAB.md](CODELAB.md) | 16 steps in about 57 minutes; CI runs every command and checks every output |
+| Learn it | [CODELAB.md](CODELAB.md) | 17 steps in about 62 minutes; CI runs every command and checks every output |
 
 Releases follow semantic versioning with a protocol handshake, a
 [changelog](CHANGELOG.md) that says what each release improved and by how
@@ -108,6 +109,7 @@ much, and a [release process](RELEASING.md) rehearsed on every push. The
 | Serve safety inference at the caller's priority | Most model servers queue requests; on QNX the request carries its sender's priority into the server, so the brake model is never behind the LLM (`priority.txt`) |
 | A deadline that stops the model, not just the wait | The kernel's unblock pulse reaches the model loop, which stops at the next layer or token and returns what it has: half an LLM plan instead of none (`qnx_unblock`) |
 | A safety lane guarded by a custom QNX ability | The client sends no flag the service would have to trust; the kernel answers whether the sender holds `scoreai/safety` (`safety_allowed`) |
+| A new version proves itself in shadow before it drives | A copy of each request the active version answers, taken after it answered, runs on the candidate on a QM worker and is compared class by class; a deployment rule refuses activation before N compared frames. In the reference drive: 1,850 scans, 87.6% agreement, 0 dropped (`scoreai pkg shadow`) |
 | A model too slow for this computer is refused at activation | A signature says who built a model, not whether it fits the ECU; activation times it here and refuses it over the integrator's budget (`admit` in `core/aip_core.c`) |
 | The model says when an input is outside its training | A signed monitor in the package checks every input; turned on in our own drive, it caught the car creeping at a pedestrian on an untrained CLEAR ([RESULTS.md](RESULTS.md)) |
 | A runtime that allocates is kept out of the safety lane | ONNX Runtime allocates while it runs; the service refuses it there at activation and at load, and runs it on one thread in the QM allowance |
