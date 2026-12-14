@@ -145,19 +145,19 @@ at the client's priority, and the LLM workers are capped by
 
 ## QNX OS 8.0
 
-Produced by `scripts/qnx_run.sh test` on QEMU (TCG, 2 vCPUs) and committed
-under `results/qnx-*`: the same `demo_mixed` commands as the Linux table
-above, the 42 s drive scenario, thread snapshots (`pidin`), the status line
-showing `SCHED_SPORADIC` and the access control in force, and every demo's
-output. Note that QEMU's TCG emulates the CPU in software, so absolute times
-are several times slower than on hardware; the comparison that matters is
-the tail against the median and against the deadline under load.
+Produced by `./twinlane test` (`scripts/qnx_run.sh test`) on QNX OS 8.0 in
+QEMU with KVM, 2 vCPUs, on a laptop, and committed under `results/qnx-*`:
+the same `demo_mixed` commands as the Linux table above, the 42 s drive
+scenario, thread snapshots (`pidin`), the status file with `SCHED_SPORADIC`,
+`PRIO` and `FROM` and the access control in force, a kernel trace, and every
+demo's output. The run behind this page is `results/qnx-20261214-1736`.
 
-No QNX run is committed yet. When one is, the table below gains its column
-(`tools/compare_results.py` writes it from the result files). What to expect
-on QNX: perception served at its client's priority (30, where Linux shows
-0), and the LLM near its 20% sporadic budget with a priority-5 hog on every
-CPU (where Linux starves it).
+The Linux reference ran natively on a shared 2-vCPU cloud VM, and QNX ran in
+a virtual machine with virtualised timers, so the absolute times favour
+Linux. What the comparison shows is what each kernel guarantees: the
+priority a request runs at inside the service (30 for a client at 30 on
+QNX, 0 on Linux), the LLM held to its 20% budget beside a priority-5 hog on
+every CPU (8% on Linux), and every deadline met under load on both.
 
 The QNX run also checks the drive trace on the host
 (`results/qnx-*/check_drive.txt`), including that every perception request

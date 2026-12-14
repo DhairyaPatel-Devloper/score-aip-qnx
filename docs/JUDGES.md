@@ -11,15 +11,20 @@ Every number here has a file behind it.
 
 ## Five minutes
 
-1. **Watch it on QNX:** the video (link in [DEVPOST.md](DEVPOST.md#links)).
-2. **See what QNX changed:** `results/qnx-<date>/compare.md` puts the QNX run
-   next to the Linux reference, line by line ([RESULTS.md](RESULTS.md)).
+1. **Watch it on QNX:** the video (link in [DEVPOST.md](DEVPOST.md#links)),
+   or replay the drive recorded on QNX in your browser at
+   [twinlane.dualmindlab.tech/demo](https://twinlane.dualmindlab.tech/demo):
+   jump to the brake, the forged update, the crash.
+2. **See what QNX changed:** `results/qnx-20261214-1736/compare.md` puts the
+   QNX run next to the Linux reference, line by line ([RESULTS.md](RESULTS.md));
+   the site draws every result against its limit
+   ([twinlane.dualmindlab.tech/docs/results](https://twinlane.dualmindlab.tech/docs/results)).
 3. **Check the QNX calls:** the table in
    [DEVPOST.md](DEVPOST.md#evidence-of-qnx-use) names each QNX feature, the
    function that uses it and the output that shows it.
-4. **Run it without QNX** on any x86-64 Linux machine, about two minutes:
-   `make && make test && scripts/linux_demo.sh web`, dashboard at
-   http://localhost:8080.
+4. **Run it** with one command: `./twinlane qnx` with the QNX SDP 8.0 (QNX
+   in QEMU, the dashboard served by QNX), or `./twinlane linux` on any x86-64
+   Linux machine in about two minutes, dashboard at http://localhost:8080.
 5. **Read the limits:** [what is real, and what is
    not](../README.md#what-is-real-and-what-is-not).
 
@@ -43,7 +48,7 @@ call our docs name, 32 of them, is in the code, and the rarest ones were
 checked against their QNX 8.0 reference pages
 ([AUDIT.md](AUDIT.md#prototype-check-against-the-qnx-80-documentation-13-december-060)).
 
-**How we know it works.** 582 unit checks and end-to-end suites on every
+**How we know it works.** 595 unit checks and end-to-end suites on every
 push, also under AddressSanitizer + UBSan and ThreadSanitizer; the QNX code
 compiled on every push against a stub sysroot written from the QNX 8.0
 documentation; 100,000 hostile inputs sent to a real model through its

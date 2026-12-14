@@ -11,6 +11,24 @@ Twinlane
 `docs/brand/twinlane-thumb.png` (1200 x 800). The logo and the social card
 are in `docs/brand/` (`docs/BRAND.md`).
 
+## Gallery
+
+Upload `docs/gallery/01-twinlane.png` to `12-try-it.png`, in order, with
+these captions:
+
+1. Twinlane: a safety AI and an LLM co-pilot on one QNX OS 8.0 computer.
+2. The problem: on an ordinary operating system the brake decision waits behind the LLM.
+3. When things go wrong: the software crashes or a forged model arrives, and the brake keeps going.
+4. The live dashboard, served by QNX from the target, replaying the drive recorded on QNX OS 8.0.
+5. Every result of the QNX run on one chart, each against its limit.
+6. 2,098 brake answers in the 42 s drive, none late against the 10 ms deadline.
+7. The faults injected in the drive, and how fast each was handled.
+8. How it works: one QNX service, two lanes.
+9. Why QNX: the kernel mechanisms Twinlane is built on, each with what it measured.
+10. The same code on Linux and on QNX: what the operating system adds.
+11. Every model update is signed, timed on this computer, shadowed and reversible.
+12. Try it in one command.
+
 ## Tagline
 
 Twinlane: one QNX service runs a car's safety AI and its LLM co-pilot side by side: the
@@ -173,7 +191,7 @@ every lifecycle decision.
   on a small target without losing the way back or a version's meaning.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 582 unit checks, 100,000 hostile inputs to the
+- **Verification:** 595 unit checks, 100,000 hostile inputs to the
   perception model and its domain monitor under the sanitizers, end-to-end tests of every demo, the
   codelab run in CI exactly as written (every command, every output shown),
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
@@ -262,12 +280,17 @@ packaging: PyTorch, ONNX, cryptography), Monocypher, jsmn, GitHub Actions.
 
 - **QNX version:** QNX SDP 8.0 (QNX OS 8.0).
 - **Target:** QEMU x86_64 image from `mkqnximage --type=qemu --arch=x86_64`
-  (TCG, 2 vCPUs); `make TARGET=qnx ARCH=aarch64le` builds for ARM boards.
+  (KVM when the host has it, 2 vCPUs); `make TARGET=qnx ARCH=aarch64le`
+  builds for ARM boards.
 - **Toolchain:** `qcc -Vgcc_ntox86_64` from the SDP, GNU make.
-- **Steps:** `source ~/qnx800/qnxsdp-env.sh`, then `scripts/qnx_run.sh all`
-  (build, boot, run every demo, collect results) or `scripts/qnx_run.sh live`
-  (dashboard at http://localhost:8080). Details: docs/RUNBOOK_QNX.md.
-- **Without QNX:** `make && make test && scripts/linux_demo.sh web`.
+- **One command:** `./twinlane qnx` checks the computer, makes the QNX
+  image if missing, builds with `qcc`, boots QNX, starts the service and the
+  drive, and opens the dashboard served by QNX at http://localhost:8080.
+  `./twinlane test` runs every demo and benchmark into `results/qnx-<date>/`;
+  `./twinlane install user@board` puts it on a QNX board over ssh.
+- **Step by step:** `source ~/qnx800/qnxsdp-env.sh`, then `scripts/qnx_run.sh all`.
+  Details: docs/RUNBOOK_QNX.md.
+- **Without QNX:** `./twinlane linux` (or `make && make test && scripts/linux_demo.sh web`).
 
 ## Evidence of QNX use
 
@@ -303,4 +326,5 @@ packaging: PyTorch, ONNX, cryptography), Monocypher, jsmn, GitHub Actions.
 - Our fixes for the S-CORE package draft: https://github.com/eclipse-score/ai_platform/pull/34
 - The codelab, submitted to QNX's official codelabs: https://github.com/qnx/codelabs/pull/146
 - Video: (YouTube link)
-- Replay of a recorded run: (GitHub Pages link, once enabled)
+- Docs site, with the recorded QNX drive replayed in the browser: https://twinlane.dualmindlab.tech
+- The drive demo: https://twinlane.dualmindlab.tech/demo

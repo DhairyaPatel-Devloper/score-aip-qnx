@@ -18,6 +18,14 @@ Twinlane is the product; its code, its commands and this repository are
 **Judging?** [docs/JUDGES.md](docs/JUDGES.md) maps each of the four
 criteria to the code and the output that show it, in one page.
 
+**Try it:** `./twinlane` runs the whole demo with one command: QNX OS 8.0 in
+QEMU, a QNX board over ssh (`./twinlane install user@board`), or the same
+code on Linux. **Read it:** [twinlane.dualmindlab.tech](https://twinlane.dualmindlab.tech)
+has the docs with every diagram and endpoint, the drive recorded on QNX
+replayed in your browser, and every result against its limit.
+
+![On an ordinary operating system the brake decision waits behind the LLM; with Twinlane on QNX it has its own lane and the LLM keeps to a 20% CPU budget](docs/gallery/02-the-problem.png)
+
 A car's computer has to run AI with very different stakes side by side. The
 model that decides whether to brake must answer within milliseconds, every
 time. The LLM co-pilot that explains the road can wait, but it should not
@@ -226,10 +234,25 @@ behind the pedestrian.*
 
 ## Quick start
 
+### One command
+
+| Command | What it does |
+|---|---|
+| `./twinlane` | QNX OS 8.0 in QEMU if the QNX SDP 8.0 is installed, else the Linux build |
+| `./twinlane qnx` | Checks this computer, makes the QNX image if missing, builds with `qcc`, boots QNX, starts the service and the drive, opens the dashboard served by QNX |
+| `./twinlane linux` | The same drive on Linux, dashboard at http://localhost:8080 |
+| `./twinlane install HOST` | Builds for a QNX OS 8.0 board, copies it over ssh, starts it there (`ARCH=aarch64le` for a Raspberry Pi) |
+| `./twinlane test` | The full QNX run: every demo and benchmark, written to `results/qnx-<date>/` |
+| `./twinlane check` | Only checks what the QNX path needs, with the fix for each item |
+
+The QNX path needs the QNX SDP 8.0 (free for non-commercial use,
+[qnx.com/getqnx](https://qnx.com/getqnx)), `qemu-system-x86`, `mtools` and
+`dosfstools`; the Linux path needs `gcc` and `make`.
+
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 582 unit checks, end-to-end suites
+make && make test                   # build, 595 unit checks, end-to-end suites
 make codelab-check                  # run docs/CODELAB.md as written, check its outputs
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
