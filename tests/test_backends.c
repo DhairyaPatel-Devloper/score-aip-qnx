@@ -268,7 +268,8 @@ static void test_onnx(void)
     static const struct { const char *model, *why; } bad[] = {
         { "FAKEORT\nin a float32 1,4\nin b float32 1,4\nout y float32 1,4\n", "two inputs" },
         { "FAKEORT\nin x float32 1,65\nout y float32 1,4\nout z float32 1,4\n", "two outputs" },
-        { "FAKEORT\nin x float32 -1,65\nout y float32 1,4\n", "a dimension that is not fixed" },
+        { "FAKEORT\nin x float32 1,-1\nout y float32 1,4\n", "a dynamic dimension that is not the batch" },
+        { "FAKEORT\nin x float32 -1,65\nout y float32 1,-1\n", "a dynamic output dimension that is not the batch" },
         { "FAKEORT\nin x int32 1,65\nout y float32 1,4\n", "an int32 input" },
         { "FAKEORT\nin x float32 1,65\nout y int32 1,4\n", "an int32 output" },
         { "FAKEORT\nin x float32 1,65,0\nout y float32 1,4\n", "a zero dimension" },
@@ -284,6 +285,26 @@ static void test_onnx(void)
     CHECK_EQ(be->model_load((const uint8_t *)failing, strlen(failing), "", &m), 0, "a failing model loads");
     CHECK(be->session_create(m, &s) != 0, "and is refused when its warm-up run fails");
     be->model_unload(m);
+
+    /* a dynamic first (batch) dimension, as PyTorch exports have, is served as
+     * a batch of one: a request carries exactly one sample */
+    const char *batched = "FAKEORT\nin scan float32 -1,65\nout scores float32 -1,4\nop stats\n";
+    m = s = NULL;
+    CHECK_EQ(be->model_load((const uint8_t *)batched, strlen(batched), "", &m), 0,
+             "a model with a dynamic batch dimension loads");
+    CHECK_EQ(m ? be->session_create(m, &s) : -99, 0, "and its session runs the warm-up as a batch of one");
+    {
+        float bin[65], bout[4] = { 0 };
+        for (int i = 0; i < 65; i++) bin[i] = (float)i;
+        atomic_int bc = AIP_STOP_NONE;
+        aip_invoke_ctx_t bctx = { .in = (const uint8_t *)bin, .in_len = sizeof(bin), .out = (uint8_t *)bout,
+                                  .out_cap = sizeof(bout), .cancel = &bc };
+        CHECK_EQ(s ? be->invoke(s, &bctx) : -99, AIP_BE_OK, "it answers one sample");
+        CHECK(bout[0] == 2080.0f && bout[1] == 64.0f && bout[2] == 0.0f, "with the right output (%g %g %g)",
+              bout[0], bout[1], bout[2]);
+    }
+    if (s) be->session_destroy(s);
+    if (m) be->model_unload(m);
 
     const char *stats = "FAKEORT\nin scan float32 1,65\nout scores float32 1,4\nop stats\n";
     m = s = NULL;

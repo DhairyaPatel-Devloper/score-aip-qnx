@@ -6,7 +6,8 @@
  * S-CORE's AI Platform feature request names ONNX Runtime for QM workloads,
  * and QNX lists it among the inference runtimes ported to QNX. This adapter
  * runs a model with one float32 input and one float32 output, both with fixed
- * shapes, through ONNX Runtime's C API. The header in third_party/onnxruntime
+ * shapes except a dynamic first (batch) dimension, which is served as a batch
+ * of one, through ONNX Runtime's C API. The header in third_party/onnxruntime
  * is API version 14, so the compiler only lets us call what ONNX Runtime 1.14
  * has, and any ONNX Runtime from 1.14 on can run it.
  *
@@ -187,9 +188,15 @@ static int describe(OrtSession *s, int input, onnx_tensor_t *t)
         goto out;
     t->count = 1;
     for (size_t i = 0; i < t->ndim; i++) {
+        if (t->shape[i] < 0 && i == 0 && t->ndim > 1) {
+            /* a dynamic batch, as PyTorch exports have: a request is one sample */
+            aip_log("onnxruntime: the model's %s \"%s\" has a dynamic batch dimension; served as a "
+                    "batch of one", what, t->name);
+            t->shape[0] = 1;
+        }
         if (t->shape[i] < 0) {
             aip_log("onnxruntime: dimension %zu of the model's %s \"%s\" is not fixed; "
-                    "export the model with fixed shapes", i, what, t->name);
+                    "export the model with fixed shapes (a dynamic batch dimension is fine)", i, what, t->name);
             goto out;
         }
         if (t->shape[i] == 0) {

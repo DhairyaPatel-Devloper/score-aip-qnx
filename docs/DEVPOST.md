@@ -137,10 +137,11 @@ every lifecycle decision.
   safety lane because it allocates while it runs.
 - **The S-CORE package draft** (ai_platform PR #19): manifest, aggregate
   hash, register/verify/activate/rollback/load, the same error codes, and its
-  JSON schema in our tests.
+  JSON schema in our tests; plus remove, our finding F6, which frees space
+  on a small target without losing the way back or a version's meaning.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 520 unit checks, 100,000 hostile inputs to the
+- **Verification:** 525 unit checks, 100,000 hostile inputs to the
   perception model and its domain monitor under the sanitizers, end-to-end tests of every demo, the
   codelab run in CI exactly as written (every command, every output shown),
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
@@ -215,9 +216,10 @@ latency tail moves from run to run.
 ## What's next
 
 Road-geometry attributes for the operating-domain monitor (the tunnel gap),
-ONNX Runtime built from QNX's port and run on the target, a lockdown that
-also forbids new code after start-up, version removal for small targets, a tested policy-enabled image, and proposing our package
-findings to the S-CORE AI Platform team (docs/ROADMAP.md).
+ONNX Runtime built from QNX's port and run on the target, the no-new-code
+lockdown (`-X`) on by default once the QNX run shows it serving, a tested
+policy-enabled image, and posting our last two package findings (F10, F11)
+next to the nine already on the S-CORE draft (docs/ROADMAP.md).
 
 ## Built with
 

@@ -519,8 +519,10 @@ QM only). Formats: [FORMATS.md](FORMATS.md).
 
 S-CORE's feature request names ONNX Runtime for non-safety work, and QNX
 lists it among the inference runtimes ported to QNX. `backends/backend_onnx.c`
-runs a model with one float32 input and one float32 output, both with fixed
-shapes, through ONNX Runtime's C API. Each rule has a reason:
+runs a model with one float32 input and one float32 output through ONNX
+Runtime's C API. Shapes must be fixed, except a dynamic first (batch)
+dimension, as models exported from PyTorch have, which is served as a batch
+of one because a request carries one sample. Each rule has a reason:
 
 | Rule | Why |
 |---|---|

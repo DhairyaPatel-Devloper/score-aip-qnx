@@ -10,7 +10,7 @@ What has been measured, on what, and how to reproduce it. Raw output lives in
 |---|---|---|
 | Package store (register, verify, activate, approve, rollback, remove, every refusal, poisoning and repair, identity kept after a removal, an interrupted removal finished, the monitor shipped and verified) | 182 checks pass | `tests/test_pkg.c` |
 | Service core (domains, quotas, cancellation, teardown, CPU clock, priority, black box, timing admission, the operating-domain monitor against its Python reference and inside the service) | 201 checks pass | `tests/test_core.c` |
-| Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3; the ONNX Runtime adapter against a stand-in library: refusals at load, data path, one thread, stops before a run and in one) | 127 checks pass | `tests/test_backends.c`, `tests/fake_ort.c` |
+| Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3; the ONNX Runtime adapter against a stand-in library: refusals at load, a dynamic batch dimension served as one, data path, one thread, stops before a run and in one) | 132 checks pass | `tests/test_backends.c`, `tests/fake_ort.c` |
 | No new code after start-up (`-X`, Linux seccomp): once locked, mprotect and mmap with PROT_EXEC, a file mapped as code, dlopen and execve fail with EPERM, also from a thread started before the lock; ordinary memory works | 10 checks pass | `tests/test_nocode.c` |
 | What `-X` costs a request (Linux seccomp; perception alone at 500 Hz, 2,500 requests a run, runs alternating without and with it) | p50 92 to 115 µs and p99 158 to 242 µs either way: below the run-to-run spread. On QNX abilities are checked when memory is mapped, never per request | `results/linux-20261213/nocode-0.6.11.txt` |
 | Shipped manifests against the S-CORE schema | 8 packages valid | `tests/test_manifest_schema.py` |
@@ -18,7 +18,7 @@ What has been measured, on what, and how to reproduce it. Raw output lives in
 | End to end, ONNX Runtime adapter (stand-in library): install and answer, a run stopped at its client's 100 ms deadline (answer after 103 ms), refused in the safety domain at activation and at load, missing and too-old libraries refused while every other model runs; under `-X`, the filter in force (Seccomp 2), the runtime opened before it, requests and a new install still served | 17 of 17 | `tests/e2e_onnx.sh` |
 | The codelab, run as a reader runs it: every command block in one shell, every output it shows | 18 blocks run, 16 of 16 outputs as shown | `make codelab-check`, `results/linux-20261213/codelab-0.6.12.txt` |
 | Hostile inputs to perception through its domain monitor, ASan + UBSan build | 100,000: every reply answered, refused, rejected or timed out; no sanitizer report | `demo/demo_fuzz.c`, `results/linux-20261213/fuzz-0.6.7.txt` |
-| Links, anchors and repository paths named in the docs | 67 links and 331 paths, none broken | `tools/check_links.py` (in `make test`) |
+| Links, anchors and repository paths named in the docs | 68 links and 337 paths, none broken | `tools/check_links.py` (in `make test`) |
 | AddressSanitizer + UndefinedBehaviorSanitizer, ThreadSanitizer over all of the above | clean | `make sanitize`, `make tsan` |
 | Every QNX source against the stub QNX 8.0 sysroot, with and without libsecpol | compiles, no warnings | `make qnx-check` |
 
