@@ -1,58 +1,93 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/twinlane-logo-dark-1200.png">
-    <img alt="Twinlane" src="docs/brand/twinlane-logo-light-1200.png" width="440">
-  </picture>
-</p>
+<div align="center">
 
-<h3 align="center">A brake model and an LLM co-pilot on one QNX OS 8.0 computer.<br>The brake model never waits behind the LLM.</h3>
+<a href="https://twinlane.dualmindlab.tech"><img src="docs/gallery/01-twinlane.png" width="100%" alt="Twinlane: a safety AI and an LLM co-pilot on one QNX computer. On the right, two lanes of a road: the brake decision in its own lane, on time every time; the LLM co-pilot in the other lane, kept to 20% of a CPU. Below, in road-paint yellow: 0 late brake answers out of 2,092 on QNX OS 8.0; 0 of 100 brake requests preempted, by the QNX kernel's own trace; 20% CPU the LLM kept to, even beside a CPU hog."></a>
 
-<p align="center">
-  <a href="https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml"><img alt="ci" src="https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/CHANGELOG.md"><img alt="version 0.6.24" src="https://img.shields.io/badge/version-0.6.24-blue"></a>
-  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <img alt="QNX OS 8.0" src="https://img.shields.io/badge/QNX%20OS-8.0-informational">
-  <a href="results/qnx-20261214-1801/summary.txt"><img alt="QNX run: 26 of 26 steps pass" src="https://img.shields.io/badge/QNX%20run-26%2F26%20pass-brightgreen"></a>
-</p>
+### The brake never waits: two AIs, one QNX computer
 
-<p align="center">
-  <a href="docs/JUDGES.md"><b>For judges</b></a> ·
-  <a href="#proven-on-qnx-os-80">QNX results</a> ·
-  <a href="#the-demo-in-40-seconds">The demo</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
-  <a href="docs/CODELAB.md">Codelab</a>
-</p>
+A car's brake AI and its LLM co-pilot on one QNX OS 8.0 computer, each in its own lane.<br>The brake is served at its own priority, the co-pilot gets a CPU budget, and only signed models run.
 
----
+[![Watch the drive recorded on QNX](https://img.shields.io/badge/Watch%20the%20drive-recorded%20on%20QNX%20OS%208.0-FFD400?style=for-the-badge&labelColor=05080B)](https://twinlane.dualmindlab.tech/demo)
+[![Read the docs](https://img.shields.io/badge/Read%20the%20docs-every%20diagram%20and%20endpoint-F3F5F6?style=for-the-badge&labelColor=05080B)](https://twinlane.dualmindlab.tech/docs)
+[![Run it: ./twinlane qnx](https://img.shields.io/badge/Run%20it-.%2Ftwinlane%20qnx-F3F5F6?style=for-the-badge&labelColor=05080B)](#quick-start)
+[![For judges: start here](https://img.shields.io/badge/For%20judges-start%20here-FFD400?style=for-the-badge&labelColor=05080B)](docs/JUDGES.md)
+
+[![ci](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml)
+[![version 0.6.25](https://img.shields.io/badge/version-0.6.25-blue)](docs/CHANGELOG.md)
+[![QNX OS 8.0](https://img.shields.io/badge/QNX%20OS-8.0-informational)](docs/RUNBOOK_QNX.md)
+[![QNX run: 26 of 26 steps pass](https://img.shields.io/badge/QNX%20run-26%2F26%20pass-brightgreen)](results/qnx-20261214-1801/summary.txt)
+[![tests: 595 unit checks](https://img.shields.io/badge/tests-595%20unit%20checks-brightgreen)](#quick-start)
+[![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+[How to read the dashboard](#how-to-read-the-dashboard) &nbsp;·&nbsp; [Proven on QNX](#proven-on-qnx-os-80) &nbsp;·&nbsp; [The demo](#the-demo-in-40-seconds) &nbsp;·&nbsp; [Quick start](#quick-start) &nbsp;·&nbsp; [Architecture](docs/ARCHITECTURE.md) &nbsp;·&nbsp; [Codelab](docs/CODELAB.md)
+
+</div>
+
+<br>
+
+In our drive on QNX OS 8.0, a pedestrian steps out **31 m** ahead of a car
+doing **61 km/h**. That leaves **1.8 seconds**. In the same instant, the car's
+AI co-pilot is in the middle of a sentence: two apps are asking it questions,
+and it is using 99% of its CPU. One computer runs both, and it has to answer
+the brake first, every time, in under 10 ms.
+
+On an ordinary operating system, nothing in a request says which one matters
+more, so the brake can wait in line behind the chatter. **Twinlane** gives
+each AI its own lane on QNX. The brake lane has no queue, and QNX runs it at
+the priority of the app that asked. The co-pilot lane gets a fixed slice of
+one CPU and can never take more. Every model is a signed package, timed on
+this computer before it may drive, and a bad update rolls back.
+
+> [!IMPORTANT]
+> Twinlane is a research prototype, not a certified safety system. The car
+> and its sensor are simulated, the models are small ones we trained for the
+> demo, and the QNX numbers come from QNX OS 8.0 in QEMU on a laptop. The
+> service, the models and QNX are real.
+
+<div align="center">
+
+**0** of 2,092 brake answers late &nbsp;·&nbsp; served at priority **30** (Linux: 0) &nbsp;·&nbsp; the co-pilot held to **20%** of a CPU (Linux: 8%) &nbsp;·&nbsp; **0 of 100** brake requests preempted, by the QNX kernel's trace &nbsp;·&nbsp; **26 of 26** steps on QNX &nbsp;·&nbsp; **595** unit checks
+
+</div>
 
 **Twinlane** is the product. Its code, its commands and this repository are
-**score-aip**, the S-CORE AI Platform on QNX OS 8.0.
-Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
+**score-aip**, which implements the model execution and model lifecycle parts
+of the [Eclipse S-CORE AI Platform](https://eclipse-score.github.io/score/main/features/ai_platform/)
+feature request; it lists QNX as a priority-1 target. Category: **Automotive
+& Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
-**Try it:** `./twinlane` runs the whole demo with one command: QNX OS 8.0 in
-QEMU, a QNX board over ssh (`./twinlane install user@board`), or the same
-code on Linux. **Read it:** [twinlane.dualmindlab.tech](https://twinlane.dualmindlab.tech)
-has the docs with every diagram and endpoint, the drive recorded on QNX
-replayed in your browser, and every result against its limit.
+## The idea in one picture
 
 ![On an ordinary operating system the brake decision waits behind the LLM; with Twinlane on QNX it has its own lane and the LLM keeps to a 20% CPU budget](docs/gallery/02-the-problem.png)
 
-A car's computer has to run AI with very different stakes side by side. The
-model that decides whether to brake must answer within milliseconds, every
-time. The LLM co-pilot that explains the road can wait, but it must not steal
-the CPU from anything that matters. Both must be the models the manufacturer
-signed, and a bad update must be reversible.
+| | The brake lane (safety) | The co-pilot lane (QM) |
+|---|---|---|
+| Who | the perception model: CLEAR, CAUTION or BRAKE, 50 times a second | the language model that explains the road |
+| Waits in a queue? | never: served at once, in the thread that received it | yes, by priority, then deadline |
+| At what priority | the priority of the app that asked: QNX passes it with the message | 10 for 20 ms of each 100 ms, then 2, on CPU 1 only |
+| At its deadline | the kernel's timeout stops it, with a clean reply | the same, or the words it has so far |
 
-score-aip is **one service** that does this on QNX OS 8.0. It implements the
-model execution and model lifecycle parts of the
-[Eclipse S-CORE AI Platform](https://eclipse-score.github.io/score/main/features/ai_platform/)
-feature request, which lists QNX as a priority-1 target, and it is built on
-QNX message passing: the brake model is served at its own priority, on a
-kernel deadline, while the LLM runs on a CPU allowance it cannot exceed.
+## How to read the dashboard
 
-> **Judging?** [docs/JUDGES.md](docs/JUDGES.md) maps each of the four
-> criteria to the code and the output that show it, in one page.
+![The live dashboard, served by the QNX target, with five numbered parts](docs/gallery/04-dashboard.png)
+
+The dashboard is served by the QNX target itself, at port 8080. Read it in
+this order (the full guide: [docs/EXPLAIN.md](docs/EXPLAIN.md)):
+
+1. **The road, top left.** The car, the obstacle in its lane, and only the
+   sensor beams that hit something. The big word is the decision: CLEAR,
+   CAUTION or BRAKE. The car's brake lights come on with BRAKE.
+2. **Safety lane.** Every brake answer against its 10 ms deadline, the
+   deadline misses (0), and the priority it ran at inside the service: 30,
+   the brake loop's own.
+3. **Co-pilot lane.** The language model's latest advice, how long it took,
+   and its CPU budget: 20 ms per 100 ms, on CPU 1.
+4. **Models and policy.** Which signed versions run, the last approved one,
+   and a new version proving itself in shadow.
+5. **Decisions.** Every refusal, upgrade, rollback and fault as it happens.
+   At 38 s the whole AI service is killed, and you watch the brake come back.
+
+The drive recorded on QNX replays in the same dashboard at
+[twinlane.dualmindlab.tech/demo](https://twinlane.dualmindlab.tech/demo).
 
 ## Proven on QNX OS 8.0
 
