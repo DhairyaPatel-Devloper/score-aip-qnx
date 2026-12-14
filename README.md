@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml"><img alt="ci" src="https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/DhairyaPatel-Devloper/score-aip-qnx/releases"><img alt="release" src="https://img.shields.io/github/v/release/DhairyaPatel-Devloper/score-aip-qnx?sort=semver"></a>
+  <a href="docs/CHANGELOG.md"><img alt="version 0.6.22" src="https://img.shields.io/badge/version-0.6.22-blue"></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <img alt="QNX OS 8.0" src="https://img.shields.io/badge/QNX%20OS-8.0-informational">
   <a href="results/qnx-20261214-1801/summary.txt"><img alt="QNX run: 26 of 26 steps pass" src="https://img.shields.io/badge/QNX%20run-26%2F26%20pass-brightgreen"></a>
