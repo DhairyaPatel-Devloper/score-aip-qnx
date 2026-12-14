@@ -1,0 +1,101 @@
+3:"$Sreact.fragment"
+4:"/_next/static/chunks/43o2er6fdvhbs.js"
+5:"/_next/static/chunks/1a49n97vvnszt.js"
+6:"/_next/static/chunks/0j4buh-2bc6zz.js"
+7:"/_next/static/chunks/2h6g6z91zmrwa.js"
+8:"/_next/static/chunks/31fniet60_sq8.js"
+9:I[39756,["$4","$5","$6","$7","$8"],"default"]
+a:I[37457,["$4","$5","$6","$7","$8"],"default"]
+f:"/_next/static/chunks/0xzhr22ranem7.js"
+10:"/_next/static/chunks/125dacvkx6xd_.js"
+11:"/_next/static/chunks/1_8id35wqw2-7.js"
+12:"/_next/static/chunks/3bzbblxh4bnh2.js"
+13:"/_next/static/chunks/3bqxdv4rex3ye.js"
+14:"/_next/static/chunks/1ly4rf1_s4hnf.js"
+15:I[98330,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"DocsPage"]
+16:I[98330,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"DocsTitle"]
+17:I[98330,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"DocsDescription"]
+18:"MarkdownCopyButton"
+19:I[98330,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"$18"]
+1a:"ViewOptionsPopover"
+1b:I[98330,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"$1a"]
+1c:I[98330,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"DocsBody"]
+1d:I[94157,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"Heading"]
+1e:I[63508,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"Mermaid"]
+34:"ViewportBoundary"
+35:I[97367,["$4","$5","$6","$7","$8"],"$34"]
+36:"MetadataBoundary"
+37:I[97367,["$4","$5","$6","$7","$8"],"$36"]
+38:"$Sreact.suspense"
+39:I[27201,["$4","$5","$6","$7","$8"],"IconMark"]
+c:X
+c:C
+d:X
+1f:T56f,flowchart TB
+subgraph apps["Applications"]
+  direction LR
+  brake["Brake loop<br/>priority 30"]
+  planner["Trip planner<br/>priority 10"]
+  assist["Assistants"]
+  cli["scoreai CLI"]
+end
+lib["libscoreai: load, invoke, invoke_async, collect, pkg_*"]
+brake --> lib
+planner --> lib
+assist --> lib
+cli --> lib
+lib -- "QNX: devctlv() on /dev/score/aip<br/>Linux: SOCK_SEQPACKET socket" --> transport
+subgraph svc["score-aip, one process"]
+  transport["Transport: resource manager (QNX) or socket server (Linux)"]
+  access["Access check: secpol class scoreai<br/>load, invoke, lifecycle, admin"]
+  transport --> access
+  access --> core
+  subgraph core["Core: connections, sessions, models, jobs"]
+    direction LR
+    safety["Safety lane<br/>inline, no queue,<br/>client's priority"]
+    qm["Co-pilot lane<br/>queue to SCHED_SPORADIC workers<br/>on their own CPU"]
+  end
+  core --> runtimes["Runtimes: native MLP, native LLM, ONNX Runtime (QM only), stub"]
+  core --> store["Package store: register, verify, activate, approve, rollback, shadow"]
+  core --> metrics["Metrics, black box, heartbeat, status file, kernel trace events"]
+end
+classDef paint fill:#FFD400,stroke:#FFD400,color:#05080B
+classDef lane fill:#151d25,stroke:#8a949e,color:#f3f5f6
+classDef stop fill:#2a1416,stroke:#FF5A4E,color:#ffd9d6
+classDef go fill:#0f2219,stroke:#31D07C,color:#d6ffe8
+class brake,safety paint
+class qm lanee:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L15",null,{"toc":[{"depth":2,"url":"#the-big-picture","title":"The big picture"},{"depth":2,"url":"#two-lanes-inside-one-service","title":"Two lanes inside one service"},{"depth":2,"url":"#the-processes-and-what-outlives-them","title":"The processes, and what outlives them"},{"depth":2,"url":"#one-brake-request-end-to-end","title":"One brake request, end to end"},{"depth":2,"url":"#the-code-by-part","title":"The code, by part"},{"depth":2,"url":"#qnx-and-linux-side-by-side","title":"QNX and Linux, side by side"}],"tableOfContent":{"style":"clerk","footer":["$","a",null,{"href":"/demo","className":"tl-toc-demo","children":[["$","span",null,{"children":"Watch the QNX drive"}],["$","small",null,{"children":"42 s, every fault, replayed"}]]}]},"children":[["$","$L16",null,{"children":"Architecture"}],["$","$L17",null,{"className":"mb-0","children":"One process owns every AI model on the machine. Apps talk to it through QNX message passing; inside, a safety lane and a co-pilot lane."}],["$","div",null,{"className":"flex flex-row gap-2 items-center border-b pb-6","children":[["$","$L19",null,{"markdownUrl":"/llms.mdx/docs/how-it-works/architecture.md"}],["$","$L1b",null,{"markdownUrl":"/llms.mdx/docs/how-it-works/architecture.md","githubUrl":"https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/site/content/docs/how-it-works/architecture.mdx"}]]}],["$","$L1c",null,{"children":[["$","p",null,{"children":["score-aip is one process, ",["$","code",null,{"children":"score-aip"}],", that owns every AI model on the machine. Applications link the client library ",["$","code",null,{"children":"libscoreai"}]," and talk to the service through the operating system's IPC: QNX message passing on the target, a UNIX socket on a Linux development host. The same core, runtimes, packages and API run on both. Only the transport and the platform hooks differ, and those differences are the point of the QNX build."]}],"\n",["$","$L1d",null,{"as":"h2","id":"the-big-picture","children":"The big picture"}],"\n",["$","$L1e",null,{"caption":"Every app goes through one client library and one service. On QNX each request is a message to a resource manager.","chart":"$1f"}],"\n","$L20","\n","$L21","\n","$L22","\n","$L23","\n","$L24","\n","$L25","\n","$L26","\n","$L27","\n","$L28","\n","$L29","\n","$L2a","\n","$L2b","\n","$L2c","\n","$L2d","\n","$L2e"]}]]}],["$L2f","$L30","$L31"],"$L32"]}],"p":"$@33","v":null,"s":"$d"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"how-it-works/architecture","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L9",null,{"parallelRouterKey":"children","template":["$","$La",null,{}]}]]}],"p":"$@b","v":"$c","s":"$d"},"c":"$Qe"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L35",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#05080b"}],["$","meta","3",{"name":"color-scheme","content":"dark"}]]}],["$","$L37",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$38",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Architecture | Twinlane"}],["$","meta","1",{"name":"description","content":"One process owns every AI model on the machine. Apps talk to it through QNX message passing; inside, a safety lane and a co-pilot lane."}],["$","meta","2",{"property":"og:title","content":"Architecture | Twinlane"}],["$","meta","3",{"property":"og:description","content":"One process owns every AI model on the machine. Apps talk to it through QNX message passing; inside, a safety lane and a co-pilot lane."}],["$","meta","4",{"property":"og:image","content":"https://twinlane.dualmindlab.tech/og/docs/how-it-works/architecture/image.png"}],["$","meta","5",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","6",{"name":"twitter:title","content":"Architecture | Twinlane"}],["$","meta","7",{"name":"twitter:description","content":"One process owns every AI model on the machine. Apps talk to it through QNX message passing; inside, a safety lane and a co-pilot lane."}],["$","meta","8",{"name":"twitter:image","content":"https://twinlane.dualmindlab.tech/brand/twinlane-card.png"}],["$","link","9",{"rel":"icon","href":"/favicon.svg"}],["$","$L39","10",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@3a","v":null,"s":"$d"}},"u":"$@3b","b":"VM_gU9Mgt9pc9OXiBzX-i"}
+3c:I[47873,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"default"]
+3d:I[1969,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"Files"]
+3e:I[1969,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"Folder"]
+3f:I[1969,["$4","$5","$6","$7","$8","$f","$10","$11","$12","$13","$14"],"File"]
+40:I[97367,["$4","$5","$6","$7","$8"],"OutletBoundary"]
+20:["$","$L1d",null,{"as":"h2","id":"two-lanes-inside-one-service","children":"Two lanes inside one service"}]
+21:["$","p",null,{"children":["Each package gets a domain from the deployment configuration (",["$","code",null,{"children":"models/deploy.conf"}],"), not from the package itself. Scheduling is an integration decision, and the S-CORE package draft keeps it out of the manifest too."]}]
+22:["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{}],["$","th",null,{"children":"Safety lane"}],["$","th",null,{"children":"Co-pilot lane (QM)"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":"Example"}],["$","td",null,{"children":"perception classifier: CLEAR, CAUTION, BRAKE"}],["$","td",null,{"children":"LLM co-pilot planner"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Where it runs"}],["$","td",null,{"children":"inline, in the resource manager thread that received the request"}],["$","td",null,{"children":["on budgeted worker threads, confined to chosen CPUs (",["$","code",null,{"children":"-Q cpu=1"}],": a runmask on QNX)"]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"At what priority"}],["$","td",null,{"children":"the client's (QNX message-driven priority inheritance)"}],["$","td",null,{"children":[["$","code",null,{"children":"SCHED_SPORADIC"}],": priority 10 for 20 ms of each 100 ms, then priority 2"]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Reply"}],["$","td",null,{"children":"when the handler finishes"}],["$","td",null,{"children":["deferred: ",["$","code",null,{"children":"_RESMGR_NOREPLY"}]," now, ",["$","code",null,{"children":"MsgReplyv()"}]," later"]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Queueing"}],["$","td",null,{"children":"none"}],["$","td",null,{"children":"ordered by client priority, then deadline"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"At the deadline"}],["$","td",null,{"children":["stopped at the next safe point, ",["$","code",null,{"children":"ETIMEOUT"}]]}],["$","td",null,{"children":"the same, or the tokens so far if the caller allows it"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Runtimes allowed"}],["$","td",null,{"children":"native ones that never allocate while running"}],["$","td",null,{"children":"any, ONNX Runtime included"}]]}]]}]]}]}]
+23:["$","p",null,{"children":["A safety request never waits behind an LLM generation: no queue, no shared worker, and on QNX the thread serving it runs at the priority of the thread that asked. How each lane works, step by step: ",["$","$L3c",null,{"href":"/docs/how-it-works/safety-lane","children":"the safety lane"}]," and ",["$","$L3c",null,{"href":"/docs/how-it-works/copilot-lane","children":"the co-pilot lane"}],"."]}]
+24:["$","$L1d",null,{"as":"h2","id":"the-processes-and-what-outlives-them","children":"The processes, and what outlives them"}]
+25:["$","p",null,{"children":["The service never runs alone. ",["$","code",null,{"children":"score-aip -W"}]," starts it as a child and watches it, and two small shared-memory objects carry what must survive a crash."]}]
+26:["$","$L1e",null,{"caption":"The supervisor restarts the service on a crash or a missed heartbeat. The black box survives the process that wrote it.","chart":"flowchart LR\nsup[\"score-aip -W<br/>supervisor\"] -- \"posix_spawnp()<br/>restarts on death\" --> srv[\"score-aip<br/>the service\"]\nsrv -- \"beats every 50 ms\" --> hb[(\"/scoreai-hb-pid<br/>heartbeat\")]\nsup -- \"reads every 50 ms,<br/>SIGKILL after 500 ms silent\" --> hb\nsrv -- \"last 64 events,<br/>lock-free ring\" --> bb[(\"/scoreai-bb_dev_score_aip<br/>black box\")]\nsrv2[\"the next instance\"] -- \"reads the dead one's,<br/>writes a post-mortem\" --> bb\nsrv -- \"attaches\" --> dev[\"/dev/score/aip<br/>/dev/score/status\"]\nsrv --> store[(\"package store<br/>atomic renames\")]\nclassDef paint fill:#FFD400,stroke:#FFD400,color:#05080B\nclassDef lane fill:#151d25,stroke:#8a949e,color:#f3f5f6\nclassDef stop fill:#2a1416,stroke:#FF5A4E,color:#ffd9d6\nclassDef go fill:#0f2219,stroke:#31D07C,color:#d6ffe8\nclass sup,srv lane"}]
+27:["$","p",null,{"children":["What each part is for is on the ",["$","$L3c",null,{"href":"/docs/how-it-works/recovery","children":"recovery"}]," page."]}]
+28:["$","$L1d",null,{"as":"h2","id":"one-brake-request-end-to-end","children":"One brake request, end to end"}]
+29:["$","$L1e",null,{"caption":"A safety request on QNX: the kernel carries the client's priority to the thread that serves it, and the reply comes straight back.","chart":"sequenceDiagram\nautonumber\nparticipant B as Brake loop (prio 30)\nparticipant L as libscoreai\nparticipant K as QNX kernel\nparticipant S as score-aip pool thread\nparticipant M as Perception model\nB->>L: scoreai_invoke(session, scan, 10 ms)\nL->>K: TimerTimeout(SEND, REPLY, 10 ms), devctlv(INVOKE)\nK->>S: MsgReceive: the thread now runs at priority 30\nS->>S: access check (invoke), read the input\nS->>M: run, polling aip_should_stop()\nM-->>S: CLEAR / CAUTION / BRAKE\nS-->>K: MsgReplyv(header, output)\nK-->>L: unblocked with the answer\nL-->>B: decision, latency, served_prio = 30\n"}]
+2a:["$","$L1d",null,{"as":"h2","id":"the-code-by-part","children":"The code, by part"}]
+2b:["$","$L3d",null,{"children":[["$","$L3e",null,{"name":"include","defaultOpen":true,"children":[["$","$L3f",null,{"name":"scoreai.h  (the public C API)"}],["$","$L3f",null,{"name":"aip_proto.h  (the wire protocol)"}],["$","$L3f",null,{"name":"aip_blackbox.h  (the black box layout)"}]]}],["$","$L3e",null,{"name":"client","children":["$","$L3f",null,{"name":"scoreai.c  (libscoreai: sessions, reconnect, replay)"}]}],["$","$L3e",null,{"name":"core","defaultOpen":true,"children":[["$","$L3f",null,{"name":"aip_core.c  (connections, sessions, lanes, jobs)"}],["$","$L3f",null,{"name":"aip_pkg.c  (the package store and lifecycle)"}],["$","$L3f",null,{"name":"aip_monitor.c  (the operating-domain monitor)"}],["$","$L3f",null,{"name":"aip_supervise.c, aip_heartbeat.c  (supervisor, alive check)"}],["$","$L3f",null,{"name":"aip_blackbox.c, aip_metrics.c"}]]}],["$","$L3e",null,{"name":"os/qnx","defaultOpen":true,"children":[["$","$L3f",null,{"name":"aip_server_qnx.c  (the resource manager)"}],["$","$L3f",null,{"name":"aip_platform_qnx.c  (sporadic workers, runmask, abilities)"}],["$","$L3f",null,{"name":"aip_access_qnx.c  (secpol, the safety ability)"}],["$","$L3f",null,{"name":"scoreai_transport_qnx.c  (devctlv, TimerTimeout, pulses)"}],["$","$L3f",null,{"name":"aip_nocode_qnx.c  (-X: no new code)"}]]}],["$","$L3e",null,{"name":"os/linux","children":["$","$L3f",null,{"name":"aip_server_linux.c, scoreai_transport_linux.c  (the same over a socket)"}]}],["$","$L3e",null,{"name":"backends","children":["$","$L3f",null,{"name":"native MLP, native LLM, ONNX Runtime, stub"}]}],["$","$L3e",null,{"name":"demo","children":[["$","$L3f",null,{"name":"demo_drive.c  (the 42 s drive and the dashboard)"}],["$","$L3f",null,{"name":"demo_mixed.c, demo_budget.c, demo_restart.c, demo_death.c, ..."}]]}],["$","$L3e",null,{"name":"tools","children":["$","$L3f",null,{"name":"scoreai_cli.c, aipkg.py, kernel_trace.py, compare_results.py, ..."}]}],["$","$L3e",null,{"name":"models","children":[["$","$L3f",null,{"name":"packages/  (signed packages)"}],["$","$L3f",null,{"name":"deploy.conf  (domains, budgets, rules)"}]]}]]}]
+2c:["$","$L1d",null,{"as":"h2","id":"qnx-and-linux-side-by-side","children":"QNX and Linux, side by side"}]
+2d:["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{}],["$","th",null,{"children":"QNX OS 8.0"}],["$","th",null,{"children":"Linux (development, CI)"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":"Transport"}],["$","td",null,{"children":["resource manager, ",["$","code",null,{"children":"devctlv()"}]]}],["$","td",null,{"children":[["$","code",null,{"children":"SOCK_SEQPACKET"}]," UNIX socket"]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Priority of the serving thread"}],["$","td",null,{"children":"the client's (inherited)"}],["$","td",null,{"children":"whatever the service thread has"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"QM workers"}],["$","td",null,{"children":[["$","code",null,{"children":"SCHED_SPORADIC"}]," budget, runmask"]}],["$","td",null,{"children":"plain threads"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Deadline delivery"}],["$","td",null,{"children":"kernel unblock pulse"}],["$","td",null,{"children":["client ",["$","code",null,{"children":"CANCEL"}]," frame"]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Client identity"}],["$","td",null,{"children":["kernel ",["$","code",null,{"children":"_msg_info"}]]}],["$","td",null,{"children":["$","code",null,{"children":"SO_PEERCRED"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Access control"}],["$","td",null,{"children":"libsecpol, a custom class"}],["$","td",null,{"children":"the same group rules, emulated"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Large inputs"}],["$","td",null,{"children":[["$","code",null,{"children":"shm_create_handle()"}]," for the service, read-only"]}],["$","td",null,{"children":"memfd sealed against writes"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Service death notice"}],["$","td",null,{"children":["$","code",null,{"children":"_PULSE_CODE_COIDDEATH"}]}],["$","td",null,{"children":["$","code",null,{"children":"POLLHUP"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Trace"}],["$","td",null,{"children":[["$","code",null,{"children":"trace_logi()"}]," user events in the kernel's trace"]}],["$","td",null,{"children":"none"}]]}]]}]]}]}]
+2e:["$","p",null,{"children":["The full architecture document, with every rule and its reason, is in ",["$","$L3c",null,{"href":"/docs/project/architecture-notes","children":"Architecture notes"}],"."]}]
+2f:["$","script","script-0",{"src":"/_next/static/chunks/3bzbblxh4bnh2.js","async":true}]
+30:["$","script","script-1",{"src":"/_next/static/chunks/3bqxdv4rex3ye.js","async":true}]
+31:["$","script","script-2",{"src":"/_next/static/chunks/1ly4rf1_s4hnf.js","async":true}]
+32:["$","$L40",null,{"children":["$","$38",null,{"name":"Next.MetadataOutlet","children":"$@41"}]}]
+3b:true
+d:300
+41:null
+d:C
+b:"$undefined"
+3a:"$undefined"
+33:"$undefined"

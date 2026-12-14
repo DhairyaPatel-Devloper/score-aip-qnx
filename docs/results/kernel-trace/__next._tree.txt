@@ -1,0 +1,10 @@
+:HL["/_next/static/chunks/2z74u3_cn2-2y.css","style"]
+:HL["/_next/static/media/BarlowCondensed_SemiBold-s.p.1hjo8gz8u6ehs.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/Barlow_Regular-s.p.1_an9h54i8619.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/Barlow_SemiBold-s.p.3hybnk24blem3.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/JetBrainsMono_Regular-s.p.01sk2zjb0p1n7.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/results/kernel_trace.svg","image"]
+3:[["children",{"s":"__PAGE__","h":160}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"results/kernel-trace","s":[]},"h":64,"c":"$Q3"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"b":"VM_gU9Mgt9pc9OXiBzX-i","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

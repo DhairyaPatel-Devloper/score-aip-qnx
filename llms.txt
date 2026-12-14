@@ -1,0 +1,51 @@
+# Twinlane
+
+
+- **Start here**
+- [Introduction](/llms.mdx/docs.md): Twinlane runs a car's brake-critical AI and its LLM co-pilot on one QNX OS 8.0 computer, each in its own lane.
+- [The problem](/llms.mdx/docs/problem.md): Two kinds of AI share one car computer. On an ordinary operating system, the urgent one waits behind the heavy one.
+- [Try it](/llms.mdx/docs/quickstart.md): One command runs the whole demo, on QNX OS 8.0 in a virtual machine, on a QNX board, or on Linux.
+- [Why QNX](/llms.mdx/docs/why-qnx.md): The QNX OS 8.0 features Twinlane is built on, what each one buys the car, where it is in the code, and what the run measured.
+
+- **How it works**
+- [Architecture](/llms.mdx/docs/how-it-works/architecture.md): One process owns every AI model on the machine. Apps talk to it through QNX message passing; inside, a safety lane and a co-pilot lane.
+- [The safety lane](/llms.mdx/docs/how-it-works/safety-lane.md): How a brake request is served at its client's priority with no queue, and stopped at its deadline by the QNX kernel.
+- [The co-pilot lane](/llms.mdx/docs/how-it-works/copilot-lane.md): How the LLM gets a CPU allowance instead of the whole machine, never holds a service thread, and answers a QNX app as a pulse.
+- [Recovery](/llms.mdx/docs/how-it-works/recovery.md): What happens when the AI service crashes, hangs or dies between two frames, and how the car keeps braking safely through it.
+- [Model lifecycle](/llms.mdx/docs/how-it-works/model-lifecycle.md): Signed packages, a store that survives crashes, a timing check on this computer, shadow runs, an operating-domain monitor, and rollback.
+- [Security](/llms.mdx/docs/how-it-works/security.md): Least privilege per operation, a kernel-checked safety lane, a service that gives up 30 abilities once it runs, and no new code after start-up.
+- [The drive and the dashboard](/llms.mdx/docs/how-it-works/dashboard.md): A 42-second drive that exercises every part, served live from the QNX target to a browser and recorded as a trace anyone can replay.
+
+- **Results**
+- [Results](/llms.mdx/docs/results.md): Every result of the QNX OS 8.0 run on one chart, each against its limit, with the steps, the checks and the raw files.
+- [The drive](/llms.mdx/docs/results/drive.md): Every perception answer of the 42-second QNX drive against its 10 ms deadline, and every event on the drive's timeline.
+- [QNX next to Linux](/llms.mdx/docs/results/qnx-vs-linux.md): The same code on QNX OS 8.0 and on Linux, measured the same way. What differs is what each kernel guarantees.
+- [The kernel trace](/llms.mdx/docs/results/kernel-trace.md): The QNX kernel's own record of the run, read back independently of the service's measurements.
+
+- **Guides**
+- [For judges](/llms.mdx/docs/guides/judges.md): The four criteria, each with the code and the output that show it.
+- [Codelab](/llms.mdx/docs/guides/codelab.md): Seventeen steps on the service, every command and output checked in CI.
+- [Run it on QNX](/llms.mdx/docs/guides/runbook-qnx.md): Build and run on QNX OS 8.0, in QEMU or on hardware.
+
+- **Reference**
+- [scoreai: the command line](/llms.mdx/docs/reference/cli.md): Every command of the scoreai tool, from its own help text.
+- [score-aip: the service](/llms.mdx/docs/reference/service.md): The service's options, its environment, and what each switch turns on.
+- [C client API](/llms.mdx/docs/reference/c-api.md): libscoreai: every function, type and status code, from include/scoreai.h.
+- [Wire protocol](/llms.mdx/docs/reference/protocol.md): Protocol 5: the messages between libscoreai and the service, from include/aip_proto.h.
+- [Dashboard HTTP endpoints](/llms.mdx/docs/reference/http.md): What demo_drive serves on port 8080: the page, the drive as server-sent events, and its latest state.
+
+- **More**
+- Project documents
+  - [Safety case](/llms.mdx/docs/project/safety-case.md): The safety argument in the terms of ISO 26262 and ISO/PAS 8800.
+  - [Security](/llms.mdx/docs/project/security.md): Threats, controls and where each is in the code.
+  - [Audit](/llms.mdx/docs/project/audit.md): Static analysis, fuzzing, and every QNX API checked against its documentation.
+  - [Architecture notes](/llms.mdx/docs/project/architecture-notes.md): The full architecture document from the repository.
+  - [Formats](/llms.mdx/docs/project/formats.md): The package, deployment and trace formats in detail.
+  - [S-CORE mapping](/llms.mdx/docs/project/s-core-mapping.md): What of the Eclipse S-CORE AI Platform request is implemented, and how.
+  - [Results tables](/llms.mdx/docs/project/results-tables.md): Every measured number, QNX next to Linux.
+  - [Upstream work](/llms.mdx/docs/project/upstream.md): Findings and pull requests sent to Eclipse S-CORE and QNX.
+  - [Requirements](/llms.mdx/docs/project/requirements.md): What the product must do, and where each requirement is met.
+  - [Roadmap](/llms.mdx/docs/project/roadmap.md): What comes next.
+  - [Changelog](/llms.mdx/docs/project/changelog.md): Every release and what it changed.
+  - [Brand](/llms.mdx/docs/project/brand.md): Twinlane's name, mark, colours and type.
+- [The code on GitHub](https://github.com/DhairyaPatel-Devloper/score-aip-qnx)
