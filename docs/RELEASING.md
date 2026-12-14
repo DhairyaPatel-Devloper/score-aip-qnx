@@ -9,6 +9,7 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.18](CHANGELOG.md#0618---2026-12-14) | 2026-12-14 | 5 | Shadow mode: a new model version runs on copies of live requests, never answers, and is compared with the active one; a deployment rule can hold its activation until it has been compared on N frames |
 | [0.6.17](CHANGELOG.md#0617---2026-12-14) | 2026-12-14 | 5 | A page for judges, a sourced case for why it matters, and a video storyboard filled from the run's numbers, with diagram frames |
 | [0.6.16](CHANGELOG.md#0616---2026-12-14) | 2026-12-14 | 5 | The run stopped at its deadline would have taken 48 minutes, measured (0.6.15 said hours); a second real-library run, 11 of 11 |
 | [0.6.15](CHANGELOG.md#0615---2026-12-14) | 2026-12-14 | 5 | The real ONNX Runtime 1.29.1 runs the adapter in CI on request: 10 of 10, the same class as the built-in runtime for 64 of 64 test vectors; the warm-up moved out of the core lock |
