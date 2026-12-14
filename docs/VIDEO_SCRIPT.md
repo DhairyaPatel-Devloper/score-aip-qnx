@@ -20,7 +20,7 @@ The words live in `video/script.json` and the numbers in the results folder;
 4. Restart `live.sh` just before recording so the drive starts at 0 s: the refused packages come at 8, 11 and 14 s, the upgrade at 17 s, the slow-pedestrian hold at 23 s, the rollback at 27 s, the sensor fault at 33 s, the crash at 38 s.
 5. Record the console commands after the drive ends, in the order of the scenes below.
 6. The diagram frames for scenes 2, 3, 4 and 15 are in `video/frames/` (PNG, 1920x1080, the dashboard's colours); `python3 video/frames/make_frames.py` redraws them from their SVGs.
-7. Fill the numbers from your QNX run first: `python3 tools/video_numbers.py --results results/qnx-<date> --write docs/VIDEO_SCRIPT.md`, then read the narration from that file.
+7. Use the numbers from your QNX run: it writes this storyboard filled with them, `results/qnx-<date>/VIDEO_SCRIPT.md`; copy it over docs/VIDEO_SCRIPT.md (or run `scripts/qnx_run.sh results results/qnx-<date>` to write it again), then read the narration from that file.
 
 ## The film at a glance
 

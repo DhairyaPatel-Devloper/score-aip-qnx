@@ -3,17 +3,15 @@
 Deadline: **15 December 2026, 2:00 pm ET** (16 December, 00:30 IST). Judging
 runs 15 to 29 January 2027. Category: **Automotive & Mobility**.
 
-Each step says who does it and how long it takes. Steps 1, 4 and 6 can be done
+Each step says who does it and how long it takes. Steps 4 and 6 can be done
 from a phone.
 
-## 1. Merge and tag the releases (Harsh or Dhairya, 5 minutes, when Harsh says)
+## 1. Tag the releases (Harsh or Dhairya, 5 minutes)
 
-- Done: PR #61 (release 0.5.0) is merged; main was `ba39b8f`, CI green.
-- Open, not merged yet (Harsh decides when): PR #62 (release 0.6.0) and the
-  patch releases stacked on it: 0.6.1 in PR #63, 0.6.2 in PR #64, 0.6.3 in
-  PR #65, 0.6.4 in PR #66, 0.6.5 in PR #67, 0.6.6 in PR #68, 0.6.7 in
-  PR #69, 0.6.8 in PR #70, 0.6.9 in PR #71, 0.6.10 in PR #72, 0.6.11 in PR #73, 0.6.12 in PR #74, 0.6.13 in PR #75, 0.6.14 in PR #76, 0.6.15 in PR #77, 0.6.16 in PR #78, 0.6.17 in PR #79, 0.6.18 in PR #80, 0.6.19 in PR #81. Each later PR contains the earlier ones, so merging the newest (with a merge commit, not a squash)
-  brings them all in and closes the others.
+- Done: every release is merged. PR #61 (0.5.0), then on 14 Dec PRs #62
+  to #81 (0.6.0 to 0.6.19) in order, each with its own merge commit; since
+  then each patch release is merged once its CI passes (0.6.20 in PR #82).
+  The `harsh/*` branches stay, so the tag commands below work as written.
 - Then tag from a laptop. Each release commit keeps its own tag; push at
   most three tags at once, or GitHub starts no workflow for them:
   `git fetch origin '+refs/heads/harsh/*:refs/remotes/origin/harsh/*' && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git tag -a v0.6.0 db8c071 -m "score-aip 0.6.0" && git tag -a v0.6.1 origin/harsh/v0.6.1 -m "score-aip 0.6.1" && git push origin v0.5.0 v0.6.0 v0.6.1`
@@ -23,6 +21,7 @@ from a phone.
   then `git tag -a v0.6.11 origin/harsh/v0.6.11 -m "score-aip 0.6.11" && git tag -a v0.6.12 origin/harsh/v0.6.12 -m "score-aip 0.6.12" && git tag -a v0.6.13 origin/harsh/v0.6.13 -m "score-aip 0.6.13" && git push origin v0.6.11 v0.6.12 v0.6.13`
   then `git tag -a v0.6.14 origin/harsh/v0.6.14 -m "score-aip 0.6.14" && git tag -a v0.6.15 origin/harsh/v0.6.15 -m "score-aip 0.6.15" && git tag -a v0.6.16 origin/harsh/v0.6.16 -m "score-aip 0.6.16" && git push origin v0.6.14 v0.6.15 v0.6.16`
   then `git tag -a v0.6.17 origin/harsh/v0.6.17 -m "score-aip 0.6.17" && git tag -a v0.6.18 origin/harsh/v0.6.18 -m "score-aip 0.6.18" && git tag -a v0.6.19 origin/harsh/v0.6.19 -m "score-aip 0.6.19" && git push origin v0.6.17 v0.6.18 v0.6.19`
+  then `git tag -a v0.6.20 origin/harsh/v0.6.20 -m "score-aip 0.6.20" && git push origin v0.6.20`
   (for a later patch release, tag its branch head the same way). The
   explicit fetch also works in a clone made with `--single-branch`. Claude
   rehearsed every tag with `tools/release_dry_run.sh` on 13 Dec (build,
@@ -32,10 +31,11 @@ from a phone.
   version header and the changelog agree, and publishes the release with
   the changelog notes, the source and Linux tarballs and their SHA-256
   sums. If it does not start: Actions → release → Run workflow → the tag.
-- After the merge (main then has `scoreai wait` and step 15), the codelab in
-  QNX's official codelabs is updated from the checked one: Claude has the
-  commit ready on Harsh's fork (`harshbhx/codelabs`, branch
-  `add-safety-ai-llm-codelab`); pushing it updates qnx/codelabs#146.
+- The codelab in QNX's official codelabs is updated from the checked one:
+  Claude has two commits ready on Harsh's fork (`harshbhx/codelabs`, branch
+  `add-safety-ai-llm-codelab`), regenerated from 0.6.19 and checked with
+  claat and that repository's 41 tests. Pushing them updates
+  qnx/codelabs#146; they wait for Harsh's OK.
 - Optional, the earlier releases (four tags: push them in two goes):
   `git tag -a v0.1.0 9df4c97 -m "score-aip 0.1.0" && git tag -a v0.2.0 50cc899 -m "score-aip 0.2.0" && git tag -a v0.3.0 5fa9f59 -m "score-aip 0.3.0" && git tag -a v0.4.0 872d133 -m "score-aip 0.4.0" && git push origin v0.1.0 v0.2.0 && git push origin v0.3.0 v0.4.0`
 
@@ -50,8 +50,8 @@ scripts/qnx_run.sh all
 
 This is the step the judges need most: the rules ask for proof that the
 project genuinely builds for or runs on QNX 8.0, and the video must show it
-running there. Run it on the final main, after the last merge (or, before
-any merge, on the newest release branch: `git checkout harsh/v0.6.19`).
+running there. Run it on main (`git checkout main && git pull`): since
+14 Dec it holds every release.
 
 Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
 
@@ -80,11 +80,13 @@ to the v0.6.0 release.
 
 ## 3. The video (Dhairya and Harsh, 1 to 2 hours)
 
-- First put the QNX run's numbers into the storyboard:
-  `python3 tools/video_numbers.py --results results/qnx-<date> --write docs/VIDEO_SCRIPT.md`.
-  It says on the spot if the run does not show what a scene claims (a missed
-  deadline, no sporadic budget), so nothing false gets said on camera.
-- Follow docs/VIDEO_SCRIPT.md (2:55, fourteen scenes: the plain problem, what
+- The QNX run writes the storyboard with its own numbers:
+  `results/qnx-<date>/VIDEO_SCRIPT.md`. Copy it over docs/VIDEO_SCRIPT.md
+  and commit it with the results (`scripts/qnx_run.sh results
+  results/qnx-<date>` writes it again). It says on the spot if the run does
+  not show what a scene claims (a missed deadline, no sporadic budget), so
+  nothing false gets said on camera.
+- Follow docs/VIDEO_SCRIPT.md (2:58, fifteen scenes: the plain problem, what
   it is, the drive on QNX, why QNX, proof), recorded from
   `scripts/qnx_run.sh live`. The diagram frames for scenes 2, 3, 4 and 15 are
   ready in `video/frames/`; the kernel-trace scene uses the files from step 2.

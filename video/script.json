@@ -14,7 +14,7 @@
     "Restart `live.sh` just before recording so the drive starts at 0 s: the refused packages come at 8, 11 and 14 s, the upgrade at 17 s, the slow-pedestrian hold at 23 s, the rollback at 27 s, the sensor fault at 33 s, the crash at 38 s.",
     "Record the console commands after the drive ends, in the order of the scenes below.",
     "The diagram frames for scenes {frame_scenes} are in `video/frames/` (PNG, 1920x1080, the dashboard's colours); `python3 video/frames/make_frames.py` redraws them from their SVGs.",
-    "Fill the numbers from your QNX run first: `python3 tools/video_numbers.py --results results/qnx-<date> --write docs/VIDEO_SCRIPT.md`, then read the narration from that file."
+    "Use the numbers from your QNX run: it writes this storyboard filled with them, `results/qnx-<date>/VIDEO_SCRIPT.md`; copy it over docs/VIDEO_SCRIPT.md (or run `scripts/qnx_run.sh results results/qnx-<date>` to write it again), then read the narration from that file."
   ],
   "scenes": [
     {

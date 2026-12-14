@@ -12,6 +12,10 @@
 #                                port 8080 forwarded: the live drive dashboard
 #                                is served by QNX at http://localhost:8080
 #   scripts/qnx_run.sh all       build + test
+#   scripts/qnx_run.sh results DIR
+#                                redo the steps on this computer for a results
+#                                folder: check the drive trace, put it next to
+#                                the Linux reference, fill the video storyboard
 #
 # Needs: QNX SDP 8.0 (qnxsdp-env.sh), qemu-system-x86_64, mtools, dosfstools,
 # and a QNX QEMU image from:
@@ -115,6 +119,34 @@ qemu() {    # $1: extra -nic options
                -nic "user,model=e1000$1" -rtc base=utc)
 }
 
+# What the run does on this computer once the guest is done; `results DIR`
+# runs it again on a folder (after a fix, or if python3 was missing then).
+host_checks() {
+    local out=$1
+    if [ -s "$out/kernel_trace.txt" ] && command -v python3 >/dev/null 2>&1; then
+        say "what the kernel trace shows (kernel_trace.md, kernel_trace.svg)"
+        python3 tools/kernel_trace.py "$out/kernel_trace.txt" --out "$out" --results "$out/results.txt" || true
+        gzip -9f "$out/kernel_trace.txt"      # kept for review; the .kev opens in Momentics
+    fi
+    if [ -s "$out/drive_trace.jsonl" ] && command -v python3 >/dev/null 2>&1; then
+        say "checking the QNX drive trace"
+        python3 tests/check_drive.py "$out/drive_trace.jsonl" --strict-rt | tee "$out/check_drive.txt" || true
+        say "QNX next to the Linux reference"
+        python3 tools/compare_results.py results/linux-20261213 "$out" | tee "$out/compare.md" || true
+    fi
+    if [ -s "$out/results.txt" ] && command -v python3 >/dev/null 2>&1; then
+        say "the video storyboard with this run's numbers ($out/VIDEO_SCRIPT.md)"
+        python3 tools/video_numbers.py --results "$out" --write "$out/VIDEO_SCRIPT.md" || true
+    fi
+}
+
+do_results() {
+    local out=${1%/}
+    [ -n "$out" ] && [ -d "$out" ] || die "no results folder ${out:-(none given)}"
+    host_checks "$out"
+    say "done; to use these numbers in the video: cp $out/VIDEO_SCRIPT.md docs/VIDEO_SCRIPT.md"
+}
+
 do_test() {
     payload
     local log="/tmp/score-aip-qnx-$STAMP.log" fifo=/tmp/score-aip-qnx.in
@@ -149,17 +181,7 @@ do_test() {
     tr -d '\r' < "$log" > "$out/console.log"
     cp "$BUILD/build.log" "$BUILD/file.txt" "$out/" 2>/dev/null   # the qcc build that produced these binaries
     [ -f "$out/drive.txt" ] && grep -E '^(\{|RESULT)' "$out/drive.txt" > "$out/drive_trace.jsonl"
-    if [ -s "$out/kernel_trace.txt" ] && command -v python3 >/dev/null 2>&1; then
-        say "what the kernel trace shows (kernel_trace.md, kernel_trace.svg)"
-        python3 tools/kernel_trace.py "$out/kernel_trace.txt" --out "$out" --results "$out/results.txt" || true
-        gzip -9f "$out/kernel_trace.txt"      # kept for review; the .kev opens in Momentics
-    fi
-    if [ -s "$out/drive_trace.jsonl" ] && command -v python3 >/dev/null 2>&1; then
-        say "checking the QNX drive trace"
-        python3 tests/check_drive.py "$out/drive_trace.jsonl" --strict-rt | tee "$out/check_drive.txt" || true
-        say "QNX next to the Linux reference"
-        python3 tools/compare_results.py results/linux-20261213 "$out" | tee "$out/compare.md" || true
-    fi
+    host_checks "$out"
     say "results in $out"
     [ -f "$out/summary.txt" ] && cat "$out/summary.txt"
     [ -f "$out/results.txt" ] && cat "$out/results.txt"
@@ -276,5 +298,6 @@ case "${1:-all}" in
     test)  do_test ;;
     live)  do_live ;;
     all)   do_build && do_test ;;
-    *)     sed -n '3,20p' "$0"; exit 2 ;;
+    results) do_results "${2:-}" ;;
+    *)     awk 'NR >= 3 && /^set -u$/ { exit } NR >= 3' "$0"; exit 2 ;;   # the header
 esac
