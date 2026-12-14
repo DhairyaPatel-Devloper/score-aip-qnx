@@ -16,7 +16,7 @@ export PATH
 . /mnt/libs.sh > $R/libs.txt 2>&1
 : > $R/summary.txt
 
-{ echo "commit: $(cat /mnt/commit.txt 2>/dev/null)"; uname -a; date; } > $R/target.txt
+{ echo "commit: $(cat /mnt/commit.txt 2>/dev/null)"; echo "qemu accel: $(cat /mnt/accel.txt 2>/dev/null)"; uname -a; date; } > $R/target.txt
 pidin info >> $R/target.txt 2>&1
 
 # -W: a supervisor restarts the service if it dies (demo_restart and the
@@ -109,6 +109,7 @@ run status_restarted scoreai status                # "Last crash": the new insta
 # kill it once more between two ticks of a 50 Hz loop: a _PULSE_CODE_COIDDEATH
 # pulse tells the loop at once (a channel with _NTO_CHF_COID_DISCONNECT)
 run death         demo_death -T qnx-qemu
+run odd           demo_odd                     # operating-domain monitor: six real scans
 cp /tmp/scoreai-postmortem-*.txt $R/ 2>/dev/null  # the post-mortem it wrote
 
 grep -h "^RESULT" $R/*.txt > $R/results.txt 2>/dev/null

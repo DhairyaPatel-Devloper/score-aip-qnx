@@ -14,6 +14,102 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.0] - 2026-12-13
+
+Protocol 5: invoke replies and model statistics carry the operating-domain
+monitor's verdict, and requests can ask for the trained domain only. A 0.5
+client is refused at connect (`SCOREAI_EVERSION`); upgrade clients and
+service together. The packages are re-signed with a new development key:
+trust the new `models/trust/dev.pub`. Theme: a model should say when an
+input is outside what it was trained on, and the system should act on it.
+Branch `harsh/v0.6-domain-monitor`.
+
+### Better than 0.5.0
+
+| | 0.5.0 | 0.6.0 |
+|---|---|---|
+| An input outside what perception was trained on (ego speed above 35 or below 3 m/s, road edges beyond 8 m) | answered as confidently as any other; at 38.6 m/s it says CLEAR for an obstacle that needs BRAKE, and nothing tells | every answer says whether the input was inside, and what was outside: `ego_speed 38.62 m/s above the trained 35.08`. Caught: 100% of the out-of-range speeds, 96.4% of the wider roads, 31.5% of spray; false alarms on held-out training data 0.1% |
+| An application that must not act on such an answer | could not tell | `SCOREAI_F_IN_DOMAIN` per request, or `monitor=enforce` in the model's deployment rule: refused with `SCOREAI_EDOMAIN` before the model runs |
+| The drive scenario | 42% of its frames were below the trained speeds, unnoticed; at 23 s the car crawled at 2.4 m/s towards a pedestrian 13 m ahead on a CLEAR from that untrained regime | the dashboard shows the verdict; outside the domain a CLEAR needs a fixed lane rule on the scan: 111 frames held, no collision |
+| Getting the QNX run right the first time | the runbook | `scripts/qnx_run.sh doctor` checks the computer first, `ACCEL=kvm` for timings close to hardware, and the eight rarest QNX calls checked against their 8.0 reference pages |
+| Tests | 339 unit checks | 431 unit checks; the C monitor cross-checked against its Python reference; `demo_odd`; the drive's monitor checks |
+
+### Added
+
+- **Operating-domain monitor** (`core/aip_monitor.c`, AIPM v1 in
+  docs/FORMATS.md). A package may carry `monitor/domain.aipm`, listed and
+  hashed in the signed manifest like the model. It holds the trained bounds
+  of every input (groups say where 0 means "no reading") and a small novelty
+  network, an autoencoder run by the native MLP runtime; its reconstruction
+  error over the readings, divided by the threshold fitted on the training
+  data, is the novelty score. The service checks every request to such a
+  model before the model runs, on a private copy of the input, and runs the
+  model on that copy. The reply carries flags, the novelty score and a
+  detail naming the first value outside. The service counts checked,
+  outside the bounds, novel and refused per model; `scoreai models`, the
+  model statistics and the QNX status file show them. A monitor that does
+  not fit the model's input stops the load.
+- **`SCOREAI_F_IN_DOMAIN` and `monitor=enforce`**: refuse an input outside
+  the trained domain (`SCOREAI_EDOMAIN`, the model does not run) per request
+  or for every client of a model. `scoreai perceive -s` uses it.
+- **The perception monitor** (`tools/train/fit_monitor.py`): fitted on the
+  model's own training stream (150,000 scans, seed 7), with bounds widened
+  by 0.25% of each input's span and the novelty threshold at the 99.9th
+  percentile. `models/src/perception-1.0.0/monitor.json` measures it with
+  the real model on 5,000 scans per condition:
+
+  | condition | bounds | novelty | either | model right | missed brake |
+  |---|---|---|---|---|---|
+  | in-domain (held out) | 0.0% | 0.1% | 0.1% | 92.0% | 10.0% |
+  | motorway 36-45 m/s | 100% | 0.0% | 100% | 89.8% | 10.1% |
+  | creeping 0.5-2.5 m/s | 100% | 0.2% | 100% | 84.1% | 28.1% |
+  | wide road, edges 9-12 m | 96.4% | 3.4% | 96.4% | 79.6% | 13.4% |
+  | tunnel walls 2.2-3.5 m | 0.0% | 0.1% | 0.1% | 37.7% | 2.2% |
+  | spray, 10-30% of beams | 0.0% | 31.4% | 31.5% | 70.7% | 9.8% |
+
+- **`demo_odd`**: six real scans from the training generator
+  (`demo/odd_scans.h`, written by `tools/train/make_odd_scans.py` with the
+  true label and the verdict computed offline): the service's verdict must
+  match the offline one for every scan; the motorway scan is refused with
+  `SCOREAI_F_IN_DOMAIN`; the counters. It runs in the end-to-end test and on
+  the QNX target.
+- **The drive acts on the verdict.** Outside the trained domain a CLEAR is
+  not used alone: the car may move only if a fixed rule on the scan finds
+  no return in its lane within 20 m, else it eases off and holds; CAUTION
+  and BRAKE are followed as given. The trace carries the verdict per frame,
+  the dashboard shows it, and `check_drive.py --monitor` checks that no
+  out-of-domain CLEAR moved the car towards an obstacle in its lane.
+- **`scripts/qnx_run.sh doctor`**: checks the SDP (headers say 8.x, qcc
+  builds an x86_64 program), libsecpol, libslog2, libsocket, tracelogger,
+  QEMU, KVM, mtools, the image, python3-cryptography and free space, each
+  with its fix. `ACCEL=kvm` runs the guest on the real CPU; the accelerator
+  is written to `target.txt`. The runbook starts with the six commands a
+  helper runs.
+- **Prototype check** (docs/AUDIT.md): libsecpol, `ConnectClientInfoAble()`,
+  `procmgr_ability_create()`/`lookup()` and the shared-memory handles checked
+  against their QNX SDP 8.0 reference pages, with how the code reads each
+  result.
+
+### Changed
+
+- **Protocol 5** (`AIP_PROTO_VERSION`): monitor fields in the invoke reply
+  (synchronous, QM and the QNX asynchronous path) and in the model
+  statistics; `AIP_INV_IN_DOMAIN`.
+- The packages are rebuilt and re-signed (new development key); the
+  committed fixtures gain `bad/bad-monitor` and `stub-timed-1.0.0`.
+- `perception_data.make_sample()` takes the speed range, road edges and
+  spray as parameters; with the defaults the training stream is
+  bit-identical (checked by hash).
+
+### Known limits
+
+- Tunnel walls 2.2 to 3.5 m away are not caught (0.1%), although the model
+  is wrong on 62% of those scans, mostly false brakes (19.4%): every value
+  is inside its trained range and the novelty network reconstructs walls
+  well. Input-space Mahalanobis distance, a PCA residual, softmax
+  confidence, energy and a feature-space Mahalanobis distance caught at most
+  6.6%. Catching them needs an explicit road-geometry attribute.
+
 ## [0.5.0] - 2026-12-13
 
 Protocol 4: package replies carry a detail. A 0.4 client is refused at its

@@ -3,6 +3,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 #
+#   scripts/qnx_run.sh doctor    check this computer first: SDP, qcc, the
+#                                libraries we link, QEMU, KVM, the image
 #   scripts/qnx_run.sh build     make qnx (x86_64) with the SDP environment
 #   scripts/qnx_run.sh test      boot QEMU headless, run every demo and the
 #                                benchmark, collect results/qnx-<date>/
@@ -15,7 +17,9 @@
 # and a QNX QEMU image from:
 #   mkqnximage --type=qemu --arch=x86_64 --build      (in $IMAGE_DIR/..)
 # Environment: IMAGE_DIR (default /tmp/qimg/output), QNX_ENV (qnxsdp-env.sh),
-# TIMEOUT_S (test mode, default 1500), PORT (live mode, default 8080).
+# TIMEOUT_S (test mode, default 1500), PORT (live mode, default 8080),
+# ACCEL (tcg, the default, runs anywhere; kvm, where /dev/kvm is usable,
+# runs the guest on the real CPU, so its timings are close to hardware).
 set -u
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -23,6 +27,7 @@ IMAGE_DIR="${IMAGE_DIR:-/tmp/qimg/output}"
 BUILD="build/qnx-x86_64"
 EXTRA="${EXTRA:-/tmp/score-aip-payload.img}"
 PORT="${PORT:-8080}"
+ACCEL="${ACCEL:-tcg}"
 STAMP=$(date +%Y%m%d-%H%M)
 
 say()  { printf '\033[1m==> %s\033[0m\n' "$*"; }
@@ -62,7 +67,7 @@ payload() {
     export MTOOLS_SKIP_CHECK=1
     mmd -i "$EXTRA" ::/bin ::/trust ::/results ::/lib
     for f in score-aip scoreai demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz \
-             demo_stress demo_priority demo_drive demo_budget demo_restart demo_async demo_safety_gate demo_death; do
+             demo_stress demo_priority demo_drive demo_budget demo_restart demo_async demo_safety_gate demo_death demo_odd; do
         mcopy -i "$EXTRA" "$BUILD/$f" ::/bin/ || die "missing $BUILD/$f"
     done
     mcopy -i "$EXTRA" -s models/packages ::/packages
@@ -99,10 +104,11 @@ payload() {
         done
     done
     git rev-parse --short HEAD 2>/dev/null > /tmp/score-aip-commit.txt && mcopy -i "$EXTRA" /tmp/score-aip-commit.txt ::/commit.txt
+    echo "$ACCEL" > /tmp/score-aip-accel.txt && mcopy -i "$EXTRA" /tmp/score-aip-accel.txt ::/accel.txt
 }
 
 qemu() {    # $1: extra -nic options
-    exec_args=(-machine pc -cpu max -smp 2 -m 1G -accel tcg -nographic -monitor none
+    exec_args=(-machine pc -cpu max -smp 2 -m 1G -accel "$ACCEL" -nographic -monitor none
                -kernel "$IMAGE_DIR/ifs.bin"
                -drive file="$IMAGE_DIR/disk-qemu",format=raw,if=ide
                -drive file="$EXTRA",format=raw,if=ide
@@ -114,7 +120,7 @@ do_test() {
     local log="/tmp/score-aip-qnx-$STAMP.log" fifo=/tmp/score-aip-qnx.in
     rm -f "$fifo"; mkfifo "$fifo"; : > "$log"
     qemu ""
-    say "booting QNX in QEMU (TCG, 2 vCPUs); console log: $log"
+    say "booting QNX in QEMU ($ACCEL, 2 vCPUs); console log: $log"
     ( cat "$fifo"; sleep "${TIMEOUT_S:-1500}" ) | timeout "${TIMEOUT_S:-1500}" \
         qemu-system-x86_64 "${exec_args[@]}" -serial stdio > "$log" 2>&1 &
     local qpid=$!
@@ -171,7 +177,86 @@ do_live() {
     exec qemu-system-x86_64 "${exec_args[@]}" -serial mon:stdio
 }
 
+# Preflight: everything the build and the run need, each with its fix.
+# Exit status 0 when nothing blocks the run; notes do not block it.
+do_doctor() {
+    local bad=0 d lib tool hit
+    ok()   { printf '  \033[32mok\033[0m     %s\n' "$*"; }
+    need() { printf '  \033[31mneeds\033[0m  %s\n' "$*"; bad=$((bad + 1)); }
+    note() { printf '  \033[33mnote\033[0m   %s\n' "$*"; }
+    say "checking this computer for a QNX run"
+    if (sdp) > /dev/null 2>&1; then
+        sdp
+        ok "QNX SDP environment: QNX_TARGET=$QNX_TARGET"
+        hit=$(grep -rhm1 "define[[:space:]]*_NTO_VERSION" "$QNX_TARGET/usr/include/sys/" 2>/dev/null | awk '{print $3}' | head -1)
+        case "$hit" in
+            8*) ok "headers say _NTO_VERSION $hit (QNX OS 8.x)" ;;
+            "") note "could not read _NTO_VERSION from the SDP headers; make sure this is SDP 8.0" ;;
+            *)  need "headers say _NTO_VERSION $hit: this project targets QNX SDP 8.0" ;;
+        esac
+        printf '#include <sys/neutrino.h>\nint main(void) { return ChannelCreate(0) < 0; }\n' > /tmp/score-aip-probe.c
+        if qcc -Vgcc_ntox86_64 -o /tmp/score-aip-probe /tmp/score-aip-probe.c 2> /tmp/score-aip-probe.err; then
+            ok "qcc builds x86_64 programs for QNX"
+        else
+            need "qcc cannot build for x86_64: $(head -1 /tmp/score-aip-probe.err) (is the SDP license activated?)"
+        fi
+        for lib in libsecpol libslog2 libsocket; do
+            hit=""
+            for d in "$QNX_TARGET/x86_64/usr/lib" "$QNX_TARGET/x86_64/lib"; do
+                ls "$d/$lib".* > /dev/null 2>&1 && hit=$d
+            done
+            if [ -n "$hit" ]; then ok "$lib in $hit"; continue; fi
+            case $lib in
+                libsecpol) need "libsecpol not in the SDP: build with 'make TARGET=qnx SECPOL=0' and tell Harsh" ;;
+                libslog2)  need "libslog2 not in the SDP: build with 'make TARGET=qnx SLOG2=0' and tell Harsh" ;;
+                libsocket) need "libsocket not in the SDP: only demo_drive needs it; drop -lsocket from DEMOLIBS in the Makefile and tell Harsh" ;;
+            esac
+        done
+        for tool in tracelogger traceprinter; do
+            hit=""
+            for d in usr/bin usr/sbin bin sbin; do
+                [ -x "$QNX_TARGET/x86_64/$d/$tool" ] && hit=$d
+            done
+            if [ -n "$hit" ]; then ok "$tool for the kernel trace"
+            else note "$tool not in the SDP: the kernel-trace step is skipped unless the image has it"; fi
+        done
+    else
+        need "QNX SDP 8.0: install it with the QNX Software Center (free non-commercial licence), then 'source ~/qnx800/qnxsdp-env.sh' or set QNX_ENV"
+    fi
+    if command -v qemu-system-x86_64 > /dev/null; then
+        ok "$(qemu-system-x86_64 --version | head -1)"
+    else
+        need "qemu-system-x86_64: sudo apt install qemu-system-x86"
+    fi
+    if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+        if [ "$ACCEL" = kvm ]; then ok "KVM in use (ACCEL=kvm): timings close to the real CPU"
+        else note "KVM is usable here: 'ACCEL=kvm $0 test' runs the guest on the real CPU; the default, TCG, emulates it (slower, timings stretched)"; fi
+    else
+        [ "$ACCEL" = kvm ] && need "ACCEL=kvm but /dev/kvm is not usable: add yourself to the kvm group, or drop ACCEL"
+        note "no KVM: QEMU emulates the CPU (TCG); the run works, latencies are stretched"
+    fi
+    command -v mcopy > /dev/null && ok "mtools" || need "mtools: sudo apt install mtools"
+    { command -v mkfs.fat > /dev/null || [ -x /usr/sbin/mkfs.fat ]; } && ok "mkfs.fat" || need "mkfs.fat: sudo apt install dosfstools"
+    if [ -f "$IMAGE_DIR/ifs.bin" ] && [ -f "$IMAGE_DIR/disk-qemu" ]; then
+        ok "QNX QEMU image in $IMAGE_DIR"
+    else
+        need "a QNX QEMU image in $IMAGE_DIR: mkdir -p ${IMAGE_DIR%/output} && cd ${IMAGE_DIR%/output} && mkqnximage --type=qemu --arch=x86_64 --build (or set IMAGE_DIR)"
+    fi
+    python3 -c "import cryptography" 2> /dev/null && ok "python3-cryptography (the timing-admission refusal runs)" ||
+        note "python3-cryptography missing: the timing-admission refusal step is skipped (sudo apt install python3-cryptography)"
+    hit=$(df -Pm /tmp 2> /dev/null | awk 'NR == 2 {print $4}')
+    [ -n "$hit" ] && [ "$hit" -lt 500 ] && note "only ${hit} MB free in /tmp; the run needs about 300 MB"
+    if [ -n "$(git status --porcelain 2> /dev/null)" ]; then
+        note "uncommitted changes: the results will name commit $(git rev-parse --short HEAD) but include them"
+    else
+        ok "clean checkout at $(git rev-parse --short HEAD)"
+    fi
+    if [ "$bad" -eq 0 ]; then say "ready: $0 all"; else say "$bad thing(s) to fix first"; fi
+    [ "$bad" -eq 0 ]
+}
+
 case "${1:-all}" in
+    doctor) do_doctor ;;
     build) do_build ;;
     test)  do_test ;;
     live)  do_live ;;

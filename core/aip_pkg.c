@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
+#include "aip_monitor.h"
 #include "aip_pkg.h"
 
 #include <dirent.h>
@@ -687,9 +688,16 @@ static int same_package(const char *src_dir, const char *dst, const aip_manifest
     return 1;
 }
 
+static void drop_blobs(uint8_t **blob, uint8_t **mon)
+{
+    if (blob && *blob) { free(*blob); *blob = NULL; }
+    if (mon && *mon) { free(*mon); *mon = NULL; }
+}
+
 static int verify_locked(aip_pkg_store_t *s, const char *name, const char *version,
                          int write_record, aip_manifest_t *m, char key_id[20],
-                         const aip_backend_t **backend, uint8_t **blob, size_t *blob_len);
+                         const aip_backend_t **backend, uint8_t **blob, size_t *blob_len,
+                         uint8_t **mon, size_t *mon_len);
 
 int aip_pkg_register(aip_pkg_store_t *s, const char *src_dir,
                      char name[AIP_NAME_MAX], char version[AIP_VER_MAX])
@@ -725,7 +733,7 @@ int aip_pkg_register(aip_pkg_store_t *s, const char *src_dir,
          * re-registering the genuine package repairs a damaged store. */
         aip_manifest_t sm;
         char kid[20];
-        int vr = verify_locked(s, m.name, m.version, 0, &sm, kid, NULL, NULL, NULL);
+        int vr = verify_locked(s, m.name, m.version, 0, &sm, kid, NULL, NULL, NULL, NULL, NULL);
         if (vr == AIP_PKGE_OK || vr == AIP_PKGE_RUNTIME_INCOMPATIBLE) {
             int same = same_package(src_dir, dst, &m);
             pthread_mutex_unlock(&s->mtx);
@@ -789,7 +797,8 @@ static void drop_record(const char *dir)
  * want_blob: return the verified bytes of the model file. */
 static int verify_locked(aip_pkg_store_t *s, const char *name, const char *version,
                          int write_record, aip_manifest_t *m, char key_id[20],
-                         const aip_backend_t **backend, uint8_t **blob, size_t *blob_len)
+                         const aip_backend_t **backend, uint8_t **blob, size_t *blob_len,
+                         uint8_t **mon, size_t *mon_len)
 {
     char dir[1024];
     if (!aip_name_ok(name) || !version || !*version) return AIP_PKGE_INVALID_ARGUMENT;
@@ -830,7 +839,7 @@ static int verify_locked(aip_pkg_store_t *s, const char *name, const char *versi
         size_t fl;
         if (pathf(fp, sizeof(fp), "%s/%s", dir, m->files[i].path) ||
             aip_read_file(fp, AIP_MODEL_FILE_MAX, &fb, &fl)) {
-            if (blob && *blob) { free(*blob); *blob = NULL; }
+            drop_blobs(blob, mon);
             drop_record(dir);
             return AIP_PKGE_HASH_MISMATCH;
         }
@@ -840,13 +849,16 @@ static int verify_locked(aip_pkg_store_t *s, const char *name, const char *versi
         aip_sha256_tag(d, tag);
         if (strcmp(tag, m->files[i].hash) != 0) {
             free(fb);
-            if (blob && *blob) { free(*blob); *blob = NULL; }
+            drop_blobs(blob, mon);
             drop_record(dir);
             return AIP_PKGE_HASH_MISMATCH;
         }
         if (blob && strcmp(m->files[i].path, model_rel) == 0 && !*blob) {
             *blob = fb;              /* these exact bytes were just hashed */
             *blob_len = fl;
+        } else if (mon && strcmp(m->files[i].path, AIP_MONITOR_FILE) == 0 && !*mon) {
+            *mon = fb;               /* the operating-domain monitor, hashed too */
+            *mon_len = fl;
         } else {
             free(fb);
         }
@@ -854,7 +866,7 @@ static int verify_locked(aip_pkg_store_t *s, const char *name, const char *versi
     char agg[72];
     aip_manifest_aggregate(m, agg);
     if (strcmp(agg, m->hash) != 0) {
-        if (blob && *blob) { free(*blob); *blob = NULL; }
+        drop_blobs(blob, mon);
         drop_record(dir);
         return AIP_PKGE_HASH_MISMATCH;
     }
@@ -862,7 +874,7 @@ static int verify_locked(aip_pkg_store_t *s, const char *name, const char *versi
     /* 4. runtime constraint against the compiled-in runtime */
     const aip_backend_t *be = aip_backend_find(m->runtime_id);
     if (!be || aip_semver_cmp_str(be->version(), m->runtime_min) < 0) {
-        if (blob && *blob) { free(*blob); *blob = NULL; }
+        drop_blobs(blob, mon);
         drop_record(dir);
         return AIP_PKGE_RUNTIME_INCOMPATIBLE;
     }
@@ -874,7 +886,7 @@ static int verify_locked(aip_pkg_store_t *s, const char *name, const char *versi
                          m->hash, key_id, be->id, be->version(), (long)time(NULL));
         if (n < 0 || (size_t)n >= sizeof(rec) || pathf(rp, sizeof(rp), "%s/.verified", dir) ||
             aip_write_file_atomic(rp, rec, (size_t)n)) {
-            if (blob && *blob) { free(*blob); *blob = NULL; }
+            drop_blobs(blob, mon);
             return AIP_PKGE_STORAGE_ERROR;
         }
     }
@@ -922,7 +934,7 @@ int aip_pkg_verify(aip_pkg_store_t *s, const char *name, const char *version)
     aip_manifest_t m;
     char kid[20];
     pthread_mutex_lock(&s->mtx);
-    int rc = verify_locked(s, name, version, 1, &m, kid, NULL, NULL, NULL);
+    int rc = verify_locked(s, name, version, 1, &m, kid, NULL, NULL, NULL, NULL, NULL);
     pthread_mutex_unlock(&s->mtx);
     return rc;
 }
@@ -940,7 +952,7 @@ int aip_pkg_activate(aip_pkg_store_t *s, const char *name, const char *version)
     } else if (!has_record(s, name, version, ".verified")) {
         rc = AIP_PKGE_NOT_VERIFIED;      /* verify() must come first */
     } else {
-        rc = verify_locked(s, name, version, 1, &m, kid, NULL, NULL, NULL);
+        rc = verify_locked(s, name, version, 1, &m, kid, NULL, NULL, NULL, NULL, NULL);
         if (rc == AIP_PKGE_OK) rc = select_version(s, name, version);
         else if (rc != AIP_PKGE_STORAGE_ERROR) rc = AIP_PKGE_NOT_VERIFIED;
     }
@@ -954,7 +966,7 @@ int aip_pkg_approve(aip_pkg_store_t *s, const char *name, const char *version)
     char kid[20];
     if (!aip_name_ok(name) || !version || !*version) return AIP_PKGE_INVALID_ARGUMENT;
     pthread_mutex_lock(&s->mtx);
-    int rc = verify_locked(s, name, version, 1, &m, kid, NULL, NULL, NULL);
+    int rc = verify_locked(s, name, version, 1, &m, kid, NULL, NULL, NULL, NULL, NULL);
     if (rc != AIP_PKGE_OK && rc != AIP_PKGE_NOT_FOUND && rc != AIP_PKGE_STORAGE_ERROR)
         rc = AIP_PKGE_NOT_VERIFIED;
     if (rc == AIP_PKGE_OK) {
@@ -1006,7 +1018,7 @@ int aip_pkg_rollback(aip_pkg_store_t *s, const char *name, char version[AIP_VER_
         if (!has_record(s, name, v, ".lkg")) continue;
         aip_manifest_t vm;
         char kid[20];
-        if (verify_locked(s, name, v, 1, &vm, kid, NULL, NULL, NULL) != AIP_PKGE_OK) continue;
+        if (verify_locked(s, name, v, 1, &vm, kid, NULL, NULL, NULL, NULL, NULL) != AIP_PKGE_OK) continue;
         aip_strlcpy(cand, v, sizeof(cand));
     }
     free(hb);
@@ -1040,7 +1052,7 @@ int aip_pkg_resolve(aip_pkg_store_t *s, const char *name, const char *constraint
         rc = AIP_PKGE_NOT_VERIFIED;
     } else {
         rc = verify_locked(s, name, cur, 0, &out->man, out->key_id, &out->backend,
-                           &out->blob, &out->blob_len);
+                           &out->blob, &out->blob_len, &out->monitor, &out->monitor_len);
         if (rc != AIP_PKGE_OK) rc = AIP_PKGE_NOT_VERIFIED;
         else if (!out->blob) rc = AIP_PKGE_NOT_VERIFIED;
     }
@@ -1060,7 +1072,7 @@ int aip_pkg_read_verified(aip_pkg_store_t *s, const char *name, const char *vers
         rc = AIP_PKGE_NOT_VERIFIED;
     } else {
         rc = verify_locked(s, name, version, 0, &out->man, out->key_id, &out->backend,
-                           &out->blob, &out->blob_len);
+                           &out->blob, &out->blob_len, &out->monitor, &out->monitor_len);
         if (rc != AIP_PKGE_OK || !out->blob) rc = AIP_PKGE_NOT_VERIFIED;
     }
     pthread_mutex_unlock(&s->mtx);
@@ -1123,6 +1135,9 @@ void aip_pkg_resolved_free(aip_resolved_t *r)
     free(r->blob);
     r->blob = NULL;
     r->blob_len = 0;
+    free(r->monitor);
+    r->monitor = NULL;
+    r->monitor_len = 0;
 }
 
 /* ---- listing ---- */

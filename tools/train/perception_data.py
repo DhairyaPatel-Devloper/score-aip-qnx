@@ -47,11 +47,15 @@ def _ray_hits_box(dist, lat, width, depth):
     return r
 
 
-def make_sample(rng: np.random.Generator):
-    speed = rng.uniform(3.0, 35.0)  # ego m/s
+def make_sample(rng: np.random.Generator, speed_range=(3.0, 35.0), edge_range=(4.5, 8.0), spray=None):
+    """One labelled sample. The defaults are the training distribution; the
+    other values let tools/train/fit_monitor.py build conditions the model
+    never saw (same code, so only the named condition differs). spray is a
+    (lo, hi) fraction of beams replaced by short spurious returns."""
+    speed = rng.uniform(*speed_range)  # ego m/s
     scan = np.full(N_BEAMS, np.inf)
     # road edges / guard rails
-    for edge in (rng.uniform(4.5, 8.0), -rng.uniform(4.5, 8.0)):
+    for edge in (rng.uniform(*edge_range), -rng.uniform(*edge_range)):
         with np.errstate(divide="ignore", invalid="ignore"):
             t = edge / np.sin(ANGLES)
         scan = np.where((t > 0) & (t < scan), t, scan)
@@ -95,6 +99,9 @@ def make_sample(rng: np.random.Generator):
     scan = np.where(scan > 0, np.maximum(scan + noise, 0.3), 0.0)
     drop = rng.random(N_BEAMS) < rng.uniform(0.0, 0.08)
     scan = np.where(drop, 0.0, scan)
+    if spray:  # spray or rain: spurious short returns, not in the training data
+        hit = rng.random(N_BEAMS) < rng.uniform(*spray)
+        scan = np.where(hit, rng.uniform(0.3, 6.0, N_BEAMS), scan)
 
     if rng.random() < 0.12:
         mode = rng.integers(0, 3)
@@ -113,12 +120,12 @@ def make_sample(rng: np.random.Generator):
     return x, label
 
 
-def dataset(n, seed):
+def dataset(n, seed, **conditions):
     rng = np.random.default_rng(seed)
     xs = np.zeros((n, N_BEAMS + 1), dtype=np.float32)
     ys = np.zeros(n, dtype=np.int64)
     for i in range(n):
-        xs[i], ys[i] = make_sample(rng)
+        xs[i], ys[i] = make_sample(rng, **conditions)
     return xs, ys
 
 

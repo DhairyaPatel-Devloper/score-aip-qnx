@@ -125,6 +125,11 @@ static void print_models(scoreai_t c, int header)
                st.sessions, (unsigned long long)st.invokes, (unsigned long long)st.partials,
                (unsigned long long)st.timeouts, (unsigned long long)st.cancels, ms(st.p50_ns),
                ms(st.p99_ns), ms(st.max_ns), (double)st.cpu_ns / 1e9, pr, fr);
+        if (st.monitored)
+            printf("  domain monitor (%s): checked %llu, outside bounds %llu, novel %llu, refused %llu%s%s\n",
+                   st.mon_enforce ? "enforced" : "flags", (unsigned long long)st.mon_checked,
+                   (unsigned long long)st.mon_bounds, (unsigned long long)st.mon_novel,
+                   (unsigned long long)st.mon_refused, st.mon_last[0] ? "; latest: " : "", st.mon_last);
     }
     if (n == 0) printf("(no models loaded)\n");
 }
@@ -282,10 +287,17 @@ static void make_scan(float *x, double obstacle_m, double speed)
 static int cmd_perceive(int argc, char **argv)
 {
     static const char *cls[] = { "CLEAR", "CAUTION", "BRAKE", "SENSOR_FAULT" };
-    int deadline_ms = 0, opt;
+    int deadline_ms = 0, strict = 0, opt;
     optind = 1;
-    while ((opt = getopt(argc, argv, "d:")) != -1) if (opt == 'd') deadline_ms = atoi(optarg);
-    if (optind + 1 >= argc) { fprintf(stderr, "scoreai perceive [-d ms] <obstacle_m|0> <speed_mps>\n"); return 2; }
+    while ((opt = getopt(argc, argv, "d:s")) != -1) {
+        if (opt == 'd') deadline_ms = atoi(optarg);
+        else if (opt == 's') strict = 1;
+    }
+    if (optind + 1 >= argc) {
+        fprintf(stderr, "scoreai perceive [-d ms] [-s] <obstacle_m|0> <speed_mps>\n"
+                        "  -s  refuse an input outside the model's trained domain\n");
+        return 2;
+    }
     float in[65], out[4] = { 0 };
     make_scan(in, atof(argv[optind]), atof(argv[optind + 1]));
     scoreai_t c = open_or_die();
@@ -295,9 +307,15 @@ static int cmd_perceive(int argc, char **argv)
     if (rc) { if (rc == SCOREAI_EVERIFY) fprintf(stderr, "load perception: %s\n", scoreai_pkg_strerror(pe)); return die("load perception", rc); }
     scoreai_request_t rq = { .input = in, .input_size = sizeof(in), .output = out,
                              .output_capacity = sizeof(out),
-                             .deadline_ns = deadline_ms ? scoreai_deadline_from_ms((uint32_t)deadline_ms) : 0 };
+                             .deadline_ns = deadline_ms ? scoreai_deadline_from_ms((uint32_t)deadline_ms) : 0,
+                             .flags = strict ? SCOREAI_F_IN_DOMAIN : 0 };
     scoreai_result_t r;
     rc = scoreai_invoke(c, s, &rq, &r);
+    if (rc == SCOREAI_EDOMAIN) {
+        printf("perception %s: refused, %s: %s\n", info.version, scoreai_strerror(rc), r.monitor_detail);
+        scoreai_close(c);
+        return 3;
+    }
     if (rc) return die("invoke", rc);
     if (r.output_size < sizeof(out)) {
         fprintf(stderr, "perception returned %zu bytes, expected %zu\n", r.output_size, sizeof(out));
@@ -308,6 +326,12 @@ static int cmd_perceive(int argc, char **argv)
     for (int i = 1; i < 4; i++) if (out[i] > out[best]) best = i;
     printf("perception %s: %s  (scores %.2f %.2f %.2f %.2f)  %.3f ms in runtime, %.3f ms total\n",
            info.version, cls[best], out[0], out[1], out[2], out[3], ms(r.latency_ns), ms(r.total_ns));
+    if (r.monitor & SCOREAI_MON_CHECKED) {
+        if (r.monitor & (SCOREAI_MON_BOUNDS | SCOREAI_MON_NOVEL))
+            printf("  domain monitor: OUTSIDE what the model was trained on: %s\n", r.monitor_detail);
+        else
+            printf("  domain monitor: inside what the model was trained on (novelty %.2f)\n", (double)r.novelty);
+    }
     scoreai_close(c);
     return 0;
 }

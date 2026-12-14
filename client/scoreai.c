@@ -378,6 +378,21 @@ int scoreai_unload(scoreai_t c, scoreai_session_t sess)
     return rc == SCOREAI_EUNAVAIL ? SCOREAI_EOK : (rc ? rc : m.result);
 }
 
+
+static uint32_t inv_flags(uint32_t f)
+{
+    return ((f & SCOREAI_F_PARTIAL_OK) ? AIP_INV_PARTIAL_OK : 0) |
+           ((f & SCOREAI_F_IN_DOMAIN) ? AIP_INV_IN_DOMAIN : 0);
+}
+
+static void copy_monitor(scoreai_result_t *res, const aip_msg_invoke_t *m)
+{
+    res->monitor = m->mon_flags;
+    res->novelty = m->mon_novelty;
+    memcpy(res->monitor_detail, m->mon_detail, sizeof(res->monitor_detail));
+    res->monitor_detail[sizeof(res->monitor_detail) - 1] = '\0';   /* from the wire */
+}
+
 int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t *req,
                    scoreai_result_t *res)
 {
@@ -409,7 +424,7 @@ int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t 
     aip_msg_invoke_t m;
     memset(&m, 0, sizeof(m));
     m.session_id = sid;
-    m.flags = (req->flags & SCOREAI_F_PARTIAL_OK) ? AIP_INV_PARTIAL_OK : 0;
+    m.flags = inv_flags(req->flags);
     m.deadline_ns = req->deadline_ns;
     m.input_len = (uint32_t)req->input_size;
     m.output_cap = (uint32_t)req->output_capacity;
@@ -444,6 +459,7 @@ int scoreai_invoke(scoreai_t c, scoreai_session_t sess, const scoreai_request_t 
         res->latency_ns = m.latency_ns;
         res->cpu_ns = m.cpu_ns;
         res->served_prio = m.served_prio;
+        copy_monitor(res, &m);
         res->queue_ns = m.queue_ns;
         res->progress = m.progress;
         res->domain = m.domain;
@@ -478,7 +494,7 @@ int scoreai_invoke_async(scoreai_t c, scoreai_session_t sess, const scoreai_requ
     int er = aipc_event_register(t, m.event);
     if (er) return er == ENOSYS ? SCOREAI_ENOSYS : SCOREAI_EINTERNAL;
     m.inv.session_id = sid;
-    m.inv.flags = (req->flags & SCOREAI_F_PARTIAL_OK) ? AIP_INV_PARTIAL_OK : 0;
+    m.inv.flags = inv_flags(req->flags);
     m.inv.deadline_ns = req->deadline_ns;
     m.inv.input_len = (uint32_t)req->input_size;
     m.inv.output_cap = (uint32_t)req->output_capacity;
@@ -538,6 +554,7 @@ int scoreai_collect(scoreai_t c, uint32_t ticket, void *output, size_t cap, scor
         res->latency_ns = m.r.latency_ns;
         res->cpu_ns = m.r.cpu_ns;
         res->served_prio = m.r.served_prio;
+        copy_monitor(res, &m.r);
         res->queue_ns = m.r.queue_ns;
         res->progress = m.r.progress;
         res->domain = m.r.domain;
@@ -716,6 +733,13 @@ int scoreai_model_stats(scoreai_t c, uint32_t index, scoreai_model_stats_t *st, 
         st->cpu_ns = m.cpu_ns;
         st->last_prio = m.last_prio;
         st->last_client_prio = m.last_client_prio;
+        st->monitored = m.monitored;
+        st->mon_enforce = m.mon_enforce;
+        st->mon_checked = m.mon_checked;
+        st->mon_bounds = m.mon_bounds;
+        st->mon_novel = m.mon_novel;
+        st->mon_refused = m.mon_refused;
+        put(st->mon_last, sizeof(st->mon_last), m.mon_last);
     }
     return m.result;
 }
@@ -747,6 +771,7 @@ const char *scoreai_strerror(int code)
     case SCOREAI_ENOSYS:    return "not supported by this build";
     case SCOREAI_EUNAVAIL:  return "service unavailable (restarting?); the next call reconnects";
     case SCOREAI_EVERSION:  return "client and service speak different protocol versions";
+    case SCOREAI_EDOMAIN:   return "input outside the model's trained domain";
     default:                return "unknown error";
     }
 }

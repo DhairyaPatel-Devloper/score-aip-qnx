@@ -7,6 +7,7 @@
  * usage: test_core <planner.aipl>
  */
 #include <fcntl.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +18,7 @@
 
 #include "aip_blackbox.h"
 #include "aip_core.h"
+#include "aip_monitor.h"
 #include "aip_pkg.h"
 #include "aip_util.h"
 #include "scoreai.h"
@@ -508,6 +510,181 @@ static void test_admission(const char *fx)
     }
 }
 
+/* The operating-domain monitor against the vectors tools/train/fit_monitor.py
+ * wrote with the Python reference: same flags, same novelty score. */
+#define MON_SRC "models/src/perception-1.0.0/"
+static void test_monitor_unit(void)
+{
+    uint8_t *b = NULL, *tv = NULL;
+    size_t n = 0, tvn = 0;
+    CHECK(aip_read_file(MON_SRC "monitor.aipm", 1u << 20, &b, &n) == 0, "read monitor.aipm");
+    CHECK(aip_read_file(MON_SRC "monitor_testvec.bin", 1u << 20, &tv, &tvn) == 0, "read monitor_testvec.bin");
+    if (!b || !tv) { free(b); free(tv); return; }
+    aip_monitor_t *m = NULL, *bad = NULL;
+    CHECK_EQ(aip_monitor_load(b, n, 65, &m), 0, "the perception monitor loads for a 65-input model");
+    CHECK(aip_monitor_load(b, n, 64, &bad) != 0 && !bad, "refused for a 64-input model");
+    CHECK(aip_monitor_load(b, n - 1, 65, &bad) != 0 && !bad, "a truncated file is refused");
+    b[0] ^= 1;
+    CHECK(aip_monitor_load(b, n, 65, &bad) != 0 && !bad, "a wrong magic is refused");
+    b[0] ^= 1;
+    uint32_t last0;
+    memcpy(&last0, b + 20, 4);                    /* group 0: first at 16, last at 20 */
+    uint32_t big = 70;
+    memcpy(b + 20, &big, 4);
+    CHECK(aip_monitor_load(b, n, 65, &bad) != 0 && !bad, "a group past the last input is refused");
+    memcpy(b + 20, &last0, 4);
+    if (!m) { free(b); free(tv); return; }
+    CHECK(aip_monitor_bytes(m) > 0, "it reports its size");
+
+    uint32_t k, dim;
+    memcpy(&k, tv, 4);
+    memcpy(&dim, tv + 4, 4);
+    CHECK(dim == 65 && tvn == 8 + (size_t)k * (dim * 4 + 8), "test vector layout");
+    const uint8_t *xs = tv + 8, *fl = xs + (size_t)k * dim * 4, *ra = fl + (size_t)k * 4;
+    aip_monitor_state_t *st = aip_monitor_state_new(m);
+    CHECK(st != NULL, "per-session state");
+    float x[65];
+    aip_monitor_result_t r;
+    const void *checked = NULL;
+    for (uint32_t i = 0; st && dim == 65 && i < k; i++) {
+        uint32_t want;
+        float ratio;
+        memcpy(x, xs + (size_t)i * dim * 4, sizeof(x));
+        memcpy(&want, fl + i * 4, 4);
+        memcpy(&ratio, ra + i * 4, 4);
+        CHECK_EQ(aip_monitor_check(m, st, x, sizeof(x), &r, &checked), 0, "check example");
+        CHECK((r.flags & AIP_MON_CHECKED) != 0, "example %u: the checked flag is set", i);
+        CHECK_EQ(r.flags & (AIP_MON_BOUNDS | AIP_MON_NOVEL), want, "example flags as in Python");
+        CHECK(fabsf(r.novelty - ratio) <= 1e-3f * fmaxf(1.0f, ratio),
+              "example %u: novelty %.5f, Python %.5f", i, r.novelty, ratio);
+        CHECK(checked && checked != (const void *)x && memcmp(checked, x, sizeof(x)) == 0,
+              "example %u: the model gets a private copy of exactly the checked bytes", i);
+    }
+    if (st && dim == 65 && k >= 3) {
+        memcpy(x, xs, sizeof(x));                 /* example 0: clean, in the training distribution */
+        aip_monitor_check(m, st, x, sizeof(x), &r, &checked);
+        CHECK(r.detail[0] == '\0' && r.novelty < 1.0f, "clean input: no detail (%s)", r.detail);
+        x[10] = 0.0f;                             /* 0 = no return on a range beam */
+        aip_monitor_check(m, st, x, sizeof(x), &r, &checked);
+        CHECK(!(r.flags & AIP_MON_BOUNDS), "a range beam with no return is not out of bounds");
+        memcpy(x, xs, sizeof(x));
+        x[64] = 0.0f;                             /* standing still: the speed is a real value */
+        aip_monitor_check(m, st, x, sizeof(x), &r, &checked);
+        CHECK((r.flags & AIP_MON_BOUNDS) && strstr(r.detail, "ego_speed 0.00 m/s below the trained 2.92"),
+              "standing still is outside the trained speeds: %s", r.detail);
+        x[64] = 41.2f;
+        aip_monitor_check(m, st, x, sizeof(x), &r, &checked);
+        CHECK((r.flags & AIP_MON_BOUNDS) && strstr(r.detail, "ego_speed 41.20 m/s above the trained 35.08"),
+              "41.2 m/s: %s", r.detail);
+        memcpy(x, xs, sizeof(x));
+        x[10] = NAN;
+        aip_monitor_check(m, st, x, sizeof(x), &r, &checked);
+        CHECK((r.flags & AIP_MON_BOUNDS) && strstr(r.detail, "range[10] is not a number"),
+              "NaN is out of bounds: %s", r.detail);
+        memcpy(x, xs + 5 * 65 * 4, sizeof(x));    /* example 5: spray, caught by novelty only */
+        aip_monitor_check(m, st, x, sizeof(x), &r, &checked);
+        CHECK(strncmp(r.detail, "novelty ", 8) == 0, "novelty detail: %s", r.detail);
+        CHECK_EQ(aip_monitor_check(m, st, x, sizeof(x) - 4, &r, &checked), -1, "a wrong input size");
+        CHECK_EQ(r.flags, 0, "no flags for a wrong size");
+    }
+    aip_monitor_state_free(st);
+    aip_monitor_free(m);
+    free(b);
+    free(tv);
+}
+
+/* The monitor inside the service: the signed perception package from the
+ * fixtures, a clean scan and one at 38 m/s, in report mode (answers and
+ * flags), per request (SCOREAI_F_IN_DOMAIN refuses) and enforced by the
+ * deployment rule (refused for every client). */
+static void test_monitor_core(const char *fx)
+{
+    if (!fx) return;
+    uint8_t *tv = NULL;
+    size_t tvn = 0;
+    if (aip_read_file(MON_SRC "monitor_testvec.bin", 1u << 20, &tv, &tvn) != 0) {
+        CHECK(0, "read monitor_testvec.bin");
+        return;
+    }
+    float clean[65], fast[65];
+    memcpy(clean, tv + 8, sizeof(clean));                 /* example 0: in the training data */
+    memcpy(fast, tv + 8 + sizeof(clean), sizeof(fast));   /* example 1: 38.08 m/s */
+    free(tv);
+    char trust[512], pkg[512];
+    snprintf(trust, sizeof(trust), "%s/trust", fx);
+    snprintf(pkg, sizeof(pkg), "%s/pkgs/perception-1.0.0", fx);
+    for (int enforce = 0; enforce < 2; enforce++) {
+        char store[200], conf[256], cmd[600];
+        snprintf(store, sizeof(store), "/tmp/aip-mon-test-%d-%d", (int)getpid(), enforce);
+        snprintf(conf, sizeof(conf), "%s.conf", store);
+        FILE *f = fopen(conf, "w");
+        CHECK(f != NULL, "write %s", conf);
+        if (!f) return;
+        fprintf(f, "perception safety%s\n", enforce ? " monitor=enforce" : "");
+        fclose(f);
+        aip_core_config_t cfg = { 0 };
+        cfg.store_dir = store;
+        cfg.trust_dir = trust;
+        cfg.deploy_conf = conf;
+        cfg.max_sessions_per_conn = 4;
+        core = aip_core_create(&cfg);
+        CHECK(core != NULL, "core with store %s", store);
+        if (!core) return;
+        aip_msg_pkg_t m;
+        memset(&m, 0, sizeof(m));
+        m.op = AIP_PKG_REGISTER;
+        aip_strlcpy(m.path, pkg, sizeof(m.path));
+        CHECK_EQ(aip_core_pkg(core, &m), SCOREAI_EOK, "register perception");
+        m.op = AIP_PKG_VERIFY;
+        snprintf(m.name, sizeof(m.name), "%s", "perception");
+        snprintf(m.version, sizeof(m.version), "%s", "1.0.0");
+        CHECK_EQ(aip_core_pkg(core, &m), SCOREAI_EOK, "verify it");
+        m.op = AIP_PKG_ACTIVATE;
+        CHECK_EQ(aip_core_pkg(core, &m), SCOREAI_EOK, "activate it");
+        aip_conn_t *k = conn_new(300);
+        aip_msg_load_t lm;
+        memset(&lm, 0, sizeof(lm));
+        snprintf(lm.name, sizeof(lm.name), "%s", "perception");
+        CHECK_EQ(aip_core_load(core, k, &lm), SCOREAI_EOK, "load perception with its monitor");
+        tjob_t t;
+        tjob_init(&t, k, lm.session_id, clean, sizeof(clean), 0, 0);
+        CHECK_EQ(run_wait(&t), SCOREAI_EOK, "a scan from the training distribution");
+        CHECK_EQ(t.job.mon_flags, AIP_MON_CHECKED, "checked and inside the trained domain");
+        CHECK_EQ(t.job.out_len, 16, "four class scores");
+        tjob_init(&t, k, lm.session_id, fast, sizeof(fast), 0, 0);
+        int rc = run_wait(&t);
+        if (!enforce) {
+            CHECK_EQ(rc, SCOREAI_EOK, "report mode: the model still answers at 38 m/s");
+            CHECK((t.job.mon_flags & AIP_MON_BOUNDS) &&
+                  strstr(t.job.mon_detail, "ego_speed 38.08 m/s above the trained 35.08"),
+                  "and the answer is flagged: %s", t.job.mon_detail);
+            CHECK_EQ(t.job.out_len, 16, "with its output");
+            tjob_init(&t, k, lm.session_id, fast, sizeof(fast), 0, AIP_INV_IN_DOMAIN);
+            CHECK_EQ(run_wait(&t), SCOREAI_EDOMAIN, "a request for the trained domain only is refused");
+            CHECK_EQ(t.job.out_len, 0, "without output");
+            CHECK_EQ(t.job.served_prio, -1, "the model did not run");
+        } else {
+            CHECK_EQ(rc, SCOREAI_EDOMAIN, "monitor=enforce refuses it for every client");
+            CHECK((t.job.mon_flags & AIP_MON_BOUNDS) && t.job.mon_detail[0], "and says why: %s",
+                  t.job.mon_detail);
+        }
+        aip_msg_model_stats_t ms;
+        memset(&ms, 0, sizeof(ms));
+        CHECK_EQ(aip_core_model_stats(core, &ms), SCOREAI_EOK, "model statistics");
+        CHECK(ms.monitored == 1 && ms.mon_enforce == (uint32_t)enforce, "monitored %u, enforce %u",
+              ms.monitored, ms.mon_enforce);
+        CHECK_EQ(ms.mon_checked, enforce ? 2 : 3, "requests checked");
+        CHECK_EQ(ms.mon_bounds, enforce ? 1 : 2, "outside the trained bounds");
+        CHECK_EQ(ms.mon_refused, 1, "refused");
+        CHECK(strstr(ms.mon_last, "ego_speed") != NULL, "the latest detail: %s", ms.mon_last);
+        aip_conn_close(core, k);
+        aip_core_destroy(core);
+        core = NULL;
+        snprintf(cmd, sizeof(cmd), "rm -rf '%s' '%s'", store, conf);
+        CHECK(system(cmd) == 0, "clean up %s", store);
+    }
+}
+
 int main(int argc, char **argv)
 {
     planner_path = argc > 1 ? argv[1] : "models/src/planner-1.0.0/planner.aipl";
@@ -534,6 +711,8 @@ int main(int argc, char **argv)
     test_admission(fixtures);
     test_blackbox();
     test_blackbox_concurrent();
+    test_monitor_unit();
+    test_monitor_core(fixtures);
     aip_rmtree(store);
     return t_done("test_core");
 }

@@ -86,6 +86,17 @@ QNX message passing:
   service's channel is destroyed, so the loop can brake gently before its
   next frame is even due (`demo_death`; Linux reference: told within 2 ms by
   `POLLHUP`).
+- **The model says when an input is outside what it was trained on.** A
+  network answers everything with the same confidence: perception was
+  trained on 3 to 35 m/s and at 38.6 m/s it calls an obstacle that needs
+  BRAKE "CLEAR". Its package now carries a signed operating-domain monitor
+  (the trained range of every input plus a small novelty network), and
+  every answer comes back with the verdict: `OUTSIDE: ego_speed 38.62 m/s
+  above the trained 35.08`. Out-of-range speeds are caught every time,
+  wider roads 96% of the time, with 0.1% false alarms; a client or the
+  integrator can have such inputs refused before the model runs. Turned on
+  in our own drive, it showed the car crawling towards a pedestrian on an
+  untrained CLEAR; now the car holds (`demo_odd`, the 23 s mark below).
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -108,6 +119,7 @@ served by the target itself (`scripts/qnx_run.sh live`).*
 | 14 s | A package signed by an unknown key | Refused at verify: `SIGNATURE_INVALID` |
 | 17 s | Signed planner 1.1.0 is installed | Verified, activated; clients reload |
 | 27 s | Its health check fails (injected) | Rolled back to the approved last-known-good 1.0.0 |
+| 23 s | The car has slowed to walking pace, a pedestrian 13 m ahead | Below its trained speeds perception's answers are flagged; outside that domain a CLEAR needs the scan to show the lane clear for 20 m, so the car holds |
 | 33 s | The sensor is blinded for 1.5 s | Perception says `SENSOR_FAULT`; minimal-risk stop |
 | 38 s | The AI service is killed with SIGKILL (`-K 38`) | Supervisor restarts it; clients reconnect and reload; the gap runs the fail-safe |
 
@@ -123,6 +135,12 @@ results come from `scripts/qnx_run.sh test` into [`results/`](results/) and
 
 *Crash test at 38 s: the decisions list shows the kill and the recovery, and
 "Crash recovery" sums it up.*
+
+![The dashboard at 23 s: the car at 6 km/h behind a pedestrian 13 m ahead; under the scene, in amber, "Outside its training: ego_speed 1.62 m/s below the trained 2.92. Holding: lane occupied."; the decisions list records perception leaving its trained domain](docs/img/dashboard-linux-domain.png)
+
+*23 s, release 0.6.0: below the speeds it was trained on, perception's
+answers are flagged, so its CLEAR is not trusted alone and the car holds
+behind the pedestrian.*
 
 ## Quick start
 
@@ -254,11 +272,17 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 - On QNX a read-only shared-memory handle stops the service from writing a
   client's buffer, but not the client from changing it mid-read. That can
   only spoil the client's own result. See [SECURITY.md](SECURITY.md).
+- The operating-domain monitor's rates are measured on the synthetic
+  generator the model was trained on. It does not catch tunnel walls (every
+  value stays inside its trained range): 0.1%, while the model is wrong on
+  62% of those scans. The table is in
+  [monitor.json](models/src/perception-1.0.0/monitor.json) and the
+  [changelog](docs/CHANGELOG.md).
 
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.5.0**, protocol 4 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.6.0**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.

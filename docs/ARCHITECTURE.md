@@ -386,6 +386,65 @@ perception 1.0.0 is admitted at a p99 of about 30 us of its 2 ms budget and
 `perception-xl`, an 8.5-million-parameter network made by
 `tools/make_xl_package.py` for the purpose, is refused at 8 to 16 ms.
 
+### The operating domain: is this input like the training data?
+
+A neural network answers every input with the same confidence, including
+inputs unlike anything it was trained on. The perception model was trained
+on ego speeds of 3 to 35 m/s; at 38.6 m/s it calls an obstacle that needs
+BRAKE "CLEAR", and nothing in its answer tells. So a package may carry what
+its model was trained on, `monitor/domain.aipm` (AIPM v1, docs/FORMATS.md),
+listed and hashed in the signed manifest like the model:
+
+- the trained bounds of every input: the smallest and largest value in the
+  training data, per element, widened by 0.25% of the span; groups name the
+  elements for messages and may say that 0 means "no reading" (a range beam
+  with no return), which is then not checked;
+- optionally a novelty network: an autoencoder trained on the same data to
+  reconstruct its standardised input, in AIPW v1 and run by the native MLP
+  runtime; the mean squared error over the readings divided by the 99.9th
+  percentile on the training data is the novelty score, above 1 means
+  unlike the training data.
+
+`core/aip_monitor.c` parses it at load (every field validated; the network's
+sizes confirmed by running it once; a monitor that does not fit the model's
+float32 input stops the load) and gives each session its own state, so no
+lock is taken per request. Each request to a monitored model is copied into
+that state, checked, and the model runs on the copy: it sees exactly the
+bytes that were checked, even when the input came in shared memory. The
+reply carries `AIP_MON_*` flags, the novelty score and a detail naming the
+first value outside (`ego_speed 38.62 m/s above the trained 35.08`). What
+happens next is the integrator's choice, per request or per model:
+
+| | the model runs | the client gets |
+|---|---|---|
+| default (report) | yes | the answer and the verdict |
+| `SCOREAI_F_IN_DOMAIN` on the request | no, if outside | `SCOREAI_EDOMAIN` and the detail |
+| `monitor=enforce` in the deployment rule | no, if outside, for every client | `SCOREAI_EDOMAIN` and the detail |
+
+The service counts per model what it checked, flagged and refused, with the
+latest detail (`scoreai models`, the QNX status file); a refusal is in the
+black box. The monitor is a 65-element bounds pass and a 10,000-weight
+network: 4.7 us per input on the reference machine (best of 5 x 20,000
+checks), next to the model's 15 to 20 us. The timing admission measures the
+model alone, so a budget should leave room for it.
+
+`tools/train/fit_monitor.py` fits it on the model's own training stream and
+measures it with the real model on conditions the model never saw
+(models/src/perception-1.0.0/monitor.json): out-of-range speeds are caught
+every time, wider roads 96.4% of the time, spray 31.5%, with 0.1% false
+alarms on held-out training data. Tunnel walls are not caught: every value
+is inside its range and the network reconstructs walls well, although the
+model is wrong on 62% of those scans. Five other detectors did no better
+(at most 6.6%); that gap needs an explicit road-geometry attribute.
+
+The drive scenario showed why the verdict has to reach the decision: 42% of
+its frames are below the trained speeds (the car slows and stops behind
+obstacles), and at 23 s it crawled at 2.4 m/s towards a pedestrian 13 m
+ahead on a CLEAR from that untrained regime. Now, outside the domain, a
+CLEAR is not used alone: the car moves only if a fixed rule on the scan
+finds no return in its lane within 20 m (`lane_clear()` in demo_drive.c),
+and the dashboard says so. CAUTION and BRAKE are followed as given.
+
 Signed models stay resident after their last session closes, so the next
 load does not re-read and re-hash them. Loading another version of the same
 package evicts the old one. Developer-mode models (unsigned, raw backend

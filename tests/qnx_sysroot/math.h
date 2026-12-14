@@ -9,6 +9,7 @@ double pow(double, double); float powf(float, float);
 double sin(double); double cos(double); float sinf(float); float cosf(float);
 double floor(double); double ceil(double); double round(double);
 double tanh(double); float tanhf(float);
+double fmax(double, double); float fmaxf(float, float);
 #define INFINITY (__builtin_inff())
 #define NAN (__builtin_nanf(""))
 #define isnan(x) __builtin_isnan(x)

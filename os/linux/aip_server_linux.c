@@ -163,6 +163,9 @@ static void reply_invoke(ljob_t *lj)
     lj->hdr.latency_ns = j->latency_ns;
     lj->hdr.cpu_ns = j->cpu_ns;
     lj->hdr.served_prio = j->served_prio;
+    lj->hdr.mon_flags = j->mon_flags;
+    lj->hdr.mon_novelty = j->mon_novelty;
+    memcpy(lj->hdr.mon_detail, j->mon_detail, sizeof(lj->hdr.mon_detail));
     lj->hdr.queue_ns = j->queue_ns;
     lj->hdr.progress = j->progress;
     lj->hdr.domain = j->domain;

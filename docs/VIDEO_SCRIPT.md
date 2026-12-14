@@ -1,4 +1,4 @@
-# Demo video script (2:55)
+# Demo video script (2:55, score-aip 0.6)
 
 Rules from the hackathon: under three minutes, public on YouTube, shows the
 project running on its intended device (here QNX OS 8.0 in QEMU), no
@@ -29,10 +29,11 @@ or that is licensed for it.
 | 1:26–1:40 | Crash test at 38 s: the decisions list shows the kill, "service back after N ms" and the "black box:" line; cut to `death.txt` for two seconds | "Now we kill the AI service itself. QNX tells the car's software at once, with a death pulse, cleans up the dead server, and a supervisor starts a new one. Back in milliseconds. And the new service read the old one's black box: killed by signal 9, and the request it was serving." |
 | 1:40–1:52 | QNX console after the drive: `scoreai freeze`, then `scoreai status`, zoomed on `Last crash: ... hung, no heartbeat for ... ms` | "A frozen service is worse than a dead one: on QNX its clients wait for it even past their deadlines. So it sends a heartbeat every 50 milliseconds. Half a second of silence, and the supervisor replaces it." |
 | 1:52–2:04 | QNX console: `scoreai plan -d 15 "SCENE pedestrian 18m ego 42kmh wet"`, then `-d 5` | "Deadlines are enforced by the QNX kernel: when the timeout fires, the service gets an unblock pulse, stops the model mid-sentence and still answers. Half a plan in 15 milliseconds; with 5, nothing, and no CPU wasted." |
-| 2:04–2:20 | `cat /dev/score/status` zoomed on `PRIO` and `FROM`, then `results/qnx-*/kernel_trace.svg` and `kernel_trace.md` | "Why QNX? The thread serving a request runs at its caller's priority: 30 for the brake model. And we don't just claim it: the QNX kernel's own trace shows every perception request served without being preempted, and the language model confined to its own CPU." Read the numbers from `kernel_trace.md`. |
-| 2:20–2:31 | QNX console: `demo_safety_gate`, then `scoreai status`, zoomed on `Safety lane` and `Lockdown` | "Only apps the system trusts get the safety lane: a QNX ability the kernel checks per process. The service itself locks away thirty abilities once it runs." |
-| 2:31–2:43 | `docs/UPSTREAM.md`, the two upstream pull requests, `docs/AUDIT.md` | "We implemented the Eclipse S-CORE package draft and sent fixes upstream, contributed our codelab to QNX's official codelabs, and audited our own code." |
-| 2:43–2:55 | Dashboard, then the repo URL | "score-aip 0.5: safe AI and fast AI, side by side, on QNX. Open source; one command runs it." |
+| 2:04–2:18 | `cat /dev/score/status` zoomed on `PRIO` and `FROM`, then `results/qnx-*/kernel_trace.svg` | "Why QNX? The thread serving a request runs at its caller's priority: 30 for the brake model. And the QNX kernel's own trace shows every perception request served without being preempted." Read the numbers from `kernel_trace.md`. |
+| 2:18–2:30 | QNX console: `scoreai perceive 60 41`, then `scoreai perceive -s 60 41`; cut to the dashboard at 23 s, the amber "Outside its training" line | "Perception was trained up to 35 metres per second. At 41, its answer comes back flagged, or refused. In our own drive, this caught the car creeping at a pedestrian." |
+| 2:30–2:38 | QNX console: `demo_safety_gate`, then `scoreai status`, zoomed on `Safety lane` and `Lockdown` | "Only apps the system trusts get the safety lane, and the service locks away thirty abilities once it runs." |
+| 2:38–2:46 | `docs/UPSTREAM.md`, the two upstream pull requests, `docs/AUDIT.md` | "Fixes sent upstream to Eclipse S-CORE, a codelab for QNX, and our own audit." |
+| 2:46–2:55 | Dashboard, then the repo URL | "score-aip 0.6: safe AI, fast AI, and AI that knows its limits, on QNX. Open source." |
 
 ## On-screen text (lower thirds)
 
@@ -43,7 +44,8 @@ or that is licensed for it.
 - 1:40 "Heartbeat every 50 ms → 500 ms of silence → kill, restart, black box: hung"
 - 1:52 "TimerTimeout() → unblock pulse → partial result"
 - 2:04 "Kernel trace: tracelogger + trace_logi() events → tools/kernel_trace.py"
-- 2:20 "Custom ability scoreai/safety: procmgr_ability_create() + ConnectClientInfoAble()"
+- 2:18 "Operating-domain monitor: signed in the package, checked before every answer"
+- 2:30 "Custom ability scoreai/safety: procmgr_ability_create() + ConnectClientInfoAble()"
 
 ## Crash test on camera
 

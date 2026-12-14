@@ -90,6 +90,19 @@ insufficiencies are bounded where the service can bound them.*
 | A degraded sensor | The perception model has a `SENSOR_FAULT` class (fault recall 0.99); the vehicle function stops safely | the drive scenario blinds the sensor at 33 s |
 | The runtime computes something other than the trained model | The C runtimes are checked against golden outputs from the training framework | `tests/test_backends.c` with `tests/golden` |
 | The deployed model is not the approved one | Load resolves only the active, verified version; the reply reports the version | `tests/test_pkg.c`, `scoreai models` |
+| An input outside what the model was trained on, answered as confidently as any other (an output insufficiency the model cannot report itself) | The signed operating-domain monitor checks every request before the model runs: trained bounds per input and a novelty network; every reply says inside or outside and why; `SCOREAI_F_IN_DOMAIN` or `monitor=enforce` refuses (`SCOREAI_EDOMAIN`) | `models/src/perception-1.0.0/monitor.json` (5,000 scans per condition: out-of-range speeds 100%, wider roads 96.4%, spray 31.5%, 0.1% false alarms), `demo_odd`, `test_core` |
+| The vehicle function acts on such an answer | In the drive, an out-of-domain CLEAR is not used alone: the car moves only if a fixed rule on the scan finds its lane clear for 20 m; braking answers are followed | `check_drive.py --monitor` in the end-to-end test; the 23 s pedestrian case in the drive trace |
+
+Monitoring the inputs against the conditions the model was trained for is
+how the operational design domain is kept at run time: ISO 34503:2023
+specifies a taxonomy for an ODD's static and dynamic attributes and has a
+clause on monitoring them, and recent work argues that a monitor restricted
+to inputs that are clearly out of domain can be accurate enough to support
+a SOTIF argument (Springer LNCS chapter, 2025, doi:10.1007/978-3-032-07132-3_12).
+This monitor covers the attributes the model sees directly (speed, the
+range of each beam) plus a learned novelty score; it does not cover road
+geometry that stays inside every per-beam range (tunnel walls: 0.1%
+caught, see below).
 
 ## What it does not show
 
@@ -102,5 +115,11 @@ insufficiencies are bounded where the service can bound them.*
 - The models were trained on synthetic data; validating perception in the
   real world, and the triggering conditions of ISO 21448 (SOTIF), are out
   of scope. perception-xl is an untrained test network.
+- The operating-domain monitor misses conditions whose every input value is
+  inside the trained range: tunnel walls 2.2 to 3.5 m away are caught 0.1%
+  of the time while the model is wrong on 62% of them (19.4% false brakes).
+  Five statistical detectors did no better (at most 6.6%); an explicit
+  road-geometry attribute would be needed. Its rates are measured on the
+  synthetic generator, not on real sensor data.
 - The kernel-trace analysis is tested on a synthetic capture in the
   documented format until the QNX run's capture is in `results/`.

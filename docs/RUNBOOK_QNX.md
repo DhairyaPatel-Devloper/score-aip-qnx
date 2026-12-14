@@ -4,6 +4,24 @@ Everything needed to build score-aip with the QNX SDP, run it in QEMU,
 collect results for the submission and drive the live demo for the video.
 Time: about 15 minutes of work plus 10 minutes of waiting.
 
+**Handing this to a helper** (a teammate, or an agent on a laptop with the
+SDP): the whole job is these six lines, in order. Sign-ins (myQNX for the
+SDP, GitHub for the push) are done by a person.
+
+```sh
+git clone https://github.com/DhairyaPatel-Devloper/score-aip-qnx && cd score-aip-qnx
+scripts/qnx_run.sh doctor                 # fix every "needs" line it prints, then run it again
+scripts/qnx_run.sh all                    # build with qcc, boot QNX, run everything (5 to 8 min)
+cat results/qnx-*/summary.txt             # the goal: every line ends rc=0
+python3 tools/compare_results.py results/linux-20261213 results/qnx-*/ --write docs/RESULTS.md
+git checkout -b results/qnx-run && git add results/qnx-*/ docs/RESULTS.md && git commit -m "results: QNX QEMU run" && git push -u origin HEAD
+```
+
+Send back: the doctor output if it is not ready, the build error if the
+build fails (section 1), or `summary.txt` and the branch name when it
+worked. Do not edit source files to make the build pass; report the error
+instead.
+
 ## 0. Prerequisites (once)
 
 - QNX SDP 8.0 installed, usually `~/qnx800` (`qnxsdp-env.sh` inside).
@@ -19,6 +37,19 @@ ls output/ifs.bin output/disk-qemu        # both must exist
 
 If your image lives elsewhere, set `IMAGE_DIR=/path/to/output` for the
 commands below.
+
+Then let the script check all of it:
+
+```sh
+scripts/qnx_run.sh doctor
+```
+
+Every `needs` line comes with its fix; `note` lines do not block the run.
+If it reports that KVM is usable, prefix the test commands with
+`ACCEL=kvm`: QEMU then runs the guest on the real CPU instead of emulating
+it, so the latencies in the results are close to what hardware gives. The
+accelerator used is written to `target.txt` in the results, so the numbers
+are never mistaken for the other kind.
 
 ## 1. Build with qcc
 
@@ -108,6 +139,12 @@ What good looks like:
   2.0 ms budget ...)`, `install rc=3`, perception-xl `verified` but not
   active, and the status file's `admission:` line. perception 1.0.0's own
   admission (`admitted: p99 ...`) is in `service.log`.
+- `odd.txt`: `demo_odd: PASS`; the service's verdict matches the offline
+  one for all 6 scans (`agree=6` in the RESULT line), the motorway scan says
+  `OUTSIDE: ego_speed ... above the trained 35.08`, and with
+  `SCOREAI_F_IN_DOMAIN` it is refused. `status_file.txt` has a
+  `domain monitor (flags): checked ...` line under perception; after the
+  drive it counts the frames below the trained speeds.
 - `death.txt`: `demo_death: PASS`; the loop was told by a
   `_PULSE_CODE_COIDDEATH` pulse a fraction of a millisecond after the kill,
   naming the library's own connection.

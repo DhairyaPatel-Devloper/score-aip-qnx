@@ -64,6 +64,11 @@ typedef struct {
     char   text[168];                /* the black box line is the longest */
 } event_t;
 
+static void aip_snprintf_detail(char *dst, size_t n, const char *src)
+{
+    snprintf(dst, n, "%.*s", (int)(n - 1), src);
+}
+
 static struct {
     pthread_mutex_t mtx;
     scene_t  sc;
@@ -90,6 +95,10 @@ static struct {
     unsigned restarts;               /* service restarts the perception client came back from */
     double   outage_ms;              /* the last one: from the kill (or first failed frame) to an answer */
     double   kill_t, out_since;      /* when -K killed the service; first failed frame of an outage */
+    int      dom_out, dom_held;      /* this frame: perception's answer outside its trained domain;
+                                        its CLEAR not used because the scan showed the lane occupied */
+    unsigned dom_frames, dom_held_n; /* frames outside, frames held by the lane rule */
+    char     dom_detail[64];         /* the monitor's latest detail */
 } G = { .mtx = PTHREAD_MUTEX_INITIALIZER, .perc_served_prio = -1, .plan_served_prio = -1 };
 
 static atomic_int g_stop, g_plan_gen;
@@ -374,12 +383,15 @@ static size_t state_json(char *b, size_t n, unsigned *ev_sent)
     pstats(&ps);
     pthread_mutex_lock(&G.mtx);
     json_escape(plan, sizeof(plan), G.plan_text);
+    char domesc[136];
+    json_escape(domesc, sizeof(domesc), G.dom_detail);
     o += (size_t)snprintf(b + o, n - o,
         "{\"t\":%.2f,\"os\":\"%s\",\"tag\":\"%s\",\"v\":%.2f,\"obst\":%.1f,\"kind\":\"%s\",\"road\":\"%s\","
         "\"cls\":\"%s\",\"raw\":\"%s\",\"mode\":\"%s\",\"fault\":%d,\"collisions\":%u,"
         "\"perc\":{\"n\":%llu,\"last_us\":%.1f,\"p50_us\":%.1f,\"p99_us\":%.1f,\"max_us\":%.1f,"
         "\"misses\":%llu,\"deadline_ms\":%d,\"prio\":%d,\"rt\":%d,\"served_prio\":%d,\"jit_p99_us\":%.1f,\"jit_max_us\":%.1f,"
         "\"model_p50_us\":%.1f,\"ipc_p50_us\":%.1f,\"unavail\":%u},"
+        "\"dom\":{\"out\":%d,\"held\":%d,\"frames\":%u,\"held_frames\":%u,\"detail\":\"%s\"},"
         "\"plan\":{\"text\":\"%s\",\"status\":\"%s\",\"ver\":\"%s\",\"ms\":%.1f,\"queue_ms\":%.1f,\"cpu_ms\":%.1f,\"served_prio\":%d,"
         "\"tokens\":%u,\"n\":%u,\"full\":%u,\"partial\":%u,\"timeout\":%u,\"deadline_ms\":%d},"
         "\"load\":{\"clients\":%d,\"reqs\":%u,\"tokens\":%llu,\"qm_cpu_pct\":%.1f},",
@@ -389,7 +401,7 @@ static size_t state_json(char *b, size_t n, unsigned *ev_sent)
         (unsigned long long)G.lat_n, (double)G.lat_last / 1e3, (double)ps.p50 / 1e3, (double)ps.p99 / 1e3,
         (double)G.lat_max / 1e3, (unsigned long long)G.misses, PERC_DEADLINE, g_prio, G.prio_ok, G.perc_served_prio,
         (double)ps.jit_p99 / 1e3, (double)G.jit_max / 1e3, (double)ps.model_p50 / 1e3, (double)ps.ipc_p50 / 1e3,
-        G.unavail,
+        G.unavail, G.dom_out, G.dom_held, G.dom_frames, G.dom_held_n, domesc,
         plan, G.plan_status, G.plan_ver, G.plan_ms, G.plan_queue_ms, G.plan_cpu_ms, G.plan_served_prio, G.plan_tokens, G.plan_n,
         G.plan_full, G.plan_partial, G.plan_timeout, g_plan_deadline,
         g_assistants, G.load_reqs, (unsigned long long)G.load_tokens,
@@ -582,6 +594,20 @@ static int arbitrate(int raw, int *dec, int *calm, int *calm_max)
     return *dec;
 }
 
+/* A fixed rule on the scan itself, used when perception's answer is outside
+ * its trained domain: is any return inside the ego lane (1.6 m either side)
+ * closer than ahead_m? Same beam geometry as demo_scan(). */
+#define LANE_RULE_M 20.0
+static int lane_clear(const float *x, double ahead_m)
+{
+    for (int i = 0; i < 64; i++) {
+        if (x[i] <= 0.0f) continue;                    /* no return */
+        double a = (-30.0 + 60.0 * i / 63.0) * M_PI / 180.0;
+        if (fabs(x[i] * sin(a)) < 1.6 && x[i] * cos(a) < ahead_m) return 0;
+    }
+    return 1;
+}
+
 static void step(scene_t *s, int cls, double dt, double *stopped_for, double *clear_for, double *calm_for,
                  unsigned *rng)
 {
@@ -732,6 +758,13 @@ int main(int argc, char **argv)
         int unav = rc == SCOREAI_EUNAVAIL;          /* service away: the fail-safe answers */
         int raw = rc == SCOREAI_EOK ? demo_argmax4(y) : -1;
         int cls = arbitrate(raw, &dec, &calm, &calm_max);
+        /* Operating-domain monitor: outside the speeds and scans perception was
+         * trained on, its CLEAR is not used alone: the car may move only if the
+         * scan itself shows the lane clear for LANE_RULE_M, else it eases off
+         * and holds. CAUTION and BRAKE are followed as given (the safe side). */
+        int outside = rc == SCOREAI_EOK && (r.monitor & (SCOREAI_MON_BOUNDS | SCOREAI_MON_NOVEL)) != 0;
+        int held = outside && cls == 0 && !lane_clear(x, LANE_RULE_M);
+        if (held) cls = 1;
         int miss = !unav && (rc != SCOREAI_EOK || r.total_ns > (uint64_t)PERC_DEADLINE * 1000000ull);
         int back = 0;
         unsigned out_frames = 0;
@@ -768,12 +801,23 @@ int main(int argc, char **argv)
         G.sc.cls = cls;
         G.sc.raw = raw;
         G.sc.t = now_s();
+        int dom_was = G.dom_out;
+        G.dom_out = outside;
+        G.dom_held = held;
+        G.dom_frames += (unsigned)outside;
+        G.dom_held_n += (unsigned)held;
+        if (outside) aip_snprintf_detail(G.dom_detail, sizeof(G.dom_detail), r.monitor_detail);
         unsigned before = G.sc.collisions;
         step(&G.sc, cls, TICK_MS / 1000.0, &stopped_for, &clear_for, &calm_for, &rng);
         int crashed = G.sc.collisions != before;
         pthread_mutex_unlock(&G.mtx);
         if (crashed) event("breach", "COLLISION: the car did not stop in time");
         if (cls == 3 && last_cls != 3) event("fault", "perception: SENSOR_FAULT -> minimal-risk stop");
+        if (outside && !dom_was)
+            event("health", "perception outside its trained domain (%s): its CLEAR now needs the lane clear for %.0f m",
+                  r.monitor_detail, LANE_RULE_M);
+        else if (!outside && dom_was && rc == SCOREAI_EOK)
+            event("info", "perception back inside its trained domain");
         if (back)
             event("info", "service back after %.0f ms: restarted by its supervisor, perception %s reloaded "
                   "from the verified store; %u frame%s ran the fail-safe", out_ms, G.ver_perc, out_frames,
@@ -795,12 +839,12 @@ int main(int argc, char **argv)
     printf("\nRESULT tag=%s os=%s demo=drive seconds=%.1f perception_n=%llu p50_us=%.1f p99_us=%.1f max_us=%.1f "
            "misses=%llu jitter_p99_us=%.1f jitter_max_us=%.1f collisions=%u plans=%u full=%u partial=%u "
            "timeout=%u assistants=%d assistant_reqs=%u rt_prio=%d restarts=%u outage_ms=%.1f unavail=%u "
-           "model_p50_us=%.1f ipc_p50_us=%.1f\n",
+           "model_p50_us=%.1f ipc_p50_us=%.1f dom_frames=%u dom_held=%u\n",
            g_tag, G.os, G.sc.t, (unsigned long long)G.lat_n, (double)fs.p50 / 1e3, (double)fs.p99 / 1e3,
            (double)G.lat_max / 1e3, (unsigned long long)G.misses, (double)fs.jit_p99 / 1e3,
            (double)G.jit_max / 1e3, G.sc.collisions, G.plan_n, G.plan_full,
            G.plan_partial, G.plan_timeout, g_assistants, G.load_reqs, G.prio_ok, G.restarts, G.outage_ms,
-           G.unavail, (double)fs.model_p50 / 1e3, (double)fs.ipc_p50 / 1e3);
+           G.unavail, (double)fs.model_p50 / 1e3, (double)fs.ipc_p50 / 1e3, G.dom_frames, G.dom_held_n);
     int ok = G.misses == 0 && G.sc.collisions == 0;
     pthread_mutex_unlock(&G.mtx);
     scoreai_unload(c, ps);

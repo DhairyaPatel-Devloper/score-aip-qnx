@@ -39,6 +39,8 @@ extern "C" {
 #define SCOREAI_ENOSYS      -11   /* not supported by this build               */
 #define SCOREAI_EUNAVAIL    -12   /* service gone (crashed or restarting); the
                                      next call reopens it and restores sessions */
+#define SCOREAI_EDOMAIN     -14   /* input outside the model's trained domain, refused
+                                     (SCOREAI_F_IN_DOMAIN or the deployment rule) */
 #define SCOREAI_EVERSION    -13   /* client and service speak different protocol
                                      versions (see scoreai_server_version()) */
 
@@ -67,6 +69,13 @@ enum {
 
 /* invoke flags */
 #define SCOREAI_F_PARTIAL_OK 0x1u     /* accept a partial result at the deadline */
+#define SCOREAI_F_IN_DOMAIN  0x2u     /* refuse (SCOREAI_EDOMAIN) an input outside the
+                                         model's trained domain instead of answering */
+
+/* Operating-domain monitor bits in scoreai_result_t.monitor */
+#define SCOREAI_MON_CHECKED  0x1u     /* the model has a monitor and it checked this input */
+#define SCOREAI_MON_BOUNDS   0x2u     /* a value outside what the model saw in training */
+#define SCOREAI_MON_NOVEL    0x4u     /* the input is unlike the training data (novelty > 1) */
 
 /* domains */
 #define SCOREAI_DOMAIN_SAFETY 1
@@ -104,6 +113,10 @@ typedef struct {
     uint32_t  domain;
     int32_t   served_prio;     /* priority it ran at inside the service, -1 if it never ran */
     uint64_t  cpu_ns;          /* CPU time the runtime used (thread CPU clock) */
+    uint32_t  monitor;         /* SCOREAI_MON_*: was the input like the training data? */
+    float     novelty;         /* novelty score / threshold (above 1: unlike it); 0 if none */
+    char      monitor_detail[64]; /* what was outside, e.g. "ego_speed 41.20 m/s above
+                                     the trained 35.08"; "" when inside */
 } scoreai_result_t;
 
 typedef struct {
@@ -144,6 +157,10 @@ typedef struct {
     uint64_t  cpu_ns;          /* total CPU time of this model's runtime */
     int32_t   last_prio;       /* priority its last request ran at, -1 if none */
     int32_t   last_client_prio;/* that request's client priority */
+    uint32_t  monitored;       /* 1 if the model carries an operating-domain monitor */
+    uint32_t  mon_enforce;     /* 1 if out-of-domain inputs are refused for every client */
+    uint64_t  mon_checked, mon_bounds, mon_novel, mon_refused;
+    char      mon_last[64];    /* the latest out-of-domain detail */
 } scoreai_model_stats_t;
 
 typedef struct {

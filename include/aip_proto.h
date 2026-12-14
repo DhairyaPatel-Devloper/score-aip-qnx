@@ -18,8 +18,10 @@
 
 /* Protocol version. 3 (v0.3.0): HELLO handshake, status fields for the
  * version, the safety-lane gate, the ability lockdown and the black box.
+ * 4 (v0.5.0): package detail. 5 (v0.6.0): operating-domain monitor fields
+ * in the invoke reply and the model statistics, AIP_INV_IN_DOMAIN.
  * A client and a service that speak different versions refuse each other. */
-#define AIP_PROTO_VERSION   4u
+#define AIP_PROTO_VERSION   5u
 
 #define AIP_NAME_MAX        64
 #define AIP_VER_MAX         32
@@ -55,6 +57,7 @@ enum aip_domain {
 /* Invoke flags */
 #define AIP_INV_PARTIAL_OK      0x1u   /* return what is ready when the deadline hits */
 #define AIP_INV_INPUT_SHM       0x2u   /* input is in a shared buffer, not inline     */
+#define AIP_INV_IN_DOMAIN       0x4u   /* refuse an input outside the trained domain  */
 
 /* Lifecycle operations (S-CORE AI Model Package draft, ai_platform PR #19) */
 enum aip_pkg_op {
@@ -157,6 +160,9 @@ typedef struct {
     uint32_t domain;
     int32_t  served_prio;         /* priority the runtime ran at (-1: never ran) */
     uint64_t cpu_ns;              /* CPU time the runtime used (per-thread CPU clock) */
+    uint32_t mon_flags;           /* operating-domain monitor: AIP_MON_* (core/aip_monitor.h) */
+    float    mon_novelty;         /* novelty score / threshold, 0 without a novelty check */
+    char     mon_detail[64];      /* the first value outside its trained bounds, or the novelty */
 } aip_msg_invoke_t;
 
 typedef struct {
@@ -184,6 +190,10 @@ typedef struct {
     uint32_t reserved1;
     int32_t  last_prio;           /* priority the last request ran at (-1: none yet) */
     int32_t  last_client_prio;    /* that request's client priority */
+    uint32_t monitored;           /* 1 if the model carries an operating-domain monitor */
+    uint32_t mon_enforce;         /* 1 if its deployment rule says monitor=enforce */
+    uint64_t mon_checked, mon_bounds, mon_novel, mon_refused;
+    char     mon_last[64];        /* the latest detail the monitor gave */
 } aip_msg_model_stats_t;
 
 typedef struct {

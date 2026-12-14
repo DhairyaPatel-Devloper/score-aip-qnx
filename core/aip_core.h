@@ -82,6 +82,9 @@ struct aip_job {
     int           served_prio;       /* priority the runtime ran at, -1 if it never ran */
     uint32_t      progress;
     uint32_t      domain;
+    uint32_t      mon_flags;         /* operating-domain monitor: AIP_MON_* */
+    float         mon_novelty;
+    char          mon_detail[64];
     /* --- internal --- */
     atomic_int    cancel;            /* AIP_STOP_* */
     int           state;

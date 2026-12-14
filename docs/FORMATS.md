@@ -75,6 +75,8 @@ tamper-*           qm
 |---|---|
 | `max_sessions` | sessions on this model across all clients (0: no limit) |
 | `max_new_tokens` | LLM: tokens generated per request at most (default 96) |
+| `budget_us` | timing admission: activation refuses a version whose p99 on this computer is over it |
+| `monitor=enforce` | refuse every input outside the model's trained domain (`SCOREAI_EDOMAIN`); the default only flags it |
 
 ## AIPW v1: dense network (runtime `aip-native-mlp`)
 
@@ -95,6 +97,28 @@ then per layer:
 The file must end exactly after the last layer. The perception model is
 65 → 128 → 64 → 4 (16,964 parameters) with the input standardisation folded
 into the first layer.
+
+## AIPM v1: operating-domain monitor (`monitor/domain.aipm`)
+
+Optional file of a model package, listed in the manifest's `files` with its
+SHA-256 like the model (`aipkg build --monitor`). Little-endian, nothing may
+follow the last field:
+
+| Offset | Field |
+|---|---|
+| 0 | `"AIPM"` |
+| 4 | u32 version = 1 |
+| 8 | u32 n: input elements (float32); must equal the model's input size / 4 |
+| 12 | u32 n_groups (1 to 16) |
+| 16 | n_groups x 48 bytes: u32 first, u32 last (element range, inclusive), u32 flags (bit 0: 0 means "no reading", not checked or scored), u32 0, char name[24], char unit[8]. The groups cover every element exactly once |
+| | f32 lo[n], f32 hi[n]: the trained bounds (finite, lo <= hi) |
+| | u32 novelty: 0 or 1. If 1: f32 threshold (> 0), f32 mean[n], f32 scale[n] (> 0), u32 net_len, then an AIPW v1 network of net_len bytes with n inputs and n outputs |
+
+A value is outside if it is NaN or below lo or above hi (unless its group
+says 0 is no reading and it is 0). The novelty score is the mean of
+`(net(z)[i] - z[i])^2` over the readings, with `z = (x - mean) / scale`,
+divided by the threshold. perception's groups: `range` (elements 0 to 63,
+metres, 0 = no return) and `ego_speed` (64, m/s).
 
 ## AIPL v1: tiny Llama (runtime `aip-native-llm`)
 
@@ -124,7 +148,7 @@ The planner is dim 96, hidden 256, 4 layers, 4 heads, 68 characters,
 sequence length 128 (449,760 parameters). Decoding is greedy; generation stops
 after `\n` or `max_new_tokens`.
 
-## Wire protocol (v4)
+## Wire protocol (v5)
 
 `include/aip_proto.h` defines fixed-layout structs, the same on both
 transports. Protocol 3 (release 0.3.0) added HELLO and the status fields for
@@ -132,6 +156,11 @@ the version, the safety lane, the abilities locked and the last crash.
 Protocol 4 (release 0.5.0) adds `detail[112]` to `aip_msg_pkg_t`: what the
 service measured or found, such as the timing admission at activation
 (`scoreai_pkg_detail()`), and the error code `BUDGET_EXCEEDED` (14).
+Protocol 5 (release 0.6.0) adds the operating-domain monitor: `mon_flags`,
+`mon_novelty` and `mon_detail[64]` at the end of `aip_msg_invoke_t`, the
+monitor counters and latest detail at the end of `aip_msg_model_stats_t`,
+and the request flag `AIP_INV_IN_DOMAIN` (0x4); a refused request ends with
+`SCOREAI_EDOMAIN` (-14).
 
 | Command | Code | Request → reply |
 |---|---|---|
@@ -183,6 +212,8 @@ replays it (`?trace=`, or baked in with `tools/make_replay.py`).
  "perc": {"n": 615, "last_us": 52.1, "p50_us": 48.0, "p99_us": 95.2, "max_us": 310.4,
           "misses": 0, "deadline_ms": 10, "prio": 30, "rt": 1, "served_prio": 30,
           "model_p50_us": 14.3, "ipc_p50_us": 58.1, "unavail": 1},
+ "dom": {"out": 1, "held": 0, "frames": 120, "held_frames": 14,
+         "detail": "ego_speed 2.57 m/s below the trained 2.92"},
  "plan": {"text": "PLAN ...", "status": "partial", "ver": "1.1.0", "ms": 401.2,
           "queue_ms": 120.5, "cpu_ms": 22.4, "served_prio": 10, "tokens": 23, "n": 12, "full": 9, "partial": 3,
           "timeout": 0, "deadline_ms": 400},
@@ -200,7 +231,11 @@ service away (they run the fail-safe and are not deadline misses);
 `svc.restarts` and `svc.outage_ms` say how often the perception client came
 back from a service restart and how long the last gap was, from the kill.
 `cls` is the decision the car acts on and `raw` the classifier's output in
-that frame (`MISS` when it gave no answer). The decision follows a more
+that frame (`MISS` when it gave no answer). `dom` (0.6.0 on) is the
+operating-domain monitor's verdict on that frame's answer (`out`), whether
+the lane rule held the car because the scan showed its lane occupied
+within 20 m (`held`), how many answers so far were outside and held, and
+the latest detail. The decision follows a more
 severe class at once and a milder one only after 25 frames (500 ms) that all
 agree, so one noisy frame can raise caution but never lower it.
 `perc.served_prio` and `plan.served_prio` are the priorities the last
