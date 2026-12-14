@@ -46,7 +46,8 @@ GEN_DOCS = ("guides", "project", "reference")
 
 # Repository docs carried as Markdown: (file, folder, slug, title, description)
 CARRIED = [
-    ("docs/JUDGES.md", "guides", "judges", "For judges", "The four criteria, each with the code and the output that show it."),
+    ("docs/JUDGES.md", "guides", "judges", "For judges", "One minute, two minutes, then each criterion with the code and the output that show it."),
+    ("docs/EXPLAIN.md", "guides", "explain", "Explain it to anyone", "How to explain Twinlane to someone who knows nothing: the setup, the dashboard point by point, the words to use."),
     ("docs/CODELAB.md", "guides", "codelab", "Codelab", "Seventeen steps on the service, every command and output checked in CI."),
     ("docs/RUNBOOK_QNX.md", "guides", "runbook-qnx", "Run it on QNX", "Build and run on QNX OS 8.0, in QEMU or on hardware."),
     ("docs/SAFETY_CASE.md", "project", "safety-case", "Safety case", "The safety argument in the terms of ISO 26262 and ISO/PAS 8800."),
@@ -63,7 +64,7 @@ CARRIED = [
     ("docs/BRAND.md", "project", "brand", "Brand", "Twinlane's name, mark, colours and type."),
 ]
 
-ICON = {"judges": "Badge", "codelab": "Terminal", "runbook-qnx": "Rocket", "safety-case": "Shield", "security": "Lock",
+ICON = {"judges": "Badge", "explain": "Teach", "codelab": "Terminal", "runbook-qnx": "Rocket", "safety-case": "Shield", "security": "Lock",
         "audit": "Activity", "architecture-notes": "Layers", "formats": "File", "s-core-mapping": "Route",
         "results-tables": "Chart", "upstream": "Flag", "requirements": "Book", "roadmap": "Road", "changelog": "Refresh",
         "brand": "Idea"}
@@ -140,7 +141,7 @@ def carry_docs():
         text += f"\n\n---\n\n*From [{path}]({REPO_URL}/blob/main/{path}) in the repository.*\n"
         write(os.path.join(DOCS, folder, slug + ".md"), fm(title, desc, path, ICON.get(slug)) + text)
     write(os.path.join(DOCS, "guides", "meta.json"), json.dumps(
-        {"title": "Guides", "icon": "Book", "pages": ["judges", "codelab", "runbook-qnx"]}, indent=1) + "\n")
+        {"title": "Guides", "icon": "Book", "pages": ["judges", "explain", "codelab", "runbook-qnx"]}, indent=1) + "\n")
     write(os.path.join(DOCS, "project", "meta.json"), json.dumps(
         {"title": "Project documents", "icon": "File", "pages": [s for _, f, s, _, _ in CARRIED if f == "project"]}, indent=1) + "\n")
 
