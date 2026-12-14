@@ -365,3 +365,72 @@ def cpu_bars(run, w):
         o.append(_t(16, ly, f"{name}: {vals}", 11.5, MUTE))
     o.append("</svg>")
     return "".join(o)
+
+
+def scorecard_chart(q, lx, w=1088, row_h=42):
+    """Every result on one chart: each measured value against its limit or
+    goal (bullet charts), QNX in yellow, Linux as a grey tick, a tick mark
+    where the result passes. Read from the two results folders."""
+    d, ld = q["r"].get("drive", {}), lx["r"].get("drive", {})
+    n, ln = float(d.get("perception_n", 0)), float(ld.get("perception_n", 0))
+    on_time = 100 * (n - float(d.get("misses", 0))) / n if n else 0
+    l_on_time = 100 * (ln - float(ld.get("misses", 0))) / ln if ln else 0
+    rejects = sum(1 for e in q["events"] if e["kind"] == "reject")
+    pre, jobs = num(q, "kernel_trace", "preempted", 0), num(q, "kernel_trace", "safety_jobs", 0)
+    rows = [  # label, unit text, QNX, Linux or None, scale max, limit, limit label, pass, value text
+        ("Brake answers on time", "%", on_time, l_on_time, 100, 100, "goal: all",
+         on_time == 100, f"{int(n - float(d.get('misses', 0))):,} of {int(n):,}"),
+        ("Slowest 1% of brake answers (p99)", "ms", float(d.get("p99_us", 0)) / 1000, float(ld.get("p99_us", 0)) / 1000, 10, 10,
+         "deadline 10 ms", float(d.get("p99_us", 1e9)) < 10000, f"{float(d.get('p99_us', 0)) / 1000:.3f} ms"),
+        ("Slowest brake answer of the drive", "ms", float(d.get("max_us", 0)) / 1000, float(ld.get("max_us", 0)) / 1000, 10, 10,
+         "deadline 10 ms", float(d.get("max_us", 1e9)) < 10000, f"{float(d.get('max_us', 0)) / 1000:.3f} ms"),
+        ("Priority a brake request ran at", "", float(q["served_prio"] or 0), float(lx["served_prio"] or 0), 30, q["client_prio"] or 30,
+         "its client's: 30", q["served_prio"] == q["client_prio"], f"{q['served_prio']}"),
+        ("LLM's CPU beside a CPU hog", "%", num(q, "budget", "hogs_pct", 0), num(lx, "budget", "hogs_pct", 0), 25, 20,
+         "budget 20%", abs(num(q, "budget", "hogs_pct", 0) - 20) < 2, f"{num(q, 'budget', 'hogs_pct', 0):.0f}%"),
+        ("Back after the service was killed", "ms", float(d.get("outage_ms", 0)), float(ld.get("outage_ms", 0)), 100, None, "",
+         float(d.get("collisions", 1)) == 0, f"{float(d.get('outage_ms', 0)):.1f} ms"),
+        ("Back after the service froze", "ms", num(q, "restart", "hang_ms", 0), num(lx, "restart", "hang_ms", 0), 600, 500,
+         "heartbeat limit 500 ms", num(q, "restart", "hang_ms", 0) > 0, f"{num(q, 'restart', 'hang_ms', 0):.0f} ms"),
+        ("Client knows the service died", "ms", num(q, "death", "notice_ms", 0), num(lx, "death", "notice_ms", 0), 2, None, "",
+         num(q, "death", "notice_ms", 0) > 0, f"{num(q, 'death', 'notice_ms', 0):.3f} ms"),
+        ("Brake requests preempted (kernel trace)", "", pre, None, max(jobs, 1), None, "",
+         pre == 0, f"{int(pre)} of {int(jobs)}"),
+        ("Forged or edited models refused", "", float(rejects), None, float(max(rejects, 1)), float(rejects), "all of them",
+         rejects > 0, f"{rejects} of {rejects}"),
+        ("Steps of the QNX run that passed", "", float(q["steps_ok"]), None, float(max(q["steps"], 1)), float(q["steps"]),
+         f"all {q['steps']}", q["steps_ok"] == q["steps"], f"{q['steps_ok']} of {q['steps']}"),
+        ("Checks of the drive trace that passed", "", float(q["checks_ok"]), None, float(max(q["checks"], 1)), float(q["checks"]),
+         f"all {q['checks']}", q["checks_ok"] == q["checks"], f"{q['checks_ok']} of {q['checks']}"),
+    ]
+    LW, VW, PW = 300, 132, 40
+    bx, bw = LW, w - LW - VW - PW
+    h = len(rows) * row_h + 34
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
+         f'aria-label="Every result of the QNX run against its limit">']
+    o.append(_t(0, 14, "Measured", 12, MUTE))
+    o.append(_t(bx, 14, "QNX OS 8.0 in yellow, Linux (same code) as a grey tick; the line is the limit or goal", 12, MUTE))
+    o.append(_t(w - PW - 8, 14, "QNX", 12, MUTE, "end"))
+    for i, (lab, unit, v, lv, mx, lim, limlab, ok, vtxt) in enumerate(rows):
+        y = 30 + i * row_h
+        cy = y + row_h / 2
+        o.append(f'<line x1="0" x2="{w}" y1="{y:.1f}" y2="{y:.1f}" stroke="{HAIR}"/>')
+        o.append(_t(0, cy + 5, lab, 15, INK2, "start", 600))
+        o.append(f'<rect x="{bx}" y="{cy - 9:.1f}" width="{bw}" height="18" rx="3" fill="{S2}"/>')
+        X = lambda val: bx + bw * max(0.0, min(val / mx, 1.0))  # noqa: E731
+        o.append(f'<rect x="{bx}" y="{cy - 9:.1f}" width="{max(X(v) - bx, 2.5):.1f}" height="18" rx="3" fill="{PAINT}"/>')
+        if lv is not None:
+            lx_ = X(lv)
+            o.append(f'<rect x="{lx_ - 1.5:.1f}" y="{cy - 13:.1f}" width="3" height="26" fill="#7B8794"/>')
+        if lim is not None:
+            xl = X(lim)
+            o.append(f'<line x1="{xl:.1f}" x2="{xl:.1f}" y1="{cy - 15:.1f}" y2="{cy + 15:.1f}" stroke="{STOP if "deadline" in limlab else INK}" stroke-width="2"/>')
+            o.append(_t(min(xl, bx + bw) - 6, cy - 14, limlab, 11, STOP if "deadline" in limlab else MUTE, "end"))
+        o.append(_t(w - PW - 10, cy + 6, vtxt, 18, INK, "end", 600, DISPLAY))
+        cx = w - PW / 2 + 4
+        if ok:
+            o.append(f'<circle cx="{cx}" cy="{cy}" r="11" fill="{GO}"/><path d="M{cx - 5},{cy} L{cx - 1.5},{cy + 3.5} L{cx + 5},{cy - 4}" '
+                     f'fill="none" stroke="{ASPHALT}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>')
+    o.append(f'<line x1="0" x2="{w}" y1="{30 + len(rows) * row_h}" y2="{30 + len(rows) * row_h}" stroke="{HAIR}"/>')
+    o.append("</svg>")
+    return "".join(o)

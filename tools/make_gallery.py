@@ -32,7 +32,7 @@ import threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from twinlane import (AMBER, ASPHALT, DISPLAY, GO, HAIR, HAIR2, INK, INK2, MONO, MUTE, PAINT, REPO_URL,  # noqa: E402
                       ROOT, S1, S2, STOP, TEXT, compare_cells, cpu_bars, drive_chart, esc, latency_chart, load_run,
-                      mark_svg, num, pair_bars)
+                      mark_svg, num, pair_bars, scorecard_chart)
 
 import illustrations as ill  # noqa: E402
 
@@ -310,6 +310,15 @@ def f_whyqnx(q, lx):
 <p class="abs lede" style="left:56px; top:154px; width:1088px">Nine QNX OS 8.0 mechanisms Twinlane is built on, what each does
 for the car, and what it measured on QNX (Linux, same code, in grey).</p>
 <div class="abs" style="left:56px; top:208px; width:1088px; display:grid; grid-template-columns:repeat(3, 1fr); gap:12px">{cards}</div>"""
+    return page(body, source_line(q) + f". Linux: results/{esc(lx['name'])}, on the host.")
+
+
+def f_glance(q, lx):
+    body = f"""
+<h1 class="abs" style="left:56px; top:90px">Every result on one chart</h1>
+<p class="abs lede" style="left:56px; top:154px; width:1088px">What the QNX OS 8.0 run measured, each against its limit or goal.
+Yellow is QNX; the grey tick is the same code on Linux.</p>
+<div class="abs" style="left:56px; top:206px">{scorecard_chart(q, lx, 1088, 42)}</div>"""
     return page(body, source_line(q) + f". Linux: results/{esc(lx['name'])}, on the host.")
 
 
@@ -646,10 +655,11 @@ def main():
             frames = [
                 ("01-twinlane", f_cover(q, lx)), ("02-the-problem", f_problem(q, lx)),
                 ("03-when-things-break", f_wrong(q, lx)), ("04-dashboard", f_dashboard(q, lx, boxes)),
-                ("05-on-time", f_ontime(q, lx)), ("06-faults", f_faults(q, lx)),
-                ("07-how-it-works", f_arch(q, lx)), ("08-why-qnx", f_whyqnx(q, lx)),
-                ("09-qnx-vs-linux", f_vslinux(q, lx)), ("10-model-lifecycle", f_lifecycle(q, lx)),
-                ("11-try-it", f_try(q, lx, test_counts(a.test_log), a.replay_url)),
+                ("05-every-result", f_glance(q, lx)),
+                ("06-on-time", f_ontime(q, lx)), ("07-faults", f_faults(q, lx)),
+                ("08-how-it-works", f_arch(q, lx)), ("09-why-qnx", f_whyqnx(q, lx)),
+                ("10-qnx-vs-linux", f_vslinux(q, lx)), ("11-model-lifecycle", f_lifecycle(q, lx)),
+                ("12-try-it", f_try(q, lx, test_counts(a.test_log), a.replay_url)),
             ]
             only = set(a.only.split(",")) if a.only else None
             pg = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=2)

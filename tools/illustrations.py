@@ -138,10 +138,10 @@ def two_lanes(w=520, h=270, title="With Twinlane on QNX", caption="The brake has
     """The answer: a lane each, the brake on time, the LLM on a budget."""
     ry = 60
     b = [text(0, 24, title, 22, INK, "start", 600, DISPLAY), road(0, ry, w, 2, 64)]
-    b.append(car(w - 120, ry + 16, 66, 32, PAINT))
-    b.append(motion(w - 120, ry + 16, 32, 3, PAINT))
-    b.append(text(w - 230, ry + 38, "brake decision", 14, PAINT, "end", 600))
-    b.append(truck(70, ry + 64 + 12, 200, 42, INK2, "LLM co-pilot"))
+    # tl-car and tl-truck let the site move them (site/src/styles.css)
+    b.append('<g class="tl-car">' + car(w - 120, ry + 16, 66, 32, PAINT) + motion(w - 120, ry + 16, 32, 3, PAINT)
+             + text(w - 205, ry + 38, "brake decision", 14, PAINT, "end", 600) + '</g>')
+    b.append('<g class="tl-truck">' + truck(70, ry + 64 + 12, 200, 42, INK2, "LLM co-pilot") + '</g>')
     b.append(limit_sign(310, ry + 64 + 33, "20%", 22))
     b.append(badge(w - 300, ry + 152, "ok", "on time, every time"))
     b.append(text(0, h - 8, caption, 15, MUTE))
