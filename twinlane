@@ -1,0 +1,58 @@
+#!/bin/sh
+# twinlane - one command to run Twinlane (score-aip)
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+#   ./twinlane            the best demo this computer can run: QNX OS 8.0 in
+#                         QEMU if the QNX SDP 8.0 is installed, else Linux
+#   ./twinlane qnx        QNX OS 8.0 in QEMU: check this computer, make the
+#                         QNX image if missing, build with qcc, boot QNX, start
+#                         the service and the drive, open the live dashboard
+#   ./twinlane linux      the same drive on Linux (no QNX needed), dashboard
+#                         at http://localhost:8080
+#   ./twinlane install HOST
+#                         put it on a QNX OS 8.0 board over ssh and start it
+#                         there (HOST: user@address; ARCH=aarch64le for a
+#                         Raspberry Pi)
+#   ./twinlane test       the full QNX run: every demo and benchmark, written
+#                         to results/qnx-<date>/
+#   ./twinlane check      only check what the QNX path needs, with fixes
+#
+# QNX path needs: QNX SDP 8.0 (free for non-commercial use from myQNX),
+# qemu-system-x86, mtools, dosfstools; KVM makes it fast (used if /dev/kvm
+# is usable). Linux path needs: gcc and make.
+set -e
+cd "$(dirname "$0")"
+have_sdp() {
+    [ -n "${QNX_TARGET:-}" ] || [ -f "${QNX_ENV:-/nonexistent}" ] || [ -f "$HOME/qnx800/qnxsdp-env.sh" ]
+}
+if [ -z "${ACCEL:-}" ]; then
+    if [ -w /dev/kvm ]; then ACCEL=kvm; else ACCEL=tcg; fi
+fi
+export ACCEL
+cmd=${1:-auto}
+if [ "$cmd" = auto ]; then
+    if have_sdp; then cmd=qnx; else
+        echo "twinlane: no QNX SDP 8.0 here, so the Linux build (the same code); see ./twinlane qnx"
+        cmd=linux
+    fi
+fi
+case "$cmd" in
+    qnx)
+        scripts/qnx_run.sh doctor || { echo "twinlane: fix the items above, then run ./twinlane qnx again"; exit 1; }
+        scripts/qnx_run.sh image
+        scripts/qnx_run.sh build
+        exec scripts/qnx_run.sh demo ;;
+    linux)
+        exec scripts/linux_demo.sh web ;;
+    install)
+        shift
+        exec scripts/qnx_install.sh "$@" ;;
+    test)
+        scripts/qnx_run.sh image
+        exec scripts/qnx_run.sh all ;;
+    check|doctor)
+        exec scripts/qnx_run.sh doctor ;;
+    -h|--help|help|*)
+        awk 'NR >= 3 && /^set -e$/ { exit } NR >= 3' "$0"; [ "$cmd" = help ] || [ "$cmd" = -h ] || [ "$cmd" = --help ] ;;
+esac

@@ -12,6 +12,12 @@
 #                                port 8080 forwarded: the live drive dashboard
 #                                is served by QNX at http://localhost:8080
 #   scripts/qnx_run.sh all       build + test
+#   scripts/qnx_run.sh demo      the live demo in one step: boot QEMU without
+#                                a console, start the service and the drive
+#                                on QNX, open http://localhost:8080; Ctrl-C stops
+#   scripts/qnx_run.sh image     make the QNX QEMU image (mkqnximage) if missing
+#   scripts/qnx_run.sh stage DIR copy what a target needs into DIR (for
+#                                scripts/qnx_install.sh, which copies it over ssh)
 #   scripts/qnx_run.sh results DIR
 #                                redo the steps on this computer for a results
 #                                folder: check the drive trace, put it next to
@@ -20,15 +26,21 @@
 # Needs: QNX SDP 8.0 (qnxsdp-env.sh), qemu-system-x86_64, mtools, dosfstools,
 # and a QNX QEMU image from:
 #   mkqnximage --type=qemu --arch=x86_64 --build      (in $IMAGE_DIR/..)
-# Environment: IMAGE_DIR (default /tmp/qimg/output), QNX_ENV (qnxsdp-env.sh),
+# The usual way in is ./twinlane qnx, which runs doctor, image, build and demo.
+# Environment: IMAGE_DIR (default ~/qimg/output if it exists, else
+# /tmp/qimg/output), QNX_ENV (qnxsdp-env.sh), ARCH (build and stage only:
+# x86_64, the default, or aarch64le),
 # TIMEOUT_S (test mode, default 1500), PORT (live mode, default 8080),
 # ACCEL (tcg, the default, runs anywhere; kvm, where /dev/kvm is usable,
 # runs the guest on the real CPU, so its timings are close to hardware).
 set -u
 cd "$(dirname "$0")/.."
 ROOT=$PWD
-IMAGE_DIR="${IMAGE_DIR:-/tmp/qimg/output}"
-BUILD="build/qnx-x86_64"
+if [ -z "${IMAGE_DIR:-}" ]; then
+    if [ -f "$HOME/qimg/output/ifs.bin" ]; then IMAGE_DIR="$HOME/qimg/output"; else IMAGE_DIR=/tmp/qimg/output; fi
+fi
+ARCH="${ARCH:-x86_64}"
+BUILD="build/qnx-$ARCH"
 EXTRA="${EXTRA:-/tmp/score-aip-payload.img}"
 PORT="${PORT:-8080}"
 ACCEL="${ACCEL:-tcg}"
@@ -58,18 +70,19 @@ sdp() {
 do_build() {
     sdp
     mkdir -p "$BUILD"
-    say "building for QNX OS 8.0 x86_64"
+    say "building for QNX OS 8.0 $ARCH"
     {
         echo "# QNX build of score-aip, $(date -u '+%Y-%m-%d %H:%M UTC'), commit $(git rev-parse --short HEAD 2>/dev/null)"
         echo "# QNX_HOST=${QNX_HOST:-?}  QNX_TARGET=${QNX_TARGET:-?}"
         echo "# qcc -V:"; qcc -V 2>&1 | sed 's/^/#   /'
     } > "$BUILD/build.log"
-    make TARGET=qnx ARCH=x86_64 -j2 2>&1 | tee -a "$BUILD/build.log"
+    make TARGET=qnx ARCH="$ARCH" -j2 2>&1 | tee -a "$BUILD/build.log"
     [ "${PIPESTATUS[0]}" -eq 0 ] || die "QNX build failed (log: $BUILD/build.log)"
     file "$BUILD"/score-aip "$BUILD"/scoreai "$BUILD"/demo_* 2>/dev/null | tee "$BUILD/file.txt"
 }
 
 payload() {
+    [ "$ARCH" = x86_64 ] || die "QEMU runs the x86_64 build; ARCH=$ARCH is for scripts/qnx_install.sh"
     [ -x "$BUILD/score-aip" ] || die "$BUILD/score-aip missing: run '$0 build' first"
     [ -f "$IMAGE_DIR/ifs.bin" ] || die "$IMAGE_DIR/ifs.bin missing: mkqnximage --type=qemu --arch=x86_64 --build"
     command -v mcopy >/dev/null || die "mtools not installed"
@@ -212,6 +225,83 @@ do_live() {
     exec qemu-system-x86_64 "${exec_args[@]}" -serial mon:stdio
 }
 
+# The QNX QEMU image, made once with the SDP's mkqnximage.
+do_image() {
+    [ -f "$IMAGE_DIR/ifs.bin" ] && { say "QNX image: $IMAGE_DIR"; return 0; }
+    sdp
+    command -v mkqnximage >/dev/null || die "mkqnximage not found in the SDP"
+    mkdir -p "$(dirname "$IMAGE_DIR")"
+    say "making the QNX QEMU image in $(dirname "$IMAGE_DIR") (mkqnximage, a minute or two)"
+    (cd "$(dirname "$IMAGE_DIR")" && mkqnximage --type=qemu --arch=x86_64 --build) || die "mkqnximage failed"
+    [ -f "$IMAGE_DIR/ifs.bin" ] || die "mkqnximage made no $IMAGE_DIR/ifs.bin"
+}
+
+open_url() {    # best effort: WSL, Linux desktops, macOS
+    { command -v wslview && wslview "$1"; } >/dev/null 2>&1 && return
+    { command -v explorer.exe && explorer.exe "$1"; } >/dev/null 2>&1 && return
+    { command -v xdg-open && xdg-open "$1"; } >/dev/null 2>&1 && return
+    { command -v open && open "$1"; } >/dev/null 2>&1 && return
+    return 0
+}
+
+# The live demo in one step: like test, the console is fed from a fifo, but
+# what runs is live.sh (the service and the drive with its dashboard), and
+# QNX keeps running until Ctrl-C.
+do_demo() {
+    payload
+    local log="/tmp/score-aip-qnx-demo.log" fifo=/tmp/score-aip-qnx-demo.in url="http://localhost:$PORT"
+    rm -f "$fifo"; mkfifo "$fifo"; : > "$log"
+    qemu ",hostfwd=tcp::$PORT-:8080"
+    say "booting QNX OS 8.0 in QEMU ($ACCEL, 2 vCPUs); console log: $log"
+    ( cat "$fifo"; sleep 86400 ) | qemu-system-x86_64 "${exec_args[@]}" -serial stdio > "$log" 2>&1 &
+    local qpid=$!
+    # shellcheck disable=SC2064
+    trap "for c in \$(pgrep -P $$ 2>/dev/null); do kill_tree \$c; done; rm -f '$fifo'; echo; say 'QNX stopped'; exit 0" INT TERM
+    for _ in $(seq 1 100); do grep -q "Startup complete" "$log" && break; sleep 3; done
+    grep -q "Startup complete" "$log" || { kill_tree $qpid; die "QNX did not boot (see $log)"; }
+    say "QNX is up: installing Twinlane on it and starting the drive"
+    {
+        sleep 2
+        echo "mount -t dos /dev/hd1t6 /mnt 2>/dev/null || mount -t dos /dev/hd1 /mnt"
+        sleep 3
+        echo "sh /mnt/live.sh"
+        sleep 86400
+    } > "$fifo" &
+    local t=0
+    until tr -d '\r' < "$log" | grep -q "^dashboard:"; do
+        sleep 1; t=$((t + 1)); [ $t -ge 120 ] && { kill_tree $qpid; die "the demo did not start on QNX (see $log)"; }
+    done
+    for _ in $(seq 1 30); do curl -fsS -o /dev/null "$url" 2>/dev/null && break; sleep 1; done
+    tr -d '\r' < "$log" | sed -n '/^score-aip [0-9]/,/^dashboard:/p' | head -12 | sed 's/^/   /'
+    echo
+    say "Twinlane is running on QNX OS 8.0: $url"
+    echo "   It crashes the service once, 38 s in, to show the recovery; the drive repeats."
+    echo "   Console log: $log    Stop: Ctrl-C"
+    open_url "$url"
+    wait $qpid
+}
+
+# What a target needs, as plain files in a directory (scripts/qnx_install.sh).
+do_stage() {
+    local dir=${1:-}
+    [ -n "$dir" ] || die "usage: $0 stage DIR"
+    [ -x "$BUILD/score-aip" ] || die "$BUILD/score-aip missing: run 'ARCH=$ARCH $0 build' first"
+    mkdir -p "$dir/bin" "$dir/trust" "$dir/lib"
+    cp "$BUILD"/score-aip "$BUILD"/scoreai "$BUILD"/demo_* "$dir/bin/"
+    cp -R models/packages "$dir/"
+    cp models/trust/dev.pub "$dir/trust/"
+    cp models/deploy.conf scripts/guest/live.sh scripts/guest/libs.sh "$dir/"
+    local lib d qarch=$ARCH
+    for lib in libslog2 libsecpol libsocket; do
+        for d in "${QNX_TARGET:-/nonexistent}/$qarch/usr/lib" "${QNX_TARGET:-/nonexistent}/$qarch/lib"; do
+            ls "$d/$lib".so.* >/dev/null 2>&1 || continue
+            cp "$d/$lib".so.* "$dir/lib/" 2>/dev/null
+            break
+        done
+    done
+    say "staged for QNX $ARCH in $dir"
+}
+
 # Preflight: everything the build and the run need, each with its fix.
 # Exit status 0 when nothing blocks the run; notes do not block it.
 do_doctor() {
@@ -310,6 +400,9 @@ case "${1:-all}" in
     build) do_build ;;
     test)  do_test ;;
     live)  do_live ;;
+    demo)  do_demo ;;
+    image) do_image ;;
+    stage) sdp; do_stage "${2:-}" ;;
     all)   do_build && do_test ;;
     results) do_results "${2:-}" ;;
     *)     awk 'NR >= 3 && /^set -u$/ { exit } NR >= 3' "$0"; exit 2 ;;   # the header
