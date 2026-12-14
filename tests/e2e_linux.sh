@@ -292,5 +292,26 @@ rc=$(r9 pkg shadow perception 1.1.0)
 [ "$rc" = 3 ] && grep -q "^shadow: INVALID_ARGUMENT (refused: perception 1.1.0 is the active version)$" "$W/out" ||
     { cat "$W/out"; echo "FAILED ($rc): the active version shadowed itself"; fail=1; }
 kill $S9PID; wait $S9PID 2>/dev/null
+# Someone running a demo by hand against a service started without -K or a
+# deployment config, as a QNX bug report in Dec 2026 did: the service says
+# it trusts no key, a refused verify says why, and the demos say what to set
+# up instead of printing a cascade of failures (or uninitialised bytes).
+ST="$W/sockT"
+"$BUILD/score-aip" -L "$ST" -S "$W/storeT" -K "$W/notrust" > "$W/serverT.log" 2>&1 &
+STPID=$!
+SCOREAI_SOCKET="$ST" "$BUILD/scoreai" wait > /dev/null
+echo "-- a service that trusts no key, and demos run against it by hand"
+grep -q "trust: no public key in $W/notrust" "$W/serverT.log" \
+    || { cat "$W/serverT.log"; echo "FAILED: the service did not say it trusts no key"; fail=1; }
+SCOREAI_SOCKET="$ST" "$BUILD/scoreai" pkg install "$SCOREAI_PKGS/perception-1.0.0" > "$W/out" 2>&1
+grep -q "^verify: SIGNATURE_INVALID (no trusted key in $W/notrust" "$W/out" \
+    || { cat "$W/out"; echo "FAILED: a refused verify did not say the service trusts no key"; fail=1; }
+SCOREAI_SOCKET="$ST" "$BUILD/demo_lifecycle" "$SCOREAI_PKGS" > "$W/out" 2>&1
+grep -q "hint: this service trusts no key" "$W/out" && ! LC_ALL=C grep -q '[^[:print:][:space:]]' "$W/out" \
+    || { cat -v "$W/out" | head -20; echo "FAILED: demo_lifecycle on a service that trusts no key: no hint, or garbage"; fail=1; }
+SCOREAI_SOCKET="$ST" "$BUILD/demo_stress" > "$W/out" 2>&1; rc=$?
+[ $rc -eq 2 ] && grep -q "perception is not installed in this service" "$W/out" \
+    || { cat "$W/out"; echo "FAILED: demo_stress on an empty service did not say what to set up (exit $rc)"; fail=1; }
+kill $STPID; wait $STPID 2>/dev/null
 kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
 [ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }
