@@ -6,24 +6,23 @@ runs 15 to 29 January 2027. Category: **Automotive & Mobility**.
 Each step says who does it and how long it takes. Steps 1, 4 and 6 can be done
 from a phone.
 
-## 1. Merge 0.6.0 and tag the releases (Harsh or Dhairya, 5 minutes)
+## 1. Merge and tag the releases (Harsh or Dhairya, 5 minutes, when Harsh says)
 
-- Done: PR #61 (release 0.5.0, with PR #60 and PR #59) is merged; main was
-  `ba39b8f`, every CI check green.
-- Merge PR #62, release 0.6.0 (branch `harsh/v0.6-domain-monitor`), once its
-  checks are green.
-- Then tag both releases from a laptop, right after the merge (so
-  `origin/main` is the 0.6.0 merge commit):
-  `git fetch origin && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git tag -a v0.6.0 origin/main -m "score-aip 0.6.0" && git push origin v0.5.0 v0.6.0`
-  Each tag starts the release workflow: it runs the tests, checks that the
-  tag, the version header and the changelog agree, and publishes the
-  release with the changelog notes, the source and Linux tarballs and their
-  SHA-256 sums. On GitHub instead: Releases → Draft a new release → Choose a
-  tag → type the tag → Create new tag on publish, with the right target
-  commit → Publish. If the workflow does not start: Actions → release → Run
-  workflow → the tag.
-- Optional, the earlier releases:
-  `git tag -a v0.1.0 9df4c97 -m "score-aip 0.1.0" && git tag -a v0.2.0 50cc899 -m "score-aip 0.2.0" && git tag -a v0.3.0 5fa9f59 -m "score-aip 0.3.0" && git tag -a v0.4.0 872d133 -m "score-aip 0.4.0" && git push origin v0.1.0 v0.2.0 v0.3.0 v0.4.0`
+- Done: PR #61 (release 0.5.0) is merged; main was `ba39b8f`, CI green.
+- Open, not merged yet (Harsh decides when): PR #62 (release 0.6.0) and the
+  patch releases stacked on it (0.6.1 in PR #63, and so on). Each later PR
+  contains the earlier ones, so merging the newest (with a merge commit, not
+  a squash) brings them all in and closes the others.
+- Then tag from a laptop. Each release commit keeps its own tag; push at
+  most three tags at once, or GitHub starts no workflow for them:
+  `git fetch origin && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git tag -a v0.6.0 db8c071 -m "score-aip 0.6.0" && git tag -a v0.6.1 origin/harsh/v0.6.1 -m "score-aip 0.6.1" && git push origin v0.5.0 v0.6.0 v0.6.1`
+  (for a later patch release, tag its branch head the same way). Each tag
+  starts the release workflow: it runs the tests, checks that the tag, the
+  version header and the changelog agree, and publishes the release with
+  the changelog notes, the source and Linux tarballs and their SHA-256
+  sums. If it does not start: Actions → release → Run workflow → the tag.
+- Optional, the earlier releases (four tags: push them in two goes):
+  `git tag -a v0.1.0 9df4c97 -m "score-aip 0.1.0" && git tag -a v0.2.0 50cc899 -m "score-aip 0.2.0" && git tag -a v0.3.0 5fa9f59 -m "score-aip 0.3.0" && git tag -a v0.4.0 872d133 -m "score-aip 0.4.0" && git push origin v0.1.0 v0.2.0 && git push origin v0.3.0 v0.4.0`
 
 ## 2. The QNX run (Dhairya, 30 to 40 minutes)
 
@@ -36,7 +35,8 @@ scripts/qnx_run.sh all
 
 This is the step the judges need most: the rules ask for proof that the
 project genuinely builds for or runs on QNX 8.0, and the video must show it
-running there. Run it on the final main, after the last merge.
+running there. Run it on the final main, after the last merge (or, before
+any merge, on the newest release branch: `git checkout harsh/v0.6.1`).
 
 Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
 

@@ -14,6 +14,42 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.1] - 2026-12-13
+
+Protocol 5, unchanged: 0.6.0 clients and services work with 0.6.1 ones.
+Theme: catch a bad monitor at the gate, and count its cost where budgets
+are decided. Branch `harsh/v0.6.1`.
+
+### Better than 0.6.0
+
+| | 0.6.0 | 0.6.1 |
+|---|---|---|
+| A package whose signed monitor does not fit its model (another input size, groups that miss an input, a network of the wrong shape) | verified and activated; failed when the model was first loaded | refused at verification with `INVALID_PACKAGE`, so it can never be activated (`aipkg verify` says `MONITOR_INVALID` before it is even registered) |
+| The timing admission of a monitored model | timed the model alone, so a budget had to leave room for the monitor by hand | times the monitor and the model together, as every request runs them: `admitted: p99 39 us within the 50 ms budget; p50 20 us, 300 runs, model + monitor` |
+| What a model was trained on | read the bytes of `monitor/domain.aipm` | `tools/aipkg.py domain <package>`: each input group with its unit and trained range, and the novelty threshold |
+| Tests | 431 unit checks | 436 unit checks, plus 4 `aipkg` checks |
+
+### Changed
+
+- **Verification checks the monitor** after the hashes, the aggregate and
+  the runtime: it must fit the manifest's single float32 input, with the
+  same checks as at load. A package that fails is refused with
+  `INVALID_PACKAGE` and its verification record dropped.
+  `tests/make_fixtures.py` adds `monitor-mismatch`, signed properly, whose
+  monitor says 64 inputs.
+- **The timing admission includes the monitor**: each timed run checks the
+  input with the package's monitor and runs the model on the checked copy;
+  the detail ends with `model + monitor`. A monitor that cannot be loaded
+  fails the admission with `INVALID_PACKAGE`.
+
+### Added
+
+- `tools/aipkg.py domain <package>` and monitor checks in
+  `aipkg verify` (`read_monitor()`, the same rules as
+  `core/aip_monitor.c`); `tests/test_aipkg_monitor.py` in `make test`.
+- docs/RELEASING.md: work goes out as 0.6.x patch releases that keep
+  protocol 5; the minor and major numbers change only when the team decides.
+
 ## [0.6.0] - 2026-12-13
 
 Protocol 5: invoke replies and model statistics carry the operating-domain

@@ -114,6 +114,10 @@ follow the last field:
 | | f32 lo[n], f32 hi[n]: the trained bounds (finite, lo <= hi) |
 | | u32 novelty: 0 or 1. If 1: f32 threshold (> 0), f32 mean[n], f32 scale[n] (> 0), u32 net_len, then an AIPW v1 network of net_len bytes with n inputs and n outputs |
 
+Verification checks the file against the manifest's single float32 input
+(0.6.1 on): a monitor that does not fit makes the package
+`INVALID_PACKAGE`. `tools/aipkg.py domain <package>` prints it.
+
 A value is outside if it is NaN or below lo or above hi (unless its group
 says 0 is no reading and it is 0). The novelty score is the mean of
 `(net(z)[i] - z[i])^2` over the readings, with `z = (x - mean) / scale`,

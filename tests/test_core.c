@@ -620,7 +620,7 @@ static void test_monitor_core(const char *fx)
         FILE *f = fopen(conf, "w");
         CHECK(f != NULL, "write %s", conf);
         if (!f) return;
-        fprintf(f, "perception safety%s\n", enforce ? " monitor=enforce" : "");
+        fprintf(f, "perception safety budget_us=50000%s\n", enforce ? " monitor=enforce" : "");
         fclose(f);
         aip_core_config_t cfg = { 0 };
         cfg.store_dir = store;
@@ -641,6 +641,8 @@ static void test_monitor_core(const char *fx)
         CHECK_EQ(aip_core_pkg(core, &m), SCOREAI_EOK, "verify it");
         m.op = AIP_PKG_ACTIVATE;
         CHECK_EQ(aip_core_pkg(core, &m), SCOREAI_EOK, "activate it");
+        CHECK(strncmp(m.detail, "admitted: ", 10) == 0 && strstr(m.detail, "model + monitor"),
+              "the timing admission measured the model with its domain monitor: %s", m.detail);
         aip_conn_t *k = conn_new(300);
         aip_msg_load_t lm;
         memset(&lm, 0, sizeof(lm));

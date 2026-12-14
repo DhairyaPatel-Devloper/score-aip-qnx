@@ -22,7 +22,9 @@ import argparse
 import hashlib
 import json
 import os
+import math
 import shutil
+import struct
 import sys
 
 from cryptography.hazmat.primitives import serialization
@@ -168,6 +170,79 @@ def cmd_build(a):
     print(f"built {out}: {a.name} {a.version} ({manifest['hash'][:19]}...)")
 
 
+def monitor_inputs(manifest):
+    """Number of float32 inputs the model takes, or None if a monitor cannot fit."""
+    ins = manifest.get("interface", {}).get("inputs", [])
+    if len(ins) != 1 or ins[0].get("dtype") != "float32":
+        return None
+    n = 1
+    for d in ins[0].get("shape", []):
+        if not isinstance(d, int) or d <= 0:
+            return None
+        n *= d
+    return n
+
+
+def read_monitor(data, n_inputs):
+    """Parse and check an AIPM v1 monitor the way core/aip_monitor.c does.
+    Returns its contents; raises ValueError naming the first problem."""
+    def need(cond, why):
+        if not cond:
+            raise ValueError(why)
+    need(len(data) >= 16 and data[:4] == b"AIPM", "not an AIPM file")
+    ver, n, ng = struct.unpack_from("<III", data, 4)
+    need(ver == 1, f"version {ver}, expected 1")
+    need(n_inputs is not None and n == n_inputs, f"made for {n} inputs, the model takes {n_inputs}")
+    need(1 <= ng <= 16, f"{ng} groups")
+    off, groups, seen = 16, [], [0] * n
+    need(len(data) >= off + 48 * ng, "truncated groups")
+    for _ in range(ng):
+        first, last, flags, zero = struct.unpack_from("<IIII", data, off)
+        name = data[off + 16:off + 40].split(b"\0")[0].decode("ascii", "replace")
+        unit = data[off + 40:off + 48].split(b"\0")[0].decode("ascii", "replace")
+        need(first <= last < n and flags & ~1 == 0 and zero == 0 and name, f"bad group {name!r}")
+        for i in range(first, last + 1):
+            need(not seen[i], f"input {i} is in two groups")
+            seen[i] = 1
+        groups.append({"first": first, "last": last, "no_reading_zero": bool(flags & 1), "name": name, "unit": unit})
+        off += 48
+    need(all(seen), "an input belongs to no group")
+    need(len(data) >= off + 8 * n + 4, "truncated bounds")
+    lo = struct.unpack_from(f"<{n}f", data, off)
+    hi = struct.unpack_from(f"<{n}f", data, off + 4 * n)
+    need(all(math.isfinite(a) and math.isfinite(b) and a <= b for a, b in zip(lo, hi)), "bounds not finite or lo > hi")
+    off += 8 * n
+    (nov,) = struct.unpack_from("<I", data, off)
+    off += 4
+    need(nov in (0, 1), f"novelty flag {nov}")
+    out = {"n": n, "groups": groups, "lo": lo, "hi": hi, "threshold": None, "net": None}
+    if nov:
+        need(len(data) >= off + 4 + 8 * n + 4, "truncated novelty section")
+        (thr,) = struct.unpack_from("<f", data, off)
+        need(math.isfinite(thr) and thr > 0, "novelty threshold not positive")
+        scale = struct.unpack_from(f"<{n}f", data, off + 4 + 4 * n)
+        need(all(math.isfinite(x) and x > 0 for x in scale), "a scale is not positive")
+        off += 4 + 8 * n
+        (net_len,) = struct.unpack_from("<I", data, off)
+        off += 4
+        need(net_len == len(data) - off, "the network is not the rest of the file")
+        net = data[off:]
+        need(len(net) >= 16 and net[:4] == b"AIPW", "the novelty network is not AIPW")
+        _, nl, dim = struct.unpack_from("<III", net, 4)
+        dims, p = [dim], 16
+        for _ in range(nl):
+            need(len(net) >= p + 12, "truncated network")
+            i, o, act = struct.unpack_from("<III", net, p)
+            need(i == dims[-1] and act in (0, 1), "network layers do not chain")
+            p += 12 + 4 * (i * o + o)
+            dims.append(o)
+        need(p == len(net) and dims[0] == n and dims[-1] == n, f"network {dims} does not map {n} inputs to {n}")
+        out["threshold"], out["net"] = thr, dims
+    else:
+        need(off == len(data), "bytes after the bounds")
+    return out
+
+
 def cmd_verify(a):
     pkg = a.pkg
     data = open(os.path.join(pkg, "manifest.json"), "rb").read()
@@ -180,7 +255,39 @@ def cmd_verify(a):
             sys.exit(f"HASH_MISMATCH {f['path']}")
     if aggregate(m["files"]) != m["hash"]:
         sys.exit("HASH_MISMATCH aggregate")
+    if any(f["path"] == MONITOR_FILE for f in m["files"]):
+        try:
+            mon = read_monitor(open(os.path.join(pkg, MONITOR_FILE), "rb").read(), monitor_inputs(m))
+        except ValueError as e:
+            sys.exit(f"MONITOR_INVALID {MONITOR_FILE}: {e}")
+        print(f"monitor ok: {mon['n']} inputs, {len(mon['groups'])} groups"
+              + (", novelty network" if mon["net"] else ""))
     print(f"ok {m['name']} {m['version']}")
+
+
+def cmd_domain(a):
+    """What the model was trained on, from its signed monitor."""
+    m = json.loads(open(os.path.join(a.pkg, "manifest.json"), "rb").read())
+    if not any(f["path"] == MONITOR_FILE for f in m["files"]):
+        print(f"{m['name']} {m['version']}: no operating-domain monitor")
+        return
+    data = open(os.path.join(a.pkg, MONITOR_FILE), "rb").read()
+    try:
+        mon = read_monitor(data, monitor_inputs(m))
+    except ValueError as e:
+        sys.exit(f"MONITOR_INVALID {MONITOR_FILE}: {e}")
+    print(f"{m['name']} {m['version']}: trained domain ({MONITOR_FILE}, {len(data)} bytes)")
+    for g in mon["groups"]:
+        lo, hi = mon["lo"][g["first"]:g["last"] + 1], mon["hi"][g["first"]:g["last"] + 1]
+        label = g["name"] if g["first"] == g["last"] else f"{g['name']}[0..{g['last'] - g['first']}]"
+        span = f"{min(lo):.2f} .. {max(hi):.2f}"
+        if g["first"] != g["last"]:
+            span += f" (upper bound per element {min(hi):.2f} to {max(hi):.2f})"
+        if g["no_reading_zero"]:
+            span += ", 0 = no reading"
+        print(f"  {label:<16} {g['unit']:<5} {span}")
+    if mon["net"]:
+        print(f"  novelty threshold {mon['threshold']:.4f} (autoencoder {'-'.join(map(str, mon['net']))})")
 
 
 def cmd_schema(a):
@@ -217,6 +324,9 @@ def main():
     v = sub.add_parser("verify"); v.add_argument("pkg"); v.add_argument("--pub", required=True)
     v.set_defaults(fn=cmd_verify)
     s = sub.add_parser("schema"); s.add_argument("pkg"); s.set_defaults(fn=cmd_schema)
+    d = sub.add_parser("domain", help="print what the model was trained on (its monitor)")
+    d.add_argument("pkg")
+    d.set_defaults(fn=cmd_domain)
     a = ap.parse_args()
     a.fn(a)
 
