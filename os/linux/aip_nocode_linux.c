@@ -43,7 +43,7 @@
 #define __NR_pkey_mprotect 0xffffffffu      /* matches no system call */
 #endif
 
-#if defined(NOCODE_ARCH) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#if defined(NOCODE_ARCH) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ && !defined(AIP_NOCODE_OFF)
 /* Positions in the program; a jump's offset is counted from the next one */
 enum {
     P_LD_ARCH, P_ARCH, P_OTHER_ABI, P_LD_NR, P_EXECVE, P_EXECVEAT, P_MMAP, P_MPROTECT, P_PKEY,
@@ -86,7 +86,7 @@ int aip_nocode_lock(void)
 #else
 int aip_nocode_lock(void)
 {
-    return -ENOSYS;                          /* no filter written for this architecture */
+    return -ENOSYS;          /* make NOCODE=0, or no filter written for this architecture */
 }
 #endif
 

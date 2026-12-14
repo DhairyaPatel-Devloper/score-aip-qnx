@@ -15,6 +15,7 @@
 #   start-up ($SCOREAI_ORT_LIB or the loader path), so nothing from ONNX Runtime is needed
 #   to build, and without it the runtime shows as unavailable.
 # QNX without libsecpol or libslog2: make qnx SECPOL=0 SLOG2=0
+# Without the no-new-code lock (-X then refuses to start): make qnx NOCODE=0
 
 # The release version lives in include/scoreai_version.h only (docs/RELEASING.md).
 VERSION   := $(shell sed -n 's/^\#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' include/scoreai_version.h)
@@ -24,6 +25,7 @@ ARCH      ?= x86_64
 BACKENDS  ?= stub mlp llm onnx
 SECPOL    ?= 1
 SLOG2     ?= 1
+NOCODE    ?= 1
 
 ifeq ($(TARGET),qnx)
   CC       := qcc -Vgcc_nto$(ARCH)
@@ -48,6 +50,10 @@ else
   BUILD    ?= build/linux
   OSFLAGS  := -D_GNU_SOURCE
   OSLIBS   := -lm -lpthread
+endif
+
+ifeq ($(NOCODE),0)
+  OSFLAGS += -DAIP_NOCODE_OFF
 endif
 
 WARN      := -Wall -Wextra -Wno-unused-parameter

@@ -14,6 +14,30 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.14] - 2026-12-14
+
+Protocol 5, unchanged. Theme: the QNX run is the one step only a person
+with the SDP can take, and the newest code (the ONNX Runtime adapter and
+`-X`) had been checked against stub headers only. A difference in the real
+headers would have stopped the whole run at its build. Now it cannot.
+Branch `harsh/v0.6.14`.
+
+### Better than 0.6.13
+
+| | 0.6.13 | 0.6.14 |
+|---|---|---|
+| A real-SDP header that differs from our stubs in `backends/backend_onnx.c` or `os/qnx/aip_nocode_qnx.c` | found when `make` fails in the middle of the QNX run | found by `scripts/qnx_run.sh doctor`, which compiles both files with `qcc` against the SDP first and names the error and the command that builds without that part |
+| Building without `-X` | not possible | `make NOCODE=0` (also `NOCODE=0 scripts/qnx_run.sh all`): `-X` then refuses to start, so only the run's third instance fails and every other result stands |
+| The runbook's build table | no entry for either file | both, with their switches |
+
+### Added
+
+- `NOCODE` in the Makefile; the no-new-code lock compiles to a refusal
+  with `NOCODE=0` on QNX and Linux, and `test_nocode` skips in such a
+  build.
+- Two probes in `scripts/qnx_run.sh doctor`, checked with a stand-in
+  `qcc` for both outcomes.
+
 ## [0.6.13] - 2026-12-14
 
 Protocol 5, unchanged. Theme: real ONNX models load, and the documents a
