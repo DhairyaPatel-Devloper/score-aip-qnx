@@ -327,6 +327,13 @@ function apply(s) {
     row("Perception", s.models.perception + ", signed"),
     row("Planner", s.models.planner + ", signed (last-known-good " + s.models.lkg + ")"),
     row("QM scheduling", s.svc.qm_sched), row("Access control", s.svc.access));
+  if (s.shadow) {
+    const sh = s.shadow, pct = sh.n ? (100 * sh.agree / sh.n).toFixed(1) : "0";
+    m.append(row("Shadow", "perception " + sh.ver + " beside " + sh.against + ": " + sh.n.toLocaleString("en-US") +
+      " scans compared, " + pct + "% agree, " + sh.dropped + " dropped" +
+      (sh.top_n ? "; most often " + sh.top_said + " where " + sh.against + " said " + sh.top_was + " (" + sh.top_n + ")" : "") +
+      (sh.live ? "; it never answers" : "; ended with the service, last report")));
+  }
   if (s.svc.restarts > 0)
     m.append(row("Crash recovery", s.svc.restarts + " restart" + (s.svc.restarts > 1 ? "s" : "") + ", back in " +
       s.svc.outage_ms.toFixed(0) + " ms; " + p.unavail + " fail-safe frame" + (p.unavail === 1 ? "" : "s")));

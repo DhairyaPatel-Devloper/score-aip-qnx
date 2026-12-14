@@ -165,8 +165,22 @@ static void attack(scoreai_t c, const char *sub, const char *what)
 /* -S: perception <version> from the package directory runs in shadow beside
  * 1.0.0 for the whole drive. The shadow lives in the service's memory, so a
  * crash ends it: its report is taken before the crash test (-K). */
-static int g_shadow_on, g_shadow_have;
+static int g_shadow_on, g_shadow_have, g_shadow_live;   /* _have, _live, _rep, _restarts: under G.mtx */
+static unsigned g_shadow_restarts;            /* G.restarts when the shadow was last seen running */
 static scoreai_shadow_report_t g_shadow_rep;
+static const char *const k_shadow_cls[] = { "CLEAR", "CAUTION", "BRAKE", "SENSOR_FAULT" };
+
+/* The commonest disagreement in a report: the shadow said *said where the
+ * active version said *was, n times. 0 when they always agreed. */
+static uint32_t shadow_top(const scoreai_shadow_report_t *r, uint32_t *was, uint32_t *said)
+{
+    uint32_t top = 0;
+    *was = *said = 0;
+    for (uint32_t i = 0; i < r->classes && i < 4; i++)
+        for (uint32_t k = 0; k < r->classes && k < 4; k++)
+            if (i != k && r->matrix[i][k] > top) { top = r->matrix[i][k]; *was = i; *said = k; }
+    return top;
+}
 
 static void shadow_begin(scoreai_t c, const char *version)
 {
@@ -183,11 +197,8 @@ static void shadow_begin(scoreai_t c, const char *version)
 static void shadow_event(const scoreai_shadow_report_t *rp)
 {
     scoreai_shadow_report_t r = *rp;
-    static const char *cls[] = { "CLEAR", "CAUTION", "BRAKE", "SENSOR_FAULT" };
-    uint32_t top = 0, ti = 0, tk = 0;                /* the commonest disagreement */
-    for (uint32_t i = 0; i < r.classes && i < 4; i++)
-        for (uint32_t k = 0; k < r.classes && k < 4; k++)
-            if (i != k && r.matrix[i][k] > top) { top = r.matrix[i][k]; ti = i; tk = k; }
+    const char *const *cls = k_shadow_cls;
+    uint32_t ti, tk, top = shadow_top(&r, &ti, &tk);
     if (top)
         event("shadow", "shadow: perception %s agreed with %s on %llu of %llu scans (%.1f%%); most often %s where %s "
               "said %s (%u)", r.version, r.against, (unsigned long long)r.agree, (unsigned long long)r.frames,
@@ -210,12 +221,15 @@ static void *shadow_thread(void *arg)
     while (!atomic_load(&g_stop)) {
         scoreai_shadow_report_t r;
         int pe = 0;
-        if (scoreai_pkg_shadow_report(c, "perception", &r, &pe) == SCOREAI_EOK && r.frames) {
-            pthread_mutex_lock(&G.mtx);
+        int ok = scoreai_pkg_shadow_report(c, "perception", &r, &pe) == SCOREAI_EOK;
+        pthread_mutex_lock(&G.mtx);
+        g_shadow_live = ok && r.watching;          /* a crash ends the shadow; the last report stays */
+        if (g_shadow_live) g_shadow_restarts = G.restarts;
+        if (ok && r.frames) {
             g_shadow_rep = r;
             g_shadow_have = 1;
-            pthread_mutex_unlock(&G.mtx);
         }
+        pthread_mutex_unlock(&G.mtx);
         if (!told && now_s() >= t_rep) {
             told = 1;
             pthread_mutex_lock(&G.mtx);
@@ -486,8 +500,18 @@ static size_t state_json(char *b, size_t n, unsigned *ev_sent)
                           "\"qm_sched\":\"%s\",", SCOREAI_VERSION_STRING, G.restarts, G.outage_ms, esc);
     json_escape(esc, sizeof(esc), G.access);
     o += (size_t)snprintf(b + o, n - o,
-        "\"access\":\"%s\"},\"models\":{\"perception\":\"%s\",\"planner\":\"%s\",\"lkg\":\"%s\"},\"lat\":[",
+        "\"access\":\"%s\"},\"models\":{\"perception\":\"%s\",\"planner\":\"%s\",\"lkg\":\"%s\"},",
         esc, G.ver_perc, G.ver_plan, G.ver_lkg);
+    if (g_shadow_have) {                          /* -S: the live comparison, for the dashboard */
+        const scoreai_shadow_report_t *r = &g_shadow_rep;
+        uint32_t was, said, top = shadow_top(r, &was, &said);
+        o += (size_t)snprintf(b + o, n - o,
+            "\"shadow\":{\"live\":%d,\"ver\":\"%s\",\"against\":\"%s\",\"n\":%llu,\"agree\":%llu,"
+            "\"dropped\":%llu,\"p99_us\":%u,\"top_n\":%u,\"top_was\":\"%s\",\"top_said\":\"%s\"},",
+            g_shadow_live && G.restarts == g_shadow_restarts, r->version, r->against, (unsigned long long)r->frames, (unsigned long long)r->agree,
+            (unsigned long long)r->dropped, (unsigned)r->p99_us, top, k_shadow_cls[was], k_shadow_cls[said]);
+    }
+    o += (size_t)snprintf(b + o, n - o, "\"lat\":[");
     size_t have = G.lat_n < 50 ? (size_t)G.lat_n : 50;
     for (size_t i = 0; i < have && o + 16 < n; i++) {
         uint64_t v = G.lat[(G.lat_n - have + i) % LAT_RING];

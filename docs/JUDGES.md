@@ -57,7 +57,7 @@ ONNX Runtime 1.29.1 (`results/onnxruntime-20261214/`). Results:
 | A user wants to | Command | What they get |
 |---|---|---|
 | Start the service, supervised | `score-aip -W` | back about 5 ms after a crash and about half a second after a hang, with a post-mortem from its black box |
-| See it live | `cat /dev/score/status`, `scoreai status`, or the dashboard | every model, its priority, deadlines, CPU time, the lockdown, the last crash |
+| See it live | `cat /dev/score/status`, `scoreai status`, or the dashboard | every model, its priority, deadlines, CPU time, the lockdown, the last crash, and a shadow's comparison as it counts |
 | Ship a model | `tools/aipkg.py build ... --key ...` | a signed package: Ed25519, SHA-256, an AI bill of materials, its trained domain |
 | Install it | `scoreai pkg install <dir>` | registered, verified, timed on this computer, activated, or refused with the reason |
 | Try a new version on real requests first | `scoreai pkg shadow <name> <version>` | it runs beside the active version on copies of its requests and never answers; `scoreai pkg shadow <name>` shows where they differ |

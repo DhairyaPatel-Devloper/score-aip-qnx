@@ -8,7 +8,8 @@ mismatch, untrusted signature), the signed upgrade activated, the injected
 health failure rolled back, the blinded sensor was classified SENSOR_FAULT,
 no collision, plans were produced, and (with --strict-rt) no perception
 deadline was missed. A drive with a shadow (demo_drive -S) must have
-compared scans before the crash test; how many it dropped is reported. Traces that carry them also need the priority each
+compared scans before the crash test, and the frames must carry its
+live numbers for the dashboard; how many it dropped is reported. Traces that carry them also need the priority each
 request ran at inside the service and the planner's CPU time; on QNX, with
 real-time priorities granted, perception must have run at its client's
 priority (message-driven priority inheritance).
@@ -70,6 +71,10 @@ def main(path: str, strict: bool, monitor: bool = False) -> int:
         checks.append((f"the shadow compared scans before the crash test ({n} compared, {dropped} dropped)", n > 0))
         checks.append(("the shadow's report reached the timeline",
                        any(e["kind"] == "shadow" and "agreed" in e["text"] for e in events.values())))
+        live = [f["shadow"] for f in frames if f.get("shadow") and f["shadow"].get("live")]
+        checks.append((f"the dashboard showed the shadow live ({len(live)} frames with its numbers)",
+                       bool(live) and all(0 <= x["agree"] <= x["n"] for x in live)
+                       and live[-1]["n"] >= live[0]["n"] and live[-1]["ver"] != live[-1]["against"]))
     if strict:
         checks.append(("no perception deadline miss", perc.get("misses", 1) == 0))
     if monitor or "dom" in last:   # 0.6.0 on: the operating-domain monitor's verdict per frame
