@@ -12,6 +12,38 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ## [Unreleased]
 
+## [0.6.24] - 2026-12-15
+
+Protocol 5, unchanged; no code in the service changed. Theme: the site is
+built in CI, and the Devpost text leads with what the QNX run proved.
+Branch `harsh/v0.6.24`.
+
+### Added
+
+- `.github/workflows/site.yml`: generates the site from the newest QNX run
+  with `tools/make_site.py`, builds it as static files, checks that the home
+  page, the docs and the demo exist, and keeps the build as an artifact. It
+  runs for changes to the site, the docs, the results, the headers and the
+  tools the site reads.
+
+### Changed
+
+- The Devpost text's "What it does" opens with the clean QNX run's results:
+  26 of 26 steps, 0 of 2,092 brake answers late, served at priority 30, the
+  LLM at its 20% budget beside a CPU hog, 0 of 100 brake requests preempted
+  in the kernel trace. The sixth gallery caption and the shadow paragraph
+  give the QNX drive's numbers (1,901 scans compared, 88.0% agreement)
+  instead of the Linux run's.
+- The drive demo page's list of moments takes Twinlane's colours instead of
+  the React Bits default.
+- README: the QNX run is `./twinlane test`. CI's build step names 595 unit
+  checks.
+
+### Verified
+
+- `make test`: all tests pass, 595 unit checks, `check_version` 0.6.24.
+- The site builds, and the drive demo page opens with no error.
+
 ## [0.6.23] - 2026-12-15
 
 Protocol 5, unchanged. Theme: the first full run on QNX OS 8.0 in QEMU
