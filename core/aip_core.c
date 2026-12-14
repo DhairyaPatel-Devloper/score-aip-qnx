@@ -259,6 +259,15 @@ aip_core_t *aip_core_create(const aip_core_config_t *cfg)
     load_deploy(c, cfg->deploy_conf);
     c->store = aip_pkg_open(cfg->store_dir, cfg->trust_dir);
     if (!c->store) { free(c); return NULL; }
+    {   /* without a trusted key every package is refused at verify: say so now */
+        int nk = aip_pkg_trusted_keys(c->store);
+        if (nk == 0)
+            aip_log("trust: no public key in %s: every package will be refused at verify; start the "
+                    "service with -K <directory holding the signer's .pub> (in this repository: "
+                    "-K models/trust)", cfg->trust_dir);
+        else
+            aip_log("trust: %d public key%s in %s", nk, nk == 1 ? "" : "s", cfg->trust_dir);
+    }
     if (cfg->endpoint) aip_bb_open(cfg->endpoint, c->last_crash, sizeof(c->last_crash));
     snprintf(c->qm_desc, sizeof(c->qm_desc), "inline (no QM workers)");
     if (cfg->qm.workers > 0) {
@@ -1560,6 +1569,17 @@ int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
         break;
     case AIP_PKG_VERIFY:
         pe = aip_pkg_verify(c->store, name, version);
+        if (pe == AIP_PKGE_SIGNATURE_INVALID) {   /* the two causes need different fixes */
+            int nk = aip_pkg_trusted_keys(c->store);
+            const char *dir = aip_pkg_trust_dir(c->store);
+            if (nk == 0) {
+                if (snprintf(m->detail, sizeof(m->detail), "no trusted key in %s; start score-aip with "
+                             "-K <dir of the signer's .pub>", dir) < 0) m->detail[0] = '\0';
+            } else if (snprintf(m->detail, sizeof(m->detail), "its signature does not check out against "
+                                "the %d trusted key%s in %s", nk, nk == 1 ? "" : "s", dir) < 0) {
+                m->detail[0] = '\0';
+            }
+        }
         break;
     case AIP_PKG_ACTIVATE: {
         const deploy_rule_t *rule = rule_for(c, name);
