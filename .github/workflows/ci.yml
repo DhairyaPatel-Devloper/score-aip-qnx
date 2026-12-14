@@ -1,10 +1,13 @@
 # CI: build, unit + end-to-end tests, sanitizers and the QNX compile check
 # on every push and pull request. The QNX build itself needs the licensed
-# SDP (qcc) and runs on the team's machines: scripts/qnx_run.sh.
+# SDP (qcc) and runs on the team's machines: scripts/qnx_run.sh. A push to
+# the branch onnx-check runs only onnx-check.yml, the check against the
+# real ONNX Runtime library.
 # SPDX-License-Identifier: Apache-2.0
 name: ci
 on:
   push:
+    branches-ignore: [onnx-check]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -24,7 +27,7 @@ jobs:
       - name: build
         id: build
         run: make -j"$(nproc)"
-      - name: test (525 unit checks, end-to-end, ONNX adapter, drive scenario, version check)
+      - name: test (527 unit checks, end-to-end, ONNX adapter, drive scenario, version check)
         run: make test
       - name: codelab, run as written (every command of docs/CODELAB.md, every output it shows)
         run: make codelab-check

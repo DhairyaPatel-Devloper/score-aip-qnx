@@ -96,7 +96,7 @@ LIB       := $(BUILD)/libscoreai.a
 SRV       := $(BUILD)/score-aip
 CLI       := $(BUILD)/scoreai
 DEMOS     := demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_fuzz demo_stress demo_priority \
-             demo_drive demo_budget demo_restart demo_async demo_safety_gate demo_death demo_odd
+             demo_drive demo_budget demo_restart demo_async demo_safety_gate demo_death demo_odd demo_onnx
 DEMO_BINS := $(addprefix $(BUILD)/,$(DEMOS))
 
 .PHONY: all linux qnx test codelab-check sanitize tsan qnx-check models clean version dist

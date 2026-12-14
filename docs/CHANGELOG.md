@@ -14,6 +14,72 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.15] - 2026-12-14
+
+Protocol 5, unchanged. Theme: the ONNX Runtime adapter had only ever met a
+stand-in library. Now the real ONNX Runtime 1.29.1 has run it, in CI and
+only on request: one file downloaded and checked against its SHA-256, ten
+checks, all passed. Preparing that run found a lock held across an
+inference. Branch `harsh/v0.6.15`.
+
+### Better than 0.6.14
+
+| | 0.6.14 | 0.6.15 |
+|---|---|---|
+| Evidence that the adapter works with the real ONNX Runtime | none: every test loaded the stand-in `tests/fake_ort.c` | ONNX Runtime 1.29.1 on GitHub's Linux runner, 10 of 10 (`tests/ort_real.sh`, `results/onnxruntime-20261214/`) |
+| The same network through both runtimes | not compared | 64 of 64 the same class, scores within 7.6e-06 of each other and of the trainer's (`demo_onnx`) |
+| A run past its client's deadline, with the real library | shown with the stand-in only | a Loop that would run for hours stopped inside ONNX Runtime 104 ms after a 100 ms deadline; ONNX Runtime's own log line says why |
+| Threads of ONNX Runtime's own | claimed (one intra-op and one inter-op thread, sequential) | counted: 2 threads without the library, 2 with it, 2 after every run |
+| `-X` with the real library | not tried | sessions created and runs served under the lock, and the deadline stop |
+| The warm-up inference of an ONNX model | in `session_create()`, under the core lock, once per session | once in `model_load()`, outside the lock; creating a session runs nothing |
+
+### Added
+
+- `.github/workflows/onnx-check.yml`: downloads one file, the ONNX Runtime
+  1.29.1 release for Linux x64, checks its SHA-256, builds and runs
+  `tests/ort_real.sh`. It runs only when asked: the Run workflow button
+  (once the file is on main) or a push to the branch `onnx-check`.
+- `tests/ort_real.sh`: the adapter against a real `libonnxruntime.so.1`,
+  ten checks and one RESULT line; usable by hand with any ONNX Runtime
+  from 1.14 on.
+- `demo/demo_onnx.c`: perception 1.1.0 (built-in runtime, safety domain)
+  and perception-onnx 1.1.0 (ONNX Runtime, QM domain) on the trainer's 64
+  held-out test vectors: class agreement, score differences, accuracy and
+  round trip. Without ONNX Runtime it says how to give the service one and
+  exits 2.
+- `tests/data/loop.onnx`, written by `tests/make_loop_onnx.py`: a Loop
+  model whose running time the caller picks with the speed value, with an
+  open batch dimension.
+- `tests/e2e_onnx.sh`: demo_onnx reports a runtime that answers
+  differently, and a missing one (19 cases).
+
+### Changed
+
+- `ci.yml` skips the `onnx-check` branch; its test step names 527 unit
+  checks.
+
+### Fixed
+
+- The ONNX adapter ran its warm-up inference in `session_create()`, which
+  the core calls under its lock (`session_new_locked()`): for a heavy model,
+  every session opened would have held up every request, safety ones too,
+  for a whole run. It now runs once in `model_load()`, outside the lock,
+  and a model that cannot run on zeros is refused at load. The two new
+  checks in `test_backends` were red before the change.
+
+### Verified
+
+- `make test`: 527 unit checks (test_backends 134) and every end-to-end
+  suite; `make qnx-check`.
+- onnx-check run 49150556534 at 0b18291: 10 of 10 against ONNX Runtime
+  1.29.1, under `-X` too.
+
+### Not done
+
+- ONNX Runtime on QNX: the image has none until QNX's port is built for it.
+- The QNX run (`doctor`, then `all`) on this branch, and the tags: they
+  need the SDP and a laptop.
+
 ## [0.6.14] - 2026-12-14
 
 Protocol 5, unchanged. Theme: the QNX run is the one step only a person

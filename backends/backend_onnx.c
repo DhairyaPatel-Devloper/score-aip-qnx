@@ -31,11 +31,14 @@
  *    that is in progress.
  *  - The input is copied into a buffer of the session before the run (it may
  *    be in shared memory the client still writes), and the output tensor is
- *    bound to a session buffer. Intermediate tensors come from ONNX Runtime's
- *    arena, and session_create() runs one inference so the arena reaches its
- *    working size first. ONNX Runtime still allocates inside Run(), against
- *    the rule in aip_backend.h, so this runtime is QM only: the service does
- *    not activate or load it in the safety domain (qm_only below).
+ *    bound to a session buffer. Intermediate tensors come from the arena of
+ *    the model's ONNX Runtime session, which all our sessions share, and
+ *    model_load() runs one inference on zeros so the arena reaches its working
+ *    size first. It runs there, outside the core lock; the core holds its lock
+ *    in session_create(), so creating a session runs nothing. ONNX Runtime
+ *    still allocates inside Run(), against the rule in aip_backend.h, so this
+ *    runtime is QM only: the service does not activate or load it in the
+ *    safety domain (qm_only below).
  */
 #include <dlfcn.h>
 #include <pthread.h>
@@ -225,6 +228,10 @@ static void onnx_model_unload(void *model)
     free(m);
 }
 
+static int sess_new(onnx_model_t *m, onnx_sess_t **out);
+static int run(onnx_sess_t *s);
+static void onnx_session_destroy(void *sess);
+
 static int onnx_model_load(const uint8_t *blob, size_t len, const char *params, void **model)
 {
     (void)params;
@@ -242,6 +249,15 @@ static int onnx_model_load(const uint8_t *blob, size_t len, const char *params, 
                ok(g_api->CreateSessionFromArray(g_env, blob, len, so, &m->session), "load model") &&
                describe(m->session, 1, &m->in) == 0 && describe(m->session, 0, &m->out) == 0;
     if (so) g_api->ReleaseSessionOptions(so);
+    /* one run on zeros, here and not in session_create() (the core holds its
+     * lock there): the shared arena grows before the first request, and a
+     * model that cannot run is refused at load */
+    onnx_sess_t *warm = NULL;
+    if (good && (sess_new(m, &warm) != 0 || run(warm) != 0)) {
+        aip_log("onnxruntime: the model does not run on a zero input");
+        good = 0;
+    }
+    if (warm) onnx_session_destroy(warm);
     if (!good) {
         onnx_model_unload(m);
         return -1;
@@ -271,9 +287,9 @@ static int run(onnx_sess_t *s)
     return ok(g_api->Run(s->m->session, s->ro, in_names, ins, 1, out_names, 1, outs), "run") ? 0 : -1;
 }
 
-static int onnx_session_create(void *model, void **sess)
+/* Buffers, bound tensors and run options for one session; runs nothing */
+static int sess_new(onnx_model_t *m, onnx_sess_t **out)
 {
-    onnx_model_t *m = model;
     onnx_sess_t *s = calloc(1, sizeof(*s));
     if (!s) return -1;
     s->m = m;
@@ -289,15 +305,18 @@ static int onnx_session_create(void *model, void **sess)
                                                         m->out.ndim, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,
                                                         &s->out_val), "output tensor");
     if (mi) g_api->ReleaseMemoryInfo(mi);
-    /* one run on zeros, so the arena has grown before the first request */
-    if (good && run(s) != 0) {
-        aip_log("onnxruntime: the model does not run on a zero input");
-        good = 0;
-    }
     if (!good) {
         onnx_session_destroy(s);
         return -1;
     }
+    *out = s;
+    return 0;
+}
+
+static int onnx_session_create(void *model, void **sess)
+{
+    onnx_sess_t *s = NULL;
+    if (sess_new(model, &s) != 0) return -1;
     *sess = s;
     return 0;
 }

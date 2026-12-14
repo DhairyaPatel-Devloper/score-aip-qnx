@@ -1,0 +1,81 @@
+# onnx-check: the ONNX Runtime adapter against the real ONNX Runtime library.
+#
+# make test (ci.yml) loads a stand-in for the library, tests/fake_ort.c. This
+# job downloads one file, the ONNX Runtime release for Linux x64 pinned below,
+# checks its SHA-256 and runs tests/ort_real.sh with it: the same class and
+# scores from the built-in runtime and from ONNX Runtime for the 64 held-out
+# test vectors, a run stopped inside ONNX Runtime at its client's deadline,
+# no threads of ONNX Runtime's own, and all of it again under -X.
+#
+# It runs only when asked, never on an ordinary push or pull request:
+#   - the "Run workflow" button on the Actions tab (workflow_dispatch; GitHub
+#     offers it once this file is on the default branch), or
+#   - a push to the branch onnx-check, from any commit:
+#       git push --force origin HEAD:onnx-check
+#
+# To move to another release, change ORT_VERSION and ORT_SHA256 together
+# (the SHA-256 of onnxruntime-linux-x64-<version>.tgz).
+# SPDX-License-Identifier: Apache-2.0
+name: onnx-check
+on:
+  workflow_dispatch:
+  push:
+    branches: [onnx-check]
+permissions:
+  contents: read
+concurrency:
+  group: onnx-check-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  ORT_VERSION: "1.29.1"
+  ORT_SHA256: a28d7d65acafc06fb0f416cb409998773f5314c7eebf77caf907812831cdfc67
+
+jobs:
+  onnx:
+    name: ONNX Runtime adapter, real library
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools (a package source we do not use cannot fail this step)
+        run: scripts/ci_tools.sh
+      - name: ONNX Runtime ${{ env.ORT_VERSION }}, the one file this job downloads, checked against its SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ort"
+          tgz="onnxruntime-linux-x64-$ORT_VERSION.tgz"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/$tgz" \
+            "https://github.com/microsoft/onnxruntime/releases/download/v$ORT_VERSION/$tgz"
+          echo "$ORT_SHA256  $dir/$tgz" | sha256sum -c -
+          tar -xzf "$dir/$tgz" -C "$dir"
+          lib="$dir/onnxruntime-linux-x64-$ORT_VERSION/lib/libonnxruntime.so.1"
+          test -f "$lib"
+          echo "ORT_LIB=$lib" >> "$GITHUB_ENV"
+      - name: build
+        run: make -j"$(nproc)"
+      - name: check against the real library (tests/ort_real.sh)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ort-results
+          tests/ort_real.sh "$ORT_LIB" ort-results 2>&1 | tee ort-results/ort_real.txt
+      - name: summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### ONNX Runtime adapter against ONNX Runtime $ORT_VERSION"
+            echo
+            echo '```'
+            grep -E '^(ok|FAIL|skip|RESULT|ort_real)' ort-results/ort_real.txt || echo "no results"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: keep the results (demo_onnx output, service logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onnx-check-${{ env.ORT_VERSION }}
+          path: ort-results/
+          retention-days: 30

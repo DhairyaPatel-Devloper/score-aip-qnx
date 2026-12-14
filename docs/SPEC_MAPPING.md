@@ -24,9 +24,9 @@ The feature request also asks for a mock adapter for testing without
 hardware (`aip-stub`, kept from v0.1) and names ONNX Runtime for QM models.
 Since 0.6.9 score-aip runs ONNX models through ONNX Runtime in the QM domain
 (`backends/backend_onnx.c`): any ONNX Runtime from 1.14 on, opened at
-start-up, one thread on the QM worker, refused in the safety domain. Its
-tests use a stand-in library with the same C API; a run with the real
-library is pending.
+start-up, one thread on the QM worker, refused in the safety domain.
+`make test` uses a stand-in library with the same C API; ONNX Runtime
+1.29.1 itself passed `tests/ort_real.sh` in CI (0.6.15).
 
 ## AI Model Package draft (PR #19)
 
@@ -53,7 +53,7 @@ Load (F4), an explicit approve step for last-known-good (F5).
 | PRD | Requirement | Status |
 |---|---|---|
 | R1 | Real models (classifier, small language model) | Done |
-| R2 | Optional ONNX Runtime backend for QM | Done in 0.6.9 (`backends/backend_onnx.c`; tested against a stand-in library, a run with the real library pending) |
+| R2 | Optional ONNX Runtime backend for QM | Done in 0.6.9 (`backends/backend_onnx.c`); checked against ONNX Runtime 1.29.1 in 0.6.15 (`tests/ort_real.sh`) |
 | R3 | Mock adapter | Done (`aip-stub`) |
 | R4 | Backends chosen at build time | Done |
 | R5 | Deadlines with clean cancellation, partial answers, queued-job cancel | Done |

@@ -251,6 +251,20 @@ static int file_has(const char *path, const char *text)
     return hit;
 }
 
+/* How many lines of the stand-in library's log are exactly text */
+static int lines_in(const char *path, const char *text)
+{
+    FILE *f = path ? fopen(path, "r") : NULL;
+    char line[256];
+    int n = 0;
+    while (f && fgets(line, sizeof(line), f)) {
+        line[strcspn(line, "\n")] = '\0';
+        if (strcmp(line, text) == 0) n++;
+    }
+    if (f) fclose(f);
+    return n;
+}
+
 static void test_onnx(void)
 {
     const aip_backend_t *be = aip_backend_find("onnxruntime");
@@ -282,9 +296,8 @@ static void test_onnx(void)
     }
     void *m = NULL, *s = NULL;
     const char *failing = "FAKEORT\nin x float32 1,65\nout y float32 1,4\nop fail\n";
-    CHECK_EQ(be->model_load((const uint8_t *)failing, strlen(failing), "", &m), 0, "a failing model loads");
-    CHECK(be->session_create(m, &s) != 0, "and is refused when its warm-up run fails");
-    be->model_unload(m);
+    CHECK(be->model_load((const uint8_t *)failing, strlen(failing), "", &m) != 0,
+          "a model that does not run on a zero input is refused at load (its warm-up)");
 
     /* a dynamic first (batch) dimension, as PyTorch exports have, is served as
      * a batch of one: a request carries exactly one sample */
@@ -308,9 +321,16 @@ static void test_onnx(void)
 
     const char *stats = "FAKEORT\nin scan float32 1,65\nout scores float32 1,4\nop stats\n";
     m = s = NULL;
+    int runs0 = lines_in(flog, "run");
     CHECK_EQ(be->model_load((const uint8_t *)stats, strlen(stats), "", &m), 0, "stats model loads");
+    CHECK_EQ(lines_in(flog, "run"), runs0 + 1, "with one warm-up run, at load, outside the core lock");
     CHECK_EQ(be->model_bytes(m), strlen(stats), "model_bytes is the verified model's size");
-    CHECK_EQ(be->session_create(m, &s), 0, "session with a warm-up run");
+    void *s2 = NULL;
+    CHECK_EQ(be->session_create(m, &s), 0, "session");
+    CHECK_EQ(be->session_create(m, &s2), 0, "a second session");
+    CHECK_EQ(lines_in(flog, "run"), runs0 + 1,
+             "creating sessions runs nothing: the core holds its lock while it does");
+    be->session_destroy(s2);
     CHECK(file_has(flog, "session intra=1 inter=1 sequential spin=0"),
           "one intra-op and one inter-op thread, sequential, no spinning");
     float in[65], out[4] = { 0 };
