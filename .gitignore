@@ -7,3 +7,9 @@ models/keys/
 __pycache__/
 *.pt
 /brake          # built by the codelab
+
+# the site (tools/make_site.py): dependencies, generated data, build output
+site/node_modules/
+site/dist/
+site/public/gen/
+site/src/gen/

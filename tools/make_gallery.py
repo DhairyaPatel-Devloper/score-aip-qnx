@@ -34,7 +34,23 @@ from twinlane import (AMBER, ASPHALT, DISPLAY, GO, HAIR, HAIR2, INK, INK2, MONO,
                       ROOT, S1, S2, STOP, TEXT, compare_cells, cpu_bars, drive_chart, esc, latency_chart, load_run,
                       mark_svg, num, pair_bars)
 
+import illustrations as ill  # noqa: E402
+
 W, H = 1200, 800
+ICONS = json.load(open(os.path.join(ROOT, "tools", "icons.json")))["icons"]
+
+
+def icon(name, size=22, colour=INK):
+    """A Hugeicons free icon (MIT), inline, stroked in colour."""
+    return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" style="color:{colour}; flex:none" '
+            f'aria-hidden="true">{ICONS[name]}</svg>')
+
+
+def scaled(svg_text, k):
+    """An illustration drawn at k times its size (the viewBox stays)."""
+    m = re.search(r'width="(\d+)" height="(\d+)"', svg_text)
+    w, h = int(m.group(1)), int(m.group(2))
+    return svg_text.replace(m.group(0), f'width="{w * k:.0f}" height="{h * k:.0f}"', 1)
 
 CSS = f"""
 * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -96,25 +112,24 @@ def f_cover(q, lx):
     n = int(float(d["perception_n"]))
     out_ms = float(d.get("outage_ms", 0))
     budget = num(q, "budget", "hogs_pct", 0)
+    pic = scaled(ill.two_lanes(520, 270, "Twinlane on QNX OS 8.0", "The brake decision has its own lane; the LLM keeps to its limit."), 1.12)
     body = f"""
-<h1 class="abs" style="left:56px; top:100px; width:500px; font-size:76px; line-height:.92">A safety AI and an LLM co-pilot on one QNX computer</h1>
-<p class="abs lede" style="left:56px; top:346px; width:480px">Twinlane is one QNX OS 8.0 service that runs a car's
-brake-critical perception model and its language co-pilot side by side, and keeps each in its own lane.</p>
-<div class="abs" style="left:56px; top:470px; width:480px; display:grid; gap:14px">
-  <div class="lane"><h3 style="font-size:19px">Safety lane</h3><p class="xs" style="margin-top:3px">perception and brake,
-  50 answers a second, 10 ms deadline</p></div>
-  <div class="lane qm"><h3 style="font-size:19px">Co-pilot lane</h3><p class="xs" style="margin-top:3px">a language model
-  that plans and explains, on a CPU budget</p></div>
+<h1 class="abs" style="left:56px; top:104px; width:520px; font-size:74px; line-height:.93">A safety AI and an LLM co-pilot on one QNX computer</h1>
+<p class="abs lede" style="left:56px; top:352px; width:470px">Cars now run their brake-critical AI and a chatty language model
+on the same chip. Twinlane gives each its own lane, so the brake is never late.</p>
+<div class="abs" style="left:56px; top:478px; display:flex; align-items:center; gap:12px">
+  <span style="padding:9px 14px; border-radius:10px; background:{S1}; border:1px solid {HAIR2}; font:500 16px/1 {MONO}; color:{INK}">./twinlane qnx</span>
+  <span class="small mute">one command: QNX OS 8.0 boots, the drive starts</span>
 </div>
-<div class="shot" style="left:590px; top:92px; width:700px"><img src="dash-cover.png"></div>
+<div class="abs panel" style="left:604px; top:96px; width:620px; height:368px; padding:34px 0 0 34px; border-radius:16px 0 0 16px; border-right:0">{pic}</div>
 <div class="abs yblock" style="left:0; right:0; top:606px; height:152px; display:grid;
      grid-template-columns: 1fr 1fr 1fr; gap:44px; padding:26px 56px 0">
   <div><div style="font:600 64px/.9 {DISPLAY}">{int(float(d['misses']))}</div>
-       <div style="margin-top:10px; font-size:16px; font-weight:600">deadline misses in {n:,} safety answers</div></div>
+       <div style="margin-top:10px; font-size:16px; font-weight:600">late brake answers out of {n:,}, on QNX OS 8.0</div></div>
   <div><div style="font:600 64px/.9 {DISPLAY}">{out_ms:.1f} ms</div>
-       <div style="margin-top:10px; font-size:16px; font-weight:600">to answer again after the service was killed</div></div>
+       <div style="margin-top:10px; font-size:16px; font-weight:600">to answer again after the software was killed</div></div>
   <div><div style="font:600 64px/.9 {DISPLAY}">{budget:.0f}%</div>
-       <div style="margin-top:10px; font-size:16px; font-weight:600">CPU budget the LLM kept beside a CPU hog</div></div>
+       <div style="margin-top:10px; font-size:16px; font-weight:600">CPU the LLM kept to, even beside a CPU hog</div></div>
 </div>"""
     return page(body, source_line(q), top_right="QNX Global Hackathon 2026, Automotive &amp; Mobility")
 
@@ -139,43 +154,47 @@ def one_computer_svg():
 
 def f_problem(q, lx):
     d = q["r"]["drive"]
-    rows = [
-        ("The co-pilot hogs the CPU", "Its workers run on a CPU budget, on their own CPU; safety requests run at the caller's priority.",
-         f"{num(q, 'budget', 'hogs_pct', 0):.0f}%", "LLM share beside a hog"),
-        ("A crash takes the service down", "A supervisor restarts it from the verified store; the brake loop has a fail-safe answer meanwhile.",
-         f"{float(d.get('outage_ms', 0)):.1f} ms", "back after SIGKILL"),
-        ("A tampered model gets installed", "Packages are signed (Ed25519 over SHA-256); tampered ones are refused, a failed update rolls back.",
-         f"{sum(1 for e in q['events'] if e['kind'] == 'reject')} of {sum(1 for e in q['events'] if e['kind'] == 'reject')}", "forged packages refused"),
-        ("Nobody can prove the timing", "The QNX kernel trace times every safety request from kernel timestamps.",
-         f"{int(num(q, 'kernel_trace', 'preempted', 0))} of {int(num(q, 'kernel_trace', 'safety_jobs', 0))}", "requests preempted"),
+    a = ill.one_lane(520, 270)
+    b = ill.two_lanes(520, 270)
+    points = [
+        ("Car01", "Cars are folding many computers into one. The brake model and the language model now share a CPU."),
+        ("AiBrain01", "The language model is greedy: it wants all the CPU it can get, and it can crash."),
+        ("Timer01", "The brake model must answer within 10 ms, 50 times a second. One late answer is too many."),
     ]
-    items = "".join(f"""
-  <div style="display:grid; grid-template-columns: 1fr 128px; gap:20px; padding:15px 0; border-top:1px solid {HAIR}">
-    <div><h3>{esc(a)}</h3><p class="small" style="margin-top:5px">{esc(b)}</p></div>
-    <div style="text-align:right"><div class="mid">{esc(c)}</div><div class="xs mute" style="margin-top:4px">{esc(e)}</div></div>
-  </div>""" for a, b, c, e in rows)
+    pts = "".join(f'''<div style="display:flex; gap:12px; align-items:flex-start">{icon(i, 26, PAINT if k == 2 else INK2)}
+      <p class="small">{esc(t)}</p></div>''' for k, (i, t) in enumerate(points))
     body = f"""
-<h1 class="abs" style="left:56px; top:96px; width:520px">One car computer, two very different AIs</h1>
-<p class="abs lede" style="left:56px; top:228px; width:500px">Cars are folding 150 or more control units into a few
-central computers. A brake model and a language model then share one CPU, and only the operating system can keep the
-slow one from delaying the urgent one.</p>
-<div class="abs" style="left:56px; top:360px; width:500px; display:grid; gap:20px">
-  <div class="lane"><h3>Safety lane: perception and brake</h3>
-    <p class="small" style="margin-top:6px">50 answers a second, each within 10 ms, every time. A late answer is a safety
-    problem, not a slow app.</p></div>
-  <div class="lane qm"><h3>Co-pilot lane: a language model</h3>
-    <p class="small" style="margin-top:6px">Plans and explains. Takes all the CPU it can get, is updated often, and can
-    crash.</p></div>
-</div>
-<div class="abs" style="left:636px; top:100px; width:508px">
-  <h2 style="margin-bottom:14px">What goes wrong when they share a CPU, and what Twinlane does</h2>{items}
-</div>
-{one_computer_svg()}
-<div class="abs" style="left:56px; top:700px; display:flex; gap:8px">
-  <span class="chip">150+ control units: McKinsey, zonal compute</span>
-  <span class="chip">QNX in 275+ million vehicles: QNX, Dec 2025</span>
+<h1 class="abs" style="left:56px; top:90px">The problem: one road, two very different drivers</h1>
+<div class="abs panel" style="left:56px; top:180px; width:532px; height:330px; padding:26px 6px 0 26px">{a}</div>
+<div class="abs panel" style="left:612px; top:180px; width:532px; height:330px; padding:26px 6px 0 26px; border-color:{HAIR2}">{b}</div>
+<div class="abs" style="left:56px; top:542px; width:1088px; display:grid; grid-template-columns:repeat(3, 1fr); gap:30px">{pts}</div>
+<div class="abs" style="left:56px; top:690px; display:flex; gap:8px">
+  <span class="chip">150+ control units in some cars: McKinsey, zonal compute</span>
+  <span class="chip">QNX runs in 275+ million vehicles: QNX, Dec 2025</span>
 </div>"""
     return page(body, source_line(q))
+
+
+def f_wrong(q, lx):
+    d = q["r"]["drive"]
+    out = f"{float(d.get('outage_ms', 0)):.1f} ms"
+    rejects = sum(1 for e in q["events"] if e["kind"] == "reject")
+    a = ill.crash(520, 270, out)
+    b = ill.signed(520, 270)
+    facts = [
+        ("Alert02", out, "from SIGKILL to the next brake answer, 0 collisions"),
+        ("HourglassIcon".replace("Icon", ""), f"{num(q, 'restart', 'hang_ms', 0):.0f} ms", "to recover a frozen service (heartbeat)"),
+        ("SecurityCheck", f"{rejects} of {rejects}", "forged or edited models refused"),
+        ("Undo02", "rollback", "a failed update goes back to the last approved model"),
+    ]
+    ff = "".join(f'''<div class="panel" style="padding:16px 18px; height:150px">{icon(i, 28, PAINT if k == 0 else INK2)}
+      <div class="mid" style="font-size:38px; margin-top:12px">{esc(v)}</div><div class="xs" style="margin-top:6px">{esc(t)}</div></div>''' for k, (i, v, t) in enumerate(facts))
+    body = f"""
+<h1 class="abs" style="left:56px; top:90px">When things go wrong, the brake keeps going</h1>
+<div class="abs panel" style="left:56px; top:180px; width:532px; height:330px; padding:26px 6px 0 26px">{a}</div>
+<div class="abs panel" style="left:612px; top:180px; width:532px; height:330px; padding:26px 6px 0 26px">{b}</div>
+<div class="abs" style="left:56px; top:540px; width:1088px; display:grid; grid-template-columns:repeat(4, 1fr); gap:16px">{ff}</div>"""
+    return page(body, source_line(q) + ". The faults are injected on purpose.")
 
 
 def f_arch(q, lx):
@@ -184,14 +203,15 @@ def f_arch(q, lx):
     arrow = f'<span style="color:{MUTE}; font-size:13px; padding:0 2px">&#8594;</span>'
     m = lambda s: f'<span class="mono" style="color:{INK}">{esc(s)}</span>'  # noqa: E731
     clients = [
-        ("lane", "Brake loop", "perception, priority 30, every 20 ms, 10 ms deadline"),
-        ("lane qm", "Co-pilot clients", "the planner and 2 assistants, priority 10"),
-        ("", "Dashboard and tools", f"HTTP page, {m('scoreai')} CLI, {m('cat /dev/score/status')}"),
-        ("", "Signed model packages", "built and signed off the car, installed by name and version"),
+        ("lane", "Car01", "Brake loop", "perception, priority 30, every 20 ms, 10 ms deadline"),
+        ("lane qm", "AiBrain01", "Co-pilot clients", "the planner and 2 assistants, priority 10"),
+        ("", "DashboardBrowsing", "Dashboard and tools", f"HTTP page, {m('scoreai')} CLI, {m('cat /dev/score/status')}"),
+        ("", "Package01", "Signed model packages", "built and signed off the car, installed by name and version"),
     ]
     cl = "".join(f"""
   <div class="panel {c}" style="padding:12px 14px 12px {'34px' if c else '14px'}; height:84px">
-    <h3 style="font-size:18px">{a}</h3><p class="xs" style="margin-top:4px">{b}</p></div>""" for c, a, b in clients)
+    <div style="display:flex; align-items:center; gap:8px">{icon(ic, 20, PAINT if c == 'lane' else INK2)}<h3 style="font-size:18px">{a}</h3></div>
+    <p class="xs" style="margin-top:4px">{b}</p></div>""" for c, ic, a, b in clients)
     body = f"""
 <h1 class="abs" style="left:56px; top:90px">How it works: one QNX service, two lanes</h1>
 <p class="abs lede" style="left:56px; top:156px; width:1000px">Every request is a QNX message to {m('/dev/score')}. Safety requests are
@@ -225,11 +245,11 @@ served on the spot at the caller's priority; LLM requests queue for workers the 
     when their budget is spent. Asynchronous answers arrive as pulses ({m('MsgRegisterEvent')}, {m('MsgDeliverEvent')}).</p>
   </div>
   <div style="position:absolute; left:18px; right:18px; bottom:14px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px">
-    <div style="padding:10px 12px; background:{S2}; border-radius:8px"><h3 style="font-size:16px">Model store</h3>
+    <div style="padding:10px 12px; background:{S2}; border-radius:8px"><div style="display:flex; gap:7px; align-items:center">{icon("Database01", 18, INK2)}<h3 style="font-size:16px">Model store</h3></div>
       <p class="xs" style="margin-top:3px">signatures and hashes, timing admission, shadow, domain monitor, rollback</p></div>
-    <div style="padding:10px 12px; background:{S2}; border-radius:8px"><h3 style="font-size:16px">Supervision</h3>
+    <div style="padding:10px 12px; background:{S2}; border-radius:8px"><div style="display:flex; gap:7px; align-items:center">{icon("Pulse02", 18, INK2)}<h3 style="font-size:16px">Supervision</h3></div>
       <p class="xs" style="margin-top:3px">heartbeat (500 ms limit), black box in shared memory, restart, death pulse to clients</p></div>
-    <div style="padding:10px 12px; background:{S2}; border-radius:8px"><h3 style="font-size:16px">Lockdown</h3>
+    <div style="padding:10px 12px; background:{S2}; border-radius:8px"><div style="display:flex; gap:7px; align-items:center">{icon("SquareLock01", 18, INK2)}<h3 style="font-size:16px">Lockdown</h3></div>
       <p class="xs" style="margin-top:3px">30 abilities locked after start-up, no new code with -X, secpol, {m('slog2')}</p></div>
   </div>
 </div>
@@ -249,51 +269,47 @@ def f_whyqnx(q, lx):
     rows = [
         ("Priority inheritance through messages", f"{m('MsgReceive')} {m('MsgReplyv')}",
          "A safety request runs inside the service at its client's priority, not the server's.",
-         f"{q['served_prio']} for a priority-{q['client_prio']} client", f"{lx['served_prio']}: the server keeps its own"),
+         f"ran at {q['served_prio']}, its client's", f"ran at {lx['served_prio']}"),
         ("Sporadic scheduling", m("SCHED_SPORADIC"),
-         "The LLM gets 20 ms of CPU every 100 ms at priority 10, then drops to 2: it can't starve the car, or be starved.",
-         f"{num(q, 'budget', 'hogs_pct', 0):.0f}% of a core beside a hog", f"{num(lx, 'budget', 'hogs_pct', 0):.0f}% (no budget)"),
+         "The LLM gets 20 ms of CPU every 100 ms, then steps aside: it can't starve the car.",
+         f"{num(q, 'budget', 'hogs_pct', 0):.0f}% beside a hog", f"{num(lx, 'budget', 'hogs_pct', 0):.0f}%, no budget"),
         ("Kernel timeouts, unblock pulses", f"{m('TimerTimeout')} {m('_NTO_CHF_UNBLOCK')}",
          "The client's deadline reaches the service; a late job is stopped and still answers.",
-         f"{int(float(d['misses']))} misses in {int(float(d['perception_n'])):,} answers", f"{int(num(lx, 'drive', 'misses', 0))} misses, on the host"),
+         f"{int(float(d['misses']))} late of {int(float(d['perception_n'])):,}", f"{int(num(lx, 'drive', 'misses', 0))} late"),
         ("Death pulses", m("_PULSE_CODE_COIDDEATH"),
          "The brake loop learns at once that the service died and uses its fail-safe answer.",
-         f"{death_q:.3f} ms", f"{death_l:.3f} ms (POLLHUP)"),
+         f"{death_q:.3f} ms", f"{death_l:.3f} ms"),
         ("Runmasks", m("_NTO_TCTL_RUNMASK"),
-         "LLM workers stay on CPU 1, away from the safety lane's work.",
-         f"{k.get(1, {}).get('QM workers', 0):.1f}% of CPU 1, {k.get(0, {}).get('QM workers', 0):.1f}% of CPU 0", "pinned the same way"),
+         "The LLM's workers stay on CPU 1, away from the brake's work.",
+         f"{k.get(0, {}).get('QM workers', 0):.1f}% on CPU 0", "pinned the same way"),
         ("Abilities and secpol", f"{m('procmgr_ability_create')}",
-         "Only clients holding scoreai/safety may load the safety model (ConnectClientInfoAble, the kernel's record of the sender).",
-         "untrusted client refused", "a group rule"),
+         "Only trusted clients may use the brake model, checked on the kernel's record of the sender.",
+         "untrusted refused", "a group rule"),
         ("Lockdown", m("procmgr_ability"),
-         "After start-up the service gives up spawn, fork, hardware access and path space for good; with -X, new code too.",
-         "30 abilities locked, 32 with -X", "seccomp, with -X only"),
+         "After start-up the service gives up spawn, fork and hardware access for good.",
+         "30 abilities locked", "seccomp with -X"),
         ("Resource manager", m("resmgr_attach"),
-         "The live state is a file anyone on the target can read: cat /dev/score/status.",
-         "a status file", "a CLI over a socket"),
+         "The live state is a file: cat /dev/score/status.",
+         "a status file", "a socket command"),
         ("Kernel tracing", f"{m('trace_logf')} tracelogger",
          "An independent record from kernel timestamps of who ran when.",
          f"{int(num(q, 'kernel_trace', 'preempted', 0))} of {int(num(q, 'kernel_trace', 'safety_jobs', 0))} preempted", "not recorded"),
     ]
-    tr = "".join(f"""
-<div style="display:grid; grid-template-columns: 262px 1fr 212px 168px; gap:22px; align-items:center;
-     height:52px; border-top:1px solid {HAIR}">
-  <div><div class="ink" style="font:600 16px/1.1 {DISPLAY}">{esc(a)}</div><div class="xs mute" style="margin-top:3px">{b}</div></div>
-  <div class="xs" style="font-size:13px">{esc(c)}</div>
-  <div class="ink" style="font:600 18px/1.1 {DISPLAY}">{esc(e)}</div>
-  <div class="xs mute">{esc(f)}</div>
-</div>""" for a, b, c, e, f in rows)
+    icons = ["Message01", "Cpu", "Timer01", "Pulse01", "Chip", "SecurityCheck", "SquareLock01", "File01", "Analytics01"]
+    cards = "".join(f"""
+<div class="panel" style="padding:14px 16px 12px; height:164px; display:flex; flex-direction:column">
+  <div style="display:flex; align-items:center; gap:10px">{icon(ic, 24, PAINT if i == 0 else INK2)}
+    <div class="ink" style="font:600 18px/1.05 {DISPLAY}">{esc(a)}</div></div>
+  <div class="xs mute" style="margin-top:6px">{b}</div>
+  <p class="xs" style="margin-top:6px; font-size:13px">{esc(c)}</p>
+  <div style="margin-top:auto; display:flex; align-items:baseline; justify-content:space-between; gap:10px">
+    <span class="ink" style="font:600 20px/1 {DISPLAY}">{esc(e)}</span><span class="xs mute" style="text-align:right">Linux: {esc(f)}</span></div>
+</div>""" for i, ((a, b, c, e, f), ic) in enumerate(zip(rows, icons)))
     body = f"""
 <h1 class="abs" style="left:56px; top:90px">Why QNX: the guarantees come from the kernel</h1>
-<p class="abs lede" style="left:56px; top:154px; width:1088px">Each row: a QNX OS 8.0 mechanism, what Twinlane does with it, and
-what it measured on QNX and on Linux.</p>
-<div class="abs" style="left:56px; top:214px; width:1088px">
-  <div style="display:grid; grid-template-columns: 262px 1fr 212px 168px; gap:22px; height:26px; align-items:end;
-       padding-bottom:6px" class="xs mute">
-    <div>QNX mechanism</div><div>What Twinlane does with it</div>
-    <div style="color:{INK}; border-bottom:3px solid {PAINT}; padding-bottom:4px; margin-bottom:-7px">On QNX OS 8.0</div><div>Linux, same code</div>
-  </div>{tr}
-</div>"""
+<p class="abs lede" style="left:56px; top:154px; width:1088px">Nine QNX OS 8.0 mechanisms Twinlane is built on, what each does
+for the car, and what it measured on QNX (Linux, same code, in grey).</p>
+<div class="abs" style="left:56px; top:208px; width:1088px; display:grid; grid-template-columns:repeat(3, 1fr); gap:12px">{cards}</div>"""
     return page(body, source_line(q) + f". Linux: results/{esc(lx['name'])}, on the host.")
 
 
@@ -351,10 +367,10 @@ failed upgrade, a blinded sensor, and the service killed at 38 s. Speed, the bra
 
 
 def f_vslinux(q, lx):
-    def box(title, rows, note, max_v=None):
+    def box(title, rows, note, max_v=None, ic="Cpu"):
         return f"""
   <div class="panel" style="padding:16px 18px 14px">
-    <h3 style="font-size:18px">{esc(title)}</h3>
+    <div style="display:flex; align-items:center; gap:10px">{icon(ic, 22, INK2)}<h3 style="font-size:18px">{esc(title)}</h3></div>
     <div style="margin-top:12px">{pair_bars(rows, 498, 34, max_v=max_v)}</div>
     <p class="xs mute" style="margin-top:6px">{esc(note)}</p>
   </div>"""
@@ -368,16 +384,16 @@ def f_vslinux(q, lx):
     oq, ol = num(q, "drive", "outage_ms", 0), num(lx, "drive", "outage_ms", 0)
     grid = (box("Priority a safety request ran at, for a priority-30 client",
                 [("QNX", sq, PAINT, f"{sq:.0f}"), ("Linux", sl, HAIR2, f"{sl:.0f}")],
-                "On QNX the receiving thread takes the client's priority; a Linux socket server keeps its own.", 30)
+                "On QNX the receiving thread takes the client's priority; a Linux socket server keeps its own.", 30, "Message01")
             + box("CPU share the LLM kept beside a priority-5 hog on every CPU",
                   [("QNX", bq, PAINT, f"{bq:.0f}%"), ("Linux", bl, HAIR2, f"{bl:.0f}%")],
-                  "Its sporadic budget is 20%: QNX gives exactly that. Linux has no budget to give.", 25)
+                  "Its sporadic budget is 20%: QNX gives exactly that. Linux has no budget to give.", 25, "Cpu")
             + box("Time until a client knows the service died (lower is better)",
                   [("QNX", dq, PAINT, f"{dq:.3f} ms"), ("Linux", dl, HAIR2, f"{dl:.3f} ms")],
-                  "A death pulse from the kernel, against POLLHUP on a socket.")
+                  "A death pulse from the kernel, against POLLHUP on a socket.", None, "Pulse01")
             + box("A frozen service: time until perception answers again",
                   [("QNX", hq, PAINT, f"{hq:.0f} ms"), ("Linux", hl, HAIR2, f"{hl:.0f} ms")],
-                  "The same heartbeat and 500 ms limit on both; the difference is how fast the restart lands."))
+                  "The same heartbeat and 500 ms limit on both; the difference is how fast the restart lands.", None, "Hourglass"))
     body = f"""
 <h1 class="abs" style="left:56px; top:90px">Same code, two operating systems</h1>
 <p class="abs lede" style="left:56px; top:154px; width:1088px">One source tree builds for both. These are the differences the operating
@@ -403,6 +419,7 @@ def f_lifecycle(q, lx):
     odd = re.search(r"(\d+) flagged, (\d+) held", compare_cells(q, "Drive with the operating-domain monitor")[1])
     health = next((e for e in ev if e["kind"] == "health" and "health check" in e["text"]), None)
     rb = next((e for e in ev if e["kind"] == "rollback"), None)
+    step_icons = ["Signature", "CheckmarkBadge01", "Timer02", "View", "Radar01", "Undo02"]
     steps = [
         ("Signed", "Ed25519", "over a SHA-256 manifest of the model and its monitor, on the build machine"),
         ("Verified", f"{len(rejects)} of {len(rejects)}", "forged packages refused in the drive: " + ", ".join(codes)),
@@ -414,11 +431,12 @@ def f_lifecycle(q, lx):
     cols = "".join(f"""
   <div style="position:relative; padding:0 4px">
     <div style="height:40px; display:flex; align-items:center">
-      <span style="width:16px; height:16px; border-radius:50%; background:{PAINT}; box-shadow:0 0 0 6px {ASPHALT}"></span></div>
+      <span style="width:40px; height:40px; border-radius:50%; background:{PAINT}; color:{ASPHALT}; display:flex;
+            align-items:center; justify-content:center; box-shadow:0 0 0 6px {ASPHALT}">{icon(step_icons[k], 22, ASPHALT)}</span></div>
     <h3 style="font-size:20px; margin-top:6px">{esc(a)}</h3>
     <div class="mid" style="margin-top:10px; font-size:34px">{esc(b)}</div>
     <p class="xs" style="margin-top:8px">{esc(c)}</p>
-  </div>""" for a, b, c in steps)
+  </div>""" for k, (a, b, c) in enumerate(steps))
     lines = []
     for line in open(os.path.join(q["folder"], "lifecycle.txt"), errors="replace"):
         mm = re.match(r"\s*\[PASS\] (.+?)\s+-> (\S+)$", line.rstrip())
@@ -451,11 +469,11 @@ new version through these steps on the car's own computer before it may answer, 
 def f_dashboard(q, lx, boxes):
     scale = 760 / boxes["vw"]
     left, top = 56, 172
-    keys = [("tell", "The brake decision and speed, from the perception model's answer"),
-            ("safety", "Every answer against the 10 ms deadline, served at priority 30: its client's"),
-            ("copilot", "The LLM's plan, with partial results if its 400 ms deadline comes first"),
-            ("models", "Signed versions, the sporadic budget on CPU 1, the shadow's score, crash recovery"),
-            ("events", "Every lifecycle decision as it happens: refusals, upgrade, rollback, faults")]
+    keys = [("tell", "The car, the pedestrian it sees, and the brake decision"),
+            ("safety", "Every brake answer against its 10 ms deadline; none late"),
+            ("copilot", "The LLM's advice, on its own lane and CPU budget"),
+            ("models", "Which signed models run, and the new one tested in the shadow"),
+            ("events", "Every decision as it happens: refusals, upgrade, rollback, faults")]
     dots, items = [], []
     for i, (k, text) in enumerate(keys, 1):
         b = boxes[k]
@@ -471,12 +489,12 @@ def f_dashboard(q, lx, boxes):
                      f'background:{PAINT}; color:{ASPHALT}; font:600 16px/26px {DISPLAY}; text-align:center">{i}</div>'
                      f'<p class="small">{esc(text)}</p></div>')
     body = f"""
-<h1 class="abs" style="left:56px; top:90px">The live dashboard, served by the QNX target</h1>
+<h1 class="abs" style="left:56px; top:90px">See it run: the live dashboard, served by QNX</h1>
 <div class="shot" style="left:{left}px; top:{top}px; width:760px"><img src="dash-annotated.png"></div>
 {''.join(dots)}
 <div class="abs" style="left:846px; top:168px; width:298px">
-  <p class="small" style="margin-bottom:10px">One page, built into the demo: open the target's address in a browser and the
-  drive streams in live (server-sent events). Here, the QNX run at {boxes["t"]:.1f} s, after the crash test.</p>
+  <p class="small" style="margin-bottom:10px">Built into the demo: open the QNX target's address in a browser and the drive
+  streams in live. Here, the QNX run at {boxes["t"]:.1f} s.</p>
   {''.join(items)}
 </div>"""
     return page(body, f"Screenshot of demo/drive_ui.html replaying results/{esc(q['name'])}/drive_trace.jsonl.")
@@ -495,7 +513,7 @@ def f_try(q, lx, tests, replay_url):
         ("5", "CI jobs per push: build and tests, ASan + UBSan, TSan, a QNX compile check, model packages"),
         ("32", "QNX APIs, each checked against the QNX 8.0 documentation (docs/AUDIT.md)"),
         (f"{q['steps_ok']} / {q['steps']}", f"steps of the QNX run pass; {q['checks_ok']} of {q['checks']} drive checks"),
-        ("Apache-2.0", "open source; upstream: Eclipse S-CORE ai_platform PR #34, QNX codelab PR #146"),
+        ("2", "upstream PRs: Eclipse S-CORE ai_platform #34, the QNX codelab #146"),
     ]
     docs = "".join(f'<div><span class="mono ink">{esc(a)}</span><br><span class="mute">{esc(b)}</span></div>' for a, b in (
         ("docs/JUDGES.md", "the four criteria, each with the code and output that show it"),
@@ -507,28 +525,35 @@ def f_try(q, lx, tests, replay_url):
     fc = "".join(f"""
   <div style="padding:14px 0; border-top:1px solid {HAIR}"><div class="mid" style="font-size:34px">{esc(a)}</div>
     <p class="xs" style="margin-top:6px">{esc(b)}</p></div>""" for a, b in facts)
-    code = f"""<span style="color:{MUTE}"># any x86-64 Linux machine, about two minutes</span>
-git clone {REPO_URL}
-cd score-aip-qnx
-make &amp;&amp; make test
-scripts/linux_demo.sh web    <span style="color:{MUTE}"># dashboard on :8080</span>
-
-<span style="color:{MUTE}"># QNX OS 8.0 in QEMU, with SDP 8.0 installed</span>
-scripts/qnx_run.sh doctor
-ACCEL=kvm scripts/qnx_run.sh all"""
-    replay = (f'<p class="small" style="margin-top:16px">Or watch the QNX run in a browser: <span class="ink" '
+    lines = [
+        ("git clone github.com/DhairyaPatel-Devloper/score-aip-qnx", "get it"),
+        ("cd score-aip-qnx", ""),
+        ("./twinlane qnx", "QNX OS 8.0 in QEMU: builds with qcc, boots, opens the dashboard"),
+        ("./twinlane linux", "no QNX here? the same drive on Linux"),
+        ("./twinlane install root@board", "a QNX OS 8.0 board over ssh (ARCH=aarch64le for a Pi)"),
+    ]
+    term = "".join(f'''<div style="padding:7px 0; {'border-top:1px solid ' + HAIR + ';' if k else ''}">
+      <div style="font:500 {19 if 'twinlane' in c else 15}px/1.35 {MONO}; color:{PAINT if c == './twinlane qnx' else INK}">
+        <span style="color:{MUTE}">$ </span>{esc(c)}</div>
+      {f'<div class="xs mute" style="margin-top:2px; padding-left:22px">{esc(t)}</div>' if t else ''}</div>''' for k, (c, t) in enumerate(lines))
+    replay = (f'<p class="small" style="margin-top:14px">Or watch the QNX run in a browser: <span class="ink" '
               f'style="font-weight:600">{esc(replay_url)}</span></p>') if replay_url else ""
     body = f"""
-<h1 class="abs" style="left:56px; top:90px">Open source. Runs on QNX OS 8.0 today.</h1>
-<div class="abs" style="left:56px; top:176px; width:560px">
-  <h2 style="font-size:24px">Try it</h2>
-  <pre class="panel" style="margin-top:12px; padding:16px 18px; font:400 13.5px/1.6 {MONO}; color:{INK}; white-space:pre">{code}</pre>
+<h1 class="abs" style="left:56px; top:90px">Try it in one command</h1>
+<div class="abs" style="left:56px; top:170px; width:600px">
+  <div class="panel" style="padding:12px 20px 14px; border-radius:14px">
+    <div style="display:flex; gap:7px; padding:4px 0 10px">
+      <span style="width:11px; height:11px; border-radius:50%; background:{HAIR2}"></span>
+      <span style="width:11px; height:11px; border-radius:50%; background:{HAIR2}"></span>
+      <span style="width:11px; height:11px; border-radius:50%; background:{HAIR2}"></span></div>
+    {term}
+  </div>
   {replay}
-  <div class="lane" style="margin-top:22px"><h3>Dhairya Patel and Harsh Bhanushali</h3>
-    <p class="small" style="margin-top:4px">The code is score-aip; the product is Twinlane.</p></div>
+  <div class="lane" style="margin-top:20px"><h3>Dhairya Patel and Harsh Bhanushali</h3>
+    <p class="small" style="margin-top:4px">Open source (Apache-2.0). The code is score-aip; the product is Twinlane.</p></div>
 </div>
-<div class="abs" style="left:664px; top:168px; width:480px; display:grid; grid-template-columns:1fr 1fr; column-gap:28px">{fc}</div>
-<div class="abs" style="left:56px; top:556px; width:1088px">
+<div class="abs" style="left:700px; top:166px; width:444px; display:grid; grid-template-columns:1fr 1fr; column-gap:28px">{fc}</div>
+<div class="abs" style="left:56px; top:596px; width:1088px">
   <h3 style="font-size:19px">Where to look in the repository</h3>
   <div style="margin-top:10px; display:grid; grid-template-columns:repeat(3, 1fr); gap:10px 28px" class="xs">{docs}</div>
 </div>"""
@@ -604,7 +629,7 @@ def main():
         with sync_playwright() as p:
             b = p.chromium.launch()
             dp = b.new_page(viewport={"width": 1440, "height": 960}, device_scale_factor=2)
-            shots = {"cover": 20.95, "annotated": 41.9}
+            shots = {"annotated": 20.95}
             boxes = {}
             for name, t in shots.items():
                 dp.goto(f"{base}/replay.html?t={t}&still")
@@ -620,11 +645,11 @@ def main():
                     boxes.update({"vw": 1440, "t": t})
             frames = [
                 ("01-twinlane", f_cover(q, lx)), ("02-the-problem", f_problem(q, lx)),
-                ("03-how-it-works", f_arch(q, lx)), ("04-why-qnx", f_whyqnx(q, lx)),
+                ("03-when-things-break", f_wrong(q, lx)), ("04-dashboard", f_dashboard(q, lx, boxes)),
                 ("05-on-time", f_ontime(q, lx)), ("06-faults", f_faults(q, lx)),
-                ("07-qnx-vs-linux", f_vslinux(q, lx)), ("08-model-lifecycle", f_lifecycle(q, lx)),
-                ("09-dashboard", f_dashboard(q, lx, boxes)),
-                ("10-try-it", f_try(q, lx, test_counts(a.test_log), a.replay_url)),
+                ("07-how-it-works", f_arch(q, lx)), ("08-why-qnx", f_whyqnx(q, lx)),
+                ("09-qnx-vs-linux", f_vslinux(q, lx)), ("10-model-lifecycle", f_lifecycle(q, lx)),
+                ("11-try-it", f_try(q, lx, test_counts(a.test_log), a.replay_url)),
             ]
             only = set(a.only.split(",")) if a.only else None
             pg = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=2)
