@@ -112,7 +112,7 @@ t "$BUILD/demo_odd" -P "$SCOREAI_PKGS"      # the operating-domain monitor, then
 # The live drive demo: every scripted decision must happen. Deadline misses
 # only count in plain builds (sanitizers slow everything down several times).
 echo "-- $BUILD/demo_drive (38 s scenario, crash test at 36 s)"
-"$BUILD/demo_drive" -P "$SCOREAI_PKGS" -t 38 -n 1 -q -j -K 36 -T e2e > "$W/drive.jsonl" 2> "$W/drive.err"
+"$BUILD/demo_drive" -P "$SCOREAI_PKGS" -t 38 -n 1 -q -j -K 36 -S 1.1.0 -T e2e > "$W/drive.jsonl" 2> "$W/drive.err"
 case "$BUILD" in *asan*|*tsan*) STRICT="" ;; *) STRICT="--strict-rt" ;; esac
 python3 tests/check_drive.py "$W/drive.jsonl" $STRICT --monitor || { cat "$W/drive.err"; echo "FAILED: demo_drive"; fail=1; }
 if [ "$(id -u)" = 0 ]; then
@@ -248,5 +248,42 @@ r8 pkg list > /dev/null
 grep -q "^planner .*1\.2\.0 .*active" "$W/out" ||
     { cat "$W/out"; echo "FAILED: planner 1.2.0 is no longer the active version"; fail=1; }
 kill $S8PID; wait $S8PID 2>/dev/null
+# Shadow mode through the CLI, with a deployment rule that asks for 100
+# compared frames before perception 1.1.0 may replace 1.0.0.
+S9="$W/sock9"
+sed 's/^perception  *safety .*/& shadow_frames=100/' models/deploy.conf > "$W/deploy9.conf"
+"$BUILD/score-aip" -L "$S9" -S "$W/store9" -K "$W/trust" -c "$W/deploy9.conf" > "$W/server9.log" 2>&1 &
+S9PID=$!
+r9() { SCOREAI_SOCKET="$S9" "$BUILD/scoreai" "$@" > "$W/out" 2>&1; echo $?; }
+SCOREAI_SOCKET="$S9" "$BUILD/scoreai" wait > /dev/null
+echo "-- scoreai pkg shadow"
+r9 pkg install models/packages/perception-1.0.0 > /dev/null
+r9 pkg register models/packages/perception-1.1.0 > /dev/null
+r9 pkg verify perception 1.1.0 > /dev/null
+rc=$(r9 pkg activate perception 1.1.0)
+[ "$rc" = 3 ] && grep -q "^activate: SHADOW_PENDING (refused: 1.1.0 has not run in shadow beside 1.0.0; its rule asks for 100 frames)$" "$W/out" ||
+    { cat "$W/out"; echo "FAILED ($rc): activation before a shadow run was not refused"; fail=1; }
+rc=$(r9 pkg shadow perception 1.1.0)
+[ "$rc" = 0 ] && grep -q "^shadow: OK, watching: perception 1.1.0 runs on copies of 1.0.0's requests and never answers$" "$W/out" ||
+    { cat "$W/out"; echo "FAILED ($rc): the shadow did not start"; fail=1; }
+for sp in 0 1 3 6 10 15 20 25 30 34; do
+    for ob in 4 8 12 20 30 45 60 90 120 0; do
+        SCOREAI_SOCKET="$S9" "$BUILD/scoreai" perceive "$ob" "$sp" > /dev/null 2>&1
+    done
+done
+sleep 0.3
+rc=$(r9 pkg shadow perception)
+grep -q "^  compared 100 frames: [0-9]* agree ([0-9.]*%), [0-9]* differ; 0 dropped, 0 not finished, 0 queued$" "$W/out" &&
+    grep -q "^  rows: 1.0.0's answer; columns: 1.1.0's$" "$W/out" ||
+    { cat "$W/out"; echo "FAILED ($rc): the shadow report"; fail=1; }
+rc=$(r9 pkg activate perception 1.1.0)
+[ "$rc" = 0 ] || { cat "$W/out"; echo "FAILED ($rc): 1.1.0 was refused after 100 frames in shadow"; fail=1; }
+r9 pkg shadow perception > /dev/null
+grep -q "^shadow perception 1.1.0 beside 1.0.0, stopped$" "$W/out" ||
+    { cat "$W/out"; echo "FAILED: the shadow did not stop at activation"; fail=1; }
+rc=$(r9 pkg shadow perception 1.1.0)
+[ "$rc" = 3 ] && grep -q "^shadow: INVALID_ARGUMENT (refused: perception 1.1.0 is the active version)$" "$W/out" ||
+    { cat "$W/out"; echo "FAILED ($rc): the active version shadowed itself"; fail=1; }
+kill $S9PID; wait $S9PID 2>/dev/null
 kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
 [ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }
