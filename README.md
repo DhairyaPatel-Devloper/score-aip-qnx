@@ -1,4 +1,14 @@
-# score-aip: the S-CORE AI Platform on QNX OS 8.0
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/twinlane-logo-dark-1200.png">
+    <img alt="Twinlane" src="docs/brand/twinlane-logo-light-1200.png" width="440">
+  </picture>
+</p>
+
+# Twinlane: a safety AI and an LLM co-pilot on one QNX OS 8.0 computer
+
+Twinlane is the product; its code, its commands and this repository are
+**score-aip**, the S-CORE AI Platform on QNX OS 8.0.
 
 [![ci](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/DhairyaPatel-Devloper/score-aip-qnx?sort=semver)](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/releases)
