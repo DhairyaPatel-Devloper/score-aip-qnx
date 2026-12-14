@@ -1,0 +1,58 @@
+name: Build demo video
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['video/*']
+    paths: ['video/**', 'results/**', 'docs/VIDEO_SCRIPT.md']
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu espeak-ng
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python deps
+        run: |
+          pip install gTTS playwright
+          playwright install chromium
+
+      - name: Build video
+        run: |
+          chmod +x video/build.sh
+          video/build.sh results/linux-20261213 out/demo-1080p.mp4
+
+      - name: Report duration
+        run: |
+          DUR=$(ffprobe -i out/demo-1080p.mp4 -show_entries format=duration -v quiet -of csv=p=0)
+          echo "Video duration: ${DUR}s"
+          SIZE=$(stat -c%s out/demo-1080p.mp4)
+          echo "Video size: $((SIZE / 1024 / 1024)) MB"
+          if (( $(echo "$DUR > 178" | bc -l) )); then
+            echo "::error::Video exceeds 178s limit!"
+            exit 1
+          fi
+
+      - name: Upload video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-video
+          path: out/demo-1080p.mp4
+          retention-days: 30
+
+      - name: Upload captions
+        uses: actions/upload-artifact@v4
+        with:
+          name: captions
+          path: video/rendered/captions.en.srt
+          retention-days: 30

@@ -7,3 +7,7 @@ models/keys/
 __pycache__/
 *.pt
 /brake          # built by the codelab
+
+# Video build artifacts (not committed)
+video/rendered/
+out/
