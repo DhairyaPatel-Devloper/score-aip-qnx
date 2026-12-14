@@ -168,18 +168,25 @@ echo "-- three more crashes: back after${backs} ms (first start ${first:-?} ms)"
     || { echo "FAILED: the supervisor noticed crashes late (slowest ${slowest:-?} ms)"; fail=1; }
 # ... but a crash storm is slowed down: the fifth restart within 10 s, and
 # every one after it while the storm lasts, waits 500 ms. The service is
-# never given up on, since it starts fine every time.
-storm=""
+# never given up on, since it starts fine every time. The pause starts when
+# the service dies, before `scoreai crash` has even exited, so it is timed
+# from the crash command, not by `scoreai wait` (which, on a slow runner
+# under a sanitizer, starts up to 200 ms into it); and the supervisor must
+# say it paused for both.
+storm="" total=""
 for i in 1 2; do
+    t0=$(date +%s%N)
     SCOREAI_SOCKET="$S4" "$BUILD/scoreai" crash > /dev/null
     SCOREAI_SOCKET="$S4" "$BUILD/scoreai" wait > "$W/out" 2>&1
+    total="$total $(( ($(date +%s%N) - t0) / 1000000 ))"
     storm="$storm $(sed -n 's/.* after \([0-9]*\)\.[0-9] ms$/\1/p' "$W/out")"
 done
-quickest=$(printf '%s\n' $storm | sort -n | head -n 1)
-echo "-- the fifth and sixth crash within 10 s: back after${storm} ms"
-[ -n "$quickest" ] && [ "$quickest" -ge 400 ] && grep -q "restarts in .* s; next start in 500 ms" "$W/server4.log" \
+quickest=$(printf '%s\n' $total | sort -n | head -n 1)
+paused=$(grep -c "restarts in .* s; next start in 500 ms" "$W/server4.log")
+echo "-- the fifth and sixth crash within 10 s: back after${total} ms from the crash command (wait saw${storm} ms), ${paused} paused"
+[ -n "$quickest" ] && [ "$quickest" -ge 450 ] && [ "$paused" -ge 2 ] \
     && ! grep -q "giving up" "$W/server4.log" \
-    || { tail -n 5 "$W/server4.log"; echo "FAILED: a crash storm was not slowed down (or was given up on)"; fail=1; }
+    || { grep "supervisor:" "$W/server4.log" | tail -n 14; echo "FAILED: a crash storm was not slowed down (or was given up on)"; fail=1; }
 kill $S4PID
 # ... while a service that never comes up is retried with a growing pause,
 # then given up on, so a broken configuration cannot spin
