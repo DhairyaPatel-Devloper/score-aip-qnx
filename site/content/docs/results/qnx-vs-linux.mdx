@@ -1,0 +1,32 @@
+---
+title: QNX next to Linux
+description: The same code on QNX OS 8.0 and on Linux, measured the same way. What differs is what each kernel guarantees.
+icon: Cpu
+---
+
+Every benchmark runs on both kernels with the same commands. The table is written by `tools/compare_results.py` from the two results folders, `results/`{<Num of="run.name" />} and `results/linux-20261213`.
+
+<CompareTable />
+
+## What the differences mean
+
+<Accordions type="multiple">
+  <Accordion title="The priority a request ran at: 30 against 0">
+    This is the difference the whole design rests on. On QNX the brake request ran at its client's priority inside the service, because the kernel passes the sender's priority to the thread that receives the message. On Linux the socket server's thread has its own priority, whatever the client's. `demo_priority` on QNX: 30 for a client at 30, 10 for a client at 10.
+  </Accordion>
+  <Accordion title="The LLM's share beside a CPU hog: 20% against 8%">
+    On QNX the LLM's workers are `SCHED_SPORADIC`: a priority-5 hog cannot preempt them at priority 10 while they have budget, and they cannot run below the hog at 2 when they do not. The budget holds both ways. Linux has no such class, and the hog takes the LLM's CPU.
+  </Accordion>
+  <Accordion title="Death notice: 0.39 ms against 1.6 ms">
+    The QNX kernel tells the brake loop the moment the service's channel is destroyed, with a pulse that names the connection. Linux reports it through `POLLHUP` on the socket.
+  </Accordion>
+  <Accordion title="Hang recovery: 483 ms against 549 ms">
+    The same heartbeat and the same 500 ms limit on both. On QNX the supervisor's kill also releases every client the kernel kept blocked.
+  </Accordion>
+  <Accordion title="Absolute latency: why QNX is slower here">
+    The QNX run was QNX OS 8.0 inside QEMU with KVM on a laptop, with two virtual CPUs and virtualised timers. The Linux reference ran natively on a shared 2-vCPU cloud VM. So the absolute times are not comparable: what is comparable is each kernel's guarantees, and each tail against its deadline. On QNX every one of the brake answers met its 10 ms deadline, with the worst at half of it.
+  </Accordion>
+  <Accordion title="Crash recovery: 64 ms against 30 ms">
+    The kernel removes a dead resource manager's pathname and fails its pending messages at once on QNX, so nothing waits for a timeout. Most of the gap in the VM is starting a new process and loading the models from the verified store, which re-checks their signatures and hashes.
+  </Accordion>
+</Accordions>

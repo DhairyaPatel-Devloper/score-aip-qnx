@@ -1,0 +1,4 @@
+{
+  "title": "How it works",
+  "pages": ["architecture", "safety-lane", "copilot-lane", "recovery", "model-lifecycle", "security", "dashboard"]
+}
