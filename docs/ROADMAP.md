@@ -25,9 +25,6 @@ What comes after the hackathon, in rough order of value.
 - **Black box to persistent storage.** The next instance already writes a
   crashed one's post-mortem to `SCOREAI_POSTMORTEM_DIR`; a target image
   should point it at persistent storage, and the default could be the store.
-- **Remove versions.** `remove(name, version)` that refuses the active
-  version and the rollback target, so small targets do not fill up (our
-  upstream finding F6).
 - **CPU budgets per request.** The per-thread CPU clock that now measures
   every request could also stop one that has used more CPU than its model
   is allowed, separately from its wall-clock deadline.
@@ -50,6 +47,9 @@ What comes after the hackathon, in rough order of value.
 
 ## Done since this list was first written
 
+- **Removing versions** (0.6.10), our upstream finding F6:
+  `scoreai pkg remove` refuses the active version and the rollback target,
+  and a removed version can only come back with the same bytes.
 - **ONNX Runtime for QM models** (0.6.9): `backends/backend_onnx.c`, opened
   with `dlopen()` before the lockdown, one thread on the QM worker,
   `RunOptionsSetTerminate()` for cancel and deadlines, refused in the safety

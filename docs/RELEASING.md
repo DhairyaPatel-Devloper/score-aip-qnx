@@ -9,6 +9,7 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.10](CHANGELOG.md#0610---2026-12-13) | 2026-12-13 | 5 | Free space on a small target without losing the way back: `scoreai pkg remove` (upstream finding F6), codelab step 16 |
 | [0.6.9](CHANGELOG.md#069---2026-12-13) | 2026-12-13 | 5 | ONNX models through ONNX Runtime, kept in the QM lane; a down package source of the CI runner no longer fails the build; the roadmap matches what shipped |
 | [0.6.8](CHANGELOG.md#068---2026-12-13) | 2026-12-13 | 5 | The steps after the QNX run and at release time refuse mistakes; the release rehearsed on every push |
 | [0.6.7](CHANGELOG.md#067---2026-12-13) | 2026-12-13 | 5 | Hostile inputs reach a real model and its monitor (100,000, clean under ASan + UBSan); the monitor parser fuzzed; links and paths in the docs checked |

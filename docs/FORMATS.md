@@ -45,6 +45,9 @@ The schema is vendored at `third_party/score_model_package/manifest.schema.json`
 <store>/<name>/ACTIVE                active version, one line
 <store>/<name>/HISTORY               one line per activation
 <store>/<name>/.staging.*, .old.*    transient, during register
+<store>/<name>/.removing.*           transient, during remove; finished when the store opens
+<store>/<name>/.removed.<version>    "hash=sha256:<aggregate>" of a removed version that
+                                     verified: it can only be registered again with that hash
 ```
 
 `.verified`:

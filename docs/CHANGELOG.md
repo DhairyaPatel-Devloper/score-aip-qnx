@@ -14,6 +14,50 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.10] - 2026-12-13
+
+Protocol 5, unchanged (one more value for the package operation). Theme:
+free space on a small target without losing the way back. A car's computer
+kept every version ever installed until its store was full; the S-CORE
+package draft has no way out, which is our upstream finding F6. Now a
+version nothing needs can be removed, and the ones the car may need next
+cannot. Branch `harsh/v0.6.10`.
+
+### Better than 0.6.9
+
+| | 0.6.9 | 0.6.10 |
+|---|---|---|
+| Removing a version from the store | not possible: the store only grew | `scoreai pkg remove <name> <version>` |
+| Removing the active version, or the one a rollback would select | (no removal) | refused (`VERSION_IN_USE`), and the reply says which rule applied |
+| A different package published under a removed version | (no removal) | still an identity conflict: the store keeps the removed version's hash, so the version keeps meaning one model |
+| A removal cut short by a power loss | (no removal) | never half a package: the version leaves the store by one `rename()`, and the store finishes the deletion when it opens |
+| A new client asking an older service to remove | (no removal) | "the service is 0.6.9; removing versions needs 0.6.10 or later", instead of "bad argument" (checked against a real 0.6.9 service) |
+| The codelab | 15 steps, 15 of 15 outputs as shown | step 16 "Free space on a small target": 16 of 16 |
+| The ONNX library message with no `SCOREAI_ORT_LIB` | named only the last default it tried | names both defaults |
+| Unit checks | 484 | 509 (25 for removal) |
+
+### Added
+
+- `aip_pkg_remove()`, `AIP_PKG_REMOVE` (6), `SCOREAI_PKG_VERSION_IN_USE`,
+  `scoreai_pkg_remove()`, `scoreai pkg remove`. The core puts the reason
+  for a refusal in the reply's detail and logs each removal.
+- `<name>/.removed.<version>` (the removed version's aggregate hash) and
+  `<name>/.removing.*` in the store (docs/FORMATS.md).
+- Codelab step 16; `results/linux-20261213/codelab-0.6.10.txt`.
+- 25 checks in `tests/test_pkg.c`; a removal block in `tests/e2e_linux.sh`.
+
+### Changed
+
+- Rollback's choice is one function, shared by rollback and remove; the
+  candidate is copied with `AIP_VER_MAX` (as a parameter, `sizeof` would
+  have been a pointer's size and cut versions longer than seven
+  characters, such as 10.10.10).
+- Register checks a removed version's hash before the stored copy.
+- The ONNX Runtime adapter's missing-library message.
+- docs: UPSTREAM F6 (what we built, and the two rules a draft `remove()`
+  should carry), SPEC_MAPPING, ARCHITECTURE, FORMATS, PRD R45, ROADMAP,
+  README, RESULTS, CONTEXT.
+
 ## [0.6.9] - 2026-12-13
 
 Protocol 5, unchanged. Theme: ONNX models, kept in their lane. S-CORE

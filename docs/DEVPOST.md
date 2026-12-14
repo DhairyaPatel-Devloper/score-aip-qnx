@@ -138,7 +138,7 @@ every lifecycle decision.
   JSON schema in our tests.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 484 unit checks, 100,000 hostile inputs to the
+- **Verification:** 509 unit checks, 100,000 hostile inputs to the
   perception model and its domain monitor under the sanitizers, end-to-end tests of every demo, the
   codelab run in CI exactly as written (every command, every output shown),
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
@@ -198,7 +198,7 @@ every lifecycle decision.
   signed package with a rollback.
 - A codelab that takes a developer from a model file to a signed, deadline-
   bound, access-controlled service that says what its model was trained on,
-  in about 55 minutes. CI runs every command in it exactly as written and
+  in about 57 minutes. CI runs every command in it exactly as written and
   checks every output it shows; it is submitted to QNX's official codelabs
   (qnx/codelabs#146).
 

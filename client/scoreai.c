@@ -17,6 +17,7 @@
 
 #include <errno.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -681,6 +682,20 @@ int scoreai_pkg_approve(scoreai_t c, const char *name, const char *version, int 
     return rc;
 }
 
+int scoreai_pkg_remove(scoreai_t c, const char *name, const char *version, int *pkg_err)
+{
+    if (pkg_err) *pkg_err = SCOREAI_PKG_OK;
+    if (!c || !name || !version) return SCOREAI_EINVAL;
+    aip_msg_pkg_t m;
+    int rc = pkg_op(c, AIP_PKG_REMOVE, NULL, name, version, &m);
+    /* A service before 0.6.10 does not know the operation and answers
+     * SCOREAI_EINVAL with INVALID_ARGUMENT; one that knows it answers a bad
+     * name or version with SCOREAI_EVERIFY. Say what is true. */
+    if (rc == SCOREAI_EINVAL && m.pkg_error == SCOREAI_PKG_INVALID_ARGUMENT) return SCOREAI_ENOSYS;
+    if (pkg_err) *pkg_err = m.pkg_error;
+    return rc;
+}
+
 int scoreai_pkg_list(scoreai_t c, uint32_t index, scoreai_pkg_info_t *info, uint32_t *count)
 {
     if (!c) return SCOREAI_EINVAL;
@@ -782,7 +797,7 @@ const char *scoreai_pkg_strerror(int e)
         "OK", "INVALID_PACKAGE", "IDENTITY_CONFLICT", "STORAGE_ERROR", "NOT_FOUND",
         "SIGNATURE_INVALID", "HASH_MISMATCH", "RUNTIME_INCOMPATIBLE", "NOT_VERIFIED",
         "NO_ROLLBACK_TARGET", "ROLLBACK_FORBIDDEN", "NO_ACTIVE_VERSION",
-        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED"
+        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED", "VERSION_IN_USE"
     };
     return (e >= 0 && e < (int)(sizeof(n) / sizeof(n[0]))) ? n[e] : "UNKNOWN";
 }

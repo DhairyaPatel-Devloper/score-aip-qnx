@@ -62,7 +62,10 @@ enum {
     SCOREAI_PKG_INVALID_ARGUMENT,
     /* score-aip extension: activation measured the model on this computer
      * and its p99 run time is over the budget_us in the deployment config */
-    SCOREAI_PKG_BUDGET_EXCEEDED
+    SCOREAI_PKG_BUDGET_EXCEEDED,
+    /* score-aip extension: remove refused the active version, or the one a
+     * rollback would select now */
+    SCOREAI_PKG_VERSION_IN_USE
 };
 
 #define SCOREAI_INLINE_MAX   16384u   /* largest inline input or output */
@@ -224,6 +227,12 @@ int  scoreai_connection_fd(scoreai_t conn);
 int  scoreai_pkg_rollback(scoreai_t conn, const char *name,
                           char *version, size_t ver_len, int *pkg_err);
 int  scoreai_pkg_approve(scoreai_t conn, const char *name, const char *version, int *pkg_err);
+/* Delete a version from the store to free space on a small target (upstream
+ * finding F6). Refused (SCOREAI_PKG_VERSION_IN_USE) for the active version
+ * and the one a rollback would select now. A removed version that verified
+ * can be registered again only with the same bytes. SCOREAI_ENOSYS when the
+ * service does not know the operation (before 0.6.10). */
+int  scoreai_pkg_remove(scoreai_t conn, const char *name, const char *version, int *pkg_err);
 int  scoreai_pkg_list(scoreai_t conn, uint32_t index, scoreai_pkg_info_t *info, uint32_t *count);
 
 /* ---- metrics ----------------------------------------------------------- */

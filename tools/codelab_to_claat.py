@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BLOB = "https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/"
 
 # minutes per step; a step not listed gets 3
-DURATION = {1: 5, 2: 2, 3: 3, 4: 2, 5: 3, 6: 5, 7: 4, 8: 3, 9: 4, 10: 3, 11: 4, 12: 4, 13: 3, 14: 4, 15: 4}
+DURATION = {1: 5, 2: 2, 3: 3, 4: 2, 5: 3, 6: 5, 7: 4, 8: 3, 9: 4, 10: 3, 11: 4, 12: 4, 13: 3, 14: 4, 15: 4, 16: 2}
 
 
 def absolute(link, base="docs/"):

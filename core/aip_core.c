@@ -1152,6 +1152,18 @@ int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
     case AIP_PKG_APPROVE:
         pe = aip_pkg_approve(c->store, name, version);
         break;
+    case AIP_PKG_REMOVE:
+        pe = aip_pkg_remove(c->store, name, version);
+        if (pe == AIP_PKGE_VERSION_IN_USE) {
+            char act[AIP_VER_MAX] = "";
+            int active = aip_pkg_resolve_light(c->store, name, "*", act) == AIP_PKGE_OK &&
+                         strcmp(act, version) == 0;
+            snprintf(m->detail, sizeof(m->detail), "refused: %s",
+                     active ? "it is the active version" : "a rollback would select it");
+        } else if (pe == AIP_PKGE_OK) {
+            aip_log("package %s %s removed from the store", name, version);
+        }
+        break;
     default:
         m->pkg_error = AIP_PKGE_INVALID_ARGUMENT;
         return SCOREAI_EINVAL;

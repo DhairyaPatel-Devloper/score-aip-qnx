@@ -167,7 +167,7 @@ behind the pedestrian.*
 ### Linux (any x86-64 machine, about two minutes)
 
 ```sh
-make && make test                   # build, 484 unit checks, end-to-end suites
+make && make test                   # build, 509 unit checks, end-to-end suites
 make codelab-check                  # run docs/CODELAB.md as written, check its outputs
 scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
@@ -202,7 +202,7 @@ safety and QM models on score-aip in about 50 minutes.
 4. **Run it without QNX:** `make && make test && scripts/linux_demo.sh web`.
 5. **Build on it:** the [codelab](docs/CODELAB.md) takes a model file to a
    signed, deadline-bound, access-controlled service that says what its
-   model was trained on, in about 55 minutes. CI runs every command in it
+   model was trained on, in about 57 minutes. CI runs every command in it
    as written and checks every output it shows (`make codelab-check`).
 
 ## How it works
@@ -269,7 +269,7 @@ rules that keep deferred replies safe when QNX reuses a receive ID.
 | `workloads_execution`: run ML workloads | Native MLP and tiny-LLM runtimes on verified bytes |
 | `static_backend`: backends chosen at build time | `make BACKENDS="stub mlp llm onnx"` |
 | `safety_backends`, `agent_execution`: criticality and budgets | Safety domain inline at client priority; QM domain on sporadic workers |
-| `model_verification`, `model_lifecycle` | PR #19 lifecycle: register, verify, activate, rollback, load |
+| `model_verification`, `model_lifecycle` | PR #19 lifecycle: register, verify, activate, rollback, load; plus approve, and remove (our finding F6) |
 | `qnx_linux_support` | Same core and API on QNX (resmgr) and Linux (socket) |
 | `observability` | Per-model p50/p99 and CPU time, `cat /dev/score/status`, `scoreai top`, slogger2, kernel trace checked by `tools/kernel_trace.py` |
 | `embedded_efficiency` | No allocation per request in the runtimes; small static models |
@@ -309,7 +309,7 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.6.9**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.6.10**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.

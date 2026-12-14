@@ -377,6 +377,7 @@ model files and an AI bill of materials. The service keeps its own store:
 | activate | requires `.verified`, re-verifies, passes the timing admission if the deployment config sets a budget (below), writes `ACTIVE` and `HISTORY` atomically |
 | approve | marks a verified version last-known-good |
 | rollback | newest approved, verified predecessor; refuses to go below the signed `rollback.min_version` (`ROLLBACK_FORBIDDEN`) |
+| remove | refuses the active version and the version a rollback would select now (`VERSION_IN_USE`); keeps a removed version's aggregate hash, so register accepts that name and version again only with the same bytes; leaves the store by `rename()` before the files are deleted, and an interrupted removal finishes when the store opens (upstream finding F6) |
 | load | resolves name + constraint (`*`, `=`, `>=`, `^`) to the active version and returns its verified bytes |
 
 ### Timing admission
@@ -524,7 +525,7 @@ way the real one is loaded; a run with the real library is pending.
 |---|---|
 | `load` | opening a session on a signed package |
 | `invoke` | running inference |
-| `lifecycle` | register, verify, activate, approve, rollback |
+| `lifecycle` | register, verify, activate, approve, rollback, remove |
 | `admin` | developer-mode loads of unsigned models |
 
 On QNX (`SECPOL=1`, the default) these are permissions of the custom secpol

@@ -108,7 +108,15 @@ staged and inactive versions accumulate until `STORAGE_ERROR`.
 Suggestion: add `remove(name, version)` that refuses the active version and the
 rollback target.
 
-Our implementation: not yet; listed in `docs/ROADMAP.md`.
+Our implementation (0.6.10): `aip_pkg_remove()`, `scoreai pkg remove`. It
+refuses the active version and the version a rollback would select now
+(`VERSION_IN_USE`, an extension code); a candidate the active version's
+signed floor rules out is not a rollback target. Two rules the suggestion
+should carry: a removed version that verified keeps its aggregate hash, so
+the same name and version can only come back with the same bytes (identity
+outlives the files), and the version leaves the store by one `rename()`
+before its files are deleted, so a power loss cannot leave half a package.
+Tests: `tests/test_pkg.c`, `tests/e2e_linux.sh`, codelab step 16.
 
 ### F7. Path rule relies on regex lookahead (low)
 

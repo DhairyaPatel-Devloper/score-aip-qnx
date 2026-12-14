@@ -3,7 +3,7 @@
 > This codelab is also submitted to QNX's official codelabs, in their format,
 > as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146).
 
-**Duration:** about 55 minutes. **Level:** you can build a C program from a
+**Duration:** about 57 minutes. **Level:** you can build a C program from a
 shell.
 
 In a car, the model that decides whether to brake and the language model that
@@ -551,6 +551,34 @@ been answering outside its training.
 > received the request, before the model, at the caller's priority; `cat
 > /dev/score/status` shows the same monitor counts.
 
+## 16. Free space on a small target
+
+A car's computer keeps every version you install until its store is full.
+Remove the ones nothing needs; the service refuses the ones something does:
+
+```sh
+build/linux/scoreai pkg remove my-perception 1.2.0
+build/linux/scoreai pkg remove my-perception 1.0.0
+build/linux/scoreai pkg remove my-perception 1.1.0
+build/linux/scoreai pkg list | grep my-perception
+```
+
+```
+remove: VERSION_IN_USE (refused: it is the active version)
+remove: VERSION_IN_USE (refused: a rollback would select it)
+score-aip: package my-perception 1.1.0 removed from the store
+remove: OK
+my-perception  1.0.0        inactive    yes  aip-native-mlp 1.0.0     94d0163904d1bfae
+my-perception  1.2.0        active      yes  aip-native-mlp 1.0.0     94d0163904d1bfae
+```
+
+1.2.0 is what runs, and 1.0.0 is where a rollback would go, so both stay,
+and the reply says which rule kept each one. 1.1.0 is gone, and the
+service logged it. The store kept one line about it, its hash: 1.1.0 can be
+registered again, but only with the same bytes, so a version number keeps
+meaning one model even after its files are deleted (this is our upstream
+finding F6, with the rule we propose for it).
+
 ## Recap
 
 You signed a model and installed it through the S-CORE lifecycle, called it
@@ -559,8 +587,8 @@ deadline with a partial answer, watched modified packages being refused,
 upgraded and rolled back, restricted who may run models, read what each
 model costs and the priority it ran at, crashed and froze the service
 without losing the session, read its black box, closed the safety lane to
-an app that may still use the LLM, and shipped a model that says what it
-was trained on.
+an app that may still use the LLM, shipped a model that says what it was
+trained on, and freed space without losing the way back.
 
 **Next:** read [ARCHITECTURE.md](ARCHITECTURE.md) for how deferred replies and
 unblock pulses fit together, and train your own perception model with

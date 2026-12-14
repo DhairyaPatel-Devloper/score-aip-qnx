@@ -17,7 +17,7 @@ and [ai_platform PR #19](https://github.com/eclipse-score/ai_platform/pull/19).
 | `feat_req__ai_platform__model_verification` (verify models before use) | Ed25519 over the manifest, SHA-256 per file and aggregate, BOM covered, trust store, verified record required to activate and re-checked on activate | `core/aip_pkg.c` (`aip_pkg_verify`, `aip_pkg_activate`) | `test_pkg` (129 checks), `demo_lifecycle`, three hostile packages in `demo_drive` |
 | `feat_req__ai_platform__static_backend` (backend fixed at build/integration time) | Runtimes compiled in by `make BACKENDS=...`; a package names its runtime and verify refuses an incompatible one; no runtime switching | `Makefile`, `backends/aip_backends.c` | `test_pkg` (`RUNTIME_INCOMPATIBLE`) |
 | `feat_req__ai_platform__agent_execution` (run agent / LLM workloads) | The LLM planner runs in the QM domain beside the safety model: deferred replies, `SCHED_SPORADIC` budget on QNX, deadlines with partial output | `core/aip_core.c` (QM queue), `os/qnx/aip_platform_qnx.c` | `demo_mixed`, `demo_drive`, `demo_budget` (the LLM's CPU share with and without priority-5 hogs on every CPU), `demo_async` (LLM answers by pulse on a single-threaded client), `pidin` snapshots in `results/qnx-*` |
-| `feat_req__ai_platform__model_lifecycle` (deploy, update, roll back models) | The PR #19 lifecycle (below) plus approve (last-known-good) | `core/aip_pkg.c` | `test_pkg`, `demo_lifecycle`, `demo_drive` upgrade and rollback |
+| `feat_req__ai_platform__model_lifecycle` (deploy, update, roll back models) | The PR #19 lifecycle (below) plus approve (last-known-good) and remove (finding F6) | `core/aip_pkg.c` | `test_pkg`, `demo_lifecycle`, `demo_drive` upgrade and rollback |
 | `feat_req__ai_platform__observability` (expose runtime behaviour) | Per-model invokes, timeouts, partials, p50/p99/max, memory, CPU time (per-thread CPU clock); status totals; `/dev/score/status`; slogger2; tracelogger events; JSON traces | `core/aip_metrics.c`, `core/aip_core.c` (`run_job`), `tools/scoreai_cli.c` (`top`, `models`), `os/qnx/aip_server_qnx.c` (`render_status`), `os/qnx/aip_platform_qnx.c` | `scoreai top`, `cat /dev/score/status`, `tests/test_core.c` (CPU clock checks), `results/*/drive_trace.jsonl` |
 
 The feature request also asks for a mock adapter for testing without
@@ -38,6 +38,7 @@ library is pending.
 | `Verify` | Signature, file hashes, aggregate, runtime; writes a verified record | `aip_pkg_verify()` |
 | `Activate` | Requires the record, re-verifies, atomic `ACTIVE` + `HISTORY` | `aip_pkg_activate()` |
 | `Rollback` | Newest approved, verified predecessor; signed floor enforced | `aip_pkg_rollback()` |
+| Remove (not in the draft; our finding F6) | Refuses the active version and the rollback target; a removed version keeps its hash, so it can only return with the same bytes | `aip_pkg_remove()` |
 | `Load` resolves to the active verified version | Name + constraint (`*`, `=`, `>=`, `^`) | `aip_pkg_resolve()` |
 | Error codes `INVALID_PACKAGE` ... `INVALID_ARGUMENT` | Same set, same names (`scoreai_pkg_strerror()`) | `include/scoreai.h` |
 | Schema | Vendored; every shipped manifest validates | `tests/test_manifest_schema.py` |

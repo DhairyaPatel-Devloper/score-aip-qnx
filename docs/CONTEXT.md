@@ -32,6 +32,7 @@ changes (`docs/RELEASING.md`, `docs/SUBMISSION.md`).
 | Know every command | `scoreai help`, `score-aip -h` (with the environment it reads) |
 | Run ONNX models | `backends/backend_onnx.c` (QM only), `SCOREAI_ORT_LIB`, `models/packages/perception-onnx-1.1.0`; tests against `tests/fake_ort.c`, a stand-in library (`tests/e2e_onnx.sh`) |
 | Change what CI installs | `scripts/ci_tools.sh` (a down package source of the runner image does not fail the job) |
+| Free space on a target | `scoreai pkg remove`, `aip_pkg_remove()` (refuses the active version and the rollback target; keeps the removed version's hash) |
 
 ## Rules of the code
 
