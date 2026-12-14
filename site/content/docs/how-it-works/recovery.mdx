@@ -67,7 +67,7 @@ A service that hangs is worse than one that dies. `waitpid()` never fires, and o
 
 ```text title="the next instance, after a frozen one (status_restarted.txt)"
 Supervisor:   restarts the service at once if it dies, kills and restarts it if it hangs or never comes up, slows a crash storm (3 restarts so far)
-Last crash:   pid 1175572 (v0.6.21) died after 0.2 s, hung, no heartbeat for 501 ms; nothing in flight; last event 474.4 ms before this start
+Last crash:   pid 1450004 (v0.6.22) died after 0.3 s, hung, no heartbeat for 518 ms; nothing in flight; last event 536.8 ms before this start
 ```
 
 On QNX the same session answered again {<Num of="qnx.hang" digits={0} unit=" ms" />} after `scoreai freeze` stopped the service (Linux: {<Num of="linux.hang" digits={0} unit=" ms" />}). A safety loop that must never stall even that long sends with `scoreai_invoke_async()` and runs its fail-safe on its own timer.
@@ -77,8 +77,8 @@ On QNX the same session answered again {<Num of="qnx.hang" digits={0} unit=" ms"
 A loop that finds out about a dead service only when its next call fails can lose a whole period. On QNX it can be told at once: a channel created with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse for each connection whose server channel is destroyed, with the connection ID as its value. `scoreai_connection_fd()` gives the library's connection ID to match it against.
 
 ```text title="demo_death on QNX OS 8.0 (death.txt)"
-killed the service (pid 1179668) between two 20 ms ticks; the loop was told by a _PULSE_CODE_COIDDEATH pulse 0.390 ms later, naming the library's own connection
-perception answered again 59.3 ms after the kill; 2 ticks ran the fail-safe meanwhile
+killed the service (pid 1454100) between two 20 ms ticks; the loop was told by a _PULSE_CODE_COIDDEATH pulse 0.311 ms later, naming the library's own connection
+perception answered again 45.8 ms after the kill; 1 tick ran the fail-safe meanwhile
 ```
 
 Told in {<Num of="qnx.death" digits={3} unit=" ms" />} on QNX, by the kernel. Linux learns the same from `POLLHUP` on the socket, in {<Num of="linux.death" digits={3} unit=" ms" />}.
@@ -91,15 +91,15 @@ The new instance says what the old one was doing when it died, the way an event 
 - **Written without a lock.** A request thread claims a slot with one atomic add, writes the entry, then publishes it by storing its sequence number last. A reader copies an entry only if its sequence number reads the same before and after.
 - **It outlives the process.** An orderly stop sets the clean-exit flag. If the last writer is dead and never set it, the next instance writes a post-mortem file and keeps a one-line summary for the status.
 
-```text title="a post-mortem from the QNX run (scoreai-postmortem-532501.txt)"
-score-aip black box of pid 532501 (v0.6.21), up 83.360 s, killed by signal 9
-pid 532501 (v0.6.21) died after 83.4 s, killed by signal 9; in flight: planner for pid 905239; last event 27.3 ms before this start
+```text title="a post-mortem from the QNX run (scoreai-postmortem-806933.txt)"
+score-aip black box of pid 806933 (v0.6.22), up 87.162 s, killed by signal 9
+pid 806933 (v0.6.22) died after 87.2 s, killed by signal 9; in flight: planner for pid 1179672; last event 86.1 ms before this start
 
 last 64 events, times relative to the last one:
- -380.096 ms  start   perception        pid 905239   session 40    safety  prio 30
- -380.068 ms  end     perception        pid 905239   session 40    safety  ok  26 us
- -377.414 ms  end     planner           pid 905239   session 48    qm  ok  34046 us
- -377.331 ms  start   planner           pid 905239   session 47    qm  prio 2
+ -467.641 ms  start   perception        pid 1179672  session 40    safety  prio 30
+ -467.555 ms  end     perception        pid 1179672  session 40    safety  ok  78 us
+ -447.689 ms  start   perception        pid 1179672  session 40    safety  prio 30
+ -447.528 ms  end     perception        pid 1179672  session 40    safety  ok  150 us
 ```
 
 `scoreai blackbox` reads the ring live, while the service runs or after it died and before the next start.

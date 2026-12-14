@@ -15,7 +15,7 @@ A car's computer has to run AI with very different stakes side by side. The mode
 On {<Num of="run.date" />}, the whole test suite ran on QNX OS 8.0 in a virtual machine: {<Num of="run.steps_ok" />} of {<Num of="run.steps" />} steps passed, and {<Num of="run.checks_ok" />} of {<Num of="run.checks" />} checks on the recorded drive.
 
 <Stats items={[
-  ["drive.misses", "late brake answers, out of 2,098"],
+  ["drive.misses", "late brake answers in the 42 s drive"],
   ["drive.p99", "p99 brake answer, of a 10 ms deadline", { digits: 3, unit: " ms" }],
   ["qnx.served", "priority the brake request ran at inside the service (client: 30)"],
   ["qnx.budget", "LLM CPU beside a CPU hog: its budget held", { digits: 1, unit: "%" }],

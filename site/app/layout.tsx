@@ -1,6 +1,7 @@
 import localFont from 'next/font/local';
 import type { Metadata, Viewport } from 'next';
 import { Provider } from '@/components/provider';
+import D from '@/lib/gen/data';
 import './global.css';
 
 const barlow = localFont({
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
   icons: { icon: '/favicon.svg' },
   openGraph: {
     title: 'Twinlane: a safety AI and an LLM co-pilot on one QNX computer',
-    description: '0 late brake answers out of 2,098 on QNX OS 8.0, with the LLM running beside it. Open source.',
+    description: `${D.drive.misses} late brake answers out of ${D.drive.n.toLocaleString('en-US')} on QNX OS 8.0, with the LLM running beside it. Open source.`,
     images: ['/brand/twinlane-card.png'],
   },
   twitter: { card: 'summary_large_image', images: ['/brand/twinlane-card.png'] },

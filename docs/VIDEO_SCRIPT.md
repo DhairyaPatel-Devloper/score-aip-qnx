@@ -42,7 +42,7 @@ it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end ca
 | 11 | 2:07–2:14 | allowance | Why QNX, part 3: the co-pilot's allowance | SCHED_SPORADIC: 20% allowance |
 | 12 | 2:14–2:27 | gate | Why QNX, part 4: who may touch the brake model, and what an attacker can do | procmgr_ability_create() · ConnectClientInfoAble() |
 | 13 | 2:27–2:39 | crash | Failure, handled | SIGKILL → back in 167 ms |
-| 14 | 2:39–2:48 | proof | Why you can believe it | 582 checks · upstream PRs |
+| 14 | 2:39–2:48 | proof | Why you can believe it | 595 checks · upstream PRs |
 | 15 | 2:48–2:58 | close | End card, held | github.com/DhairyaPatel-Devloper/score-aip-qnx |
 
 ## Scenes
@@ -195,10 +195,10 @@ it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end ca
 - **Job:** Why you can believe it
 - **Picture:** The repository's Actions tab, all green; docs/RESULTS.md; the two upstream pull requests.
 - **Record:** Browser: GitHub Actions, docs/RESULTS.md, eclipse-score/ai_platform #34, qnx/codelabs #146.
-- **On screen:** 582 checks · upstream PRs
-- **Number on screen, with its source:** 582 unit checks; 100,000 hostile inputs, no sanitizer report (docs/RESULTS.md)
+- **On screen:** 595 checks · upstream PRs
+- **Number on screen, with its source:** 595 unit checks; 100,000 hostile inputs, no sanitizer report (docs/RESULTS.md)
 
-> 582 checks run on every push, under sanitizers and fuzzing.
+> 595 checks run on every push, under sanitizers and fuzzing.
 > Our fixes went upstream, to Eclipse S-CORE and QNX's codelabs.
 
 ### 15. close, 2:48–2:58 (10 s)
@@ -232,7 +232,7 @@ it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end ca
 | `{shadow_n}` | 1,901 | results/qnx-20261214-1801/results.txt (demo=drive, shadow_n) |
 | `{shadow_agree_pct}` | 88 | results/qnx-20261214-1801/results.txt (demo=drive, shadow_agree / shadow_n) |
 | `{shadow_dropped}` | 0 | results/qnx-20261214-1801/results.txt (demo=drive, shadow_dropped) |
-| `{unit_checks}` | 582 | README.md (make test) |
+| `{unit_checks}` | 595 | README.md (make test) |
 
 ## YouTube
 

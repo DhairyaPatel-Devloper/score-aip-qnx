@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make what Twinlane's site needs from the repository, then build it.
 
-  python3 tools/make_site.py --results results/qnx-20261214-1736 [--build]
+  python3 tools/make_site.py --results results/qnx-20261214-1801 [--build]
 
 The site (site/) is Fumadocs on Next.js, exported as static files. Its
 hand-written pages live in site/content/docs and site/app; this script

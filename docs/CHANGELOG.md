@@ -23,7 +23,7 @@ that explains it. Branch `harsh/v0.6.23`.
 | | 0.6.22 | 0.6.23 |
 |---|---|---|
 | Run it | several scripts, in the right order | `./twinlane`: QNX in QEMU, a QNX board over ssh, or Linux |
-| The QNX run | not committed | `results/qnx-20261214-1736`: 26 of 26 steps, 21 of 21 drive checks, 0 of 2,098 brake answers late |
+| The QNX run | not committed | `results/qnx-20261214-1801`, a clean build: 26 of 26 steps, 21 of 21 drive checks, 0 of 2,092 brake answers late |
 | Read it | Markdown files in the repository | a docs site (Fumadocs) whose home page is the landing page: 35 pages, diagrams, every endpoint, the recorded drive replayed in the browser |
 | The dashboard | paragraphs of text | numbers, a real car and obstacles, only the sensor beams that hit something, replay controls |
 | The gallery | ten pictures | twelve, with every result on one chart, the story told in pictures anyone reads, a night-road look |
@@ -121,11 +121,13 @@ that explains it. Branch `harsh/v0.6.23`.
 
 ### Verified
 
-- The QNX run on QNX OS 8.0 in QEMU with KVM, 2 vCPUs
-  (`results/qnx-20261214-1736`): 26 of 26 steps rc=0, 21 of 21 drive checks,
-  0 of 2,098 brake answers late (p99 0.513 ms), served at priority 30 for a
-  priority-30 client, the LLM at 20.1% of a core beside the hogs, back 64.5
-  ms after SIGKILL, 0 of 100 brake requests preempted in the kernel trace.
+- The QNX run on QNX OS 8.0 in QEMU with KVM, 2 vCPUs, from a clean build
+  of 0.6.22 (`results/qnx-20261214-1801`): 26 of 26 steps rc=0, 21 of 21
+  drive checks, 0 of 2,092 brake answers late (p99 0.720 ms, worst 1.581
+  ms), served at priority 30 for a priority-30 client, the LLM at 19.6% of a
+  core beside the hogs (budget 20%), back 167 ms after SIGKILL with the
+  fail-safe running and 0 collisions, 0 of 100 brake requests preempted in
+  the kernel trace. The site, the gallery and the docs read this run.
 - `make test` on Linux: all tests pass, 595 unit checks, including
   `check_version` for 0.6.23, the codelab check and the storyboard check.
 - The site builds as static files with no errors, and each of its 38

@@ -17,7 +17,7 @@ The same code runs on Linux, and that is how CI tests it. But on Linux the brake
     The LLM's workers get 20 ms of CPU per 100 ms at priority 10, then priority 2, on CPU 1 only. **Measured:** {<Num of="qnx.budget" digits={1} unit="%" />} of a core beside a CPU hog; Linux: {<Num of="linux.budget" digits={0} unit="%" />}.
   </Card>
   <Card icon={<I name="Brain" />} title="Deferred replies and pulses">
-    `_RESMGR_NOREPLY` frees the service thread during a long generation; `MsgReplyv()` answers later. `MsgRegisterEvent()` and `MsgDeliverEvent()` bring async answers as secure pulses. **Measured:** 177 answers as pulses beside a 50 Hz loop, 0 misses.
+    `_RESMGR_NOREPLY` frees the service thread during a long generation; `MsgReplyv()` answers later. `MsgRegisterEvent()` and `MsgDeliverEvent()` bring async answers as secure pulses. **Measured:** 129 answers as pulses beside a 50 Hz loop, 0 misses.
   </Card>
   <Card icon={<I name="Refresh" />} title="Kernel clean-up of a dead server">
     When a resource manager dies, the kernel removes its pathname and fails pending messages at once. `_PULSE_CODE_COIDDEATH` names the dead connection. **Measured:** back in {<Num of="drive.outage" digits={1} unit=" ms" />}; told in {<Num of="qnx.death" digits={3} unit=" ms" />}.

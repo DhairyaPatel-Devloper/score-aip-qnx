@@ -18,7 +18,7 @@ The budget is a guarantee and a cap at once. Alone, the planner uses a whole cor
 
 ```text title="demo_budget on QNX OS 8.0 (budget.txt)"
 QM scheduling: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1 (1 worker)
-phase 1, nothing else running: the planner used 99% of one core
+phase 1, nothing else running: the planner used 100% of one core
 phase 2, 2 hog threads at priority 5 on 2 CPUs: the planner used 20% of one core (budget 20%)
   [PASS] the hogs did not starve the LLM: 20% of a core, budget 20%
   [PASS] the LLM stayed near its budget under the hogs: 20%, budget 20%
@@ -75,7 +75,7 @@ A QNX application is often one thread blocked in `MsgReceive()` on its own chann
 - **Priorities stay straight.** A pulse carries a priority, and receiving one normally moves the receiving thread to it. `demo_async` creates its channel with `_NTO_CHF_FIXED_PRIORITY`, so a pulse from a worker that spent its budget (priority 2) cannot drag the priority-30 safety loop down.
 
 ```text title="demo_async on QNX OS 8.0 (async.txt)"
-  [PASS] language-model answers arrived as pulses and were collected (177)
+  [PASS] language-model answers arrived as pulses and were collected (129)
   [PASS] every pulse carried a ticket we had started, and collected
   [PASS] the same thread kept its 50 Hz safety loop (299 ticks)
   [PASS] no perception deadline missed while the LLM answers arrived (0)
