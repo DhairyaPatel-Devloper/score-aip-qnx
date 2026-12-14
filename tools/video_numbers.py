@@ -56,6 +56,25 @@ def served_prio(d):
     return m.group(1) if m else None
 
 
+def first_brake(d):
+    """The first frame of the drive whose decision is BRAKE: speed, distance, the co-pilot's load."""
+    trace = os.path.join(d, "drive_trace.jsonl")
+    if not os.path.exists(trace):
+        return None
+    for line in open(trace):
+        if line.startswith("{"):
+            f = json.loads(line)
+            if f.get("cls") == "BRAKE" and f.get("v", 0) > 0 and f.get("obst", -1) > 0:
+                return f
+    return None
+
+
+def steps(d):
+    """summary.txt: how many steps of the run ended rc=0, of how many."""
+    rcs = re.findall(r"^\S+ rc=(-?\d+)", compare_results.text(d, "summary.txt"), re.M)
+    return (str(sum(1 for rc in rcs if rc == "0")), str(len(rcs))) if rcs else (None, None)
+
+
 def unit_checks():
     m = re.search(r"build, (\d+) unit checks", open(os.path.join(ROOT, "README.md")).read())
     return m.group(1) if m else None
@@ -103,6 +122,20 @@ def numbers(rel):
         "shadow_dropped": (get(drive, "shadow_dropped"), f"{src} (demo=drive, shadow_dropped)"),
         "unit_checks": (unit_checks(), "README.md (make test)"),
     }
+    b = first_brake(d)
+    tsrc = f"{rel}/drive_trace.jsonl (the first BRAKE frame)"
+    n["brake_kmh"] = (f"{b['v'] * 3.6:.0f}" if b else None, tsrc + ": v")
+    n["brake_m"] = (f"{b['obst']:.0f}" if b else None, tsrc + ": obst")
+    n["brake_s"] = (f"{b['obst'] / b['v']:.1f}" if b else None, tsrc + ": obst / v")
+    cpu = (b or {}).get("load", {}).get("qm_cpu_pct")
+    n["copilot_cpu_pct"] = (f"{float(cpu):.0f}" if cpu is not None else None, tsrc + ": load.qm_cpu_pct")
+    ok, total = steps(d)
+    n["steps_ok"] = (ok, f"{rel}/summary.txt (steps that ended rc=0)")
+    n["steps"] = (total, f"{rel}/summary.txt (steps)")
+    lx = os.path.join(ROOT, LINUX_REF)
+    lb = compare_results.results(lx).get("budget", {})
+    n["linux_served"] = (served_prio(lx), f"{LINUX_REF}/drive_trace.jsonl (served_prio), the same code on Linux")
+    n["linux_hog_pct"] = (get(lb, "hogs_pct", lambda v: f"{float(v):.0f}"), f"{LINUX_REF}/results.txt (demo=budget, hogs_pct)")
     os_name = next((k.get("os") for k in r.values() if k.get("os")), None)
     return n, os_name
 
@@ -172,9 +205,17 @@ def render(rel):
         dur = seconds(sc, pace)
         scenes.append((i, sc, at, dur))
         rows.append(f"| {i} | {mmss(at)}–{mmss(at + dur)} | {sc['id']} | {sc['job']} | {fill(sc.get('on_screen', ''), n)} |")
-        chapters.append(f"{mmss(at)} {sc['job']}")
+        title = sc.get("chapter", sc["job"])
+        if chapters and chapters[-1][1] == title:
+            chapters[-1][2] += dur
+        else:
+            chapters.append([at, title, dur])
         at += dur
     total = at
+    for start, title, dur in chapters:
+        if dur < 10:
+            warnings.append(f"chapter '{title}' at {mmss(start)} lasts {dur} s; YouTube needs 10 s or more")
+    chapters = [f"{mmss(start)} {title}" for start, title, _ in chapters]
     if total > script["limit_seconds"]:
         warnings.append(f"the narration runs {mmss(total)}, over the {mmss(script['limit_seconds'])} limit")
 
@@ -200,8 +241,7 @@ def render(rel):
     out.append("")
     out.append("## The film at a glance")
     out.append("")
-    out.append("From the plainest words to the QNX details: the problem (scenes 1 to 3), what it is (4),")
-    out.append("it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end card (15).")
+    out.append(script.get("arc", ""))
     out.append("")
     out.append("| # | Time | Scene | Its job | On screen |")
     out.append("|---|---|---|---|---|")
@@ -245,21 +285,22 @@ def render(rel):
         if k != "results":
             out.append(f"| `{{{k}}}` | {v if v is not None else MISSING} | {where} |")
     out.append("")
+    yt = script["youtube"]
     out.append("## YouTube")
     out.append("")
-    out.append(f"**Title:** {script['title']}")
+    out.append(f"**Title (under 70 characters):** {script['title']}")
     out.append("")
     out.append("**Description:**")
     out.append("")
     out.append("```text")
-    out.append("One QNX OS 8.0 service runs a car's safety AI and a language-model co-pilot side by side:")
-    out.append("the brake model answers at its caller's priority inside a deadline the kernel enforces, the")
-    out.append("co-pilot gets a CPU allowance, and every model is a signed package that can be rolled back.")
-    out.append("Simulated car; real QNX OS 8.0 in QEMU; small models trained for the demo.")
+    out += [fill(x, n) for x in yt["description"]]
     out.append("")
     out += chapters
     out.append("")
-    out.append("Code, results and the codelab: https://github.com/DhairyaPatel-Devloper/score-aip-qnx")
+    out += [fill(x, n) for x in yt["links"]]
+    out.append("")
+    out.append(fill(yt["honesty"], n))
+    out.append("")
     out.append("Sources:")
     seen = set()
     for _, sc, _, _ in scenes:
@@ -267,7 +308,16 @@ def render(rel):
             if c.get("url") and c["url"] not in seen:
                 seen.add(c["url"])
                 out.append(f"- {c['source']}: {c['url']}")
+    out.append(f"- Every other number: {rel}, in the repository.")
     out.append("```")
+    out.append("")
+    out.append("The chapters group scenes so that each lasts 10 s or more, which YouTube needs before it shows them.")
+    out.append("")
+    out.append(f"**Tags:** {', '.join(yt['tags'])}")
+    out.append("")
+    out.append(f"**Thumbnail:** {yt['thumbnail']}")
+    out.append("")
+    out.append(f"**Visibility:** {yt['visibility']}")
     out.append("")
     out.append("## Notes for the camera")
     out.append("")

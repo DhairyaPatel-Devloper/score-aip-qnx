@@ -36,7 +36,13 @@ def run(misses):
             f.write(DRIVE.format(misses=misses) + BUDGET + TRACE)
         with open(os.path.join(d, "priority.txt"), "w") as f:
             f.write("slow request ran at priority 10, urgent at 30\n")
-        for name in ("admission.txt", "kernel_trace.md", "safety_gate.txt"):
+        with open(os.path.join(d, "drive_trace.jsonl"), "w") as f:
+            f.write('{"t": 0.02, "v": 16.5, "obst": 60.0, "cls": "CLEAR", "load": {"qm_cpu_pct": 40.0}}\n')
+            f.write('{"t": 2.52, "v": 17.08, "obst": 31.3, "cls": "BRAKE", "load": {"qm_cpu_pct": 99.2}}\n')
+            f.write('{"t": 2.54, "v": 16.9, "obst": 30.9, "cls": "BRAKE", "load": {"qm_cpu_pct": 98.0}}\n')
+        with open(os.path.join(d, "summary.txt"), "w") as f:
+            f.write("status rc=0\ndrive rc=0\nsecpol rc=1\n")
+        for name in ("admission.txt", "kernel_trace.md", "safety_gate.txt", "budget.txt"):
             open(os.path.join(d, name), "w").close()
         return video_numbers.render(os.path.relpath(d, ROOT))
     finally:
@@ -49,6 +55,15 @@ check("served at 30, its own priority" in text, "the served priority comes from 
 check("0 of 100 brake requests preempted" in text, "the kernel trace's numbers come from the run")
 check("it still gets 20 percent" in text, "the co-pilot's share beside the hogs comes from the budget line")
 check("agreed on 88 percent of 1,850 scans" in text, "the shadow's agreement comes from the drive line")
+check("At 61 kilometres an hour, a pedestrian steps out 31 metres ahead." in text,
+      "the hook's moment is the first BRAKE frame of the drive (61 km/h, 31 m)")
+check("using 99 percent of its CPU" in text and "1.8 s" in text,
+      "the co-pilot's load and the time left come from that frame (99%, 1.8 s)")
+check("2 of 3 test steps pass" in text, "the steps come from summary.txt (2 of 3)")
+check("The same code on Linux: 0." in text and "On Linux, 8." in text,
+      "the Linux comparison comes from the Linux reference run (priority 0, 8%)")
+check("0:00 A real moment" in text and "seconds; YouTube needs" not in " ".join(warn),
+      "the YouTube chapters start at 0:00 and each lasts 10 s or more")
 check("Rewrite before recording" not in text and not warn, "a QNX run that shows everything: no rewrite, no warning")
 check("<from the QNX run>" not in text, "no number is left empty")
 check("(not in this results folder)" not in text, "every source file the scenes name is in the run's folder")
