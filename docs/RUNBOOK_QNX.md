@@ -14,7 +14,8 @@ scripts/qnx_run.sh doctor                 # fix every "needs" line it prints, th
 scripts/qnx_run.sh all                    # build with qcc, boot QNX, run everything (5 to 8 min)
 cat results/qnx-*/summary.txt             # the goal: every line ends rc=0
 python3 tools/compare_results.py results/linux-20261213 results/qnx-*/ --write docs/RESULTS.md
-git checkout -b results/qnx-run && git add results/qnx-*/ docs/RESULTS.md && git commit -m "results: QNX QEMU run" && git push -u origin HEAD
+cp results/qnx-*/VIDEO_SCRIPT.md docs/VIDEO_SCRIPT.md   # the video storyboard with the QNX numbers
+git checkout -b results/qnx-run && git add results/qnx-*/ docs/RESULTS.md docs/VIDEO_SCRIPT.md && git commit -m "results: QNX QEMU run" && git push -u origin HEAD
 ```
 
 Send back: the doctor output if it is not ready, the build error if the
@@ -109,6 +110,7 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `wait.txt` | `scoreai wait` for each service the script starts: `score-aip 0.6.3 is up (pid N) after X ms`, the resource manager's start-up time under this QEMU |
 | `score-aip.kev` | a 2 s tracelogger capture of the mixed benchmark (opens in the Momentics System Profiler) |
 | `kernel_trace.txt.gz`, `kernel_trace.md`, `kernel_trace.svg` | the capture as `traceprinter` text, and what `tools/kernel_trace.py` reads in it: perception clients' blocked time and model time from kernel timestamps, preemptions, the CPUs the LLM workers ran on, CPU time by role, and a timeline |
+| `check_drive.txt`, `compare.md`, `VIDEO_SCRIPT.md` | written on this computer once the guest is done (again with `scripts/qnx_run.sh results <folder>`): the drive trace checked, QNX next to the Linux reference, the video storyboard filled with this run's numbers |
 | `libs.txt` | which shared libraries came from the payload because the image lacked them (usually empty) |
 | `console.log` | the whole serial console |
 
@@ -198,11 +200,16 @@ side-by-side table in docs/RESULTS.md filled from them:
 
 ```sh
 python3 tools/compare_results.py results/linux-20261213 results/qnx-*/ --write docs/RESULTS.md
-git add results/qnx-*/ docs/RESULTS.md && git commit -m "results: QNX QEMU run" && git push
+cp results/qnx-*/VIDEO_SCRIPT.md docs/VIDEO_SCRIPT.md
+git add results/qnx-*/ docs/RESULTS.md docs/VIDEO_SCRIPT.md && git commit -m "results: QNX QEMU run" && git push
 ```
 
 `compare.md` in the results folder holds the same table; the end of
-`scripts/qnx_run.sh test` prints it.
+`scripts/qnx_run.sh test` prints it. `VIDEO_SCRIPT.md` there is the video
+storyboard with this run's numbers, and it names any scene the run does not
+support. `scripts/qnx_run.sh results results/qnx-<date>-<time>` does these
+steps on this computer again (the drive check, the table, the kernel trace
+report, the storyboard), with no QNX needed.
 
 `score-aip.kev` can be large; if it is over 20 MB, leave it out and keep it
 locally.

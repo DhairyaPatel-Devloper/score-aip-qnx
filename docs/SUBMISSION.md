@@ -79,11 +79,13 @@ to the v0.6.0 release.
 
 ## 3. The video (Dhairya and Harsh, 1 to 2 hours)
 
-- First put the QNX run's numbers into the storyboard:
-  `python3 tools/video_numbers.py --results results/qnx-<date> --write docs/VIDEO_SCRIPT.md`.
-  It says on the spot if the run does not show what a scene claims (a missed
-  deadline, no sporadic budget), so nothing false gets said on camera.
-- Follow docs/VIDEO_SCRIPT.md (2:55, fourteen scenes: the plain problem, what
+- The QNX run writes the storyboard with its own numbers:
+  `results/qnx-<date>/VIDEO_SCRIPT.md`. Copy it over docs/VIDEO_SCRIPT.md
+  and commit it with the results (`scripts/qnx_run.sh results
+  results/qnx-<date>` writes it again). It says on the spot if the run does
+  not show what a scene claims (a missed deadline, no sporadic budget), so
+  nothing false gets said on camera.
+- Follow docs/VIDEO_SCRIPT.md (2:58, fifteen scenes: the plain problem, what
   it is, the drive on QNX, why QNX, proof), recorded from
   `scripts/qnx_run.sh live`. The diagram frames for scenes 2, 3, 4 and 15 are
   ready in `video/frames/`; the kernel-trace scene uses the files from step 2.
