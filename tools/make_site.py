@@ -429,10 +429,11 @@ def data(q, lx, tests):
     steps = re.findall(r"^(\S+) rc=(-?\d+)", open(os.path.join(q["folder"], "summary.txt")).read(), re.M)
     k = q["kernel"]
     moments = []
-    first_brake = next((f for f in q["frames"] if f["cls"] == "BRAKE"), None)
-    if first_brake:
-        moments.append({"t": round(max(0, first_brake["t"] - 0.6), 2), "kind": "brake", "title": "Emergency brake",
-                        "text": f"A pedestrian {first_brake['obst']:.0f} m ahead at {first_brake['v'] * 3.6:.0f} km/h: perception says BRAKE, every answer inside 10 ms."})
+    fb = q["brake"]
+    if fb:
+        moments.append({"t": round(max(0, fb["t"] - 0.6), 2), "kind": "brake", "title": "Emergency brake",
+                        "text": f"A pedestrian {fb['m']:.0f} m ahead at {fb['kmh']:.0f} km/h, the co-pilot at {fb['cpu']:.0f}% of its CPU: "
+                                f"perception says BRAKE, every answer inside 10 ms."})
     for e in ev:
         tx = e["text"]
         if e["kind"] == "reject":
@@ -475,6 +476,7 @@ def data(q, lx, tests):
         "checks": checks,
         "steps": [[n, int(rc)] for n, rc in steps],
         "moments": sorted(moments, key=lambda m: m["t"]),
+        "brake": {k: round(v, 2) if isinstance(v, float) else v for k, v in (q["brake"] or {}).items()},
         "tests": tests,
         "compare": [[c.strip() for c in l.strip().strip("|").split("|")] for l in q["compare"].splitlines()
                     if l.startswith("|") and not l.startswith("|---") and not l.startswith("| |")],
