@@ -29,10 +29,10 @@ it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end ca
 
 | # | Time | Scene | Its job | On screen |
 |---|---|---|---|---|
-| 1 | 0:00–0:06 | hook | The question, in one line, over the real product | score-aip · QNX OS 8.0 |
+| 1 | 0:00–0:06 | hook | The question, in one line, over the real product | Twinlane on QNX OS 8.0 |
 | 2 | 0:06–0:23 | problem | The problem in the plainest words | One chip. Two very different AIs. |
 | 3 | 0:23–0:32 | updates | The second problem: models change after the car is sold | Authentic, or refused. Failed, then undone. |
-| 4 | 0:32–0:47 | what | What score-aip is, said by 0:45 | One service. Two lanes. Signed models. |
+| 4 | 0:32–0:47 | what | What Twinlane is, said by 0:45 | One service. Two lanes. Signed models. |
 | 5 | 0:47–1:04 | drive | It works: the drive on QNX | 0 missed deadlines in 2,098 decisions |
 | 6 | 1:04–1:21 | packages | Updates that cannot hurt the car | Ed25519 · SHA-256 · timed on the target |
 | 7 | 1:21–1:33 | shadow | A new model proves itself before it drives | Shadow: 1,851 scans, 88% agree |
@@ -52,7 +52,7 @@ it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end ca
 - **Job:** The question, in one line, over the real product
 - **Picture:** The dashboard at about 4 s: the car braking for the pedestrian, the scan's beams turning red.
 - **Record:** Dashboard from `scripts/qnx_run.sh live`.
-- **On screen:** score-aip · QNX OS 8.0
+- **On screen:** Twinlane on QNX OS 8.0
 - **Label on screen:** Simulated car and sensor. The service, the models and QNX are real.
 
 > Fifty times a second, this car asks an AI one question: brake, or not?
@@ -82,12 +82,12 @@ it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end ca
 
 ### 4. what, 0:32–0:47 (15 s)
 
-- **Job:** What score-aip is, said by 0:45
+- **Job:** What Twinlane is, said by 0:45
 - **Picture:** The architecture: apps send requests to /dev/score/aip; the safety lane (caller's priority, 10 ms deadline), the QM lane (SCHED_SPORADIC workers, 20% of a CPU), the signed package store.
 - **Record:** `video/frames/what.png`.
 - **On screen:** One service. Two lanes. Signed models.
 
-> score-aip is one QNX service that runs both.
+> Twinlane is one QNX service that runs both.
 > The brake model runs at its caller's priority, inside a hard deadline.
 > The co-pilot gets a CPU allowance, and every model is signed and reversible.
 
@@ -209,7 +209,7 @@ it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end ca
 - **On screen:** github.com/DhairyaPatel-Devloper/score-aip-qnx
 - **Label on screen:** Research prototype: simulated car, small models, QNX in QEMU, not certified.
 
-> score-aip: AI that is on time, signed, and knows its limits. On QNX, open source.
+> Twinlane: AI that is on time, signed, and knows its limits. On QNX, open source.
 
 ## Numbers used
 
@@ -236,7 +236,7 @@ it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end ca
 
 ## YouTube
 
-**Title:** score-aip: safety AI and a language model side by side on QNX OS 8.0
+**Title:** Twinlane: safety AI and a language model side by side on QNX OS 8.0
 
 **Description:**
 
@@ -249,7 +249,7 @@ Simulated car; real QNX OS 8.0 in QEMU; small models trained for the demo.
 0:00 The question, in one line, over the real product
 0:06 The problem in the plainest words
 0:23 The second problem: models change after the car is sold
-0:32 What score-aip is, said by 0:45
+0:32 What Twinlane is, said by 0:45
 0:47 It works: the drive on QNX
 1:04 Updates that cannot hurt the car
 1:21 A new model proves itself before it drives

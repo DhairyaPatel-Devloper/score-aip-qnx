@@ -1,6 +1,6 @@
 # For judges: each criterion, and where to check it
 
-score-aip in one sentence: one QNX OS 8.0 service runs a car's safety AI and
+Twinlane (the code is score-aip) in one sentence: one QNX OS 8.0 service runs a car's safety AI and
 its language-model co-pilot side by side. The safety model answers at its
 caller's priority within a deadline the kernel enforces, the co-pilot gets a
 CPU allowance, and every model is a signed package that can be rolled back.
