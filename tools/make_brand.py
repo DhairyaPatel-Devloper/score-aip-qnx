@@ -11,7 +11,8 @@ Colours are the drive dashboard's (demo/drive_ui.html), type is Barlow
 (after the signs of California's highways; SIL Open Font License), drawn as
 outlines so every file looks the same without the font installed.
 
-Writes docs/brand/*.svg and *.png (PNGs with rsvg-convert).
+Writes docs/brand/*.svg and *.png (PNGs with rsvg-convert). The link card
+and the Devpost thumbnail come from tools/make_gallery.py, with the gallery.
 """
 import argparse
 import os
@@ -21,8 +22,12 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "brand")
 
-NIGHT, GLASS, RULE = "#0E1A24", "#122230", "#213649"
-LANE, MUTE, AMBER, GO = "#E8EEF2", "#7F93A6", "#FFB000", "#3DDC97"
+# Twinlane 2: Renault's discipline (one road-paint yellow, always with dark
+# text, colour blocks instead of shadows) and Linear's precision (a near-black
+# canvas with a surface ladder and hairlines). docs/BRAND.md has the table.
+NIGHT, GLASS, RULE = "#05080B", "#0B1015", "#1E2730"
+LANE, MUTE, AMBER, GO = "#F3F5F6", "#8A949E", "#FFD400", "#31D07C"
+SURFACE2, HAIR2, INK2 = "#10161C", "#2B3540", "#C7CED5"
 
 
 def shaped_path(font_path, text, size, tracking=0.0):
@@ -56,21 +61,30 @@ def shaped_path(font_path, text, size, tracking=0.0):
     return " ".join(p for p in parts if p), width
 
 
-def mark_group(x=0, y=0, size=64):
-    """The mark in a size x size box at (x, y): night tile, two lanes."""
+LEFT_LANE = ((6, 58), (29, 58), (30.6, 6), (22, 6))      # the safety lane: yellow
+RIGHT_LANE = ((35, 58), (58, 58), (42, 6), (33.4, 6))    # the co-pilot's lane
+MARK_PATHS = None                                          # filled in below
+
+
+def lane_path(points, x, y, k):
+    return "M" + " L".join(f"{x + px * k:.2f},{y + py * k:.2f}" for px, py in points) + " Z"
+
+
+def mark_group(x=0, y=0, size=64, tile=True, lane=None):
+    """The mark in a size x size box at (x, y): two lanes seen from the
+    driver's seat, the gap between them the line nobody crosses; the safety
+    lane is yellow. With tile, on a night square (app icons, favicons)."""
     k = size / 64.0
-    def p(px, py):
-        return f"{x + px * k:.2f},{y + py * k:.2f}"
-    w = 4.4 * k
-    return (
-        f'<g>'
-        f'<rect x="{x:.2f}" y="{y:.2f}" width="{size:.2f}" height="{size:.2f}" rx="{14 * k:.2f}" fill="{NIGHT}"/>'
-        f'<path d="M{p(13, 54)} L{p(26, 11)}" stroke="{LANE}" stroke-width="{w:.2f}" stroke-linecap="round"/>'
-        f'<path d="M{p(32, 56)} L{p(32, 9)}" stroke="{AMBER}" stroke-width="{6.2 * k:.2f}" stroke-linecap="round"/>'
-        f'<path d="M{p(51, 54)} L{p(38, 11)}" stroke="{LANE}" stroke-width="{w:.2f}" stroke-linecap="round" '
-        f'stroke-dasharray="{9 * k:.2f} {6.5 * k:.2f}"/>'
-        f'</g>'
-    )
+    inset = 0.0
+    if tile:                                   # lanes inset on the tile
+        inset, kk = size * 0.16, size * 0.68 / 64.0
+    else:
+        kk = k
+    ox, oy = x + inset, y + inset
+    t = (f'<rect x="{x:.2f}" y="{y:.2f}" width="{size:.2f}" height="{size:.2f}" rx="{14 * k:.2f}" fill="{GLASS}"/>'
+         if tile else "")
+    return (f'<g>{t}<path d="{lane_path(LEFT_LANE, ox, oy, kk)}" fill="{AMBER}"/>'
+            f'<path d="{lane_path(RIGHT_LANE, ox, oy, kk)}" fill="{lane or LANE}"/></g>')
 
 
 def svg(w, h, body, bg=None):
@@ -81,11 +95,11 @@ def svg(w, h, body, bg=None):
 
 def lockup(font, x, y, mark, ink):
     """Mark plus wordmark; (x, y) is the mark's top-left. Returns (svg, width)."""
-    size = mark * 0.67                       # cap height ~ half the mark
-    d, ww = shaped_path(font, "Twinlane", size, tracking=0.01)
+    size = mark * 0.95                       # Barlow Condensed: caps ~ 0.7 em, the mark's height
+    d, ww = shaped_path(font, "Twinlane", size, tracking=0.0)
     base = y + mark * 0.5 + size * 0.35      # caps centred on the mark
-    tx = x + mark * 1.25
-    body = mark_group(x, y, mark) + f'<path transform="translate({tx:.2f},{base:.2f})" d="{d}" fill="{ink}"/>'
+    tx = x + mark * 1.22
+    body = mark_group(x, y, mark, tile=False, lane=ink) + f'<path transform="translate({tx:.2f},{base:.2f})" d="{d}" fill="{ink}"/>'
     return body, tx - x + ww
 
 
@@ -117,7 +131,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--font-dir", default=os.path.expanduser("~/.fonts"))
     a = ap.parse_args()
-    semi = os.path.join(a.font_dir, "Barlow-SemiBold.ttf")
+    semi = os.path.join(a.font_dir, "BarlowCondensed-SemiBold.ttf")   # the name
     med = os.path.join(a.font_dir, "Barlow-Medium.ttf")
     for f in (semi, med):
         if not os.path.exists(f):
@@ -125,6 +139,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
 
     write("twinlane-mark.svg", svg(64, 64, mark_group()))
+    write("twinlane-mark-bare.svg", svg(64, 64, mark_group(tile=False)))
 
     body, lw = lockup(semi, 0, 0, 64, LANE)
     W = int(lw + 4)
@@ -132,26 +147,8 @@ def main():
     body, _ = lockup(semi, 0, 0, 64, NIGHT)
     write("twinlane-logo-light.svg", svg(W, 64, body))
 
-    # Social card 1200x630 and Devpost thumbnail 1200x800 (3:2): the road
-    # runs under the logo, the claim in plain words beside it.
-    for name, w, h in (("twinlane-card.svg", 1200, 630), ("twinlane-thumb.svg", 1200, 800)):
-        horizon = h * 0.42
-        bg = road(w, h, w * 0.86, horizon, w * 0.30, RULE, 6)
-        lock, _ = lockup(semi, 88, h * 0.30, 112, LANE)
-        l1, _ = shaped_path(med, "A safety AI that never waits,", 46)
-        l2, _ = shaped_path(med, "beside an LLM co-pilot,", 46)
-        l3, _ = shaped_path(med, "on one QNX computer.", 46)
-        sub, _ = shaped_path(med, "Real-time AI for the software-defined car, on QNX OS 8.0", 26)
-        y0 = h * 0.30 + 112 + 92
-        text = (f'<path transform="translate(92,{y0:.1f})" d="{l1}" fill="{LANE}"/>'
-                f'<path transform="translate(92,{y0 + 58:.1f})" d="{l2}" fill="{LANE}"/>'
-                f'<path transform="translate(92,{y0 + 116:.1f})" d="{l3}" fill="{LANE}"/>'
-                f'<path transform="translate(92,{y0 + 176:.1f})" d="{sub}" fill="{MUTE}"/>')
-        write(name, svg(w, h, bg + lock + text, bg=NIGHT))
-
     made = [png("twinlane-mark.svg", 512), png("twinlane-mark.svg", 180), png("twinlane-mark.svg", 32),
-            png("twinlane-logo-dark.svg", 1200), png("twinlane-logo-light.svg", 1200),
-            png("twinlane-card.svg"), png("twinlane-thumb.svg")]
+            png("twinlane-logo-dark.svg", 1200), png("twinlane-logo-light.svg", 1200)]
     for m in made:
         print("make_brand:", os.path.relpath(m, ROOT))
 
