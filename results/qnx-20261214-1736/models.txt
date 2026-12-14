@@ -1,0 +1,4 @@
+MODEL          VERSION    RUNTIME                DOMAIN SESS     REQS PARTIAL TIMEOUT  CANCEL    P50 ms    P99 ms    MAX ms    CPU s  PRIO  FROM
+perception     1.0.0      aip-native-mlp 1.0.0   safety    0      197       0       0       0     0.028     0.161     0.222     0.01    30    30
+  domain monitor (flags): checked 197, outside bounds 189, novel 0, refused 0; latest: ego_speed 2.91 m/s below the trained 2.92
+planner        1.0.0      aip-native-llm 1.0.0   qm        0      124       0       0       0    63.711   108.782   112.452     3.98     2    10

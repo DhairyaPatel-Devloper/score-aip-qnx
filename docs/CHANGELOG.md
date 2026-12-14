@@ -12,7 +12,37 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ## [Unreleased]
 
-Nothing yet.
+Protocol 5, unchanged. Theme: the first full run on QNX OS 8.0 in QEMU
+(SDP 8.0, KVM), and what it took to get every step to pass there.
+
+### Fixed
+
+- **Nothing could reach the service on QNX.** The QNX client transport had no
+  devctl for the version handshake (`AIP_C_HELLO`, protocol 3 on), so every
+  client failed it before sending it and reported "client and service speak
+  different protocol versions". `dcmd_of()` now maps it like every other
+  command.
+- **The QNX run never installed perception.** `scripts/guest/run_all.sh` now
+  installs `perception-1.0.0` after `demo_lifecycle`, as `scripts/run_demo.sh`
+  does, so `demo_shm`, `demo_stress`, `demo_mixed` and the perception half of
+  `demo_deadline` run.
+- **A second QNX run failed on the first run's leftovers.** The QEMU image
+  keeps `/data` between boots: the store still held the last run's packages
+  (`IDENTITY_CONFLICT`), and with the refused 33 MB perception-xl in a 60 MB
+  qnx6 partition another copy could not be staged (`STORAGE_ERROR`). Every run
+  now starts from an empty store and syncs after removing it, since qnx6
+  reuses freed blocks only after its next snapshot.
+- **`scripts/qnx_run.sh test` hung after the run.** It killed the console
+  feeder but not the `sleep` it was running, which kept the fifo open, so the
+  wait for QEMU lasted up to `TIMEOUT_S`. It now stops every process the run
+  started.
+- **The drive's crash test could count one deadline miss.** The frame on which
+  the client reconnects after the kill also restores its perception session;
+  on QNX in QEMU that sometimes used up the frame's 10 ms, and the failed frame
+  was counted as a miss (3 of 6 runs, always at 38.1 s). A failed frame before
+  the first good answer after an outage now counts as part of the outage (a
+  fail-safe frame), so the outage time and its fail-safe frames say what
+  happened, and misses count only a running service that answered late.
 
 ## [0.6.22] - 2026-12-14
 

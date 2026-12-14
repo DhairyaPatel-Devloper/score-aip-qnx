@@ -1,0 +1,42 @@
+perception 1.0.0: BRAKE  (scores -40.33 2.32 26.30 -12.94)  0.019 ms in runtime, 0.096 ms total
+  domain monitor: inside what the model was trained on (novelty 0.00)
+planner 1.0.0 (aip-native-llm 1.0.0): success, 57 tokens, 30.14 ms in runtime (29.71 ms CPU, priority 10), 0.04 ms queued, 30.30 ms total
+PLAN EMERGENCY BRAKE, sound horn, extra gap on wet road.
+score-aip 0.6.21 on qnx, pid 1069078, up 0.1 s, protocol v5
+runtimes:   aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable
+QM workers: 1, SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2
+access:     secpol, no policy: SECPOL_scoreai_<perm>_GID or root
+safety:     ability scoreai/safety (root by default, others by policy)
+requests 2: ok 2, partial 0, timeout 0, cancelled 0, denied 0, errors 0
+lockdown:   32 abilities denied and locked after start-up
+code:       no new code after start-up (-X: prot_exec and prot_write_and_exec denied and locked)
+heartbeat:  off (not supervised with -W)
+admission:  none yet (budget_us in the deployment config)
+connections 0, sessions 0, models 2, QM queue 0
+
+MODEL          VERSION   DOMAIN   SESS  REQUESTS  TIMEOUT  PARTIAL    P50 ms    P99 ms    MAX ms    CPU s  PRIO  FROM
+planner        1.0.0     qm          0         1        0        0    30.182    30.182    30.182     0.03    10    10
+perception     1.0.0     safety      0         1        0        0     0.019     0.019     0.019     0.00    10    10
+  domain monitor (flags): checked 1, outside bounds 0, novel 0, refused 0
+PRIO: priority the last request ran at inside the service. FROM: its client's priority.
+Safety requests run in the receiving thread, so PRIO = FROM (message-driven priority
+inheritance). QM requests run on sporadic workers at their own priority.
+
+PACKAGE        VERSION   STATE      LKG  KEY
+perception     1.0.0     active     yes  309a3b86535f889a
+perception     1.1.0     verified        309a3b86535f889a
+perception-xl  1.0.0     verified        31b3235dfd8d5815
+planner        1.0.0     active     yes  309a3b86535f889a
+planner        1.1.0     inactive   yes  309a3b86535f889a
+planner        1.2.0     inactive        309a3b86535f889a
+tamper-bad-man 1.0.0     registered      
+tamper-bad-mod 1.0.0     registered      
+tamper-bad-sig 1.0.0     registered      
+tamper-untrust 1.0.0     registered      
+score-aip: trust: 2 public keys in /data/scoreai/trust
+score-aip: black box: recording to shared memory /scoreai-bb_dev_score_aip3
+score-aip: onnxruntime: cannot load libonnxruntime.so.1 or libonnxruntime.so (Library cannot be found); ONNX packages are refused
+score-aip: lockdown: 30 abilities denied and locked (spawn, fork, phys mem, I/O, interrupts, path space, setuid, able_create...)
+score-aip: no new code after start-up (-X): prot_exec and prot_write_and_exec denied and locked
+score-aip: score-aip 0.6.21 listening on /dev/score/aip3 (status: /dev/score/aip3.status; runtimes: aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable; QM: SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2; access: secpol, no policy: SECPOL_scoreai_<perm>_GID or root)
+score-aip: perception 1.0.0: operating-domain monitor on (65 inputs, 44261 bytes), out-of-domain inputs flagged

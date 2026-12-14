@@ -1,0 +1,32 @@
+score-aip 0.6.21 on qnx, pid 933908, up 5.1 s, protocol v5, supervised (1 restart)
+runtimes:   aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable
+QM workers: 1, SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1
+access:     secpol, no policy: SECPOL_scoreai_<perm>_GID or root; developer mode ON
+safety:     ability scoreai/safety (root by default, others by policy)
+requests 321: ok 321, partial 0, timeout 0, cancelled 0, denied 0, errors 0
+lockdown:   30 abilities denied and locked after start-up
+code:       new code can still be mapped (-X forbids it)
+heartbeat:  every 50 ms to the supervisor, hang limit 500 ms, start-up limit 60000 ms (0 beats skipped)
+admission:  none yet (budget_us in the deployment config)
+connections 0, sessions 0, models 2, QM queue 0
+last crash: pid 532501 (v0.6.21) died after 83.4 s, killed by signal 9; in flight: planner for pid 905239; last event 27.3 ms before...
+
+MODEL          VERSION   DOMAIN   SESS  REQUESTS  TIMEOUT  PARTIAL    P50 ms    P99 ms    MAX ms    CPU s  PRIO  FROM
+perception     1.0.0     safety      0       197        0        0     0.028     0.161     0.222     0.01    30    30
+  domain monitor (flags): checked 197, outside bounds 189, novel 0, refused 0; latest: ego_speed 2.91 m/s below the trained 2.92
+planner        1.0.0     qm          0       124        0        0    63.711   108.782   112.452     3.98     2    10
+PRIO: priority the last request ran at inside the service. FROM: its client's priority.
+Safety requests run in the receiving thread, so PRIO = FROM (message-driven priority
+inheritance). QM requests run on sporadic workers at their own priority.
+
+PACKAGE        VERSION   STATE      LKG  KEY
+perception     1.0.0     active     yes  309a3b86535f889a
+perception     1.1.0     verified        309a3b86535f889a
+perception-xl  1.0.0     verified        31b3235dfd8d5815
+planner        1.0.0     active     yes  309a3b86535f889a
+planner        1.1.0     inactive   yes  309a3b86535f889a
+planner        1.2.0     inactive        309a3b86535f889a
+tamper-bad-man 1.0.0     registered      
+tamper-bad-mod 1.0.0     registered      
+tamper-bad-sig 1.0.0     registered      
+tamper-untrust 1.0.0     registered      

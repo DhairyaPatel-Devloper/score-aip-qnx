@@ -862,7 +862,10 @@ int main(int argc, char **argv)
         scoreai_result_t r;
         memset(&r, 0, sizeof(r));
         int rc = scoreai_invoke(c, ps, &rq, &r);
-        int unav = rc == SCOREAI_EUNAVAIL;          /* service away: the fail-safe answers */
+        /* service away: the fail-safe answers. Until the first good answer after
+         * an outage, a failed frame is still the outage (the reconnect that
+         * restores the session can use up that frame's deadline), not a miss. */
+        int unav = rc == SCOREAI_EUNAVAIL || (rc != SCOREAI_EOK && G.out_since > 0);
         int raw = rc == SCOREAI_EOK ? demo_argmax4(y) : -1;
         int cls = arbitrate(raw, &dec, &calm, &calm_max);
         /* Operating-domain monitor: outside the speeds and scans perception was

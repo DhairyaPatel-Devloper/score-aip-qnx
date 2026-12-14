@@ -1,0 +1,11 @@
+1. eight clients, 250 requests each
+  [PASS] 2000/2000 answered within 50 ms
+
+2. per-client session quota
+  [PASS] client got 8 sessions, the next one: busy (request in flight or quota reached)
+
+3. a client killed in the middle of requests leaves nothing behind
+  [PASS] sessions back to 0 after SIGKILL
+  [PASS] connections back to 1
+
+demo_stress: PASS (0 failed checks)
