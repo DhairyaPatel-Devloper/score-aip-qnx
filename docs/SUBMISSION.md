@@ -86,7 +86,7 @@ to the v0.6.0 release.
   deadline, no sporadic budget), so nothing false gets said on camera.
 - Follow docs/VIDEO_SCRIPT.md (2:55, fourteen scenes: the plain problem, what
   it is, the drive on QNX, why QNX, proof), recorded from
-  `scripts/qnx_run.sh live`. The diagram frames for scenes 2, 3, 4 and 14 are
+  `scripts/qnx_run.sh live`. The diagram frames for scenes 2, 3, 4 and 15 are
   ready in `video/frames/`; the kernel-trace scene uses the files from step 2.
 - Under three minutes, public on YouTube, no copyrighted music.
 - Paste the link into docs/DEVPOST.md ("Links") and the README.

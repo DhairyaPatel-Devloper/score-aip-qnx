@@ -3,7 +3,7 @@
 
 The scenes that explain the problem have no footage of their own: the
 problem (scene 2), the updates (scene 3), what score-aip is (scene 4) and
-the end card (scene 14). These frames give them pictures in the dashboard's
+the end card (scene 15). These frames give them pictures in the dashboard's
 own colours, so the diagrams and the QNX footage look like one film.
 
   python3 video/frames/make_frames.py          # writes video/frames/<name>.svg and .png (needs rsvg-convert)

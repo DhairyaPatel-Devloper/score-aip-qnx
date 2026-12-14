@@ -192,7 +192,11 @@ def render(rel):
     out.append("")
     out.append("## Before recording")
     out.append("")
-    out += [f"{k}. {x}" for k, x in enumerate(script["before_recording"], 1)]
+    framed = [str(k) for k, sc in enumerate(script["scenes"], 1)
+              if os.path.exists(os.path.join(ROOT, "video", "frames", sc["id"] + ".png"))]
+    frame_scenes = ", ".join(framed[:-1]) + " and " + framed[-1] if len(framed) > 1 else "".join(framed)
+    out += [f"{k}. {x.replace('{frame_scenes}', frame_scenes)}"
+            for k, x in enumerate(script["before_recording"], 1)]
     out.append("")
     out.append("## The film at a glance")
     out.append("")

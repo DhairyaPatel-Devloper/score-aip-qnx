@@ -19,7 +19,7 @@ The words live in `video/script.json` and the numbers in the results folder;
 3. Record the screen at 1080p and 30 fps. Speak slowly and leave a beat after each number.
 4. Restart `live.sh` just before recording so the drive starts at 0 s: the refused packages come at 8, 11 and 14 s, the upgrade at 17 s, the slow-pedestrian hold at 23 s, the rollback at 27 s, the sensor fault at 33 s, the crash at 38 s.
 5. Record the console commands after the drive ends, in the order of the scenes below.
-6. The diagram frames for scenes 2, 3, 4 and 14 are in `video/frames/` (PNG, 1920x1080, the dashboard's colours); `python3 video/frames/make_frames.py` redraws them from their SVGs.
+6. The diagram frames for scenes 2, 3, 4 and 15 are in `video/frames/` (PNG, 1920x1080, the dashboard's colours); `python3 video/frames/make_frames.py` redraws them from their SVGs.
 7. Fill the numbers from your QNX run first: `python3 tools/video_numbers.py --results results/qnx-<date> --write docs/VIDEO_SCRIPT.md`, then read the narration from that file.
 
 ## The film at a glance
@@ -119,7 +119,7 @@ it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end ca
 ### 7. shadow, 1:21–1:33 (12 s)
 
 - **Job:** A new model proves itself before it drives
-- **Picture:** The dashboard's timeline: at 0 s 'perception 1.1.0 runs in shadow beside 1.0.0', at 37 s its report; then the QNX console with the class matrix.
+- **Picture:** The dashboard's Models panel: the Shadow row counting scans compared and the share agreed, live; the timeline at 0 s and at 37 s; then the QNX console with the class matrix.
 - **Record:** Dashboard at 0 s and 37 s; in the console after the drive: `scoreai pkg shadow perception` (on the live image, start one first: `scoreai pkg shadow perception 1.1.0`, drive, then ask).
 - **On screen:** Shadow: 1,850 scans, 88% agree
 - **Number on screen, with its source:** perception 1.1.0 beside 1.0.0: 1,850 scans, 88% agree, 0 dropped (results/linux-20261213/results.txt (demo=drive, shadow_n))
