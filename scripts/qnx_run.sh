@@ -37,6 +37,15 @@ STAMP=$(date +%Y%m%d-%H%M)
 say()  { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die()  { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
+# Stop a process and everything it started, children first. Killing only a
+# backgrounded subshell leaves its running 'sleep' behind, still holding the
+# console fifo open, and 'wait' then blocks until that sleep ends.
+kill_tree() {
+    local c
+    for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done
+    kill "$1" 2>/dev/null
+}
+
 sdp() {
     [ -n "${QNX_TARGET:-}" ] && return 0
     for f in "${QNX_ENV:-}" "$HOME/qnx800/qnxsdp-env.sh" /root/qnx800/qnxsdp-env.sh; do
@@ -174,7 +183,11 @@ do_test() {
         tr -d '\r' < "$log" | grep -E "^== " | tail -1 | sed 's/^/   /' | uniq
     done | uniq
     sleep 3
-    kill $feeder $qpid 2>/dev/null; wait $qpid 2>/dev/null
+    # Everything this run left in the background: the feeder, QEMU under
+    # timeout, and the (cat fifo; sleep) side of QEMU's pipeline.
+    local c
+    for c in $feeder $(pgrep -P $$ 2>/dev/null); do kill_tree "$c"; done
+    wait $qpid 2>/dev/null
     local out="results/qnx-$STAMP"
     mkdir -p "$out"
     MTOOLS_SKIP_CHECK=1 mcopy -i "$EXTRA" -s -n ::/results/* "$out/" 2>/dev/null

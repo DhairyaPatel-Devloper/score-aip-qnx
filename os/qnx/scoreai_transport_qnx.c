@@ -61,6 +61,7 @@ static int dcmd_of(int cmd)
     case AIP_C_PKG_LIST:    return AIP_CMD_PKG_LIST;
     case AIP_C_INVOKE_ASYNC: return AIP_CMD_INVOKE_ASYNC;
     case AIP_C_COLLECT:     return AIP_CMD_COLLECT;
+    case AIP_C_HELLO:       return AIP_CMD_HELLO;   /* the version handshake */
     default:                return 0;
     }
 }
