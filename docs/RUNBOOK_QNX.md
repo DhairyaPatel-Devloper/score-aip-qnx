@@ -123,12 +123,16 @@ What good looks like:
 - `drive.txt`: near the end, `crash test: score-aip (pid N) killed with SIGKILL`
   then `service back after N ms`; `check_drive.txt` passes "perception came
   back after the crash test".
-- `restart.txt`: `demo_restart: PASS`, with the outage in milliseconds and
-  `black box: pid N (v0.4.0) died after ... killed by signal 9; in flight:
+- `restart.txt`: `demo_restart: PASS`, with the outage in milliseconds (the
+  supervisor wakes on SIGCHLD, so it is the service's own start-up time) and
+  `black box: pid N (v0.6.x) died after ... killed by signal 9; in flight:
   planner for pid M`; then the hang: `froze the service (pid N) with
   SIGSTOP`, `back after ... ms` (about the 500 ms hang limit plus the
   restart) and `black box: ... hung, no heartbeat for ... ms`.
-  `service.log` has `supervisor: service pid N stopped answering`.
+  `service.log` has `supervisor: service pid N stopped answering`, and no
+  `start-up failure` line (that would mean a pause after a crash).
+- `wait.txt`: `score-aip 0.6.x is up (pid N) after X ms` for each service
+  the script started: the resource manager's start-up time on this QEMU.
 - `safety_gate.txt`: `demo_safety_gate: PASS` (5 checks). If it says the
   service runs without the safety ability, `service.log` tells why
   `procmgr_ability_create()` failed.

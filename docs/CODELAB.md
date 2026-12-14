@@ -331,7 +331,8 @@ service with SIGKILL while it calls the model 200 times a second, then
 freeze the new one with SIGSTOP:
 
 ```sh
-kill %1; wait %1                # stop the service from step 5, and let it exit
+kill %1; wait %1                # stop the first service you started, and let it exit
+export SCOREAI_POSTMORTEM_DIR=/tmp/codelab      # crash reports go here, not to /tmp
 build/linux/score-aip -W -L $SCOREAI_SOCKET -S /tmp/codelab/store \
     -K /tmp/codelab/trust -c /tmp/codelab/deploy.conf &
 build/linux/scoreai wait > /dev/null
@@ -376,20 +377,20 @@ The new services know why the old ones are gone. While it ran, each service
 wrote every request it started and finished into a small ring in shared
 memory, and shared memory outlives a process. Each new service found the
 ring at start-up, saw that its writer had gone without shutting down, and
-wrote a report:
+wrote a report into `$SCOREAI_POSTMORTEM_DIR` (`/tmp` if it is not set):
 
 ```sh
 build/linux/scoreai status | grep "Last crash"
-head -2 $(ls -tr /tmp/scoreai-postmortem-*.txt)     # every report, oldest first
+head -2 $(ls -tr /tmp/codelab/scoreai-postmortem-*.txt)     # every report, oldest first
 ```
 
 ```
 Last crash:   pid 31949 (v0.6.3) died after 0.2 s, hung, no heartbeat for 509 ms; ...
-==> /tmp/scoreai-postmortem-31935.txt <==
+==> /tmp/codelab/scoreai-postmortem-31935.txt <==
 score-aip black box of pid 31935 (v0.6.3), up 0.273 s, killed by signal 9
 pid 31935 (v0.6.3) died after 0.3 s, killed by signal 9; in flight: planner for pid 31943; last event 12.7 ms before this start
 
-==> /tmp/scoreai-postmortem-31949.txt <==
+==> /tmp/codelab/scoreai-postmortem-31949.txt <==
 score-aip black box of pid 31949 (v0.6.3), up 0.204 s, hung, no heartbeat for 509 ms
 pid 31949 (v0.6.3) died after 0.2 s, hung, no heartbeat for 509 ms; ...; last event 507.6 ms before this start
 ```
@@ -407,7 +408,7 @@ blackbox`; after a crash, and before anything restarts the service, it
 shows the dead one's:
 
 ```sh
-tail -3 $(grep -l "signal 9" /tmp/scoreai-postmortem-*.txt)   # the end of the crash's report
+tail -n 3 $(grep -l "signal 9" /tmp/codelab/scoreai-postmortem-*.txt)   # how the crash's report ends
 build/linux/scoreai blackbox | head -4                         # the ring of the service running now
 ```
 
@@ -422,7 +423,7 @@ black box /scoreai-bb_tmp_codelab_sock: score-aip 0.6.3, pid 31954, running
     -0.014  start   perception        31943    1        safety  prio 0
 ```
 
-The service from step 5 left no report: it was stopped with SIGTERM, an
+The first service you started left no report: it was stopped with SIGTERM, an
 orderly shutdown, and marked its ring clean on the way out.
 
 > **QNX:** the ring lives in `/dev/shmem/scoreai-bb_dev_score_aip`. Request
@@ -559,10 +560,10 @@ was trained on.
 unblock pulses fit together, and train your own perception model with
 `tools/train/train_perception.py` (needs PyTorch).
 
-Clean up: stop the services you started, then remove the files, the black
-boxes in shared memory and the post-mortem reports:
+Clean up: stop the services you started, then remove the codelab's files
+(its crash reports are among them) and the black boxes in shared memory:
 
 ```sh
 kill $(jobs -p); wait
-rm -rf /tmp/codelab brake /tmp/scoreai-postmortem-*.txt /dev/shm/scoreai-bb_tmp_codelab_sock*
+rm -rf /tmp/codelab brake /dev/shm/scoreai-bb_tmp_codelab_sock*
 ```

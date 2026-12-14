@@ -246,7 +246,7 @@ Replies go into this section.
 | Pull request | What it does | State (13 Dec 2026) |
 |---|---|---|
 | [ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34) | Fixes F1, F7 and F9 in the PR #19 draft: three signed-off commits on top of #19's branch, with tests (7 pass; 5 before) | Open, waiting for review |
-| [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146) | Adds our codelab to QNX's official codelabs at qnx.github.io/codelabs, in their format, checked with claat and their landing-page tests | Open, waiting for review |
+| [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146) | Adds our codelab to QNX's official codelabs at qnx.github.io/codelabs, in their format, checked with claat and their landing-page tests | Open, waiting for review. An update is ready on the branch locally (generated from docs/CODELAB.md by `tools/codelab_to_claat.py`: the paste race fixed, the crash and freeze, step 15; claat, 0 warnings, 41 tests pass). It uses `scoreai wait` (0.6.3), so it is pushed once main has 0.6.3 |
 
 Eclipse projects also need the Eclipse Contributor Agreement (ECA) on file for
 the email address on each commit before they can merge a contribution.
