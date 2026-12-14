@@ -28,14 +28,21 @@ function Hero() {
       <div className="wrap cols">
         <div>
           <h1>
-            <BlurText text="A safety AI and an LLM co-pilot on one QNX computer" delay={60} animateBy="words" direction="bottom" className="blur-headline" />
+            <BlurText text="The brake never waits" delay={60} animateBy="words" direction="bottom" className="blur-headline" />
           </h1>
           <p className="lede">
-            Cars now run their brake-critical AI and a chatty language model on the same chip. Twinlane gives each its own
-            lane on QNX OS 8.0, so the brake is never late, even when the co-pilot hogs the CPU or crashes.
+            A car's computer now runs two very different AIs: one decides whether to brake, 50 times a second; the other is a
+            chatty language model, the co-pilot. Twinlane runs both on one QNX OS 8.0 computer, each in its own lane, so the
+            brake is answered first, even when the co-pilot hogs the CPU or crashes.
           </p>
+          {D.brake && D.brake.kmh && (
+            <p className="hero-moment">
+              In our drive on QNX: <b>{Math.round(D.brake.kmh)} km/h</b>, a pedestrian <b>{Math.round(D.brake.m)} m</b> ahead,
+              the co-pilot at <b>{Math.round(D.brake.cpu)}%</b> of its CPU. <span className="brake">BRAKE</span>, on time.
+            </p>
+          )}
           <div className="cta">
-            <a className="btn primary" href="/drive/">Watch the drive on QNX</a>
+            <a className="btn primary" href="/demo">Watch the drive on QNX</a>
             <a className="btn" href="/docs">Read the docs</a>
           </div>
           <div className="cmd">
@@ -123,7 +130,7 @@ function SeeItRun() {
             <p className="lede">This is the dashboard the QNX target serves, playing back the drive recorded on QNX OS 8.0.
               The car, the pedestrian, every brake answer against its deadline, the LLM's advice, and every decision.</p>
           </div>
-          <a className="btn primary" href="/drive/">Open the drive demo</a>
+          <a className="btn primary" href="/demo">Open the drive demo</a>
         </div>
         <div className="screen"><iframe title="The dashboard replaying the QNX run" src="/replay/qnx/?t=1" loading="lazy" /></div>
       </div>

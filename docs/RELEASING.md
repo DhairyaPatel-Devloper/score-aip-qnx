@@ -9,6 +9,7 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.25](CHANGELOG.md#0625---2026-12-15) | 2026-12-15 | 5 | Everything a judge reads explains before it claims: a real moment from the QNX drive first, `docs/EXPLAIN.md`, a judges' page for one minute and two, an explanation-first storyboard, and fifteen gallery pictures with proof it runs on QNX and the kernel's own record |
 | [0.6.24](CHANGELOG.md#0624---2026-12-15) | 2026-12-15 | 5 | The site is built in CI on every change to it; the Devpost text leads with the clean QNX run's results; the drive demo's moments in the brand's colours |
 | [0.6.23](CHANGELOG.md#0623---2026-12-15) | 2026-12-15 | 5 | The first full QNX run committed (26 of 26 steps), `./twinlane` runs it in one command, a docs site whose home page is the landing page, a dashboard of numbers and a real car, twelve gallery pictures |
 | [0.6.22](CHANGELOG.md#0622---2026-12-14) | 2026-12-14 | 5 | The product gets its name and look, Twinlane: a logo, a link card, the Devpost thumbnail, the dashboard header, the video frames; the code stays score-aip |

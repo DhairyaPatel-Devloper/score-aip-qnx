@@ -1,282 +1,324 @@
 {
-  "title": "Twinlane: safety AI and a language model side by side on QNX OS 8.0",
+  "title": "Twinlane: the brake never waits. Two AIs, one QNX OS 8.0 computer",
   "limit_seconds": 178,
   "words_per_second": 2.6,
   "rules": [
     "Under three minutes, public on YouTube, showing the project running on its intended device: QNX OS 8.0 in QEMU.",
     "No third-party trademarks and no copyrighted music: use no music, or music you made or that is licensed for this use.",
-    "Say what it is in the first 30 seconds, show it working, narrate it."
+    "Explain before you claim: say what it is by 0:20, then show one thing at a time, and say what it is and why it matters (docs/EXPLAIN.md).",
+    "Write for the ear: one idea per line, 8 to 20 words, present tense, plain words, numbers as digits. No hype words.",
+    "Every number on screen is from the run and has its source under it; anything simulated is labelled as simulated."
   ],
+  "arc": "From the plainest words to the QNX details, the way docs/EXPLAIN.md tells it: a real moment from the drive (scene 1), what Twinlane is and the problem it solves (2 and 3), proof that it runs on QNX and how to read what you see (4 and 5), the drive (6), why QNX in three steps (7 to 9), failure handled and updates that cannot hurt the car (10 to 12), and proof, try it and the end card (13 to 15).",
   "before_recording": [
-    "`scripts/qnx_run.sh live`, then in the QNX shell: `mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; . /mnt/live.sh`.",
-    "Browser at http://localhost:8080, full screen, 1920x1080. QNX console next to it, font 18 pt or larger.",
+    "`./twinlane qnx`: it builds with qcc, boots QNX OS 8.0 in QEMU, starts the service and the drive, and opens the dashboard at http://localhost:8080. The QNX console stays in the terminal.",
+    "Browser full screen at 1920x1080 for the dashboard; the terminal beside it, font 18 pt or larger, for the QNX scenes.",
     "Record the screen at 1080p and 30 fps. Speak slowly and leave a beat after each number.",
-    "Restart `live.sh` just before recording so the drive starts at 0 s: the refused packages come at 8, 11 and 14 s, the upgrade at 17 s, the slow-pedestrian hold at 23 s, the rollback at 27 s, the sensor fault at 33 s, the crash at 38 s.",
-    "Record the console commands after the drive ends, in the order of the scenes below.",
-    "The diagram frames for scenes {frame_scenes} are in `video/frames/` (PNG, 1920x1080, the dashboard's colours); `python3 video/frames/make_frames.py` redraws them from their SVGs.",
-    "Use the numbers from your QNX run: it writes this storyboard filled with them, `results/qnx-<date>/VIDEO_SCRIPT.md`; copy it over docs/VIDEO_SCRIPT.md (or run `scripts/qnx_run.sh results results/qnx-<date>` to write it again), then read the narration from that file."
+    "The drive starts at 0 s each time `live.sh` is sourced (`. /mnt/live.sh` in the QNX console): the first BRAKE at about 2.5 s, the refused packages at 8, 11 and 14 s, the upgrade at 17 s, the slow-pedestrian hold at 23 s, the rollback at 27 s, the sensor fault at 33 s, the crash at 38 s.",
+    "The diagram frames for scenes {frame_scenes} are in `video/frames/` (PNG, 1920x1080, Twinlane's colours and type); `python3 video/frames/make_frames.py` draws them again from the story pictures.",
+    "Use the numbers from your QNX run: `./twinlane test` writes this storyboard filled with them to `results/qnx-<date>/VIDEO_SCRIPT.md`; copy it over docs/VIDEO_SCRIPT.md, then read the narration from that file."
   ],
+  "youtube": {
+    "description": [
+      "A car's computer now runs two very different AIs: one decides whether to brake, 50 times a second, and must answer in under 10 ms; the other is a chatty language model, the co-pilot. Twinlane is one QNX OS 8.0 service that gives each its own lane, so the brake never waits.",
+      "",
+      "On QNX a request is a message, and the message carries its sender's priority: the brake was served at {served_prio}, its own priority (the same code on Linux: {linux_served}). The co-pilot runs under QNX sporadic scheduling and kept {llm_hog_pct}% of a CPU beside a CPU hog (Linux: {linux_hog_pct}%). In a {drive_s} s drive, {misses} of {perception_n} brake answers were late, and the QNX kernel's own trace shows {preempted} of {safety_jobs} brake requests preempted. Every model is a signed package, timed on this computer before it may drive, and a bad update rolls back. Kill the whole AI service mid-drive and the brake answers again after {outage_ms} ms."
+    ],
+    "links": [
+      "Watch the drive recorded on QNX, and read the docs: https://twinlane.dualmindlab.tech",
+      "Try it with one command: ./twinlane qnx",
+      "Code, results and the codelab: https://github.com/DhairyaPatel-Devloper/score-aip-qnx",
+      "By Dhairya Patel and Harsh Bhanushali, for the QNX Global Hackathon 2026 (Automotive & Mobility)."
+    ],
+    "honesty": "The car and its sensor are simulated; the service, the models and QNX OS 8.0 are real. The QNX numbers come from QNX OS 8.0 in QEMU on a laptop ({results}). Twinlane is a research prototype, not a certified safety system.",
+    "tags": [
+      "QNX",
+      "QNX OS 8.0",
+      "real-time",
+      "RTOS",
+      "automotive",
+      "software-defined vehicle",
+      "AI",
+      "LLM",
+      "emergency braking",
+      "Eclipse S-CORE",
+      "QNX hackathon",
+      "Twinlane"
+    ],
+    "thumbnail": "`docs/brand/twinlane-youtube.png` (1280 x 720, made with the gallery): the headline beside the dashboard at the first BRAKE.",
+    "visibility": "Public. Category: Science & Technology. Made for kids: no. Captions: paste the narration into YouTube's subtitle editor and let it set the timing."
+  },
   "scenes": [
     {
       "id": "hook",
-      "job": "The question, in one line, over the real product",
-      "picture": "The dashboard at about 4 s: the car braking for the pedestrian, the scan's beams turning red.",
-      "record": "Dashboard from `scripts/qnx_run.sh live`.",
-      "narration": [
-        "Fifty times a second, this car asks an AI one question: brake, or not?"
-      ],
-      "on_screen": "Twinlane on QNX OS 8.0",
-      "label": "Simulated car and sensor. The service, the models and QNX are real."
-    },
-    {
-      "id": "problem",
-      "job": "The problem in the plainest words",
-      "picture": "One chip and one CPU timeline: the brake model asks every 20 ms; the co-pilot runs from 30 to 55 ms, so the request asked at 40 ms is answered at 55, after its 50 ms deadline.",
-      "record": "`video/frames/problem.png`, with a slow 2% push-in.",
-      "narration": [
-        "Cars are moving dozens of computers onto a few big ones.",
-        "So the brake model now shares a chip with a chatty co-pilot.",
-        "If the co-pilot hogs the CPU, the brake answers late, and late is wrong."
-      ],
-      "on_screen": "One chip. Two very different AIs.",
+      "chapter": "A real moment, and what Twinlane is",
+      "job": "A real moment from the QNX run, in one breath",
+      "picture": "The dashboard at the first BRAKE, about 2.5 s into the drive: the car, the pedestrian ahead, the beams that hit it, the word BRAKE, the brake lights on.",
+      "record": "Dashboard from `./twinlane qnx`, the first 4 s of a drive.",
+      "on_screen": "{brake_kmh} km/h · pedestrian {brake_m} m ahead · {brake_s} s",
       "chips": [
         {
-          "text": "150+ ECUs in some premium cars",
-          "source": "McKinsey, Getting ready for next-generation E/E architecture with zonal compute",
-          "url": "https://mckinsey.com/industries/semiconductors/our-insights/getting-ready-for-next-generation-ee-architecture-with-zonal-compute"
+          "text": "{brake_s} s to the pedestrian at {brake_kmh} km/h; the co-pilot at {copilot_cpu_pct}% of its CPU",
+          "source": "{results}/drive_trace.jsonl"
         }
-      ]
-    },
-    {
-      "id": "updates",
-      "job": "The second problem: models change after the car is sold",
-      "picture": "A model update arrives over the air and is checked before it runs (Ed25519 signature, SHA-256 of every file): verified goes live, forged or edited is refused, and a failed health check rolls back to the last approved version.",
-      "record": "`video/frames/updates.png`.",
-      "narration": [
-        "Models also arrive as over-the-air updates.",
-        "UN Regulation 156 wants every update authentic, and a failed one undone."
       ],
-      "on_screen": "Authentic, or refused. Failed, then undone.",
-      "chips": [
-        {
-          "text": "UN Regulation No. 156 (software updates)",
-          "source": "EUR-Lex, UN Regulation No 156",
-          "url": "https://eur-lex.europa.eu/eli/reg/2021/388/oj"
-        }
+      "label": "Simulated car and sensor. The service, the models and QNX OS 8.0 are real.",
+      "narration": [
+        "At {brake_kmh} kilometres an hour, a pedestrian steps out {brake_m} metres ahead.",
+        "Right then, the car's AI co-pilot is using {copilot_cpu_pct} percent of its CPU.",
+        "Which one does the computer answer first?"
       ]
     },
     {
       "id": "what",
-      "job": "What Twinlane is, said by 0:45",
-      "picture": "The architecture: apps send requests to /dev/score/aip; the safety lane (caller's priority, 10 ms deadline), the QM lane (SCHED_SPORADIC workers, 20% of a CPU), the signed package store.",
-      "record": "`video/frames/what.png`.",
+      "chapter": "A real moment, and what Twinlane is",
+      "job": "What Twinlane is, said by 0:20",
+      "picture": "Frame: the Twinlane mark, then the two lanes: the brake decision alone in its lane, the co-pilot in the other, kept to 20%.",
+      "record": "Frame `video/frames/what.png`.",
+      "on_screen": "Twinlane · two AIs, one QNX computer, each in its own lane",
       "narration": [
-        "Twinlane is one QNX service that runs both.",
-        "The brake model runs at its caller's priority, inside a hard deadline.",
-        "The co-pilot gets a CPU allowance, and every model is signed and reversible."
+        "This is Twinlane: two AIs on one QNX computer, each in its own lane.",
+        "The brake's lane has no queue. The co-pilot's lane gets a fixed slice of one CPU."
+      ]
+    },
+    {
+      "id": "problem",
+      "chapter": "The problem",
+      "job": "The problem in the plainest words",
+      "picture": "Frame: one lane on an ordinary operating system, the brake decision stuck behind the co-pilot, a red \"late, past 10 ms\".",
+      "record": "Frame `video/frames/problem.png`.",
+      "on_screen": "One chip, two very different AIs",
+      "chips": [
+        {
+          "text": "150+ electronic control units in some premium cars",
+          "source": "McKinsey",
+          "url": "https://mckinsey.com/industries/semiconductors/our-insights/getting-ready-for-next-generation-ee-architecture-with-zonal-compute"
+        }
       ],
-      "on_screen": "One service. Two lanes. Signed models."
+      "narration": [
+        "Cars are folding many computers into a few, so the brake AI now shares a chip with a chatty language model.",
+        "Share it fairly, and the brake waits behind the chatter. Fair is wrong here."
+      ]
+    },
+    {
+      "id": "onqnx",
+      "chapter": "Running on QNX OS 8.0, and how to read it",
+      "job": "Proof it runs on QNX OS 8.0",
+      "require": [
+        "qnx"
+      ],
+      "picture": "The terminal: `./twinlane qnx` building with qcc, QNX booting, `uname -a` in the QNX console (QNX 8.0.0, x86_64), then the browser opening the dashboard.",
+      "record": "Terminal during `./twinlane qnx`; in the QNX console: `uname -a`, then `pidin -p score-aip` for the service's threads.",
+      "on_screen": "QNX OS 8.0 · built with qcc · one command",
+      "chips": [
+        {
+          "text": "{steps_ok} of {steps} steps of the QNX run pass",
+          "source": "{results}/summary.txt"
+        }
+      ],
+      "narration": [
+        "This is real QNX OS 8.0, built with QNX's own compiler and booted with one command.",
+        "{steps_ok} of {steps} test steps pass, and QNX itself serves this dashboard."
+      ]
+    },
+    {
+      "id": "read",
+      "chapter": "Running on QNX OS 8.0, and how to read it",
+      "job": "How to read the dashboard, one thing at a time",
+      "picture": "The dashboard, with one circle at a time: the road and the car, the big decision word, the safety lane's chart against its deadline.",
+      "record": "Dashboard at about 3 to 6 s; add the circles in the edit.",
+      "on_screen": "1 the road · 2 the decision · 3 every answer against its deadline",
+      "narration": [
+        "Top left: the car and what its sensor sees. The big word is the decision.",
+        "On the right, every brake answer against its 10 millisecond deadline."
+      ]
     },
     {
       "id": "drive",
+      "chapter": "The drive",
       "job": "It works: the drive on QNX",
-      "picture": "The dashboard from 0 to 20 s: latency under the 10 ms line, the co-pilot's advice typing, the assistant counters.",
-      "record": "Dashboard, first 20 s of the drive.",
-      "narration": [
-        "Here it is on QNX OS 8.0, driving a simulated car for {drive_s} seconds.",
-        "{perception_n} brake decisions; the slowest took {worst_ms} milliseconds, against a 10 millisecond deadline.",
-        "Two apps hammer the co-pilot all along. Missed deadlines: {misses}."
-      ],
-      "on_screen": "{misses} missed deadlines in {perception_n} decisions",
-      "chips": [
-        {
-          "text": "drive: p99 {p99_ms} ms, worst {worst_ms} ms, {misses} misses",
-          "source": "{results}/results.txt (demo=drive)"
-        }
-      ],
-      "label": "Co-pilot: a 450,000-parameter language model, small on purpose.",
       "require": [
         "misses == 0"
-      ]
-    },
-    {
-      "id": "packages",
-      "job": "Updates that cannot hurt the car",
-      "picture": "The dashboard's decisions list at 8, 11, 14 and 17 s; the QNX console installing perception-xl and its refusal; the dashboard at 27 s, the rollback.",
-      "record": "Dashboard at 8 to 17 s and at 27 s; in the console: `scoreai pkg install /mnt/xl/perception-xl-1.0.0`.",
-      "narration": [
-        "Now the updates. Forged, edited, or signed by a stranger: refused. The real update: live.",
-        "A model too slow for this computer is timed here, and refused.",
-        "A failed health check rolls back to the last approved model."
       ],
-      "on_screen": "Ed25519 · SHA-256 · timed on the target",
+      "picture": "The dashboard's safety lane through the drive: the answers' chart well under the 10 ms line, deadline misses 0, served at priority 30; the co-pilot lane's plans changing.",
+      "record": "Dashboard from 6 s to 20 s.",
+      "on_screen": "{perception_n} brake answers · p99 {p99_ms} ms · late: {misses}",
       "chips": [
         {
-          "text": "perception-xl refused: p99 over its 2 ms budget",
-          "source": "{results}/admission.txt"
+          "text": "drive: {perception_n} answers, p99 {p99_ms} ms, worst {worst_ms} ms, {misses} late",
+          "source": "{results}/results.txt"
         }
-      ]
-    },
-    {
-      "id": "shadow",
-      "job": "A new model proves itself before it drives",
-      "picture": "The dashboard's Models panel: the Shadow row counting scans compared and the share agreed, live; the timeline at 0 s and at 37 s; then the QNX console with the class matrix.",
-      "record": "Dashboard at 0 s and 37 s; in the console after the drive: `scoreai pkg shadow perception` (on the live image, start one first: `scoreai pkg shadow perception 1.1.0`, drive, then ask).",
+      ],
       "narration": [
-        "A new model first rides along in shadow: it sees every scan, and never answers.",
-        "This one agreed on {shadow_agree_pct} percent of {shadow_n} scans before it could drive."
-      ],
-      "on_screen": "Shadow: {shadow_n} scans, {shadow_agree_pct}% agree",
-      "chips": [
-        {
-          "text": "perception 1.1.0 beside 1.0.0: {shadow_n} scans, {shadow_agree_pct}% agree, {shadow_dropped} dropped",
-          "source": "{results}/results.txt (demo=drive, shadow_n)"
-        }
-      ],
-      "require": [
-        "shadow"
-      ]
-    },
-    {
-      "id": "limits",
-      "job": "AI that knows when it is out of its depth",
-      "picture": "The QNX console: `scoreai perceive 60 41`, flagged, then `-s`, refused; the dashboard at 23 s with the amber 'Outside its training' line.",
-      "record": "Console: `scoreai perceive 60 41`, then `scoreai perceive -s 60 41`; dashboard at 23 s.",
-      "narration": [
-        "The model also knows its limits: trained up to 35 metres per second, at 41 its answer is flagged.",
-        "In our drive, it caught the car creeping at a pedestrian."
-      ],
-      "on_screen": "Outside its training: flagged",
-      "chips": [
-        {
-          "text": "out-of-range speeds caught 100%, false alarms 0.1%",
-          "source": "models/src/perception-1.0.0/monitor.json"
-        }
+        "In a {drive_s} second drive, {perception_n} brake decisions came back, with two apps keeping the co-pilot busy.",
+        "The slowest took {worst_ms} milliseconds. Late: {misses}."
       ]
     },
     {
       "id": "priority",
+      "chapter": "Why QNX: the message carries the priority",
       "job": "Why QNX, part 1: priority travels with the message",
-      "picture": "`cat /dev/score/status` zoomed on PRIO 30 and FROM 30; then the kernel trace timeline.",
-      "record": "Console: `cat /dev/score/status`; then `results/qnx-<date>/kernel_trace.svg`.",
-      "narration": [
-        "Why QNX? A QNX message carries its sender's priority, so the brake is served at {served_prio}, its own priority.",
-        "The kernel's own trace: {preempted} of {safety_jobs} brake requests preempted."
+      "require": [
+        "qnx"
       ],
-      "on_screen": "PRIO {served_prio} · FROM {served_prio}",
+      "picture": "Frame or console: `cat /dev/score/status`, the PRIO 30 and FROM 30 columns circled; then the kernel trace timeline (`kernel_trace.svg`): CPU 1 full of the co-pilot, every brake request on CPU 0.",
+      "record": "In the QNX console: `cat /dev/score/status`; then `results/qnx-<date>/kernel_trace.svg` full screen.",
+      "on_screen": "QNX: served at {served_prio} · Linux: {linux_served} · {preempted} of {safety_jobs} preempted",
       "chips": [
         {
           "text": "{preempted} of {safety_jobs} preempted; client blocked p99 {blocked_p99_us} µs",
           "source": "{results}/kernel_trace.md"
         }
       ],
+      "narration": [
+        "Why QNX? On QNX a request is a message, and the message carries its sender's priority.",
+        "So the brake is served at {served_prio}, its own priority. The same code on Linux: {linux_served}.",
+        "The kernel's own trace: {preempted} of {safety_jobs} brake requests preempted."
+      ]
+    },
+    {
+      "id": "allowance",
+      "chapter": "Why QNX: a budget and a deadline",
+      "job": "Why QNX, part 2: the co-pilot's allowance",
       "require": [
-        "qnx"
+        "budget"
+      ],
+      "picture": "Frame: two bars, the co-pilot's CPU beside a hog on every core: QNX {llm_hog_pct}%, Linux {linux_hog_pct}%.",
+      "record": "In the QNX console after the drive: `/data/bin/demo_budget` (or `budget.txt` from the run).",
+      "on_screen": "co-pilot beside a CPU hog: QNX {llm_hog_pct}% · Linux {linux_hog_pct}%",
+      "chips": [
+        {
+          "text": "co-pilot CPU beside the hogs: {llm_hog_pct}% (budget {budget_pct}%)",
+          "source": "{results}/budget.txt"
+        }
+      ],
+      "narration": [
+        "The co-pilot runs under QNX sporadic scheduling: with a CPU hog on every core, it still gets {llm_hog_pct} percent.",
+        "On Linux, {linux_hog_pct}."
       ]
     },
     {
       "id": "deadline",
-      "job": "Why QNX, part 2: the kernel enforces the deadline",
-      "picture": "The console: a plan with a 15 ms deadline comes back half-written; with 5 ms, nothing, and no CPU spent.",
-      "record": "Console: `scoreai plan -d 15 \"SCENE pedestrian 18m ego 42kmh wet\"`, then the same with `-d 5`.",
+      "chapter": "Why QNX: a budget and a deadline",
+      "job": "Why QNX, part 3: the kernel enforces the deadline",
+      "picture": "Frame: a request with a 10 ms timer; the timer fires, the kernel's pulse reaches the service, the model stops at its next step and replies.",
+      "record": "Diagram, or the architecture page's deadline diagram on the docs site.",
+      "on_screen": "TimerTimeout() · unblock pulse · a clean reply",
       "narration": [
-        "Deadlines are kernel timeouts: when one fires, QNX pulses the service, and the model stops mid-sentence but still answers."
-      ],
-      "on_screen": "TimerTimeout() → unblock pulse → partial answer"
-    },
-    {
-      "id": "allowance",
-      "job": "Why QNX, part 3: the co-pilot's allowance",
-      "picture": "budget.txt: the co-pilot's share of a CPU alone, then with a priority-5 hog on every CPU.",
-      "record": "`results/qnx-<date>/budget.txt`, or `demo_budget -t 5` in the console.",
-      "narration": [
-        "The co-pilot runs on sporadic-scheduled threads: with every CPU busy, it still gets {llm_hog_pct} percent."
-      ],
-      "on_screen": "SCHED_SPORADIC: {budget_pct}% allowance",
-      "chips": [
-        {
-          "text": "co-pilot CPU: {llm_alone_pct}% alone, {llm_hog_pct}% beside the hogs",
-          "source": "{results}/results.txt (demo=budget)"
-        }
-      ],
-      "require": [
-        "budget"
-      ]
-    },
-    {
-      "id": "gate",
-      "job": "Why QNX, part 4: who may touch the brake model, and what an attacker can do",
-      "picture": "`demo_safety_gate` output; `scoreai status` zoomed on the Safety lane and Lockdown lines; nocode.txt.",
-      "record": "Console: `demo_safety_gate`, then `scoreai status`; `results/qnx-<date>/nocode.txt`.",
-      "narration": [
-        "Only apps the kernel vouches for can open the brake model, through a QNX ability the service created.",
-        "Once running, it locks away 30 abilities; with -X, new code too."
-      ],
-      "on_screen": "procmgr_ability_create() · ConnectClientInfoAble()",
-      "chips": [
-        {
-          "text": "untrusted app refused the brake model",
-          "source": "{results}/safety_gate.txt"
-        }
+        "Every request carries a kernel timeout: if it fires, the model stops at its next step and still answers."
       ]
     },
     {
       "id": "crash",
-      "job": "Failure, handled",
-      "picture": "The dashboard at 38 s: the kill, 'service back after N ms', the black box line.",
-      "record": "Dashboard at 38 to 42 s (the drive crashes the service on its own).",
-      "narration": [
-        "Kill the AI service mid-drive: QNX clears the dead server at once.",
-        "Perception is back after {outage_ms} milliseconds; a black box records what was in flight."
-      ],
-      "on_screen": "SIGKILL → back in {outage_ms} ms",
-      "chips": [
-        {
-          "text": "crash during the drive: back after {outage_ms} ms",
-          "source": "{results}/results.txt (demo=drive)"
-        }
-      ],
+      "chapter": "Failure, handled",
+      "job": "Failure, handled: the whole AI service killed mid-drive",
       "require": [
         "collisions == 0"
+      ],
+      "picture": "The dashboard at 37 to 40 s: the service killed, the fail-safe frames, 'service back after N ms', the black box line in the decisions list.",
+      "record": "Dashboard at 37 to 41 s (or `scoreai crash` in the QNX console at any time).",
+      "on_screen": "SIGKILL at 38 s · back after {outage_ms} ms · collisions: {collisions}",
+      "chips": [
+        {
+          "text": "crash test: back after {outage_ms} ms, {collisions} collisions",
+          "source": "{results}/results.txt"
+        }
+      ],
+      "narration": [
+        "Now we break it: at 38 seconds we kill the whole AI service.",
+        "QNX clears it at once, a supervisor starts a new one, and the brake answers again after {outage_ms} milliseconds.",
+        "Meanwhile the car does the safe thing."
+      ]
+    },
+    {
+      "id": "packages",
+      "chapter": "Updates that cannot hurt the car",
+      "job": "Updates that cannot hurt the car, and who may touch the brake",
+      "picture": "The dashboard's decisions list at 8, 11, 14 and 17 s (three refusals, one signed upgrade); the QNX console installing perception-xl and its refusal.",
+      "record": "Dashboard at 8 to 17 s; in the console: `scoreai pkg install /mnt/xl/perception-xl-1.0.0`.",
+      "on_screen": "Ed25519 · SHA-256 · timed on this computer · a kernel-checked ability",
+      "chips": [
+        {
+          "text": "perception-xl refused: p99 over its 2 ms budget",
+          "source": "{results}/admission.txt"
+        }
+      ],
+      "narration": [
+        "Every model is a signed package: forged, edited or too slow for this computer, it's refused.",
+        "And only apps the kernel vouches for may open the brake model."
+      ]
+    },
+    {
+      "id": "shadow",
+      "chapter": "Updates that cannot hurt the car",
+      "job": "A new model proves itself before it drives",
+      "require": [
+        "shadow"
+      ],
+      "picture": "The dashboard's Models panel: the shadow line counting scans and agreement.",
+      "record": "Dashboard at about 30 s, the Models panel.",
+      "on_screen": "shadow: {shadow_n} scans · {shadow_agree_pct}% agree",
+      "chips": [
+        {
+          "text": "perception 1.1.0 beside 1.0.0: {shadow_n} scans, {shadow_agree_pct}% agree, {shadow_dropped} dropped",
+          "source": "{results}/results.txt"
+        }
+      ],
+      "narration": [
+        "A new model rides along in shadow first. This one agreed on {shadow_agree_pct} percent of {shadow_n} scans before it could drive."
       ]
     },
     {
       "id": "proof",
+      "chapter": "Built like a product, and try it",
       "job": "Why you can believe it",
-      "picture": "The repository's Actions tab, all green; docs/RESULTS.md; the two upstream pull requests.",
-      "record": "Browser: GitHub Actions, docs/RESULTS.md, eclipse-score/ai_platform #34, qnx/codelabs #146.",
-      "narration": [
-        "{unit_checks} checks run on every push, under sanitizers and fuzzing.",
-        "Our fixes went upstream, to Eclipse S-CORE and QNX's codelabs."
-      ],
-      "on_screen": "{unit_checks} checks · upstream PRs",
+      "picture": "The GitHub Actions run list, all green; the qnx/codelabs pull request.",
+      "record": "Browser: the repository's Actions page, then qnx/codelabs pull request 146.",
+      "on_screen": "{unit_checks} checks on every change · upstream: Eclipse S-CORE, QNX codelabs",
       "chips": [
         {
           "text": "{unit_checks} unit checks; 100,000 hostile inputs, no sanitizer report",
-          "source": "docs/RESULTS.md"
+          "source": "README.md, docs/RESULTS.md"
         }
+      ],
+      "narration": [
+        "{unit_checks} checks run on every change, and our fixes went upstream to Eclipse S-CORE and QNX's codelabs."
+      ]
+    },
+    {
+      "id": "try",
+      "chapter": "Built like a product, and try it",
+      "job": "Try it",
+      "picture": "The terminal with `./twinlane qnx`, then the docs site's drive demo.",
+      "record": "Terminal; then https://twinlane.dualmindlab.tech/demo in the browser.",
+      "on_screen": "./twinlane qnx · twinlane.dualmindlab.tech",
+      "narration": [
+        "Try it with one command, or watch the recorded drive at twinlane dot dualmindlab dot tech."
       ]
     },
     {
       "id": "close",
+      "chapter": "Built like a product, and try it",
       "job": "End card, held",
-      "picture": "End card: the name, one line, the repository URL, the honesty line. Hold it.",
-      "record": "`video/frames/close.png`, held to the end; fade out over the last second.",
+      "hold_seconds": 4,
+      "picture": "Frame: the Twinlane mark and name, the line \"The brake never waits\", the site and the repository, and the honest label.",
+      "record": "Frame `video/frames/close.png`, held to the end; fade out over the last second.",
+      "on_screen": "Twinlane · The brake never waits · twinlane.dualmindlab.tech",
+      "label": "Simulated car and sensor. QNX OS 8.0 in QEMU on a laptop. A research prototype, not a certified safety system.",
       "narration": [
-        "Twinlane: AI that is on time, signed, and knows its limits. On QNX, open source."
-      ],
-      "on_screen": "github.com/DhairyaPatel-Devloper/score-aip-qnx",
-      "label": "Research prototype: simulated car, small models, QNX in QEMU, not certified.",
-      "hold_seconds": 3
+        "Twinlane. Two AIs, one QNX computer. The brake never waits."
+      ]
     }
   ],
   "camera_notes": [
-    "Crash: `scripts/qnx_run.sh live` kills the service once, 38 s into the first drive. For another take, type `scoreai crash` in the QNX shell at any time: the dashboard shows the kill, 'service back after N ms' and the black box line; `scoreai blackbox` shows the recorder itself.",
-    "Hang (optional, after the drive): `scoreai freeze`, wait a second, then `scoreai status`. 'Last crash' says 'hung, no heartbeat for ... ms' and the Supervisor line counts one more restart. Not during a drive: the frozen service holds the drive loop until it is replaced, about half a second.",
-    "The kernel trace picture needs the files from `scripts/qnx_run.sh all` (`results/qnx-<date>/kernel_trace.svg`)."
+    "The QNX console: `./twinlane qnx` keeps it in the terminal. To start the drive again at 0 s, source `. /mnt/live.sh` in it.",
+    "Crash: the drive kills the service once, 38 s in. For another take, type `scoreai crash` in the QNX console: the dashboard shows the kill, 'service back after N ms' and the black box line; `scoreai blackbox` shows the recorder itself.",
+    "Hang (optional, after the drive): `scoreai freeze`, wait a second, then `scoreai status`: 'Last crash' says 'hung, no heartbeat for ... ms'. Not during a drive: the frozen service holds the drive loop until it is replaced, about half a second.",
+    "The kernel trace picture needs the files from `./twinlane test` (`results/qnx-<date>/kernel_trace.svg`).",
+    "Explaining the dashboard live, or in the edit: docs/EXPLAIN.md, point by point."
   ],
   "after_recording": [
-    "Upload to YouTube as public with the title above and the description below, then put the link in docs/DEVPOST.md and the README.",
+    "Upload to YouTube as public with the title and description above, then put the link in docs/DEVPOST.md, docs/JUDGES.md and the README.",
     "Captions: paste the narration into YouTube's subtitle editor and let it set the timing."
   ]
 }

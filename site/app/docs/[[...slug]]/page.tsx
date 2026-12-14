@@ -10,6 +10,7 @@ import {
 import { notFound } from 'next/navigation';
 import { getMDXComponents } from '@/components/mdx';
 import type { Metadata } from 'next';
+import type { ComponentProps } from 'react';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { getPageImageUrl, gitConfig, repoUrl } from '@/lib/shared';
 
@@ -17,6 +18,7 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const params = await props.params;
   const page = source.getPage(params.slug);
   if (!page) notFound();
+  const RelativeLink = createRelativeLink(source, page);
 
   const { body: MDX, toc } = await page.data.load();
   const markdownUrl = `/llms.mdx${page.url}.md`;
@@ -46,8 +48,12 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
       <DocsBody>
         <MDX
           components={getMDXComponents({
-            // this allows you to link to other pages with relative file paths
-            a: createRelativeLink(source, page),
+            // relative file paths link to other pages; a link to a picture is a file, not a page, so it gets a
+            // plain <a> (Next would otherwise prefetch a page that is not there)
+            a: (props: ComponentProps<'a'>) =>
+              /\.(png|svg|jpe?g|gif|webp)$/i.test(props.href ?? '')
+                ? <a {...props} target="_blank" rel="noreferrer" />
+                : <RelativeLink {...(props as ComponentProps<typeof RelativeLink>)} />,
           })}
         />
       </DocsBody>

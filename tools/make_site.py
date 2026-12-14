@@ -46,7 +46,8 @@ GEN_DOCS = ("guides", "project", "reference")
 
 # Repository docs carried as Markdown: (file, folder, slug, title, description)
 CARRIED = [
-    ("docs/JUDGES.md", "guides", "judges", "For judges", "The four criteria, each with the code and the output that show it."),
+    ("docs/JUDGES.md", "guides", "judges", "For judges", "One minute, two minutes, then each criterion with the code and the output that show it."),
+    ("docs/EXPLAIN.md", "guides", "explain", "Explain it to anyone", "How to explain Twinlane to someone who knows nothing: the setup, the dashboard point by point, the words to use."),
     ("docs/CODELAB.md", "guides", "codelab", "Codelab", "Seventeen steps on the service, every command and output checked in CI."),
     ("docs/RUNBOOK_QNX.md", "guides", "runbook-qnx", "Run it on QNX", "Build and run on QNX OS 8.0, in QEMU or on hardware."),
     ("docs/SAFETY_CASE.md", "project", "safety-case", "Safety case", "The safety argument in the terms of ISO 26262 and ISO/PAS 8800."),
@@ -63,7 +64,7 @@ CARRIED = [
     ("docs/BRAND.md", "project", "brand", "Brand", "Twinlane's name, mark, colours and type."),
 ]
 
-ICON = {"judges": "Badge", "codelab": "Terminal", "runbook-qnx": "Rocket", "safety-case": "Shield", "security": "Lock",
+ICON = {"judges": "Badge", "explain": "Teach", "codelab": "Terminal", "runbook-qnx": "Rocket", "safety-case": "Shield", "security": "Lock",
         "audit": "Activity", "architecture-notes": "Layers", "formats": "File", "s-core-mapping": "Route",
         "results-tables": "Chart", "upstream": "Flag", "requirements": "Book", "roadmap": "Road", "changelog": "Refresh",
         "brand": "Idea"}
@@ -140,7 +141,7 @@ def carry_docs():
         text += f"\n\n---\n\n*From [{path}]({REPO_URL}/blob/main/{path}) in the repository.*\n"
         write(os.path.join(DOCS, folder, slug + ".md"), fm(title, desc, path, ICON.get(slug)) + text)
     write(os.path.join(DOCS, "guides", "meta.json"), json.dumps(
-        {"title": "Guides", "icon": "Book", "pages": ["judges", "codelab", "runbook-qnx"]}, indent=1) + "\n")
+        {"title": "Guides", "icon": "Book", "pages": ["judges", "explain", "codelab", "runbook-qnx"]}, indent=1) + "\n")
     write(os.path.join(DOCS, "project", "meta.json"), json.dumps(
         {"title": "Project documents", "icon": "File", "pages": [s for _, f, s, _, _ in CARRIED if f == "project"]}, indent=1) + "\n")
 
@@ -428,10 +429,11 @@ def data(q, lx, tests):
     steps = re.findall(r"^(\S+) rc=(-?\d+)", open(os.path.join(q["folder"], "summary.txt")).read(), re.M)
     k = q["kernel"]
     moments = []
-    first_brake = next((f for f in q["frames"] if f["cls"] == "BRAKE"), None)
-    if first_brake:
-        moments.append({"t": round(max(0, first_brake["t"] - 0.6), 2), "kind": "brake", "title": "Emergency brake",
-                        "text": f"A pedestrian {first_brake['obst']:.0f} m ahead at {first_brake['v'] * 3.6:.0f} km/h: perception says BRAKE, every answer inside 10 ms."})
+    fb = q["brake"]
+    if fb:
+        moments.append({"t": round(max(0, fb["t"] - 0.6), 2), "kind": "brake", "title": "Emergency brake",
+                        "text": f"A pedestrian {fb['m']:.0f} m ahead at {fb['kmh']:.0f} km/h, the co-pilot at {fb['cpu']:.0f}% of its CPU: "
+                                f"perception says BRAKE, every answer inside 10 ms."})
     for e in ev:
         tx = e["text"]
         if e["kind"] == "reject":
@@ -474,6 +476,7 @@ def data(q, lx, tests):
         "checks": checks,
         "steps": [[n, int(rc)] for n, rc in steps],
         "moments": sorted(moments, key=lambda m: m["t"]),
+        "brake": {k: round(v, 2) if isinstance(v, float) else v for k, v in (q["brake"] or {}).items()},
         "tests": tests,
         "compare": [[c.strip() for c in l.strip().strip("|").split("|")] for l in q["compare"].splitlines()
                     if l.startswith("|") and not l.startswith("|---") and not l.startswith("| |")],

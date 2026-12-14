@@ -12,6 +12,69 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ## [Unreleased]
 
+## [0.6.25] - 2026-12-15
+
+Protocol 5, unchanged; no code in the service changed. Theme: everything a
+judge reads explains before it claims, in the order the research on past
+QNX hackathon winners points to: a real moment from the QNX drive, what
+Twinlane is, proof that it runs on QNX, then why QNX. Every number comes
+from `results/qnx-20261214-2025`, the QNX run of release 0.6.24 (merged from
+main): 2,098 brake answers, none late, and back 49 ms after the SIGKILL.
+Branch `harsh/v0.6.25`.
+
+### Added
+
+- `docs/EXPLAIN.md`: how to explain Twinlane to someone who knows nothing.
+  A 20-second setup with the real moment from the QNX drive, the two lanes
+  in one picture, the dashboard point by point, what happens when things
+  break, why it is strict on purpose, why QNX in one sentence each, and the
+  words to use and avoid. The site carries it as "Explain it to anyone".
+- Gallery: three new pictures. The first is the dashboard served by QNX at
+  the drive's first emergency brake (61 km/h, a pedestrian 31 m ahead, the
+  co-pilot at 99% of its CPU). "Proof it runs on QNX OS 8.0" shows lines
+  from the run's own files, from `uname -a` and `qcc` to the priority each
+  request ran at. "QNX's own record" draws the tracelogger timeline in
+  Twinlane's colours, with 0 of 100 brake requests preempted.
+- `docs/brand/twinlane-youtube.png` (1280 x 720), the film's thumbnail, and
+  `make_gallery.py --frames`, which draws the film's diagram frames.
+- `twinlane.first_brake()`: the drive's first emergency brake, read from the
+  trace, so the README, the gallery, the site and the film open on the same
+  moment.
+
+### Changed
+
+- README: the cover is the moment; then the pedestrian at 61 km/h, an honest
+  note on what is simulated, "The idea in one picture" and "How to read the
+  dashboard".
+- Devpost text, rewritten: tagline and pitch, the problem in one line, what
+  the research says, who it is for, what it does lane by lane, a "Why QNX,
+  and not Linux" table, how the entry meets each criterion and both bonus
+  prizes, the evidence of QNX use file by file, and the try-it-out links and
+  codelab URL for their form fields. Captions for all fifteen pictures.
+- `docs/JUDGES.md`: one minute, two minutes, a map from each criterion to
+  its evidence, an honest status table and the questions a judge may have.
+  The shadow figures are the QNX run's (1,851 scans, 87.6%).
+- The video storyboard explains first: the first BRAKE, what Twinlane is by
+  0:20, the problem, proof it runs on QNX, how to read the dashboard, then
+  why QNX in three steps, each against the same code on Linux.
+  `tools/video_numbers.py` reads the new numbers from the run (the first
+  BRAKE frame, the steps in `summary.txt`, the Linux reference's priority
+  and budget), groups the scenes into YouTube chapters of 10 s or more, and
+  writes a full YouTube page. The diagram frames are drawn in Twinlane's
+  look and keep the bottom band clear for captions; the updates frame went
+  with its scene.
+- The gallery is renumbered into story order, fifteen pictures; the site's
+  gallery, the brand page and the submission checklist follow.
+- The site's landing page opens with "The brake never waits" and the moment
+  from the run.
+
+### Fixed
+
+- The landing page's two buttons to the drive demo pointed at `/drive/`,
+  which is not a page; they open `/demo`.
+- A link to a picture in a docs page made Next prefetch it as a page and log
+  a 404; it is a plain link now.
+
 ## [0.6.24] - 2026-12-15
 
 Protocol 5, unchanged; no code in the service changed. Theme: the site is
