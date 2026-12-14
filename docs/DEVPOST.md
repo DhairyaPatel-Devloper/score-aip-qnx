@@ -17,6 +17,11 @@ but optional, and it is hungry: give it the CPU and it will take all of it.
 Both must be exactly the models the manufacturer signed, and a bad update
 must be reversible.
 
+(Our co-pilot is a small language model, 449,760 parameters, trained by us
+and small on purpose so the demo runs in a QNX virtual machine. The service
+handles it as it would a large one: token by token, stoppable at a deadline,
+on a CPU allowance.)
+
 This is where cars are heading. Some premium cars carry 150 or more
 electronic control units, and new architectures move their functions onto a
 few central computers (McKinsey). QNX runs in more than 275 million

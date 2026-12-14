@@ -14,6 +14,12 @@ time. The LLM co-pilot that explains the road can wait, but it should not
 steal the CPU from anything that matters. Both models must be the ones the
 manufacturer signed, and a bad update must be reversible.
 
+In the demo the co-pilot is a language model of 449,760 parameters, trained
+here and small on purpose so the whole demo runs in a QNX virtual machine
+on a laptop. The service treats it the way it would treat a large one: it
+answers token by token, can be stopped at a deadline with the tokens so far,
+and gets a CPU allowance. Everything below that says "LLM" means that lane.
+
 **score-aip** is one service that does this on QNX OS 8.0. It implements the
 model execution and model lifecycle parts of the
 [Eclipse S-CORE AI Platform](https://eclipse-score.github.io/score/main/features/ai_platform/)
