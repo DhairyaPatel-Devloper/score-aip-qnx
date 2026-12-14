@@ -69,6 +69,7 @@ int main(void)
         printf("demo_secpol: needs root to switch user and group; skipped\n");
         return 0;
     }
+    if (demo_require_model("demo_secpol", "perception", "perception-1.0.0")) return 2;
     printf("permission checks per operation (perception package must be installed)\n");
     printf("  %-34s %-6s %-6s %-9s\n", "client", "load", "invoke", "lifecycle");
     role_t roles[] = {

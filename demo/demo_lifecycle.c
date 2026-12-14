@@ -24,10 +24,16 @@ static const char *pkg(const char *rel)
 
 static void step(const char *what, int rc, int pe, int want_rc, int want_pe)
 {
+    static int hinted;
     const char *got = rc == SCOREAI_EVERIFY ? scoreai_pkg_strerror(pe) : scoreai_strerror(rc);
     const char *want = want_rc == SCOREAI_EVERIFY ? scoreai_pkg_strerror(want_pe) : scoreai_strerror(want_rc);
-    DEMO_EXPECT(rc == want_rc && (rc != SCOREAI_EVERIFY || pe == want_pe), "%-46s -> %s%s%s", what,
-                got, rc == want_rc ? "" : "   (expected ", rc == want_rc ? "" : want);
+    DEMO_EXPECT(rc == want_rc && (rc != SCOREAI_EVERIFY || pe == want_pe), "%-46s -> %s%s%s%s", what,
+                got, rc == want_rc ? "" : "   (expected ", rc == want_rc ? "" : want, rc == want_rc ? "" : ")");
+    if (rc == SCOREAI_EVERIFY && pe == SCOREAI_PKG_SIGNATURE_INVALID && want_rc == SCOREAI_EOK && !hinted) {
+        hinted = 1;   /* every step after this one fails for the same reason */
+        printf("  hint: this service trusts no key these packages are signed with. Start it with\n"
+               "        -K models/trust -c models/deploy.conf, or run: scripts/run_demo.sh demo_lifecycle\n");
+    }
 }
 
 /* pe must be read after the call that sets it, so evaluate the call first */
@@ -69,16 +75,17 @@ int main(int argc, char **argv)
     plan(c, "1.0.0");
 
     printf("\n2. update to 1.1.0 (a client keeps its 1.0.0 session meanwhile)\n");
-    scoreai_session_t pinned;
-    scoreai_model_info_t pinfo;
-    scoreai_load(c, "planner", "^1.0.0", &pinned, &pinfo, &pe);
+    scoreai_session_t pinned = 0;
+    scoreai_model_info_t pinfo = { 0 };
+    int pinned_ok = scoreai_load(c, "planner", "^1.0.0", &pinned, &pinfo, &pe) == SCOREAI_EOK;
     DO("register planner-1.1.0", scoreai_pkg_register(c, pkg("planner-1.1.0"), n, sizeof(n), v, sizeof(v), &pe), SCOREAI_EOK, 0);
     DO("activate planner 1.1.0 before verify", scoreai_pkg_activate(c, "planner", "1.1.0", &pe), SCOREAI_EVERIFY, SCOREAI_PKG_NOT_VERIFIED);
     DO("verify   planner 1.1.0", scoreai_pkg_verify(c, "planner", "1.1.0", &pe), SCOREAI_EOK, 0);
     DO("activate planner 1.1.0", scoreai_pkg_activate(c, "planner", "1.1.0", &pe), SCOREAI_EOK, 0);
     plan(c, "1.1.0");
-    DEMO_EXPECT(!strcmp(pinfo.version, "1.0.0"), "the session opened before the switch still runs %s", pinfo.version);
-    scoreai_unload(c, pinned);
+    DEMO_EXPECT(pinned_ok && !strcmp(pinfo.version, "1.0.0"), "the session opened before the switch still runs %s",
+                pinned_ok ? pinfo.version : "(it never opened)");
+    if (pinned_ok) scoreai_unload(c, pinned);
 
     printf("\n3. tampered and untrusted packages are refused\n");
     DO("register tamper-bad-model", scoreai_pkg_register(c, pkg("bad/bad-model"), n, sizeof(n), v, sizeof(v), &pe), SCOREAI_EOK, 0);
