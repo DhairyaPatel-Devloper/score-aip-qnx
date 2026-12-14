@@ -304,6 +304,8 @@ int scoreai_status(scoreai_t c, scoreai_status_t *out)
 static int do_load(scoreai_t c, aip_msg_load_t *m, scoreai_session_t *sess,
                    scoreai_model_info_t *info, int *pkg_err)
 {
+    *sess = 0;                                      /* a failed load leaves nothing to misread */
+    if (info) memset(info, 0, sizeof(*info));
     aip_msg_load_t req = *m;                        /* kept to replay after a restart */
     int rc = call(c, AIP_C_LOAD, m, sizeof(*m));
     if (rc) return rc;
