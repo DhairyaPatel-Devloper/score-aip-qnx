@@ -667,71 +667,82 @@ co-pilot, each in its own lane. This is the first emergency brake of our drive o
                 top_right="QNX Global Hackathon 2026, Automotive &amp; Mobility", road=False)
 
 
-def proof_lines(q):
-    """Lines from the QNX run's own files, for the 'it runs on QNX' picture: (kind, text).
-    kind is cmd (a command), out (its output, verbatim or with columns dropped) or note (a comment)."""
-    out = [("cmd", "uname -a"), ("out", q["target"])]
-    qcc = next((l for l in _file(q, "build.log").splitlines() if l.startswith("qcc ")), "")
-    if qcc:
-        t = qcc.split()
-        keep = t[:5] + [x for x in t if x == "-D_QNX_SOURCE"]
-        out += [("cmd", "make TARGET=qnx ARCH=x86_64"), ("out", " ".join(keep) + " … -c " + t[-1])]
-    snap = _file(q, "pidin_threads.txt").split("--- snapshot")
-    rows = []
-    if len(snap) > 1:
-        for line in snap[1].splitlines()[1:]:
-            c = line.split()
-            if len(c) >= 5 and c[0].isdigit():
-                rows.append(c)
-    if rows:
-        pid = max({r[0] for r in rows}, key=lambda p: sum(1 for r in rows if r[0] == p))
-        mine = [r for r in rows if r[0] == pid]
-        pick = [r for r in mine if r[3].endswith("s")][:1] + [r for r in mine if r[3] == "30r"][:1] + \
-               [r for r in mine if r[3] == "10r" and r[4] == "RECEIVE"][:1]
-        out += [("cmd", "pidin -p score-aip"), ("out", f"{'pid':>7} {'tid':>3} {'name':<19}{'prio':>5} STATE")]
-        out += [("out", f"{r[0]:>7} {r[1]:>3} {r[2]:<19}{r[3]:>5} {r[4]}") for r in pick]
+def proof_blocks(q):
+    """The 'it runs on QNX' picture, as numbered blocks read from the QNX run's own files:
+    (commands, output lines, what it shows, why it matters). A block whose file is missing is left out,
+    and the words follow what the files say."""
+    blocks = []
+    if q["target"]:
+        blocks.append((["uname -a"], [q["target"]], "The kernel says so",
+                       f"QNX {q['target'].split()[2]} on x86_64, in QEMU{' with KVM' if q['accel'] == 'kvm' else ''} on a laptop: "
+                       f"the rules accept QEMU."))
+    exe = next((l for l in _file(q, "file.txt").splitlines() if l.split(":")[0].endswith("/score-aip")), "")
+    if exe:
+        path, desc = exe.split(":", 1)
+        keep = [d.strip() for d in desc.split(",") if not d.strip().startswith(("BuildID", "with debug", "not stripped", "version 1", "dynamically linked"))]
+        blocks.append(([f"file {path}"], [", ".join(keep)], "Built for QNX",
+                       "qcc from the QNX SDP 8.0 made it, so it starts through QNX's own loader, ldqnx-64.so.2."))
+    snaps = [sn for sn in _file(q, "pidin_threads.txt").split("--- snapshot")[1:]]
+    best = None
+    for sn in snaps:
+        rows = [c for c in (l.split() for l in sn.splitlines()[1:]) if len(c) >= 5 and c[0].isdigit()]
+        if rows and (best is None or (any(r[3] == "30r" for r in rows) and not any(r[3] == "30r" for r in best))):
+            best = rows
+    if best:
+        pid = max({r[0] for r in best}, key=lambda p: sum(1 for r in best if r[0] == p))
+        mine = [r for r in best if r[0] == pid]
+        spor = [r for r in mine if r[3].endswith("s")][:1]
+        top = [r for r in mine if r[3] == "30r"][:1]
+        rr = [r for r in mine if r[3].endswith("r") and r[3] != "30r" and r[4] == "RECEIVE"][:1]
+        out = [f"{'pid':>7} {'tid':>3} {'name':<19}{'prio':>5} STATE"] + \
+              [f"{r[0]:>7} {r[1]:>3} {r[2]:<19}{r[3]:>5} {r[4]}" for r in spor + top + rr]
+        if top:
+            why = "A thread serving the brake runs at 30, the brake's priority; the co-pilot's worker on a sporadic budget (s)."
+        elif spor:
+            why = (f"The co-pilot's worker runs on a sporadic budget (s), here at {spor[0][3][:-1]} with its 20% spent; "
+                   f"the threads that take requests wait round-robin (r).")
+        else:
+            why = "The service's threads, as the QNX scheduler runs them."
+        blocks.append((["pidin -p score-aip"], out, "Scheduled by QNX", why))
     status = _file(q, "status_live.txt").splitlines()
     table = [l.split() for l in status if l.split()[:1] in (["planner"], ["perception"]) and len(l.split()) == 13]
     if table:
         planner = max((r for r in table if r[0] == "planner"), key=lambda r: int(r[4]), default=None)
         perc = next((r for r in table if r[0] == "perception"), None)
-        out += [("cmd", "cat /dev/score/status")]
-        out += [("out", l.strip()) for l in status if l.startswith(("QM workers:", "lockdown:"))]
-        out += [("out", f"{'MODEL':<11}{'DOMAIN':<8}{'REQUESTS':>9}{'P99 ms':>10}{'PRIO':>6}{'FROM':>6}")]
-        out += [("out", f"{r[0]:<11}{r[2]:<8}{int(r[4]):>9,}{r[8]:>10}{r[11]:>6}{r[12]:>6}") for r in (perc, planner) if r]
-    out += [("cmd", f"cat results/{q['name']}/summary.txt"),
-            ("note", f"{q['steps_ok']} of {q['steps']} steps ended rc=0; {q['checks_ok']} of {q['checks']} drive checks pass")]
-    return out
+        out = [l.strip() for l in status if l.startswith(("QM workers:", "lockdown:"))]
+        out += [f"{'MODEL':<11}{'DOMAIN':<8}{'REQUESTS':>9}{'P99 ms':>10}{'PRIO':>6}{'FROM':>6}"]
+        out += [f"{r[0]:<11}{r[2]:<8}{int(r[4]):>9,}{r[8]:>10}{r[11]:>6}{r[12]:>6}" for r in (perc, planner) if r]
+        why = []
+        if perc:
+            why.append(f"Brake answers ran at {perc[11]}, asked at {perc[12]}.")
+        if planner:
+            why.append(f"The co-pilot, asked at {planner[12]}, ran at {planner[11]}"
+                       + (" once its 20% was spent." if int(planner[11]) < int(planner[12]) else " on its sporadic worker."))
+        blocks.append((["cat /dev/score/status"], out, "Each request at its caller's priority", " ".join(why)))
+    if q["steps"]:
+        every = q["steps_ok"] == q["steps"]
+        blocks.append(([f"cat results/{q['name']}/summary.txt"],
+                       [f"# {q['steps_ok']} of {q['steps']} steps ended rc=0; {q['checks_ok']} of {q['checks']} drive checks pass"],
+                       "Every step passes" if every else f"{q['steps_ok']} of {q['steps']} steps pass",
+                       "The whole run, from install to the crash test, on QNX OS 8.0."))
+    return blocks
 
 
 def f_onqnx(q, lx):
-    lines = proof_lines(q)
-    blocks, n = [], 0
-    for kind, t in lines:
-        if kind == "cmd":
-            n += 1
-            gap = "margin-top:13px;" if n > 1 else ""
-            blocks.append(f'<div style="{gap} display:flex; align-items:center; gap:9px"><span style="width:19px; height:19px; '
-                          f'border-radius:50%; background:{PAINT}; color:{ASPHALT}; font:600 13px/19px {DISPLAY}; text-align:center; '
-                          f'flex:none">{n}</span><span style="color:{INK}"><span style="color:{MUTE}">$ </span>{esc(t)}</span></div>')
-        elif kind == "note":
-            blocks.append(f'<div style="padding-left:28px; color:{GO}"># {esc(t)}</div>')
-        else:
-            blocks.append(f'<div style="padding-left:28px; white-space:pre; color:{INK2}">{esc(t)}</div>')
-    say = [
-        ("The kernel says so", f"QNX {q['target'].split()[2] if q['target'] else '8.0'} on x86_64, in QEMU "
-                               f"{'with KVM' if q['accel'] == 'kvm' else ''} on a laptop: the rules accept QEMU."),
-        ("QNX's own compiler", "Built with qcc from the QNX SDP 8.0, with the QNX-only parts switched on."),
-        ("Scheduled by QNX", "The thread serving the brake is at 30, the brake's priority; the co-pilot's worker runs "
-                             "on a sporadic budget (s)."),
-        ("Each request at its caller's priority", "Brake answers ran at 30, asked at 30. The co-pilot, asked at 10, "
-                                                  "ran at 2 once its 20% was spent."),
-        ("Every step passes", "The whole run, from install to the crash test, on QNX OS 8.0."),
-    ]
-    sy = "".join(f"""<div style="display:grid; grid-template-columns:28px 1fr; gap:8px; padding:17px 0 18px; border-top:1px solid {HAIR}">
+    term, say = [], []
+    for k, (cmds, out, title, why) in enumerate(proof_blocks(q), 1):
+        gap = "margin-top:13px;" if k > 1 else ""
+        badge = (f'<span style="width:19px; height:19px; border-radius:50%; background:{PAINT}; color:{ASPHALT}; '
+                 f'font:600 13px/19px {DISPLAY}; text-align:center; flex:none">{k}</span>')
+        for i, c in enumerate(cmds):
+            term.append(f'<div style="{gap if i == 0 else ""} display:flex; align-items:center; gap:9px">{badge if i == 0 else "<span style=\"width:19px\"></span>"}'
+                        f'<span style="color:{INK}"><span style="color:{MUTE}">$ </span>{esc(c)}</span></div>')
+        for t in out:
+            colour = GO if t.startswith("# ") else INK2
+            term.append(f'<div style="padding-left:28px; white-space:pre; color:{colour}">{esc(t)}</div>')
+        say.append(f"""<div style="display:grid; grid-template-columns:28px 1fr; gap:8px; padding:17px 0 18px; border-top:1px solid {HAIR}">
       <span style="width:22px; height:22px; border-radius:50%; background:{PAINT}; color:{ASPHALT}; font:600 14px/22px {DISPLAY};
-      text-align:center">{k}</span><div><h3 style="font-size:18px">{esc(a)}</h3><p class="xs" style="margin-top:3px">{esc(b)}</p></div></div>"""
-                 for k, (a, b) in enumerate(say, 1))
+      text-align:center">{k}</span><div><h3 style="font-size:18px">{esc(title)}</h3><p class="xs" style="margin-top:3px">{esc(why)}</p></div></div>""")
     body = f"""
 <h1 class="abs" style="left:56px; top:90px">Proof it runs on QNX OS 8.0</h1>
 <div class="abs panel" style="left:56px; top:166px; width:736px; padding:14px 20px 20px; border-radius:14px">
@@ -739,10 +750,10 @@ def f_onqnx(q, lx):
     <span style="width:11px; height:11px; border-radius:50%; background:{HAIR2}"></span>
     <span style="width:11px; height:11px; border-radius:50%; background:{HAIR2}"></span>
     <span style="width:11px; height:11px; border-radius:50%; background:{HAIR2}"></span>
-    <span class="xs mute" style="margin-left:10px; line-height:11px">the QNX console during the run</span></div>
-  <div style="font:400 14.2px/1.66 {MONO}; letter-spacing:-.015em">{''.join(blocks)}</div>
+    <span class="xs mute" style="margin-left:10px; line-height:11px">the QNX console and the build host during the run</span></div>
+  <div style="font:400 14.2px/1.66 {MONO}; letter-spacing:-.015em">{''.join(term)}</div>
 </div>
-<div class="abs" style="left:818px; top:160px; width:326px">{sy}</div>"""
+<div class="abs" style="left:818px; top:160px; width:326px">{''.join(say)}</div>"""
     return page(body, f"Every line is from the QNX run's own files in results/{esc(q['name'])}: columns dropped, nothing changed.",
                 road=False)
 
