@@ -26,9 +26,9 @@ echo
 echo "dashboard: http://localhost:8080 on the host (QEMU forwards it to this target)"
 if [ "${1:-}" = tty ]; then
     echo "terminal view refreshes at 2 Hz over the serial console; Ctrl-C to stop"
-    demo_drive -P $D/packages -l -n 2 -H 8080 -R 2
+    demo_drive -P $D/packages -l -n 2 -H 8080 -R 2 -S 1.1.0
 else
-    demo_drive -P $D/packages -l -n 2 -H 8080 -q -K 38 > /data/demo_drive.log 2>&1 &
+    demo_drive -P $D/packages -l -n 2 -H 8080 -q -K 38 -S 1.1.0 > /data/demo_drive.log 2>&1 &
     echo "demo_drive runs in the background (log: /data/demo_drive.log); it crashes the service"
     echo "once, 38 s in, to show recovery. Try:"
     echo "  cat /dev/score/status   live state as a plain file (models, latency, packages)"

@@ -27,7 +27,7 @@ build/linux/scoreai wait > /dev/null || { cat "$W/service.log"; exit 1; }
 if [ "${1:-}" = web ]; then
     echo "open http://localhost:8080 (Ctrl-C to stop); in another shell, try a crash:"
     echo "  SCOREAI_SOCKET=$SCOREAI_SOCKET build/linux/scoreai crash"
-    build/linux/demo_drive -P models/packages -l -n 2 -q -H 8080
+    build/linux/demo_drive -P models/packages -l -n 2 -q -H 8080 -S 1.1.0
 else
-    build/linux/demo_drive -P models/packages -t 42 -n 2 -K 38     # crash test at 38 s
+    build/linux/demo_drive -P models/packages -t 42 -n 2 -K 38 -S 1.1.0   # crash test at 38 s; 1.1.0 in shadow
 fi
