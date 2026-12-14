@@ -26,6 +26,7 @@ run python3 tools/check_links.py
 run python3 tools/video_numbers.py --check docs/VIDEO_SCRIPT.md
 run python3 tests/test_video_numbers.py
 run python3 tests/test_compare_results.py
+run python3 tests/test_check_codelab.py          # the codelab checker's loose and optional lines
 run sh tests/test_qnx_results.sh
 run env BUILD="$BUILD" sh tests/test_run_demo.sh
 run sh tests/test_ci_tools.sh
