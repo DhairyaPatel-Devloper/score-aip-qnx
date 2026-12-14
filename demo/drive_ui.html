@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>score-aip live drive</title>
+<title>Twinlane live drive</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E1A24'/%3E%3Cpath d='M13 54 26 11' stroke='%23E8EEF2' stroke-width='4.4' stroke-linecap='round'/%3E%3Cpath d='M32 56V9' stroke='%23FFB000' stroke-width='6.2' stroke-linecap='round'/%3E%3Cpath d='M51 54 38 11' stroke='%23E8EEF2' stroke-width='4.4' stroke-linecap='round' stroke-dasharray='9 6.5'/%3E%3C/svg%3E">
 <link rel="icon" href="data:,">
 <style>
 :root {
@@ -23,7 +24,8 @@ html, body { margin: 0; background: var(--night); color: var(--ink); font-family
 body { height: 100vh; min-height: 620px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .num { font-variant-numeric: tabular-nums; }
 header { display: flex; align-items: baseline; gap: 1.25rem; padding: .9rem 1.4rem .7rem; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
-header h1 { margin: 0; font-size: 1.35rem; font-weight: 600; letter-spacing: .01em; }
+header h1 { margin: 0; font-size: 1.35rem; font-weight: 600; letter-spacing: .01em; display: flex; align-items: center; gap: .55rem; }
+header h1 .mark { width: 1.5rem; height: 1.5rem; flex: none; }
 header .sub { color: var(--mute); font-size: .95rem; }
 header .link { margin-left: auto; display: flex; align-items: center; gap: .5rem; font-size: .95rem; }
 .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--mute); }
@@ -86,8 +88,8 @@ ol.events li time { color: var(--mute); text-align: right; }
 </head>
 <body>
 <header>
-  <h1>score-aip</h1>
-  <span class="sub" id="sub">S-CORE AI Platform, one service for safety and QM models</span>
+  <h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M13 54 26 11" stroke="#E8EEF2" stroke-width="4.4" stroke-linecap="round"/><path d="M32 56V9" stroke="#FFB000" stroke-width="6.2" stroke-linecap="round"/><path d="M51 54 38 11" stroke="#E8EEF2" stroke-width="4.4" stroke-linecap="round" stroke-dasharray="9 6.5"/></svg>Twinlane</h1>
+  <span class="sub" id="sub">score-aip, the S-CORE AI Platform: one service for safety and QM models</span>
   <span class="link"><span class="dot" id="dot"></span><span id="linktext">Connecting to the target</span></span>
 </header>
 <main>
@@ -282,7 +284,7 @@ function apply(s) {
   state = s;
   const p = s.perc, pl = s.plan;
   const osName = s.os === "qnx" ? "QNX OS 8.0" : s.os === "linux" ? "Linux (development build)" : s.os;
-  $("sub").textContent = "S-CORE AI Platform on " + osName + ", one service for safety and QM models";
+  $("sub").textContent = "score-aip on " + osName + ": one service for safety and QM models";
   $("kmh").textContent = Math.round(s.v * 3.6);
   const cls = CLS[s.cls] || CLS.CLEAR, tell = $("tell");
   tell.textContent = cls[0]; tell.className = "tell " + cls[1];
