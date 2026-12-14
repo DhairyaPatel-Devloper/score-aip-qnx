@@ -1,0 +1,5 @@
+libs: using the payload's libsecpol.so.1.sym (not in the image)
+libs: using the payload's libslog2.so.1.sym (not in the image)
+libs: using the payload's libsocket.so.4.sym (not in the image)
+libs: using the payload's libtraceparser.so.1 (not in the image)
+libs: using the payload's libtraceparser.so.1.sym (not in the image)
