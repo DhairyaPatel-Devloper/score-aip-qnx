@@ -17,8 +17,10 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 Protocol 5, unchanged; no code in the service changed. Theme: everything a
 judge reads explains before it claims, in the order the research on past
 QNX hackathon winners points to: a real moment from the QNX drive, what
-Twinlane is, proof that it runs on QNX, then why QNX. Branch
-`harsh/v0.6.25`.
+Twinlane is, proof that it runs on QNX, then why QNX. Every number comes
+from `results/qnx-20261214-2025`, the QNX run of release 0.6.24 (merged from
+main): 2,098 brake answers, none late, and back 49 ms after the SIGKILL.
+Branch `harsh/v0.6.25`.
 
 ### Added
 
@@ -51,7 +53,7 @@ Twinlane is, proof that it runs on QNX, then why QNX. Branch
   codelab URL for their form fields. Captions for all fifteen pictures.
 - `docs/JUDGES.md`: one minute, two minutes, a map from each criterion to
   its evidence, an honest status table and the questions a judge may have.
-  The shadow figures are the QNX run's (1,901 scans, 88.0%).
+  The shadow figures are the QNX run's (1,851 scans, 87.6%).
 - The video storyboard explains first: the first BRAKE, what Twinlane is by
   0:20, the problem, proof it runs on QNX, how to read the dashboard, then
   why QNX in three steps, each against the same code on Linux.
