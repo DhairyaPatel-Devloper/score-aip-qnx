@@ -1,0 +1,5 @@
+demo_mixed [qnx-qemu]: perception 50 Hz, 10 ms deadline, prio 30; 2 planner client(s) at prio 10; 15 s
+
+perception: 750 requests, p50 0.733 ms, p99 1.538 ms, max 3.178 ms, deadline misses 0
+planner:    460 requests (460 full, 0 partial, 0 timeout, 0 other), 22487 tokens, 1499 tokens/s
+RESULT tag=qnx-qemu os=qnx planners=2 rate_hz=50 deadline_ms=10 n=750 p50_us=732.7 p99_us=1537.7 max_us=3178.3 misses=0 planner_reqs=460 planner_partial=0 planner_tokens=22487 rt_prio=1

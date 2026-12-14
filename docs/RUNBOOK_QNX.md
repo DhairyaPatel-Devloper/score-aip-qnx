@@ -225,7 +225,7 @@ QEMU boots with the console in your terminal and port 8080 forwarded. At the
 QNX prompt type:
 
 ```sh
-mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; sh /mnt/live.sh
+mount -t dos /dev/hd1t6 /mnt || mount -t dos /dev/hd1 /mnt; . /mnt/live.sh
 ```
 
 Open `http://localhost:8080` in a browser on the host: the dashboard is
@@ -241,7 +241,7 @@ scoreai top               # per-model latency, timeouts, partial results
 scoreai pkg list          # versions, active, last-known-good
 ```
 
-`sh /mnt/live.sh tty` runs the terminal dashboard in the foreground instead
+`. /mnt/live.sh tty` runs the terminal dashboard in the foreground instead
 (refreshes at 2 Hz over the serial line). Quit QEMU with `Ctrl-A x`.
 
 If the browser cannot connect, check inside QNX that networking is up

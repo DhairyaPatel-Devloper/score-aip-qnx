@@ -1,0 +1,37 @@
+score-aip on qnx: perception 1.0.0, aip-native-mlp 1.0.0
+
+1. six scans, each with one condition changed (true label from the generator)
+
+   condition                              truth    model        monitor
+   in domain: the training distribution   BRAKE    BRAKE        inside
+   motorway: 36-45 m/s                    BRAKE    CLEAR        OUTSIDE: ego_speed 38.62 m/s above the trained 35.08
+   creeping: 0.5-2.5 m/s                  BRAKE    CAUTION      OUTSIDE: ego_speed 0.88 m/s below the trained 2.92
+   wide road: edges 9-12 m                BRAKE    CAUTION      OUTSIDE: range[0] 19.41 m above the trained 16.74
+   spray: 10-30% of beams                 CLEAR    SENSOR_FAULT OUTSIDE: novelty 1.03x the training threshold
+   tunnel walls: 2.2-3.5 m                CLEAR    CAUTION      inside
+
+  [PASS] the service's verdict matches the offline one for all 6 scans (6/6)
+  [PASS] the scan from the training distribution is answered and not flagged
+  the model was wrong on 5 of 6 scans; the monitor flagged 4 of those 5
+  (tunnel walls: every value is inside the trained range and the novelty network
+   reconstructs them well, so the monitor does not see them; models/src/perception-1.0.0/
+   monitor.json has the rates over 5,000 scans per condition)
+
+2. the motorway scan again, asking for the trained domain only (SCOREAI_F_IN_DOMAIN)
+  [PASS] refused: input outside the model's trained domain (ego_speed 38.62 m/s above the trained 35.08)
+  [PASS] no answer: the model did not run
+  [PASS] the in-domain scan is answered: BRAKE
+
+3. what the service counted for perception
+  [PASS] perception has a monitor
+  checked 9, outside the bounds 4, novel 1, refused 1; latest: ego_speed 38.62 m/s above the trained 35.08
+
+4. the gap closed: perception 1.1.0, trained down to standstill
+  [PASS] installed: signature, hashes and monitor verified; activated (admitted: p99 129 us within the 2.0 ms budget; p50 32 us, 300 runs, model + monitor)
+   creeping: 0.5-2.5 m/s with 1.1.0: truth BRAKE, model BRAKE, monitor inside
+  [PASS] the creeping scan is inside 1.1.0's trained domain (1.0.0 flagged it)
+  [PASS] rolled back to 1.0.0, which flags it again: ego_speed 0.88 m/s below the trained 2.92
+
+RESULT os=qnx demo=odd scans=6 agree=6 flagged=4 wrong=5 wrong_flagged=4 refused=1 worst_model_us=106 upgrade=1 inside_1_1=1 right_1_1=1 rolled_back=1
+
+demo_odd: PASS (0 failed checks)

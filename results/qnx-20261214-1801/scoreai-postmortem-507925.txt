@@ -1,0 +1,68 @@
+score-aip black box of pid 507925 (v0.6.21), up 40.812 s, killed by signal 9
+pid 507925 (v0.6.21) died after 40.8 s, killed by signal 9; in flight: planner for pid 520212; last event 24.2 ms before this start
+
+last 64 events, times relative to the last one:
+ -420.065 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -420.027 ms  end     perception        pid 520212   session 1     safety  ok  35 us
+ -400.025 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -399.994 ms  end     perception        pid 520212   session 1     safety  ok  28 us
+ -389.765 ms  end     planner           pid 520212   session 8     qm  ok  40873 us
+ -389.661 ms  start   planner           pid 520212   session 9     qm  prio 2
+ -379.919 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -379.887 ms  end     perception        pid 520212   session 1     safety  ok  29 us
+ -359.881 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -359.821 ms  end     perception        pid 520212   session 1     safety  ok  55 us
+ -342.772 ms  end     planner           pid 520212   session 9     qm  ok  46853 us
+ -342.631 ms  start   planner           pid 520212   session 8     qm  prio 2
+ -339.784 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -339.739 ms  end     perception        pid 520212   session 1     safety  ok  42 us
+ -320.100 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -320.055 ms  end     perception        pid 520212   session 1     safety  ok  42 us
+ -299.828 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -299.781 ms  end     perception        pid 520212   session 1     safety  ok  44 us
+ -291.390 ms  end     planner           pid 520212   session 8     qm  ok  51120 us
+ -291.101 ms  start   planner           pid 520212   session 9     qm  prio 2
+ -279.978 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -279.951 ms  end     perception        pid 520212   session 1     safety  ok  25 us
+ -262.171 ms  end     planner           pid 520212   session 9     qm  ok  28872 us
+ -262.041 ms  start   planner           pid 520212   session 8     qm  prio 2
+ -260.102 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -260.075 ms  end     perception        pid 520212   session 1     safety  ok  25 us
+ -240.001 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -239.972 ms  end     perception        pid 520212   session 1     safety  ok  26 us
+ -236.793 ms  end     planner           pid 520212   session 8     qm  ok  25222 us
+ -236.686 ms  start   planner           pid 520212   session 9     qm  prio 2
+ -220.026 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -219.988 ms  end     perception        pid 520212   session 1     safety  ok  35 us
+ -209.675 ms  end     planner           pid 520212   session 9     qm  ok  26980 us
+ -209.543 ms  start   planner           pid 520212   session 8     qm  prio 10
+ -199.960 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -199.930 ms  end     perception        pid 520212   session 1     safety  ok  27 us
+ -180.044 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -180.015 ms  end     perception        pid 520212   session 1     safety  ok  26 us
+ -174.794 ms  end     planner           pid 520212   session 8     qm  ok  34683 us
+ -174.616 ms  start   planner           pid 520212   session 9     qm  prio 2
+ -159.844 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -159.812 ms  end     perception        pid 520212   session 1     safety  ok  30 us
+ -139.971 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -139.930 ms  end     perception        pid 520212   session 1     safety  ok  38 us
+ -133.466 ms  end     planner           pid 520212   session 9     qm  ok  41115 us
+ -133.264 ms  start   planner           pid 520212   session 8     qm  prio 2
+ -119.800 ms  start   perception        pid 520212   session 1     safety  prio 30
+ -119.758 ms  end     perception        pid 520212   session 1     safety  ok  39 us
+  -99.861 ms  start   perception        pid 520212   session 1     safety  prio 30
+  -99.807 ms  end     perception        pid 520212   session 1     safety  ok  51 us
+  -90.601 ms  end     planner           pid 520212   session 8     qm  ok  42620 us
+  -90.425 ms  start   planner           pid 520212   session 9     qm  prio 2
+  -80.113 ms  start   perception        pid 520212   session 1     safety  prio 30
+  -80.068 ms  end     perception        pid 520212   session 1     safety  ok  36 us
+  -59.817 ms  start   perception        pid 520212   session 1     safety  prio 30
+  -59.787 ms  end     perception        pid 520212   session 1     safety  ok  27 us
+  -43.894 ms  end     planner           pid 520212   session 9     qm  ok  46476 us
+  -43.753 ms  start   planner           pid 520212   session 8     qm  prio 2
+  -40.150 ms  start   perception        pid 520212   session 1     safety  prio 30
+  -40.120 ms  end     perception        pid 520212   session 1     safety  ok  28 us
+  -20.131 ms  start   perception        pid 520212   session 1     safety  prio 30
+  -20.084 ms  end     perception        pid 520212   session 1     safety  ok  45 us
+   -0.038 ms  start   perception        pid 520212   session 1     safety  prio 30
+   -0.000 ms  end     perception        pid 520212   session 1     safety  ok  34 us

@@ -1,0 +1,68 @@
+score-aip black box of pid 516117 (v0.6.21), up 41.056 s, killed by signal 9
+pid 516117 (v0.6.21) died after 41.1 s, killed by signal 9; in flight: planner for pid 528404; last event 19.8 ms before this start
+
+last 64 events, times relative to the last one:
+ -404.696 ms  end     planner           pid 528404   session 4     qm  ok  31532 us
+ -404.617 ms  start   planner           pid 528404   session 3     qm  prio 2
+ -400.060 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -400.031 ms  end     perception        pid 528404   session 1     safety  ok  26 us
+ -379.967 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -379.936 ms  end     perception        pid 528404   session 1     safety  ok  28 us
+ -377.808 ms  end     planner           pid 528404   session 3     qm  ok  26769 us
+ -377.676 ms  start   planner           pid 528404   session 4     qm  prio 10
+ -359.962 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -359.936 ms  end     perception        pid 528404   session 1     safety  ok  24 us
+ -347.260 ms  end     planner           pid 528404   session 4     qm  ok  30390 us
+ -347.182 ms  start   planner           pid 528404   session 3     qm  prio 2
+ -339.963 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -339.936 ms  end     perception        pid 528404   session 1     safety  ok  25 us
+ -319.971 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -319.934 ms  end     perception        pid 528404   session 1     safety  ok  34 us
+ -314.410 ms  end     planner           pid 528404   session 3     qm  ok  32731 us
+ -314.253 ms  start   planner           pid 528404   session 4     qm  prio 2
+ -299.755 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -299.710 ms  end     perception        pid 528404   session 1     safety  ok  41 us
+ -279.759 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -279.715 ms  end     perception        pid 528404   session 1     safety  ok  40 us
+ -261.474 ms  end     planner           pid 528404   session 4     qm  ok  52754 us
+ -261.338 ms  start   planner           pid 528404   session 3     qm  prio 2
+ -259.922 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -259.895 ms  end     perception        pid 528404   session 1     safety  ok  25 us
+ -239.714 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -239.658 ms  end     perception        pid 528404   session 1     safety  ok  52 us
+ -230.540 ms  end     planner           pid 528404   session 3     qm  ok  30771 us
+ -230.405 ms  start   planner           pid 528404   session 4     qm  prio 2
+ -219.706 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -219.667 ms  end     perception        pid 528404   session 1     safety  ok  36 us
+ -199.568 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -199.535 ms  end     perception        pid 528404   session 1     safety  ok  31 us
+ -182.136 ms  end     planner           pid 528404   session 4     qm  ok  48223 us
+ -181.958 ms  start   planner           pid 528404   session 3     qm  prio 10
+ -179.854 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -179.818 ms  end     perception        pid 528404   session 1     safety  ok  33 us
+ -159.699 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -159.652 ms  end     perception        pid 528404   session 1     safety  ok  43 us
+ -139.368 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -138.807 ms  end     perception        pid 528404   session 1     safety  ok  493 us
+ -130.784 ms  end     planner           pid 528404   session 3     qm  ok  51142 us
+ -130.658 ms  start   planner           pid 528404   session 4     qm  prio 2
+ -119.866 ms  start   perception        pid 528404   session 1     safety  prio 30
+ -119.836 ms  end     perception        pid 528404   session 1     safety  ok  27 us
+  -99.657 ms  start   perception        pid 528404   session 1     safety  prio 30
+  -99.530 ms  end     perception        pid 528404   session 1     safety  ok  124 us
+  -96.510 ms  end     planner           pid 528404   session 4     qm  ok  34119 us
+  -96.407 ms  start   planner           pid 528404   session 3     qm  prio 2
+  -79.698 ms  start   perception        pid 528404   session 1     safety  prio 30
+  -79.570 ms  end     perception        pid 528404   session 1     safety  ok  124 us
+  -59.948 ms  start   perception        pid 528404   session 1     safety  prio 30
+  -59.917 ms  end     perception        pid 528404   session 1     safety  ok  27 us
+  -39.476 ms  start   perception        pid 528404   session 1     safety  prio 30
+  -39.306 ms  end     perception        pid 528404   session 1     safety  ok  163 us
+  -38.825 ms  end     planner           pid 528404   session 3     qm  ok  57492 us
+  -38.600 ms  start   planner           pid 528404   session 4     qm  prio 2
+  -19.762 ms  start   perception        pid 528404   session 1     safety  prio 30
+  -19.737 ms  end     perception        pid 528404   session 1     safety  ok  23 us
+  -15.520 ms  end     planner           pid 528404   session 4     qm  ok  23057 us
+  -15.442 ms  start   planner           pid 528404   session 3     qm  prio 2
+   -0.031 ms  start   perception        pid 528404   session 1     safety  prio 30
+   -0.000 ms  end     perception        pid 528404   session 1     safety  ok  29 us
