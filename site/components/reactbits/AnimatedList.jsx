@@ -22,6 +22,26 @@ import './AnimatedList.css';
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 const THEMES = {
+  // Twinlane's palette (docs/BRAND.md): asphalt tiles on a darker frame, no tint
+  twinlane: {
+    '--al-frame': '#0b1015',
+    '--al-frame-edge': '#2b3540',
+    '--al-frame-highlight': 'rgba(255, 255, 255, 0.04)',
+    '--al-frame-shadow': '0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5)',
+    '--al-tile': 'linear-gradient(180deg, #151d25 0%, #10161c 100%)',
+    '--al-tile-edge': 'rgba(255, 255, 255, 0.06)',
+    '--al-tile-highlight': 'rgba(255, 255, 255, 0.07)',
+    '--al-tile-shadow': '0 4px 10px -4px rgba(0, 0, 0, 0.7)',
+    '--al-well': 'rgba(255, 255, 255, 0.05)',
+    '--al-ink': '#f3f5f6',
+    '--al-muted': '#8a949e',
+    '--al-thumb': '#2b3540',
+    '--al-ring': 'rgba(255, 212, 0, 0.55)',
+    '--al-ring-fill': 'rgba(255, 212, 0, 0.06)',
+    '--al-hover': 'brightness(1.12)',
+    '--al-press': 'brightness(0.85)',
+    '--al-active': 'brightness(1.16)'
+  },
   dark: {
     '--al-frame': 'rgba(38, 35, 46, 0.66)',
     '--al-frame-edge': 'rgba(255, 255, 255, 0.08)',
