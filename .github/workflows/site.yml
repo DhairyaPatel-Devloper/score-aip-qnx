@@ -1,0 +1,46 @@
+# The site (site/, Fumadocs on Next.js): generate it from the repository and
+# the newest QNX run with tools/make_site.py, build it as static files, and
+# keep the build as an artifact. A docs page that no longer compiles, a
+# component that breaks the static export, or a run whose files the
+# generator cannot read fails here, not on the deploy.
+# SPDX-License-Identifier: Apache-2.0
+name: site
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "docs/**", "results/**", "include/**", "tools/make_site.py", "tools/twinlane.py",
+            "tools/illustrations.py", "tools/make_replay.py", "demo/drive_ui.html", ".github/workflows/site.yml"]
+  pull_request:
+    paths: ["site/**", "docs/**", "results/**", "include/**", "tools/make_site.py", "tools/twinlane.py",
+            "tools/illustrations.py", "tools/make_replay.py", "demo/drive_ui.html", ".github/workflows/site.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: build the service and the CLI (the reference quotes their own help)
+        run: make -j"$(nproc)"
+      - name: generate the site from the newest QNX run, and build it
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          RUN=$(ls -d results/qnx-* | sort | tail -1)
+          echo "results: $RUN"
+          python3 tools/make_site.py --results "$RUN" --build
+          test -f site/out/index.html && test -f site/out/docs.html && test -f site/out/demo.html
+          echo "pages: $(find site/out -name '*.html' -not -path '*/replay/*' | wc -l)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: twinlane-site
+          path: site/out
+          retention-days: 14

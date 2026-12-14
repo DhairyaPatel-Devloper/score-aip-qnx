@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml"><img alt="ci" src="https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/CHANGELOG.md"><img alt="version 0.6.23" src="https://img.shields.io/badge/version-0.6.23-blue"></a>
+  <a href="docs/CHANGELOG.md"><img alt="version 0.6.24" src="https://img.shields.io/badge/version-0.6.24-blue"></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <img alt="QNX OS 8.0" src="https://img.shields.io/badge/QNX%20OS-8.0-informational">
   <a href="results/qnx-20261214-1801/summary.txt"><img alt="QNX run: 26 of 26 steps pass" src="https://img.shields.io/badge/QNX%20run-26%2F26%20pass-brightgreen"></a>
@@ -57,7 +57,7 @@ kernel deadline, while the LLM runs on a CPU allowance it cannot exceed.
 ## Proven on QNX OS 8.0
 
 score-aip is built with `qcc` from **QNX SDP 8.0** and run on **QNX OS 8.0**
-in QEMU (x86-64, 2 vCPUs, KVM) by one command, `scripts/qnx_run.sh all`. The
+in QEMU (x86-64, 2 vCPUs, KVM) by one command, `./twinlane test` (`scripts/qnx_run.sh all`). The
 latest run, from a clean build with no compiler warnings:
 **26 of 26 steps pass** and **21 of 21 drive checks pass**. Everything it
 measured is committed in

@@ -66,7 +66,7 @@ export function Demo() {
               displayScrollbar={false}
               width="100%"
               maxHeight={420}
-              theme="dark"
+              theme="twinlane"
               accentColor="#FFD400"
               onItemSelect={(it) => send({ cmd: 'seek', t: Math.max(0, it.t) })}
               renderItem={(it) => (
