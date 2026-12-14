@@ -57,7 +57,7 @@ kernel deadline, while the LLM runs on a CPU allowance it cannot exceed.
 ## Proven on QNX OS 8.0
 
 score-aip is built with `qcc` from **QNX SDP 8.0** and run on **QNX OS 8.0**
-in QEMU (x86-64, 2 vCPUs, KVM) by one command, `scripts/qnx_run.sh all`. The
+in QEMU (x86-64, 2 vCPUs, KVM) by one command, `./twinlane test` (`scripts/qnx_run.sh all`). The
 latest run, from a clean build with no compiler warnings:
 **26 of 26 steps pass** and **21 of 21 drive checks pass**. Everything it
 measured is committed in
