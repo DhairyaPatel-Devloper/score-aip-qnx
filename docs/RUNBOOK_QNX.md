@@ -177,6 +177,10 @@ What good looks like:
   `budget check skipped`, the sporadic policy or real-time priorities were
   refused; keep the result and send it.
 - `secpol.txt`: `demo_secpol: PASS`, with denials counted.
+- `fuzz.txt`: `demo_fuzz: PASS`, with `1500 hostile inputs to perception:
+  ... answered, ... refused outside its domain, ... rejected as invalid, ...
+  timed out, 0 other`: random inputs went through the domain monitor and
+  the model on QNX too, and every reply was a defined outcome.
 
 Then commit the results (they are the evidence the judges see), with the
 side-by-side table in docs/RESULTS.md filled from them:

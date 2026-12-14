@@ -14,6 +14,34 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.8] - 2026-12-13
+
+Protocol 5, unchanged. Theme: make the last steps safe to take in a hurry.
+The steps that come after the QNX run and at release time, when there is
+least time, now refuse a mistake instead of quietly making it, and the
+release is rehearsed on every push. Branch `harsh/v0.6.8`.
+
+### Better than 0.6.7
+
+| | 0.6.7 | 0.6.8 |
+|---|---|---|
+| `compare_results.py --write docs/RESULTS.md` with a mistyped QNX results directory | read it as an empty run and replaced the measured table with "not recorded" in every row, silently | refuses it, and a directory without `results.txt`; the document is left alone |
+| The release workflow's tarballs and notes | tried only when a tag is pushed | rehearsed in CI on every push (`tools/release_dry_run.sh`) |
+| A release rehearsal with the full suite | in this checkout, which has git-ignored files a fresh one lacks | `tools/release_dry_run.sh -t` in a clean worktree before the push (0.6.7's link check passed here and failed on CI's fresh checkout for that reason; fixed in 0.6.7) |
+| What the QNX run's `fuzz.txt` should say | not described | the hostile-input counts, "0 other" |
+| docs/CONTEXT.md, read first by contributors and coding agents | still described v0.2 | the release state, the tools since, and their rules |
+
+### Added
+
+- `tests/test_compare_results.py`, in `make test`.
+- A CI step: `tools/release_dry_run.sh "v$(make -s version)" HEAD`.
+
+### Changed
+
+- `tools/compare_results.py` refuses a missing directory, and one without
+  `results.txt` when writing.
+- docs/RUNBOOK_QNX.md (`fuzz.txt`), docs/CONTEXT.md.
+
 ## [0.6.7] - 2026-12-13
 
 Protocol 5, unchanged. Theme: aim the tests where the attacks and the
