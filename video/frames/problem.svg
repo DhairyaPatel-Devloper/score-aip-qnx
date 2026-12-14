@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
 <defs><marker id="head-7f93a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7f93a6"/></marker><marker id="head-3ddc97" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3ddc97"/></marker><marker id="head-4da3ff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4da3ff"/></marker><marker id="head-ff4d4d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff4d4d"/></marker><marker id="head-ffb000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb000"/></marker><marker id="head-d9e4ec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9e4ec"/></marker></defs>
 <rect width="1920" height="1080" fill="#0e1a24"/>
-<text x="120" y="168" font-family="Fira Sans" font-size="68" font-weight="600" fill="#d9e4ec" text-anchor="start" >One chip. Two very different AIs.</text>
+<text x="120" y="168" font-family="Barlow" font-size="68" font-weight="600" fill="#d9e4ec" text-anchor="start" >One chip. Two very different AIs.</text>
 <rect x="220" y="260" width="1480" height="640" rx="24" fill="#122230" stroke="#213649" stroke-width="2" />
 <line x1="290" y1="236" x2="290" y2="260" stroke="#213649" stroke-width="6" />
 <line x1="290" y1="900" x2="290" y2="924" stroke="#213649" stroke-width="6" />
@@ -47,7 +47,7 @@
 <line x1="1700" y1="750" x2="1724" y2="750" stroke="#213649" stroke-width="6" />
 <line x1="196" y1="855" x2="220" y2="855" stroke="#213649" stroke-width="6" />
 <line x1="1700" y1="855" x2="1724" y2="855" stroke="#213649" stroke-width="6" />
-<text x="300" y="350" font-family="Fira Sans" font-size="30" font-weight="500" fill="#3ddc97" text-anchor="start" >Brake model: asks every 20 ms, needs the answer within 10 ms</text>
+<text x="300" y="350" font-family="Barlow" font-size="30" font-weight="500" fill="#3ddc97" text-anchor="start" >Brake model: asks every 20 ms, needs the answer within 10 ms</text>
 <rect x="300.0" y="385" width="39.6" height="70" rx="6" fill="#3ddc97" stroke="none" stroke-width="2" />
 <line x1="432.0" y1="375" x2="432.0" y2="465" stroke="#3ddc97" stroke-width="2" stroke-dasharray="6 6"/>
 <rect x="564.0" y="385" width="39.6" height="70" rx="6" fill="#3ddc97" stroke="none" stroke-width="2" />
@@ -59,23 +59,23 @@
 <line x1="960.0" y1="375" x2="960.0" y2="465" stroke="#3ddc97" stroke-width="2" stroke-dasharray="6 6"/>
 <rect x="828.0" y="385" width="39.6" height="70" rx="6" fill="none" stroke="#3ddc97" stroke-width="3" />
 <rect x="1026.0" y="385" width="39.6" height="70" rx="6" fill="#ff4d4d" stroke="none" stroke-width="2" />
-<text x="1026.0" y="505" font-family="Fira Sans" font-size="30" font-weight="600" fill="#ff4d4d" text-anchor="start" >answered at 55 ms: late, so wrong</text>
-<text x="300" y="590" font-family="Fira Sans" font-size="30" font-weight="500" fill="#4da3ff" text-anchor="start" >Co-pilot (a language model): wants the whole CPU</text>
+<text x="1026.0" y="505" font-family="Barlow" font-size="30" font-weight="600" fill="#ff4d4d" text-anchor="start" >answered at 55 ms: late, so wrong</text>
+<text x="300" y="590" font-family="Barlow" font-size="30" font-weight="500" fill="#4da3ff" text-anchor="start" >Co-pilot (a language model): wants the whole CPU</text>
 <rect x="696.0" y="620" width="330.0" height="70" rx="6" fill="#4da3ff" stroke="none" stroke-width="2" />
 <line x1="300" y1="760" x2="1620" y2="760" stroke="#7f93a6" stroke-width="2" />
 <line x1="300.0" y1="752" x2="300.0" y2="768" stroke="#7f93a6" stroke-width="2" />
-<text x="300.0" y="806" font-family="Fira Sans" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >0 ms</text>
+<text x="300.0" y="806" font-family="Barlow" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >0 ms</text>
 <line x1="564.0" y1="752" x2="564.0" y2="768" stroke="#7f93a6" stroke-width="2" />
-<text x="564.0" y="806" font-family="Fira Sans" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >20 ms</text>
+<text x="564.0" y="806" font-family="Barlow" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >20 ms</text>
 <line x1="828.0" y1="752" x2="828.0" y2="768" stroke="#7f93a6" stroke-width="2" />
-<text x="828.0" y="806" font-family="Fira Sans" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >40 ms</text>
+<text x="828.0" y="806" font-family="Barlow" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >40 ms</text>
 <line x1="1092.0" y1="752" x2="1092.0" y2="768" stroke="#7f93a6" stroke-width="2" />
-<text x="1092.0" y="806" font-family="Fira Sans" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >60 ms</text>
+<text x="1092.0" y="806" font-family="Barlow" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >60 ms</text>
 <line x1="1356.0" y1="752" x2="1356.0" y2="768" stroke="#7f93a6" stroke-width="2" />
-<text x="1356.0" y="806" font-family="Fira Sans" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >80 ms</text>
+<text x="1356.0" y="806" font-family="Barlow" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >80 ms</text>
 <line x1="1620.0" y1="752" x2="1620.0" y2="768" stroke="#7f93a6" stroke-width="2" />
-<text x="1620.0" y="806" font-family="Fira Sans" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >100 ms</text>
-<text x="960" y="862" font-family="Fira Sans" font-size="28" font-weight="400" fill="#7f93a6" text-anchor="middle" >one CPU, shared</text>
+<text x="1620.0" y="806" font-family="Barlow" font-size="26" font-weight="400" fill="#7f93a6" text-anchor="middle" >100 ms</text>
+<text x="960" y="862" font-family="Barlow" font-size="28" font-weight="400" fill="#7f93a6" text-anchor="middle" >one CPU, shared</text>
 <rect x="120" y="960" width="567.1999999999999" height="52" rx="26" fill="none" stroke="#213649" stroke-width="2" />
-<text x="146" y="994" font-family="Fira Sans" font-size="24" font-weight="400" fill="#7f93a6" text-anchor="start" >150+ ECUs in some premium cars · McKinsey</text>
+<text x="146" y="994" font-family="Barlow" font-size="24" font-weight="400" fill="#7f93a6" text-anchor="start" >150+ ECUs in some premium cars · McKinsey</text>
 </svg>
