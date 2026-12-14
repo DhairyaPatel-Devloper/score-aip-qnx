@@ -79,17 +79,21 @@ static inline void aip_bb_name(const char *endpoint, char *out, size_t len)
 }
 
 /* Copy the ring's events in the order they happened. Returns how many. */
-/* What a DOMAIN event says, for scoreai blackbox and the post-mortem. */
+/* What a DOMAIN event says, for scoreai blackbox and the post-mortem. The
+ * novelty is shown only when it is the reason (SCOREAI_MON_NOVEL): an input
+ * outside its bounds alone can look ordinary to the autoencoder. */
 static inline void aip_bb_domain_desc(const aip_bb_entry_t *e, char *out, size_t cap)
 {
     if (!e->status) {
         snprintf(out, cap, "back inside the trained domain");
         return;
     }
-    snprintf(out, cap, "outside the trained domain (%s%s%s), novelty %.2fx",
-             (e->status & SCOREAI_MON_BOUNDS) ? "bounds" : "",
-             (e->status & SCOREAI_MON_BOUNDS) && (e->status & SCOREAI_MON_NOVEL) ? ", " : "",
-             (e->status & SCOREAI_MON_NOVEL) ? "novel" : "", (double)e->dur_us / 1000.0);
+    int bounds = (e->status & SCOREAI_MON_BOUNDS) != 0, novel = (e->status & SCOREAI_MON_NOVEL) != 0;
+    if (novel)
+        snprintf(out, cap, "outside the trained domain (%snovel, %.2fx the threshold)",
+                 bounds ? "bounds; " : "", (double)e->dur_us / 1000.0);
+    else
+        snprintf(out, cap, "outside the trained domain (bounds)");
 }
 
 static inline size_t aip_bb_snapshot(const aip_bb_t *bb, aip_bb_entry_t *out, size_t cap)

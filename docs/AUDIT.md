@@ -105,7 +105,16 @@ SDP 8.0 reference pages, together with how the code uses each result:
 | `shm_create_handle()` | `int (int fd, pid_t pid, int flags, shm_handle_t *handlep, unsigned options)`, single use, only for `pid` | read-only handle for the service's PID, options 0 | [link](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/s/shm_create_handle.html) |
 | `shm_open_handle()` | `int (shm_handle_t handle, int flags)` | `O_RDONLY`, then `mmap()` | [link](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/s/shm_open_handle.html) |
 
-All eight match the stubs and the code. Earlier checks against the same
+All eight match the stubs and the code.
+
+0.6.3 added the supervisor's wait for SIGCHLD, checked the same way:
+
+| Call | 8.0 synopsis and behaviour | How the code uses it | Page |
+|---|---|---|---|
+| `sigtimedwait()` | `int (const sigset_t *set, siginfo_t *info, const struct timespec *timeout)`; the timeout is a relative interval on `CLOCK_MONOTONIC`; -1 with `EAGAIN` when it expires, `EINTR` when a caught signal interrupts; `EINVAL` if `tv_nsec` is 1e9 or more. The page warns that a signal arriving just before it is blocked is lost, and suggests a flag set by a handler | `info` `NULL`; 50 ms (the heartbeat period) or 1 s; every return just means "look again". The lost-signal race is covered without a handler: a child that dies before SIGCHLD is blocked stays a zombie, and `waitpid(WNOHANG)` runs before every wait | [link](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/s/sigtimedwait.html) |
+| `sigprocmask()` | `int (int how, const sigset_t *set, sigset_t *oset)`; on QNX it changes the calling thread's mask, and a signal every thread blocks stays pending on the process | the supervisor is single-threaded, so its thread mask is the process mask: SIGCHLD is blocked once the child is spawned (the child is not born with it blocked) and unblocked before the next spawn; a death still pending then is discarded, as SIGCHLD's default is to ignore it | [link](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/s/sigprocmask.html) |
+
+Earlier checks against the same
 documentation: `_NTO_CHF_COID_DISCONNECT` and `_PULSE_CODE_COIDDEATH`
 (`ChannelCreate()`), and that `trace_logi()`/`trace_logf()` need no
 `PROCMGR_AID_TRACE`. The real proof is still the qcc build:

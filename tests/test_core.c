@@ -358,7 +358,7 @@ static void test_blackbox(void)
             aip_bb_record(AIP_BB_END, 4242, i, AIP_DOMAIN_SAFETY, "perception", 0, 30, 60000);
         }
         aip_bb_record(AIP_BB_DOMAIN, 4242, 3, AIP_DOMAIN_SAFETY, "perception",
-                      SCOREAI_MON_CHECKED | SCOREAI_MON_BOUNDS, 0, 1500000);   /* novelty 1.5x */
+                      SCOREAI_MON_CHECKED | SCOREAI_MON_BOUNDS | SCOREAI_MON_NOVEL, 0, 1500000);  /* 1.5x */
         aip_bb_record(AIP_BB_START, 4343, 7, AIP_DOMAIN_QM, "planner", 0, 10, 0);
         _exit(0);                           /* no aip_bb_close(): a crash */
     }
@@ -384,8 +384,8 @@ static void test_blackbox(void)
     if (aip_read_file(pm, 1u << 20, &txt, &tn) == 0) {
         char *t = calloc(1, tn + 1);
         if (t) memcpy(t, txt, tn);
-        CHECK(t && strstr(t, "  domain  ") && strstr(t, "outside the trained domain (bounds), novelty 1.50x"),
-              "the report says when the input left the trained domain");
+        CHECK(t && strstr(t, "  domain  ") && strstr(t, "outside the trained domain (bounds; novel, 1.50x the threshold)"),
+              "the report says when the input left the trained domain, and why");
         free(t);
         free(txt);
     }
@@ -681,8 +681,8 @@ static void check_domain_events(const char *ep, uint32_t session)
     CHECK_EQ(seen, 2, "two changes of the verdict recorded, not one per scan");
     char d[96];
     aip_bb_domain_desc(&first, d, sizeof(d));
-    CHECK((first.status & AIP_MON_BOUNDS) && !strncmp(d, "outside the trained domain (bounds", 34),
-          "first it went outside: %s", d);
+    CHECK((first.status & AIP_MON_BOUNDS) && !strcmp(d, "outside the trained domain (bounds)"),
+          "first it went outside, on its bounds alone (novelty is no reason here): %s", d);
     aip_bb_domain_desc(&second, d, sizeof(d));
     CHECK(second.status == 0 && !strcmp(d, "back inside the trained domain"), "then it came back: %s", d);
     munmap(bb, sizeof(aip_bb_t));

@@ -110,12 +110,15 @@ void aip_hb_desc(char *out, unsigned len)
         snprintf(out, len, "off (not supervised with -W)");
         return;
     }
-    unsigned hang = aip_hb_hang_ms();
+    unsigned hang = aip_hb_hang_ms(), start = aip_hb_start_ms();
+    char lim[48];
+    if (start) snprintf(lim, sizeof(lim), ", start-up limit %u ms", start);
+    else snprintf(lim, sizeof(lim), ", no start-up limit");
     if (hang)
-        snprintf(out, len, "every %u ms to the supervisor, hang limit %u ms (%u beats skipped)",
-                 AIP_HB_PERIOD_MS, hang, (unsigned)atomic_load(&g_hb->stalls));
+        snprintf(out, len, "every %u ms to the supervisor, hang limit %u ms%s (%u beats skipped)",
+                 AIP_HB_PERIOD_MS, hang, lim, (unsigned)atomic_load(&g_hb->stalls));
     else
-        snprintf(out, len, "every %u ms, hang detection off (SCOREAI_HANG_MS=0)", AIP_HB_PERIOD_MS);
+        snprintf(out, len, "every %u ms, hang detection off (SCOREAI_HANG_MS=0)%s", AIP_HB_PERIOD_MS, lim);
 }
 
 aip_hb_t *aip_hb_create(char *name, unsigned len)

@@ -13,6 +13,10 @@
  * up on, so a broken configuration cannot spin. "During start-up" means
  * before it beat (it beats once its endpoint is up), not "within a second":
  * a service that crashes 300 ms after it began serving comes back at once.
+ * A storm of such crashes (a request that kills it, retried at once) is
+ * slowed down instead: from the fifth restart within 10 s, each start waits
+ * 500 ms, so a broken model cannot turn the supervisor into a CPU hog; the
+ * service is never given up on, since it does start.
  * A service that hangs instead of dying (stopped, deadlocked) is caught by
  * alive supervision: it beats into a shared object every 50 ms, and a beat
  * older than SCOREAI_HANG_MS (default 500) gets it killed and restarted
@@ -50,6 +54,9 @@ extern char **environ;
 
 #define FAST_FAIL_NS   1000000000ull     /* a child that dies within 1 s ... */
 #define FAST_FAIL_MAX  5                 /* ... five times in a row: give up */
+#define STORM_N        5                 /* this many restarts of a service that was up ... */
+#define STORM_NS       10000000000ull    /* ... within 10 s are a storm: */
+#define STORM_PAUSE_MS 500u              /* each further start waits this long (never given up on) */
 
 static volatile sig_atomic_t g_stop;
 static volatile pid_t g_child;
@@ -95,6 +102,8 @@ int aip_supervise(int argc, char **argv)
     sigaddset(&chld, SIGCHLD);
 
     unsigned restarts = 0, fast = 0;
+    uint64_t recent[STORM_N] = { 0 };          /* times of the last restarts of a service that was up */
+    unsigned nrecent = 0;
     while (!g_stop) {
         char num[16];
         snprintf(num, sizeof(num), "%u", restarts);
@@ -181,6 +190,16 @@ int aip_supervise(int argc, char **argv)
         if (fast) {                                 /* a crash loop slows down */
             aip_log("supervisor: start-up failure %u in a row; next start in %u ms", fast, 200u * fast);
             pause_ms(200u * fast);
+        } else {                                    /* it was up: at once, unless it is storming */
+            uint64_t now = aip_now_ns();
+            recent[nrecent % STORM_N] = now;
+            nrecent++;
+            uint64_t oldest = recent[nrecent % STORM_N];   /* the first of the last STORM_N */
+            if (nrecent >= STORM_N && now - oldest < STORM_NS) {
+                aip_log("supervisor: %u restarts in %.1f s; next start in %u ms", STORM_N,
+                        (double)(now - oldest) / 1e9, STORM_PAUSE_MS);
+                pause_ms(STORM_PAUSE_MS);
+            }
         }
     }
     aip_hb_destroy(hb, hb_name);

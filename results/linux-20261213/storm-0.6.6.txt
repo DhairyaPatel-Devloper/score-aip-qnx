@@ -1,0 +1,9 @@
+# A client that crashes a supervised service in a tight loop for 5 s
+# (scoreai crash, then scoreai wait, again and again); empty store; same client.
+# CPU: the supervisor's own time plus its reaped services' (/proc/<pid>/stat 14-17).
+0.6.5: 5 s crash loop: 490 restarts (0 held 500 ms), supervisor and services used 0.74 s of CPU
+0.6.6: 5 s crash loop: 14 restarts (10 held 500 ms), supervisor and services used 0.02 s of CPU
+
+# tools/measure_restart.sh on 0.6.6: rare crashes are still restarted at once
+4 crashes: back 4 times, median 1.2 ms, max 5.3 ms
+7 crashes: the fifth to seventh restarts held 500 ms as a crash storm (503.2, 502.7, 502.9 ms)

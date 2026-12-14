@@ -9,6 +9,7 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.6](CHANGELOG.md#066---2026-12-13) | 2026-12-13 | 5 | A crash storm is slowed down; the release workflow rehearsed for every tag; the SIGCHLD wait checked against the QNX 8.0 pages |
 | [0.6.5](CHANGELOG.md#065---2026-12-13) | 2026-12-13 | 5 | The demo, the codelab and the tests wait instead of guessing and leave nothing behind; the QNX codelabs version generated from the checked one |
 | [0.6.4](CHANGELOG.md#064---2026-12-13) | 2026-12-13 | 5 | A start-up hang is caught; `wait` says why it cannot use a service; domain events in the black box; `scoreai help` |
 | [0.6.3](CHANGELOG.md#063---2026-12-13) | 2026-12-13 | 5 | The codelab runs in CI as written; crashes restarted in about 5 ms however soon they come; an orderly stop is not a crash |
@@ -60,8 +61,12 @@ section instead of a dated one.
    `python3 tools/compare_results.py results/linux-<date> results/qnx-<date>/ --write docs/RESULTS.md`.
    Commit `results/qnx-*` and `docs/RESULTS.md`.
 5. **Merge** the release PR into `main` with a merge commit.
-6. **Tag** the merge commit and push the tag:
+6. **Tag** the merge commit and push the tag. Rehearse first:
+   `tools/release_dry_run.sh vX.Y.Z <commit>` runs the workflow's build,
+   version check, tarballs and release notes in a throwaway worktree (`-t`
+   adds `make test`) and says `ready` or which step would fail.
    ```sh
+   tools/release_dry_run.sh vX.Y.Z <merge commit>
    git tag -a vX.Y.Z -m "score-aip X.Y.Z" <merge commit>
    git push origin vX.Y.Z
    ```
