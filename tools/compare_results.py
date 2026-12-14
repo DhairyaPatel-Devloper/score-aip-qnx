@@ -141,6 +141,12 @@ def table(dirs):
         "trained domain, frames the lane rule held",
         lambda d, r: (f"{r['drive']['dom_frames']} flagged, {r['drive']['dom_held']} held"
                       if 'dom_frames' in r.get('drive', {}) else None))
+    row("Drive with perception 1.1.0 in shadow (0.6.18 on): scans compared before the crash test, agreement, "
+        "dropped, the shadow's run time p99",
+        lambda d, r: (f"{int(r['drive']['shadow_n']):,} compared, "
+                      f"{100.0 * float(r['drive']['shadow_agree']) / float(r['drive']['shadow_n']):.1f}% agree, "
+                      f"{r['drive']['shadow_dropped']} dropped, p99 {r['drive']['shadow_p99_us']} us"
+                      if int(r.get('drive', {}).get('shadow_n', 0)) > 0 else None))
     row("Operating-domain monitor (`demo_odd`): the service's verdict matches the offline one; "
         "wrong answers flagged; out-of-domain request refused",
         lambda d, r: (f"{r['odd']['agree']}/{r['odd']['scans']} match; {r['odd']['wrong_flagged']} of "
