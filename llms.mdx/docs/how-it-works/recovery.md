@@ -37,8 +37,8 @@ On QNX the same session answered again <Num of="qnx.hang" digits={0} unit=" ms" 
 A loop that finds out about a dead service only when its next call fails can lose a whole period. On QNX it can be told at once: a channel created with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse for each connection whose server channel is destroyed, with the connection ID as its value. `scoreai_connection_fd()` gives the library's connection ID to match it against.
 
 ```text title="demo_death on QNX OS 8.0 (death.txt)"
-killed the service (pid 1454100) between two 20 ms ticks; the loop was told by a _PULSE_CODE_COIDDEATH pulse 0.311 ms later, naming the library's own connection
-perception answered again 45.8 ms after the kill; 1 tick ran the fail-safe meanwhile
+killed the service (pid 1454100) between two 20 ms ticks; the loop was told by a _PULSE_CODE_COIDDEATH pulse 0.171 ms later, naming the library's own connection
+perception answered again 42.8 ms after the kill; 1 tick ran the fail-safe meanwhile
 ```
 
 Told in <Num of="qnx.death" digits={3} unit=" ms" /> on QNX, by the kernel. Linux learns the same from `POLLHUP` on the socket, in <Num of="linux.death" digits={3} unit=" ms" />.

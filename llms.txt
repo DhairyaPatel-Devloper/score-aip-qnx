@@ -23,7 +23,8 @@
 - [The kernel trace](/llms.mdx/docs/results/kernel-trace.md): The QNX kernel's own record of the run, read back independently of the service's measurements.
 
 - **Guides**
-- [For judges](/llms.mdx/docs/guides/judges.md): The four criteria, each with the code and the output that show it.
+- [For judges](/llms.mdx/docs/guides/judges.md): One minute, two minutes, then each criterion with the code and the output that show it.
+- [Explain it to anyone](/llms.mdx/docs/guides/explain.md): How to explain Twinlane to someone who knows nothing: the setup, the dashboard point by point, the words to use.
 - [Codelab](/llms.mdx/docs/guides/codelab.md): Seventeen steps on the service, every command and output checked in CI.
 - [Run it on QNX](/llms.mdx/docs/guides/runbook-qnx.md): Build and run on QNX OS 8.0, in QEMU or on hardware.
 

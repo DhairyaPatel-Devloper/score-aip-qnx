@@ -1,5 +1,5 @@
-slow request (prio 10, 500 ms): success after 1000.6 ms
-urgent request (prio 30, 1 ms, deadline 50 ms): success after 2.0 ms
+slow request (prio 10, 500 ms): success after 1007.1 ms
+urgent request (prio 30, 1 ms, deadline 50 ms): success after 1.9 ms
   [PASS] urgent request was not blocked behind the slow one
   [PASS] slow request still completed
 inside the service: slow request ran at priority 10, urgent at 30

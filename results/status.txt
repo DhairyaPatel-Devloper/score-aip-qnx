@@ -1,4 +1,4 @@
-score-aip 0.6.22 on qnx, pid 806933, protocol v5, up 0.0 s, developer mode
+score-aip 0.6.24 on qnx, pid 806933, protocol v5, up 0.0 s, developer mode
 runtimes:     aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable
 QM workers:   1, SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1
 Access:       secpol, no policy: SECPOL_scoreai_<perm>_GID or root

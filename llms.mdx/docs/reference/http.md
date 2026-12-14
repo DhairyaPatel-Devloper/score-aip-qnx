@@ -40,15 +40,15 @@ Each message is `data: {json}`, one frame of the drive. The fields:
 
 ```json title="a frame from the QNX run (first fields)"
 {
- "t": 20.94,
+ "t": 21.06,
  "os": "qnx",
  "tag": "qnx-qemu",
- "v": 5.34,
- "obst": 21.0,
+ "v": 4.98,
+ "obst": 20.4,
  "kind": "pedestrian",
  "road": "wet",
  "cls": "CAUTION",
- "raw": "CAUTION",
+ "raw": "CLEAR",
  "mode": "CAUTION",
  "fault": 0,
  "collisions": 0

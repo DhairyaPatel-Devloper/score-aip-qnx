@@ -13,10 +13,10 @@
   [PASS] perception came back after the crash test (supervised restart)
   [PASS] the new service's black box reported the crash (killed by signal 9)
   [PASS] planner CPU time measured
-  [PASS] the shadow compared scans before the crash test (1901 compared, 0 dropped)
+  [PASS] the shadow compared scans before the crash test (1851 compared, 0 dropped)
   [PASS] the shadow's report reached the timeline
-  [PASS] the dashboard showed the shadow live (362 frames with its numbers)
+  [PASS] the dashboard showed the shadow live (364 frames with its numbers)
   [PASS] no perception deadline miss
   [PASS] perception's monitor flagged frames outside its trained domain
   [PASS] no out-of-domain CLEAR moved the car towards an obstacle in its lane
-RESULT tag=qnx-qemu os=qnx demo=drive seconds=42.0 perception_n=2092 p50_us=138.5 p99_us=719.8 max_us=1581.2 misses=0 jitter_p99_us=1144.3 jitter_max_us=3116.4 collisions=0 plans=43 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=1090 rt_prio=1 restarts=1 outage_ms=167.3 unavail=8 model_p50_us=31.8 ipc_p50_us=99.6 dom_frames=1057 dom_held=111 shadow_n=1901 shadow_agree=1672 shadow_differ=229 shadow_dropped=0 shadow_p99_us=100
+RESULT tag=qnx-qemu os=qnx demo=drive seconds=42.0 perception_n=2098 p50_us=84.2 p99_us=771.0 max_us=2200.9 misses=0 jitter_p99_us=1542.4 jitter_max_us=4300.6 collisions=0 plans=43 full=42 partial=0 timeout=0 assistants=2 assistant_reqs=1781 rt_prio=1 restarts=1 outage_ms=49.0 unavail=2 model_p50_us=19.0 ipc_p50_us=64.9 dom_frames=1055 dom_held=111 shadow_n=1851 shadow_agree=1622 shadow_differ=229 shadow_dropped=0 shadow_p99_us=31

@@ -1,8 +1,8 @@
 # What the QNX kernel trace shows
 
-Source: `kernel_trace.txt` (traceprinter output of a tracelogger capture). Window 1999.7 ms on 2 CPUs, 17973 kernel events, 619 of them inserted by score-aip 0.6.22.
+Source: `kernel_trace.txt` (traceprinter output of a tracelogger capture). Window 2000.1 ms on 2 CPUs, 18994 kernel events, 875 of them inserted by score-aip 0.6.24.
 
-Every number below comes from kernel timestamps: the clock the kernel stamps on each scheduling and message event, converted at 2524377341 cycles per second.
+Every number below comes from kernel timestamps: the clock the kernel stamps on each scheduling and message event, converted at 2518446415 cycles per second.
 
 ## Safety requests (perception)
 
@@ -10,23 +10,23 @@ Every number below comes from kernel timestamps: the clock the kernel stamps on 
 
 | Measured by the kernel | p50 | p99 | max |
 |---|---|---|---|
-| Client blocked: send to reply | 104.1 | 327.6 | 332.6 |
-| Model running (start to done) | 36.1 | 166.5 | 167.7 |
-| Send to model start | 62.0 | 240.8 | 280.5 |
+| Client blocked: send to reply | 51.0 | 102.2 | 106.2 |
+| Model running (start to done) | 17.1 | 25.6 | 32.8 |
+| Send to model start | 32.5 | 81.4 | 85.6 |
 
 **No preemption:** while each safety request was being served, no other thread ran in place of its server thread.
 
 ## Where the LLM ran
 
-53 planner (QM) jobs ran on worker thread tid 2, on CPU 1.
+117 planner (QM) jobs ran on worker thread tid 2, on CPU 1.
 The service confined them to CPU 1 (`-Q cpu=`, a ThreadCtl runmask): the kernel kept them there.
 
 ## CPU time by role over the window
 
 | CPU | safety request threads | QM workers | other score-aip | clients | idle | other |
 |---|---|---|---|---|---|---|
-| 0 | 0.7% | 0.0% | 0.0% | 0.4% | 96.1% | 2.9% |
-| 1 | 0.1% | 98.6% | 0.0% | 0.0% | 0.0% | 1.2% |
+| 0 | 0.3% | 0.0% | 0.0% | 0.2% | 98.1% | 1.4% |
+| 1 | 0.2% | 99.3% | 0.0% | 0.1% | 0.0% | 0.5% |
 
 ## Deadlines
 

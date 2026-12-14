@@ -6,6 +6,10 @@ A car's computer has to run AI with very different stakes side by side. The mode
 
 <StoryPair a="one-lane" b="two-lanes" />
 
+<Callout title="New to cars, AI or QNX?">
+[Explain it to anyone](/docs/guides/explain) tells the whole idea in plain words: the setup, the dashboard point by point, and why QNX, in one sentence each.
+</Callout>
+
 ## What it promises, and what the QNX run measured [#what-it-promises-and-what-the-qnx-run-measured]
 
 On <Num of="run.date" />, the whole test suite ran on QNX OS 8.0 in a virtual machine: <Num of="run.steps_ok" /> of <Num of="run.steps" /> steps passed, and <Num of="run.checks_ok" /> of <Num of="run.checks" /> checks on the recorded drive.
@@ -53,7 +57,7 @@ This is the real dashboard replaying the drive recorded on QNX: a pedestrian, a 
 </Cards>
 
 <Callout title="Judging?">
-[For judges](/docs/guides/judges) maps each of the four criteria to the code and the output that show it, on one page.
+[For judges](/docs/guides/judges) has what to read in one minute and what to try in two, then maps each criterion and both bonus prizes to the code and the output that show it.
 </Callout>
 
 # The problem (/docs/problem)
@@ -556,8 +560,8 @@ On QNX the same session answered again <Num of="qnx.hang" digits={0} unit=" ms" 
 A loop that finds out about a dead service only when its next call fails can lose a whole period. On QNX it can be told at once: a channel created with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse for each connection whose server channel is destroyed, with the connection ID as its value. `scoreai_connection_fd()` gives the library's connection ID to match it against.
 
 ```text title="demo_death on QNX OS 8.0 (death.txt)"
-killed the service (pid 1454100) between two 20 ms ticks; the loop was told by a _PULSE_CODE_COIDDEATH pulse 0.311 ms later, naming the library's own connection
-perception answered again 45.8 ms after the kill; 1 tick ran the fail-safe meanwhile
+killed the service (pid 1454100) between two 20 ms ticks; the loop was told by a _PULSE_CODE_COIDDEATH pulse 0.171 ms later, naming the library's own connection
+perception answered again 42.8 ms after the kill; 1 tick ran the fail-safe meanwhile
 ```
 
 Told in <Num of="qnx.death" digits={3} unit=" ms" /> on QNX, by the kernel. Linux learns the same from `POLLHUP` on the socket, in <Num of="linux.death" digits={3} unit=" ms" />.
@@ -1064,39 +1068,76 @@ The capture itself, `score-aip.kev`, is in the results folder for anyone who wan
 
 # For judges (/docs/guides/judges)
 
-Twinlane (the code is score-aip) in one sentence: one QNX OS 8.0 service runs a car's safety AI and
-its language-model co-pilot side by side. The safety model answers at its
-caller's priority within a deadline the kernel enforces, the co-pilot gets a
-CPU allowance, and every model is a signed package that can be rolled back.
+Everything you need to judge Twinlane in a few minutes, with links to the
+evidence. If you only have one minute, read the first section and open the
+[drive demo](https://twinlane.dualmindlab.tech/demo).
 
-The four criteria carry equal weight, so this page gives each one the same
-treatment: what we claim, where the code is, and where you can see it work.
-Every number here has a file behind it.
+## In one minute [#in-one-minute]
 
-## Five minutes [#five-minutes]
+- **What it is:** one QNX OS 8.0 service that runs a car's brake AI and its
+  LLM co-pilot side by side, each in its own lane. Its code is called
+  score-aip.
+- **The one moment:** in our drive on QNX, a pedestrian steps out 31 m
+  ahead of a car doing 61 km/h, while the co-pilot is using 99% of its CPU.
+  The brake answer still comes back on time. In the whole 42 s drive, 0 of
+  2,098 brake answers were late against their 10 ms deadline.
+- **Why QNX:** a QNX message carries its sender's priority, so the brake is
+  served at the brake's priority, 30 (the same code on Linux: 0). The
+  co-pilot runs under QNX sporadic scheduling, held to 20% of a CPU beside a
+  CPU hog (Linux: 8%). The kernel's own trace shows 0 of 100 brake requests
+  preempted.
+- **Try it without installing anything:** the drive recorded on QNX replays
+  in the real dashboard at
+  [twinlane.dualmindlab.tech/demo](https://twinlane.dualmindlab.tech/demo).
+  Jump to the brake, the forged update, the crash.
+- **Honest status:** the service, the models and QNX are real; the car and
+  its sensor are simulated; the numbers come from QNX OS 8.0 in QEMU on a
+  laptop, not a car computer. A research prototype, not certified.
 
-1. **Watch it on QNX:** the video (link in [DEVPOST.md](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/DEVPOST.md#links)),
-   or replay the drive recorded on QNX in your browser at
-   [twinlane.dualmindlab.tech/demo](https://twinlane.dualmindlab.tech/demo):
-   jump to the brake, the forged update, the crash.
-2. **See what QNX changed:** `results/qnx-20261214-1801/compare.md` puts the
-   QNX run next to the Linux reference, line by line ([RESULTS.md](/docs/project/results-tables));
-   the site draws every result against its limit
-   ([twinlane.dualmindlab.tech/docs/results](https://twinlane.dualmindlab.tech/docs/results)).
-3. **Check the QNX calls:** the table in
-   [DEVPOST.md](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/DEVPOST.md#evidence-of-qnx-use) names each QNX feature, the
-   function that uses it and the output that shows it.
-4. **Run it** with one command: `./twinlane qnx` with the QNX SDP 8.0 (QNX
-   in QEMU, the dashboard served by QNX), or `./twinlane linux` on any x86-64
-   Linux machine in about two minutes, dashboard at http://localhost:8080.
-5. **Read the limits:** [what is real, and what is
-   not](/docs#what-is-real-and-what-is-not).
+**The film (under 3 minutes):** link in [DEVPOST.md](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/DEVPOST.md#video).
+
+**Reading the dashboard for the first time?** Top left is the road and the
+decision; the safety lane shows every brake answer against its deadline and
+the priority it ran at; the co-pilot lane shows the language model's advice
+and its budget. The point-by-point guide: [EXPLAIN.md](/docs/guides/explain).
+
+## Try it in two minutes [#try-it-in-two-minutes]
+
+| Step | Where | What you'll see |
+|---|---|---|
+| 1 | [The drive demo](https://twinlane.dualmindlab.tech/demo) | The real dashboard replaying the 42 s drive recorded on QNX OS 8.0. Click a moment: the emergency brake at 2.5 s, three forged updates refused, a signed upgrade, a rollback, a blinded sensor, and at 38 s the whole AI service killed. Switch to the Linux run to compare |
+| 2 | [Every result](https://twinlane.dualmindlab.tech/docs/results) | Each result of the QNX run as a bar against its limit, every step and drive check, and the raw files |
+| 3 | [Why QNX](https://twinlane.dualmindlab.tech/docs/why-qnx) | The QNX features Twinlane is built on, each with what it measured, next to the same code on Linux |
+| 4 | [The architecture](https://twinlane.dualmindlab.tech/docs/how-it-works/architecture) | One brake request, message by message, and every part with a diagram |
+| 5 | `./twinlane qnx` (with the QNX SDP 8.0) | Builds with `qcc`, boots QNX OS 8.0 in QEMU, and opens the live dashboard served by QNX. No SDP: `./twinlane linux` runs the same code on Linux |
+
+## Where each criterion is answered [#where-each-criterion-is-answered]
+
+| Criterion | Evidence |
+|---|---|
+| **Technological implementation** | A resource manager with message-driven priority inheritance, kernel deadlines, sporadic scheduling, pulses, a custom ability, secpol and the kernel trace; each with its file, function and output in the [evidence table](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/DEVPOST.md#evidence-of-qnx-use). 26 of 26 steps pass on QNX OS 8.0 ([summary.txt](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/results/qnx-20261214-2025/summary.txt)) |
+| **Design** | One command to run it; a live dashboard served by QNX; a [docs site](https://twinlane.dualmindlab.tech) with the recorded drive; signed packages with a full lifecycle; recovery from crashes and hangs; a codelab that CI runs as written ([below](#design-a-product-not-a-proof-of-concept)) |
+| **Potential impact** | Cars are moving AI onto shared central computers, and QNX already runs in more than 275 million vehicles; UN R156 and ISO/PAS 8800 ask for exactly the update and AI safety mechanisms built here ([below](#potential-impact)) |
+| **Innovation and AI creativity** | Two very different AIs kept apart by the QNX kernel itself; models timed on the target, proven in shadow, and able to say when an input is unlike their training ([below](#innovation-and-ai-creativity)) |
+| **Best use of QNX-specific technologies** | Native message passing and resource managers (the whole service), real-time services (kernel deadlines, sporadic scheduling, priority inheritance), microkernel architecture (the kernel cleans up a dead server at once, so the AI can crash without taking the brake), security policies (secpol, a custom ability, a lockdown of 30 abilities) |
+| **Best codelab** | [CODELAB.md](/docs/guides/codelab): 17 steps in about 62 minutes, every output checked in CI, submitted to QNX's codelabs as [qnx/codelabs #146](https://github.com/qnx/codelabs/pull/146) |
+
+## Status, honestly [#status-honestly]
+
+| Part | State |
+|---|---|
+| The service on QNX OS 8.0: lanes, deadlines, budget, recovery, packages, access | Built and measured on QNX OS 8.0 in QEMU with KVM: 26 of 26 steps, 21 of 21 drive checks ([results/qnx-20261214-2025](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/tree/main/results/qnx-20261214-2025)) |
+| The same code on Linux | Built and tested on every push: 595 unit checks, end-to-end suites, sanitizers |
+| The car and its sensor | **Simulated**: a 42 s scenario with a 64-beam range sensor |
+| The models | Real but small, trained by us on synthetic data: a 16,964-parameter perception network and a 449,760-parameter language model |
+| Physical hardware | Not tried: QNX ran in QEMU. `make TARGET=qnx ARCH=aarch64le` builds for a Raspberry Pi; `./twinlane install` puts it on a board over ssh |
+| Certification | None. A research prototype |
 
 ## Technological implementation: built for QNX OS 8.0, and using it [#technological-implementation-built-for-qnx-os-80-and-using-it]
 
 | What QNX does here | Code | Where it shows |
 |---|---|---|
-| The model service is a resource manager, `/dev/score/aip`; requests arrive as devctl messages with deferred replies (`MsgReplyv()`), so a long LLM run never holds a service thread | `os/qnx/aip_server_qnx.c` (`qnx_devctl`, `do_invoke`, `qm_complete`) | `status.txt` and `status_file.txt` in `results/qnx-<date>/` |
+| The model service is a resource manager, `/dev/score/aip`; requests arrive as devctl messages with deferred replies (`MsgReplyv()`), so a long LLM run never holds a service thread | `os/qnx/aip_server_qnx.c` (`qnx_devctl`, `do_invoke`, `qm_complete`) | `status.txt` and `status_file.txt` in `results/qnx-20261214-2025/` |
 | A safety request runs at its caller's priority: QNX passes the sender's priority to the receiving thread, and safety requests never queue | `do_invoke`; `aip_platform_cur_prio()` in `os/qnx/aip_platform_qnx.c` | `priority.txt`; `PRIO 30` / `FROM 30` in `status_file.txt`; the kernel trace's preemption count (`kernel_trace.md`) |
 | A late answer is refused by the kernel: the client arms `TimerTimeout()`, the service gets an unblock pulse, stops the model at its next layer or token and still answers | `os/qnx/scoreai_transport_qnx.c` (`aipc_call`); `qnx_unblock` | `deadline.txt`; the drive's partial plans in `results.txt` |
 | The LLM gets an allowance: QM workers run under `SCHED_SPORADIC`, confined to one CPU with a runmask | `aip_platform_start_qm_worker`, `qm_trampoline` | `budget.txt` (its CPU share alone, then with a priority-5 hog on every CPU) |
@@ -1178,12 +1219,43 @@ much, and a [release process](https://github.com/DhairyaPatel-Devloper/score-aip
 | Serve safety inference at the caller's priority | Most model servers queue requests; on QNX the request carries its sender's priority into the server, so the brake model is never behind the LLM (`priority.txt`) |
 | A deadline that stops the model, not just the wait | The kernel's unblock pulse reaches the model loop, which stops at the next layer or token and returns what it has: half an LLM plan instead of none (`qnx_unblock`) |
 | A safety lane guarded by a custom QNX ability | The client sends no flag the service would have to trust; the kernel answers whether the sender holds `scoreai/safety` (`safety_allowed`) |
-| A new version proves itself in shadow before it drives | A copy of each request the active version answers, taken after it answered, runs on the candidate on a QM worker and is compared class by class; a deployment rule refuses activation before N compared frames. In the reference drive: 1,850 scans, 87.6% agreement, 0 dropped (`scoreai pkg shadow`) |
+| A new version proves itself in shadow before it drives | A copy of each request the active version answers, taken after it answered, runs on the candidate on a QM worker and is compared class by class; a deployment rule refuses activation before N compared frames. In the QNX drive: 1,851 scans, 87.6% agreement, 0 dropped (`scoreai pkg shadow`) |
 | A model too slow for this computer is refused at activation | A signature says who built a model, not whether it fits the ECU; activation times it here and refuses it over the integrator's budget (`admit` in `core/aip_core.c`) |
 | The model says when an input is outside its training | A signed monitor in the package checks every input; turned on in our own drive, it caught the car creeping at a pedestrian on an untrained CLEAR ([RESULTS.md](/docs/project/results-tables)) |
 | A runtime that allocates is kept out of the safety lane | ONNX Runtime allocates while it runs; the service refuses it there at activation and at load, and runs it on one thread in the QM allowance |
 | An attacker brings no code | `-X` gives up `prot_exec` after start-up; a hijacked service cannot load a library or make memory executable |
 | A flight recorder that outlives the crash | The black box lives in shared memory; the next instance reports who died, how, and which request was in flight |
+
+## Questions you might have [#questions-you-might-have]
+
+**Why is QNX slower than Linux in some rows?** QNX ran inside QEMU on a
+laptop, with virtual timers; the Linux reference ran natively on a cloud
+machine. Both kept every deadline. What the comparison shows is what each
+kernel guarantees: the priority a request runs at (30 against 0), the
+co-pilot's budget (20% against 8%), and the kernel's record (0 of 100
+preempted).
+
+**Why no Raspberry Pi?** The rules accept QEMU, and we put the time into
+measuring what QNX guarantees. The code builds for a Pi
+(`make TARGET=qnx ARCH=aarch64le`) and `./twinlane install user@board`
+installs it over ssh; running it on a Pi 5 is the first item under
+"What's next".
+
+**Is the co-pilot a real language model?** Yes, a small one: 449,760
+parameters, trained by us so the whole demo runs in a QNX virtual machine.
+The service treats it as it would a large one: token by token, stoppable at
+its deadline, on a CPU budget.
+
+**What happens if the co-pilot is asked for everything at once?** Its
+requests queue in its own lane and run on workers with a sporadic budget:
+20 ms of CPU in every 100 ms at priority 10, then background priority, on
+CPU 1. With a CPU hog on every core it still got 20%, and no more.
+
+**What if the AI service itself crashes?** The QNX kernel removes the dead
+server's pathname and fails its pending messages at once, a supervisor
+starts a new one, and each app reconnects with its verified models. In the
+drive the brake answered again after 49 ms, the car ran its fail-safe
+meanwhile, and nothing collided.
 
 ## What it is not [#what-it-is-not]
 
@@ -1197,6 +1269,106 @@ full list: [README.md](/docs#what-is-real-and-what-is-not).
 ---
 
 *From [docs/JUDGES.md](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/JUDGES.md) in the repository.*
+
+# Explain it to anyone (/docs/guides/explain)
+
+Use this whenever you show Twinlane live, in a call, on a still or in the
+film. The dashboard is dense, and someone who has never heard of QNX, real
+time or a co-pilot cannot read it alone. So: **point at one thing, say what
+it is, say why it matters.** One thing at a time, in this order.
+
+## 1. The 20-second setup (before any picture) [#1-the-20-second-setup-before-any-picture]
+
+> A car's computer now runs two very different AIs. One decides whether to
+> brake, 50 times a second, and must answer in under 10 milliseconds. The
+> other is a chatty language model, the co-pilot, that would happily use the
+> whole computer. Twinlane is one QNX service that gives each its own lane,
+> so the brake never waits behind the chatter.
+
+If they want one moment from the real run:
+
+> In our drive on QNX, a pedestrian steps out 31 metres ahead of a car doing
+> 61 km/h: 1.8 seconds. At that instant the co-pilot is busy, using 99% of
+> its CPU. The brake answer still came back in well under a millisecond.
+
+## 2. The two lanes, in one picture [#2-the-two-lanes-in-one-picture]
+
+Show [the problem](/brand/docs/docs_gallery_02-the-problem.png) or the story pictures on the
+site's [problem page](https://twinlane.dualmindlab.tech/docs/problem).
+
+| Point at | Say | Why it's there |
+|---|---|---|
+| The left picture, one lane | "On an ordinary system, both AIs share one lane. The brake decision waits behind the co-pilot." | This is the problem. Fair sharing is wrong when one answer is urgent. |
+| The right picture, two lanes | "On QNX, Twinlane gives the brake its own lane. It never waits." | This is the idea. |
+| The 20% sign | "The co-pilot gets a fixed slice of one CPU, and never more." | It is useful but optional; it must not take the brake's computer. |
+
+## 3. Point by point, on the dashboard [#3-point-by-point-on-the-dashboard]
+
+Open the dashboard (live from `./twinlane qnx`, or the replay at
+[twinlane.dualmindlab.tech/demo](https://twinlane.dualmindlab.tech/demo)).
+The [numbered still](/brand/docs/docs_gallery_05-dashboard.png) has the same order.
+
+| Point at | Say | Why it's there |
+|---|---|---|
+| The whole picture | "This is the dashboard. QNX itself serves it, from inside the virtual machine, to this browser." | So nobody thinks it's a mock-up. |
+| The road, top left | "The car, and what its sensor sees. Only the beams that hit something are drawn." | The brake model's input, in a picture. |
+| The pedestrian | "Something in our lane, this far ahead." | The reason to brake. |
+| The big word | "The decision: clear, caution or brake. Brake lights come on with BRAKE." | The brake model's answer, 50 times a second. |
+| Safety lane, deadline misses | "Every brake answer against its 10 ms deadline. Late: zero." | A late answer is a wrong answer. |
+| Safety lane, "served at priority 30" | "The brake loop asks at priority 30, and the service ran its request at 30. On Linux the same code runs it at 0." | This is what QNX does that Linux can't: the message carries the priority. |
+| Co-pilot lane | "The language model's advice, how long it took, and its budget: 20 ms of CPU in every 100." | The co-pilot keeps working, inside its limit. |
+| Models and policy | "Which signed models run, the last approved one, and a new version proving itself in shadow." | Updates that cannot hurt the car. |
+| Decisions | "Every refusal, upgrade, rollback and fault, as it happens." | The story of the drive. |
+
+## 4. When things break (the 38-second mark) [#4-when-things-break-the-38-second-mark]
+
+> At 38 seconds we kill the whole AI service, on purpose. QNX cleans up the
+> dead service at once, a supervisor starts a new one, and the brake answers
+> again in a fraction of a second. In between, the car does the safe thing,
+> and a black box says what was running when it died.
+
+Point at the decisions list, then at the safety lane's outage line.
+
+## 5. Strict on purpose, and why [#5-strict-on-purpose-and-why]
+
+Some things are meant to be strict, because they protect the brake.
+
+| Strict on purpose | Why |
+|---|---|
+| The brake lane has **no queue**. | A queue is a place to wait. The request runs at once, in the thread that received it. |
+| The co-pilot is **capped at 20%** when the computer is busy. | However it is asked, it cannot take the brake's CPU. When nothing else wants the CPU, it may use all of it. |
+| Every model is **checked twice**: at verify and again at activate. | A model is code. A forged or edited one never runs. |
+| A new model is **timed on this computer** before it may drive. | A signature says who made it, not whether it is fast enough here. |
+| Only apps **the kernel vouches for** can open the brake model. | An infotainment app could otherwise use it up. |
+| Once running, the service **locks away 30 powers** it never needs. | If it is ever hijacked, it can do very little. |
+
+## 6. Why QNX, in one sentence each [#6-why-qnx-in-one-sentence-each]
+
+- **A message carries its sender's priority**, so the brake is served at the brake's priority.
+- **The kernel enforces the deadline**: when it passes, the service is told, and the model stops with a clean answer.
+- **Sporadic scheduling** gives the co-pilot a budget that is a guarantee and a cap at once.
+- **The kernel cleans up a dead server at once**, so a crash costs a fraction of a second, not the brake.
+- **The kernel's own trace** confirms it: 0 of 100 brake requests were preempted.
+
+## 7. Close (10 seconds) [#7-close-10-seconds]
+
+> Two AIs, one QNX computer, each in its own lane. The brake never waits,
+> the co-pilot keeps to its budget, and only signed models drive. It runs
+> with one command: `./twinlane qnx`. The car is simulated; the service, the
+> models and QNX are real.
+
+## Words to use, words to avoid [#words-to-use-words-to-avoid]
+
+- Say **brake decision** or **brake answer**, not "inference" or "perception request", to anyone who isn't an engineer.
+- Say **co-pilot** for the language model, and **lane** for what the code calls a domain (safety, QM).
+- Say **on time** and **never late**; say "deterministic" only to engineers, and only with a number.
+- Say **QNX OS 8.0 in a virtual machine on a laptop** for where the numbers come from, and **the same code on Linux** for the comparison.
+- Say **simulated car**, **small models we trained**, and **research prototype**. Never "certified", "production-ready" or "guaranteed safe".
+- Say **measured in our run**, and give the number; point to `results/qnx-20261214-2025/` if asked where it comes from.
+
+---
+
+*From [docs/EXPLAIN.md](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/EXPLAIN.md) in the repository.*
 
 # Codelab (/docs/guides/codelab)
 
@@ -2830,15 +3002,15 @@ Each message is `data: {json}`, one frame of the drive. The fields:
 
 ```json title="a frame from the QNX run (first fields)"
 {
- "t": 20.94,
+ "t": 21.06,
  "os": "qnx",
  "tag": "qnx-qemu",
- "v": 5.34,
- "obst": 21.0,
+ "v": 4.98,
+ "obst": 20.4,
  "kind": "pedestrian",
  "road": "wet",
  "cls": "CAUTION",
- "raw": "CAUTION",
+ "raw": "CLEAR",
  "mode": "CAUTION",
  "fault": 0,
  "collisions": 0
@@ -4372,7 +4544,7 @@ Load (F4), an explicit approve step for last-known-good (F5).
 
 What has been measured, on what, and how to reproduce it. Raw output lives in
 [`results/`](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/tree/main/results): `results/linux-20261213/` for the Linux reference,
-[`results/qnx-20261214-1801/`](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/tree/main/results/qnx-20261214-1801) for the latest
+[`results/qnx-20261214-2025/`](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/tree/main/results/qnx-20261214-2025) for the latest
 QNX run (`scripts/qnx_run.sh all`).
 
 ## Correctness [#correctness]
@@ -4523,8 +4695,8 @@ table above, the 42 s drive scenario, thread snapshots (`pidin`), the status
 line showing `SCHED_SPORADIC` and the access control in force, a kernel
 trace, and every demo's output.
 
-The latest run, [`qnx-20261214-1801`](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/tree/main/results/qnx-20261214-1801), is a
-clean build of commit 832ac07 run with KVM, so the guest runs on the real
+The latest run, [`qnx-20261214-2025`](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/tree/main/results/qnx-20261214-2025), is a
+clean build of commit 5da57a5 (release 0.6.24) run with KVM, so the guest runs on the real
 CPU. With TCG (the default, which runs anywhere) QEMU emulates the CPU in
 software and absolute times are several times slower. Either way the
 comparison that matters is the tail against the median and against the
@@ -4537,8 +4709,21 @@ All 26 steps passed (`summary.txt`), and all 21 drive checks
 client's priority (30, where Linux shows 0), and the LLM held to its 20%
 sporadic budget with a priority-5 hog on every CPU (where Linux starves it
 to 8%). The kernel trace
-([kernel_trace.md](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/results/qnx-20261214-1801/kernel_trace.md)) shows none
+([kernel_trace.md](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/results/qnx-20261214-2025/kernel_trace.md)) shows none
 of 100 perception requests preempted while the LLM kept CPU 1 busy.
+
+Crash recovery includes QNX starting a new process, so it moves from run
+to run. In this run (release 0.6.24) perception answered again 49 ms after
+the drive's SIGKILL, with 2 fail-safe frames. The 0.6.22 run
+([`qnx-20261214-1801`](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/tree/main/results/qnx-20261214-1801)) measured 167 ms with
+8 fail-safe frames. Its service log shows where the time went: the black
+box of the killed service says its last event was 86.1 ms before the
+replacement started, against 6.2 to 26.2 ms for every other SIGKILL in
+both runs. The client, the drive demo, the service core and the QNX code
+are the same in the two builds (only the version number and the host-side
+`qnx_run.sh` changed), so that was the operating system taking longer to
+start the replacement that once, not a different recovery path. A hang is
+different by design: the supervisor waits for the 500 ms heartbeat limit.
 
 The QNX run also checks the drive trace on the host
 (`results/qnx-*/check_drive.txt`), including that every perception request
@@ -4547,25 +4732,25 @@ the same for two clients at 10 and 30.
 
 ## Linux and QNX side by side [#linux-and-qnx-side-by-side]
 
-| | Linux (`linux-20261213`) | QNX OS 8.0 (`qnx-20261214-1801`) |
+| | Linux (`linux-20261213`) | QNX OS 8.0 (`qnx-20261214-2025`) |
 |---|---|---|
-| Perception p50 / p99 / worst, 2 LLM clients (`demo_mixed`, 50 Hz, 10 ms deadline) | 0.049 / 0.105 / 0.218 ms, 0 misses | 0.733 / 1.538 / 3.178 ms, 0 misses |
-| The same with no LLM load | 0.092 / 0.130 / 0.175 ms, 0 misses | 0.887 / 2.054 / 3.254 ms, 0 misses |
-| Drive scenario: p50 / p99 / worst, misses | 0.072 / 0.180 / 2.368 ms, 0 misses | 0.139 / 0.720 / 1.581 ms, 0 misses |
-| Drive scenario: 20 ms tick wake-up lateness p99 / worst | 0.038 / 0.225 ms | 1.144 / 3.116 ms |
+| Perception p50 / p99 / worst, 2 LLM clients (`demo_mixed`, 50 Hz, 10 ms deadline) | 0.049 / 0.105 / 0.218 ms, 0 misses | 1.024 / 1.651 / 3.887 ms, 0 misses |
+| The same with no LLM load | 0.092 / 0.130 / 0.175 ms, 0 misses | 0.645 / 1.502 / 2.587 ms, 0 misses |
+| Drive scenario: p50 / p99 / worst, misses | 0.072 / 0.180 / 2.368 ms, 0 misses | 0.084 / 0.771 / 2.201 ms, 0 misses |
+| Drive scenario: 20 ms tick wake-up lateness p99 / worst | 0.038 / 0.225 ms | 1.542 / 4.301 ms |
 | Drive scenario: collisions, plans (full / partial / timeout) | 0, 42 (41 / 0 / 0) | 0, 43 (42 / 0 / 0) |
-| Median answer: time in the model / trip through the service (IPC, checks, copies) | 0.014 / 0.058 ms | 0.032 / 0.100 ms |
+| Median answer: time in the model / trip through the service (IPC, checks, copies) | 0.014 / 0.058 ms | 0.019 / 0.065 ms |
 | Priority a request ran at inside the service | 0 for a priority-30 client | 30 for a priority-30 client; `demo_priority`: 30 for 30, 10 for 10 |
-| LLM CPU share, alone / with a priority-5 hog on every CPU (`demo_budget`) | 99% / 8% of a core (no budget) | 100% / 20% of a core (budget 20%) |
-| Crash recovery: SIGKILL the service, time until perception answers again | drive: 30 ms, 1 fail-safe frame(s); `demo_restart`: 6 ms | drive: 167 ms, 8 fail-safe frame(s); `demo_restart`: 29 ms |
-| Hang recovery: SIGSTOP the service, time until perception answers again (heartbeat, 500 ms limit) | 549 ms; black box: hung, no heartbeat | 551 ms; black box: hung, no heartbeat |
-| Death notice: SIGKILL the service between two 20 ms ticks, time until the loop knows (QNX: _PULSE_CODE_COIDDEATH; Linux: POLLHUP) | 1.610 ms; answers again after 40 ms | 0.311 ms; answers again after 46 ms |
-| Drive with the operating-domain monitor (0.6.0 on): answers flagged outside perception's trained domain, frames the lane rule held | 1057 flagged, 111 held | 1057 flagged, 111 held |
-| Drive with perception 1.1.0 in shadow (0.6.18 on): scans compared before the crash test, agreement, dropped, the shadow's run time p99 | 1,850 compared, 87.6% agree, 0 dropped, p99 27 us | 1,901 compared, 88.0% agree, 0 dropped, p99 100 us |
+| LLM CPU share, alone / with a priority-5 hog on every CPU (`demo_budget`) | 99% / 8% of a core (no budget) | 99% / 20% of a core (budget 20%) |
+| Crash recovery: SIGKILL the service, time until perception answers again | drive: 30 ms, 1 fail-safe frame(s); `demo_restart`: 6 ms | drive: 49 ms, 2 fail-safe frame(s); `demo_restart`: 21 ms |
+| Hang recovery: SIGSTOP the service, time until perception answers again (heartbeat, 500 ms limit) | 549 ms; black box: hung, no heartbeat | 473 ms; black box: hung, no heartbeat |
+| Death notice: SIGKILL the service between two 20 ms ticks, time until the loop knows (QNX: _PULSE_CODE_COIDDEATH; Linux: POLLHUP) | 1.610 ms; answers again after 40 ms | 0.171 ms; answers again after 43 ms |
+| Drive with the operating-domain monitor (0.6.0 on): answers flagged outside perception's trained domain, frames the lane rule held | 1057 flagged, 111 held | 1055 flagged, 111 held |
+| Drive with perception 1.1.0 in shadow (0.6.18 on): scans compared before the crash test, agreement, dropped, the shadow's run time p99 | 1,850 compared, 87.6% agree, 0 dropped, p99 27 us | 1,851 compared, 87.6% agree, 0 dropped, p99 31 us |
 | Operating-domain monitor (`demo_odd`): the service's verdict matches the offline one; wrong answers flagged; out-of-domain request refused | 6/6 match; 4 of 5 wrong answers flagged; refused 1; perception 1.1.0 installed, the creeping scan inside its domain and answered right, rolled back | 6/6 match; 4 of 5 wrong answers flagged; refused 1; perception 1.1.0 installed, the creeping scan inside its domain and answered right, rolled back |
 | Black box after the crash: names the dead service and the request in flight | yes: killed by signal 9, planner in flight | yes: killed by signal 9, planner in flight |
 | Safety lane: trusted client / untrusted client on the safety model, untrusted on the QM planner | opens / refused, planner opens (group rule) | opens / refused, planner opens, locked ability not retaken (kernel-checked ability) |
-| Kernel trace (QNX tracelogger): perception requests preempted / client blocked p50, p99 / CPUs the LLM workers ran on | not recorded | 0 of 100 preempted, blocked 104.1 / 327.6 us, LLM on CPU 1 |
+| Kernel trace (QNX tracelogger): perception requests preempted / client blocked p50, p99 / CPUs the LLM workers ran on | not recorded | 0 of 100 preempted, blocked 51.0 / 102.2 us, LLM on CPU 1 |
 | Drive trace checks (`check_drive.txt`) | 17 pass, 0 fail | 21 pass, 0 fail |
 
 Written by `python3 tools/compare_results.py results/linux-20261213
@@ -5146,13 +5331,76 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ## Unreleased [#unreleased]
 
+## 0.6.25 - 2026-12-15 [#0625---2026-12-15]
+
+Protocol 5, unchanged; no code in the service changed. Theme: everything a
+judge reads explains before it claims, in the order the research on past
+QNX hackathon winners points to: a real moment from the QNX drive, what
+Twinlane is, proof that it runs on QNX, then why QNX. Every number comes
+from `results/qnx-20261214-2025`, the QNX run of release 0.6.24 (merged from
+main): 2,098 brake answers, none late, and back 49 ms after the SIGKILL.
+Branch `harsh/v0.6.25`.
+
+### Added [#added]
+
+- `docs/EXPLAIN.md`: how to explain Twinlane to someone who knows nothing.
+  A 20-second setup with the real moment from the QNX drive, the two lanes
+  in one picture, the dashboard point by point, what happens when things
+  break, why it is strict on purpose, why QNX in one sentence each, and the
+  words to use and avoid. The site carries it as "Explain it to anyone".
+- Gallery: three new pictures. The first is the dashboard served by QNX at
+  the drive's first emergency brake (61 km/h, a pedestrian 31 m ahead, the
+  co-pilot at 99% of its CPU). "Proof it runs on QNX OS 8.0" shows lines
+  from the run's own files, from `uname -a` and `qcc` to the priority each
+  request ran at. "QNX's own record" draws the tracelogger timeline in
+  Twinlane's colours, with 0 of 100 brake requests preempted.
+- `docs/brand/twinlane-youtube.png` (1280 x 720), the film's thumbnail, and
+  `make_gallery.py --frames`, which draws the film's diagram frames.
+- `twinlane.first_brake()`: the drive's first emergency brake, read from the
+  trace, so the README, the gallery, the site and the film open on the same
+  moment.
+
+### Changed [#changed]
+
+- README: the cover is the moment; then the pedestrian at 61 km/h, an honest
+  note on what is simulated, "The idea in one picture" and "How to read the
+  dashboard".
+- Devpost text, rewritten: tagline and pitch, the problem in one line, what
+  the research says, who it is for, what it does lane by lane, a "Why QNX,
+  and not Linux" table, how the entry meets each criterion and both bonus
+  prizes, the evidence of QNX use file by file, and the try-it-out links and
+  codelab URL for their form fields. Captions for all fifteen pictures.
+- `docs/JUDGES.md`: one minute, two minutes, a map from each criterion to
+  its evidence, an honest status table and the questions a judge may have.
+  The shadow figures are the QNX run's (1,851 scans, 87.6%).
+- The video storyboard explains first: the first BRAKE, what Twinlane is by
+  0:20, the problem, proof it runs on QNX, how to read the dashboard, then
+  why QNX in three steps, each against the same code on Linux.
+  `tools/video_numbers.py` reads the new numbers from the run (the first
+  BRAKE frame, the steps in `summary.txt`, the Linux reference's priority
+  and budget), groups the scenes into YouTube chapters of 10 s or more, and
+  writes a full YouTube page. The diagram frames are drawn in Twinlane's
+  look and keep the bottom band clear for captions; the updates frame went
+  with its scene.
+- The gallery is renumbered into story order, fifteen pictures; the site's
+  gallery, the brand page and the submission checklist follow.
+- The site's landing page opens with "The brake never waits" and the moment
+  from the run.
+
+### Fixed [#fixed]
+
+- The landing page's two buttons to the drive demo pointed at `/drive/`,
+  which is not a page; they open `/demo`.
+- A link to a picture in a docs page made Next prefetch it as a page and log
+  a 404; it is a plain link now.
+
 ## 0.6.24 - 2026-12-15 [#0624---2026-12-15]
 
 Protocol 5, unchanged; no code in the service changed. Theme: the site is
 built in CI, and the Devpost text leads with what the QNX run proved.
 Branch `harsh/v0.6.24`.
 
-### Added [#added]
+### Added [#added-1]
 
 - `.github/workflows/site.yml`: generates the site from the newest QNX run
   with `tools/make_site.py`, builds it as static files, checks that the home
@@ -5160,7 +5408,7 @@ Branch `harsh/v0.6.24`.
   runs for changes to the site, the docs, the results, the headers and the
   tools the site reads.
 
-### Changed [#changed]
+### Changed [#changed-1]
 
 - The Devpost text's "What it does" opens with the clean QNX run's results:
   26 of 26 steps, 0 of 2,092 brake answers late, served at priority 30, the
@@ -5194,7 +5442,7 @@ that explains it. Branch `harsh/v0.6.23`.
 | The dashboard | paragraphs of text | numbers, a real car and obstacles, only the sensor beams that hit something, replay controls |
 | The gallery | ten pictures | twelve, with every result on one chart, the story told in pictures anyone reads, a night-road look |
 
-### Added [#added-1]
+### Added [#added-2]
 
 - `./twinlane`, one command: `qnx` (check the computer, make the QNX image if
   missing, build with `qcc`, boot QNX, start the service and the drive, open
@@ -5223,7 +5471,7 @@ that explains it. Branch `harsh/v0.6.23`.
 - `tools/check_codelab.py`: a step can name lines a slower machine may not
   reach (`optional N`), so the codelab check passes on slow CI runners.
 
-### Changed [#changed-1]
+### Changed [#changed-2]
 
 - The brand, Twinlane 2: two lanes in road paint, the safety lane yellow;
   Barlow Condensed for display type; docs/BRAND.md rewritten.
@@ -5235,7 +5483,7 @@ that explains it. Branch `harsh/v0.6.23`.
   its captions; docs/RESULTS.md describes the committed QNX run and where
   each run really ran.
 
-### Fixed [#fixed]
+### Fixed [#fixed-1]
 
 - **Nothing could reach the service on QNX.** The QNX client transport had no
   devctl for the version handshake (`AIP_C_HELLO`, protocol 3 on), so every
@@ -5318,7 +5566,7 @@ stay score-aip. Branch `harsh/v0.6.22`.
 | The dashboard | the code name in the header | the mark and the name, a favicon, the code name in the subtitle |
 | The video | frames in Fira Sans, "score-aip" on the end card | frames in Barlow, the brand's type; the logo on the end card; the narration says Twinlane |
 
-### Added [#added-2]
+### Added [#added-3]
 
 - `docs/BRAND.md`: when to write Twinlane and when score-aip, the files,
   the colours (the dashboard's), the type (Barlow).
@@ -5326,7 +5574,7 @@ stay score-aip. Branch `harsh/v0.6.22`.
   180, 32 px), the logo for dark and light backgrounds, a 1200 x 630 link
   card, a 1200 x 800 Devpost thumbnail.
 
-### Changed [#changed-2]
+### Changed [#changed-3]
 
 - README: the logo (light and dark) and the product name at the top.
 - Devpost text: the project name and the thumbnail to upload.
@@ -5356,7 +5604,7 @@ it. Branch `harsh/v0.6.21`.
 | demo_stress / demo_secpol run alone | "0/2000 answered", "package lifecycle refused" | they say perception is not installed and how to install it, and exit 2 |
 | Running one demo correctly | only the test suite set the service up | `scripts/run_demo.sh <demo>` (`sudo` for `demo_secpol`) |
 
-### Fixed [#fixed-1]
+### Fixed [#fixed-2]
 
 - The QNX build error above. Every other constant in the stub headers was
   checked against where QNX documents it.
@@ -5367,7 +5615,7 @@ it. Branch `harsh/v0.6.21`.
   full plan; two checks failed once right after a machine started. The base
   is now the fastest of three plans.
 
-### Added [#added-3]
+### Added [#added-4]
 
 - `scripts/run_demo.sh` and `tests/test_run_demo.sh`; an end-to-end block
   for a service that trusts no key.
@@ -5403,20 +5651,20 @@ leaves the video ready to record. Branch `harsh/v0.6.20`.
 | `scripts/qnx_run.sh` usage text | two lines short of its header | the whole header, however long it grows |
 | Our codelab in QNX's official repo (qnx/codelabs#146) | as of 0.6.5, 17 pages | regenerated from 0.6.19, 20 pages with freeing space and shadow mode; claat renders it and that repository's 41 tests pass |
 
-### Added [#added-4]
+### Added [#added-5]
 
 - `scripts/qnx_run.sh results DIR`; `tests/test_qnx_results.sh` runs it on a
   copy of the Linux reference and checks a folder that does not exist is
   refused.
 
-### Changed [#changed-3]
+### Changed [#changed-4]
 
 - The runbook, checklist and storyboard copy the run's `VIDEO_SCRIPT.md`
   over `docs/VIDEO_SCRIPT.md` and commit it with the results.
 - `docs/SUBMISSION.md` and `docs/CONTEXT.md` describe the merged state; the
   checklist starts at tagging and runs the QNX run on main.
 
-### Fixed [#fixed-2]
+### Fixed [#fixed-3]
 
 - The end-to-end crash-storm check failed once in CI under ThreadSanitizer
   although the supervisor had paused: it timed the restart with
@@ -5446,18 +5694,18 @@ wrong scene. No code in the service changed. Branch `harsh/v0.6.19`.
 | How big the co-pilot is | "LLM co-pilot" in the opening; 449,760 parameters only further down | said in the opening: a small language model, small on purpose so the demo runs in a QNX virtual machine, handled as a large one would be |
 | Scenes with a diagram frame | written by hand, and wrong since 0.6.18 (said 14 for the end card, now scene 15) | counted from `video/frames/`; a test holds the storyboard to it |
 
-### Added [#added-5]
+### Added [#added-6]
 
 - Drive frames carry `shadow` (frames compared, agreed, dropped, p99, the
   commonest disagreement, `live`), documented in `docs/FORMATS.md`;
   `tests/check_drive.py` checks the frames carried it.
 
-### Changed [#changed-4]
+### Changed [#changed-5]
 
 - README and Devpost text: the co-pilot's size in the opening paragraphs.
 - Storyboard: the shadow scene's picture is the live Shadow row.
 
-### Fixed [#fixed-3]
+### Fixed [#fixed-4]
 
 - The storyboard and `docs/SUBMISSION.md` named scene 14 for the end card's
   diagram frame; it is scene 15.
@@ -5493,7 +5741,7 @@ car's own inputs before it drives. Branch `harsh/v0.6.18`.
 | Unit checks | 527 | 582 (test_core 201 to 256) |
 | Codelab | 16 steps, about 57 minutes, 16 outputs checked | 17 steps, about 62 minutes, 18 outputs checked |
 
-### Added [#added-6]
+### Added [#added-7]
 
 - Package op `AIP_PKG_SHADOW` (7): `<version>` starts a shadow, `-` stops
   it, `?` reports, `?rN` reads row N of the comparison matrix. At most 4
@@ -5513,7 +5761,7 @@ car's own inputs before it drives. Branch `harsh/v0.6.18`.
 - Upstream finding F12 (`docs/UPSTREAM.md`), PRD R47, a safety-case claim
   and a security control.
 
-### Changed [#changed-5]
+### Changed [#changed-6]
 
 - `aip_pkg_read_verified()` returns `NOT_FOUND` for a version that does not
   exist, as activation already did, instead of `NOT_VERIFIED`.
@@ -5544,7 +5792,7 @@ service changed. Branch `harsh/v0.6.17`.
 | The video script | 13 shots of QNX console, numbers typed in by hand, no plain-words opening | 14 scenes from the plain problem to the QNX details, every number filled from a results folder, a scene the run does not support marked for a rewrite; 2:55 |
 | Pictures for the scenes without footage | none | four diagram frames in the dashboard's colours (`video/frames/`) |
 
-### Added [#added-7]
+### Added [#added-8]
 
 - `docs/JUDGES.md`, linked from the top of the README.
 - README: "Why it matters", with sources.
@@ -5556,7 +5804,7 @@ service changed. Branch `harsh/v0.6.17`.
 - `video/frames/`: the problem, the updates, what score-aip is, the end
   card; `make_frames.py` draws them.
 
-### Fixed [#fixed-4]
+### Fixed [#fixed-5]
 
 - The README said the codelab takes about 50 minutes; it takes about 57.
 - The README counted only the first real ONNX Runtime run.
@@ -5579,14 +5827,14 @@ measured now, and the estimate was wrong. Branch `harsh/v0.6.16`.
 | Checks against the real library | 10, one run | 11, a second run: 11 of 11 |
 | Round trip, ONNX Runtime against the built-in runtime | one run, which made ONNX Runtime look faster | two runs: about the same (p50 49.1 against 51.1 µs, then 73.1 against 65.1 µs) |
 
-### Added [#added-8]
+### Added [#added-9]
 
 - `tests/ort_real.sh` times a Loop run that finishes and reports the cost
   of a pass and of the whole stopped run (`pass_us`, `full_run_h` on the
   RESULT line).
 - `results/onnxruntime-20261214/`: the second run (2284fde, 11 of 11).
 
-### Fixed [#fixed-5]
+### Fixed [#fixed-6]
 
 - The README, architecture, results, the Devpost text, the 0.6.15 notes
   and `tests/make_loop_onnx.py` said the stopped run would have taken
@@ -5617,7 +5865,7 @@ inference. Branch `harsh/v0.6.15`.
 | `-X` with the real library | not tried | sessions created and runs served under the lock, and the deadline stop |
 | The warm-up inference of an ONNX model | in `session_create()`, under the core lock, once per session | once in `model_load()`, outside the lock; creating a session runs nothing |
 
-### Added [#added-9]
+### Added [#added-10]
 
 - `.github/workflows/onnx-check.yml`: downloads one file, the ONNX Runtime
   1.29.1 release for Linux x64, checks its SHA-256, builds and runs
@@ -5637,12 +5885,12 @@ inference. Branch `harsh/v0.6.15`.
 - `tests/e2e_onnx.sh`: demo_onnx reports a runtime that answers
   differently, and a missing one (19 cases).
 
-### Changed [#changed-6]
+### Changed [#changed-7]
 
 - `ci.yml` skips the `onnx-check` branch; its test step names 527 unit
   checks.
 
-### Fixed [#fixed-6]
+### Fixed [#fixed-7]
 
 - The ONNX adapter ran its warm-up inference in `session_create()`, which
   the core calls under its lock (`session_new_locked()`): for a heavy model,
@@ -5680,7 +5928,7 @@ Branch `harsh/v0.6.14`.
 | Building without `-X` | not possible | `make NOCODE=0` (also `NOCODE=0 scripts/qnx_run.sh all`): `-X` then refuses to start, so only the run's third instance fails and every other result stands |
 | The runbook's build table | no entry for either file | both, with their switches |
 
-### Added [#added-10]
+### Added [#added-11]
 
 - `NOCODE` in the Makefile; the no-new-code lock compiles to a refusal
   with `NOCODE=0` on QNX and Linux, and `test_nocode` skips in such a
@@ -5702,7 +5950,7 @@ judge reads first say what has shipped. Branch `harsh/v0.6.13`.
 | docs/SAFETY_CASE.md | no argument for QM-only runtimes or for removal | both, each with its tests |
 | Unit checks | 520 | 525 |
 
-### Changed [#changed-7]
+### Changed [#changed-8]
 
 - `backends/backend_onnx.c`: a dynamic first dimension of a tensor with
   more than one axis is bound as 1; the refusal message says a dynamic
@@ -5729,14 +5977,14 @@ gone. Branch `harsh/v0.6.12`.
 | `scoreai pkg remove` | "remove: OK" | "remove: OK, freed 68.6 KiB" |
 | Unit checks | 519 | 520 |
 
-### Added [#added-11]
+### Added [#added-12]
 
 - `results/linux-20261213/nocode-0.6.11.txt` (the `-X` measurement) and
   `results/linux-20261213/codelab-0.6.12.txt`.
 - docs/AUDIT.md: the re-audit, how each new test was seen failing, and
   `backends/` in "How to repeat it".
 
-### Changed [#changed-8]
+### Changed [#changed-9]
 
 - `aip_pkg_remove()` reports the bytes it freed; the reply's detail and
   the log carry them.
@@ -5762,7 +6010,7 @@ executable or run another program. Branch `harsh/v0.6.11`.
 | On real QNX | (no `-X`) | an isolated third instance in the QNX run (`nocode.txt`), so a surprise there cannot spoil the other results |
 | Unit checks | 509 | 519 |
 
-### Added [#added-12]
+### Added [#added-13]
 
 - `score-aip -X` on QNX and Linux: `core/aip_nocode.h`,
   `os/qnx/aip_nocode_qnx.c`, `os/linux/aip_nocode_linux.c`.
@@ -5771,7 +6019,7 @@ executable or run another program. Branch `harsh/v0.6.11`.
   (`scripts/guest/run_all.sh`, docs/RUNBOOK_QNX.md).
 - `prot_exec` and `prot_write_and_exec` in the stub sysroot.
 
-### Changed [#changed-9]
+### Changed [#changed-10]
 
 - docs: README, ARCHITECTURE, SECURITY, SAFETY_CASE, PRD R46, ROADMAP,
   RESULTS, DEVPOST, CONTEXT.
@@ -5802,7 +6050,7 @@ cannot. Branch `harsh/v0.6.10`.
 | The ONNX library message with no `SCOREAI_ORT_LIB` | named only the last default it tried | names both defaults |
 | Unit checks | 484 | 509 (25 for removal) |
 
-### Added [#added-13]
+### Added [#added-14]
 
 - `aip_pkg_remove()`, `AIP_PKG_REMOVE` (6), `SCOREAI_PKG_VERSION_IN_USE`,
   `scoreai_pkg_remove()`, `scoreai pkg remove`. The core puts the reason
@@ -5812,7 +6060,7 @@ cannot. Branch `harsh/v0.6.10`.
 - Codelab step 16; `results/linux-20261213/codelab-0.6.10.txt`.
 - 25 checks in `tests/test_pkg.c`; a removal block in `tests/e2e_linux.sh`.
 
-### Changed [#changed-10]
+### Changed [#changed-11]
 
 - Rollback's choice is one function, shared by rollback and remove; the
   candidate is copied with `AIP_VER_MAX` (as a parameter, `sizeof` would
@@ -5847,7 +6095,7 @@ QM domain, and the service refuses them in the safety domain. Branch
 | The roadmap | listed COID-death pulses (shipped in 0.5.0) and asynchronous QM requests (0.3.0) as future work | done items listed as done, next steps current; UPSTREAM counts eleven findings |
 | Unit checks | 452 | 484 (32 for the ONNX Runtime adapter), and 13 end-to-end ONNX cases |
 
-### Added [#added-14]
+### Added [#added-15]
 
 - `backends/backend_onnx.c`, runtime id `onnxruntime`: one float32 input
   and output with fixed shapes; `dlopen()` of `SCOREAI_ORT_LIB` (a named
@@ -5866,7 +6114,7 @@ QM domain, and the service refuses them in the safety domain. Branch
 - `scripts/ci_tools.sh` and `tests/test_ci_tools.sh` (in `make test`).
 - `score-aip -h` names `SCOREAI_ORT_LIB`.
 
-### Changed [#changed-11]
+### Changed [#changed-12]
 
 - `onnx` is in the default `BACKENDS`; `make qnx-check` compiles the
   adapter (`dlfcn.h` and `pthread_once` in the stub sysroot).
@@ -5904,12 +6152,12 @@ release is rehearsed on every push. Branch `harsh/v0.6.8`.
 | What the QNX run's `fuzz.txt` should say | not described | the hostile-input counts, "0 other" |
 | docs/CONTEXT.md, read first by contributors and coding agents | still described v0.2 | the release state, the tools since, and their rules |
 
-### Added [#added-15]
+### Added [#added-16]
 
 - `tests/test_compare_results.py`, in `make test`.
 - A CI step: `tools/release_dry_run.sh "v$(make -s version)" HEAD`.
 
-### Changed [#changed-12]
+### Changed [#changed-13]
 
 - `tools/compare_results.py` refuses a missing directory, and one without
   `results.txt` when writing.
@@ -5930,7 +6178,7 @@ name is checked on each build. Branch `harsh/v0.6.7`.
 | Malformed monitor files | four hand-made ones in the unit tests | 3,000 mutations of the shipped monitor: 1,417 refused, 1,583 accepted and checked with NaN and infinite inputs; clean under ASan + UBSan |
 | Links and paths in the docs | unchecked; the PRD named a demo that no longer exists | 62 relative links, their anchors and 248 named paths checked by `make test`; the PRD fixed |
 
-### Added [#added-16]
+### Added [#added-17]
 
 - `tools/check_links.py`, run by `make test`: every relative link and
   anchor in README.md and the docs, and every repository path named in
@@ -5939,13 +6187,13 @@ name is checked on each build. Branch `harsh/v0.6.7`.
   session.
 - `test_core`: the monitor parser against 3,000 mutated files.
 
-### Fixed [#fixed-7]
+### Fixed [#fixed-8]
 
 - docs/PRD.md named a benchmark from before the rewrite (bench_mixed) for
   its success metrics; it is `demo/demo_mixed.c` (and the drive,
   `demo/demo_drive.c`).
 
-### Changed [#changed-13]
+### Changed [#changed-14]
 
 - 452 unit checks (`test_core` 201). docs/AUDIT.md records the fuzzing.
 
@@ -5969,7 +6217,7 @@ crash storm can no longer turn the supervisor into a CPU hog. Branch
 | What `scoreai status` says about the supervisor | "restarts the service if it dies or hangs" | what it does since 0.6.3; QNX's status file also gives the start-up limit |
 | The supervisor's `sigtimedwait()` and `sigprocmask()` on QNX | unchecked | checked against the QNX 8.0 reference pages (docs/AUDIT.md) |
 
-### Added [#added-17]
+### Added [#added-18]
 
 - `tools/release_dry_run.sh [-t] <tag> <commit>`: the release workflow's
   steps that need no GitHub, in a throwaway worktree: build, optionally
@@ -5979,7 +6227,7 @@ crash storm can no longer turn the supervisor into a CPU hog. Branch
   ("5 restarts in 1.2 s; next start in 500 ms").
 - Codelab step 15 shows `scoreai blackbox | grep " domain "`.
 
-### Changed [#changed-14]
+### Changed [#changed-15]
 
 - A domain event's description names the reason: `(bounds)`,
   `(novel, 1.50x the threshold)` or `(bounds; novel, ...)`.
@@ -6008,13 +6256,13 @@ generated from the checked one. Branch `harsh/v0.6.5`.
 | The codelab when another program's crash report is in `/tmp` (the drive demo's crash test writes one) | step 13 failed ("tail: option used in invalid context"), and the clean-up deleted every crash report in `/tmp` | its reports go to `/tmp/codelab`; it passes, and nothing else in `/tmp` is touched |
 | The codelab in QNX's official codelabs (qnx/codelabs#146) | a copy ported by hand from the 0.3.0 text, with the paste race | generated from the checked codelab (`tools/codelab_to_claat.py`); claat renders it, 0 warnings, their 41 tests pass; pushed once main has 0.6.3 |
 
-### Added [#added-18]
+### Added [#added-19]
 
 - `tools/codelab_to_claat.py`, `docs/codelab/claat_head.md` and
   `docs/codelab/README.md`: the claat version of the codelab, written from
   `docs/CODELAB.md` and an opening that only it has.
 
-### Changed [#changed-15]
+### Changed [#changed-16]
 
 - Codelab: step 12 exports `SCOREAI_POSTMORTEM_DIR=/tmp/codelab`; step 13
   reads the reports from there with `tail -n 3`, which takes several files;
@@ -6022,7 +6270,7 @@ generated from the checked one. Branch `harsh/v0.6.5`.
   step is referred to by its number.
 - docs/RUNBOOK_QNX.md: what `restart.txt` and `wait.txt` say from 0.6.3 on.
 
-### Fixed [#fixed-8]
+### Fixed [#fixed-9]
 
 - `linux_demo.sh` ran its clean-up under `set -e`, which holds inside a
   trap: a failing `kill` ended it before `rm -rf`. Steps that may fail now
@@ -6050,7 +6298,7 @@ was trained on. Branch `harsh/v0.6.4`.
 | `scoreai help`, `scoreai --help` | "unknown command help" | every command with its arguments |
 | `score-aip -h` | options only | also the environment it reads (hang and start-up limits, report directory, group rules) |
 
-### Added [#added-19]
+### Added [#added-20]
 
 - `SCOREAI_START_MS` (default 10000, 0 = off): the `-W` supervisor kills a
   child that has not beaten this long after its spawn and counts it as a
@@ -6066,7 +6314,7 @@ was trained on. Branch `harsh/v0.6.4`.
 - docs/UPSTREAM.md F11: a proposal that a package may say what its model
   was trained on (not posted).
 
-### Changed [#changed-16]
+### Changed [#changed-17]
 
 - `scoreai wait` retries only while the service is unavailable; any other
   answer ends it at once with what the answer was.
@@ -6093,7 +6341,7 @@ own crashes, fixed here; measuring the fix found a fourth. Branch
 | The codelab, pasted a step at a time | step 5 fails (the install runs before the service listens); steps 12-13 describe an older demo; outputs from 0.3.0 | 17 command blocks run in CI, 15 of 15 outputs as shown (`make codelab-check`) |
 | The domain monitor in the codelab | not covered | step 15: a package with a monitor, `aipkg domain`, an input at 162 km/h flagged, then refused |
 
-### Added [#added-20]
+### Added [#added-21]
 
 - `scoreai wait [-t s]`: blocks until the service answers (asks every 5 ms,
   gives up after 5 s by default) and prints its version, pid and how long
@@ -6111,7 +6359,7 @@ own crashes, fixed here; measuring the fix found a fourth. Branch
 - Codelab step 15, "Tell the platform what your model was trained on";
   `docs/codelab/brake.c` prints the monitor's verdict under the answer.
 
-### Changed [#changed-17]
+### Changed [#changed-18]
 
 - The service starts beating only once its endpoint is up (after
   `listen()` on Linux, after `resmgr_attach()` of `/dev/score/aip` on QNX,
@@ -6127,7 +6375,7 @@ own crashes, fixed here; measuring the fix found a fourth. Branch
   (`SCOREAI_POSTMORTEM_DIR`) instead of `/tmp`.
 - 442 unit checks (`test_core` 191).
 
-### Fixed [#fixed-9]
+### Fixed [#fixed-10]
 
 - The supervisor treated any child that died within a second of its start
   as a start-up failure, so a service killed 0.4 s after it began serving
@@ -6164,7 +6412,7 @@ down to standstill, through the same signed lifecycle, with a rollback to
 | Spray caught by the model's own monitor | 31.5% | 60.9% |
 | Getting the better model onto the car | | a signed 1.1.0 package: verified with its monitor, admitted at p99 29 us of its 2 ms budget (model + monitor), activated; a rollback returns 1.0.0 (`demo_odd -P`, in the end-to-end test and the QNX run) |
 
-### Added [#added-21]
+### Added [#added-22]
 
 - **perception 1.1.0** (`models/src/perception-1.1.0`, package
   `models/packages/perception-1.1.0`): the same network and recipe as 1.0.0
@@ -6179,7 +6427,7 @@ down to standstill, through the same signed lifecycle, with a rollback to
   flagged), then rolls back to 1.0.0, which flags it again. The RESULT line
   gains `upgrade`, `inside_1_1`, `right_1_1` and `rolled_back`.
 
-### Changed [#changed-18]
+### Changed [#changed-19]
 
 - `train_perception.py --speed-min` (default 3, as for 1.0.0) and
   `speed_range` in `metrics.json`; `fit_monitor.py` fits on the trained
@@ -6187,7 +6435,7 @@ down to standstill, through the same signed lifecycle, with a rollback to
 - The packages are rebuilt and re-signed (new development key); 7 manifests
   pass the S-CORE schema.
 
-### Fixed [#fixed-10]
+### Fixed [#fixed-11]
 
 - `perception_data.py` never labelled an obstacle BRAKE at exactly 0 m/s:
   the time to collision was infinite and the update needs it below the
@@ -6210,7 +6458,7 @@ are decided. Branch `harsh/v0.6.1`.
 | What a model was trained on | read the bytes of `monitor/domain.aipm` | `tools/aipkg.py domain <package>`: each input group with its unit and trained range, and the novelty threshold |
 | Tests | 431 unit checks | 436 unit checks, plus 4 `aipkg` checks |
 
-### Changed [#changed-19]
+### Changed [#changed-20]
 
 - **Verification checks the monitor** after the hashes, the aggregate and
   the runtime: it must fit the manifest's single float32 input, with the
@@ -6223,7 +6471,7 @@ are decided. Branch `harsh/v0.6.1`.
   the detail ends with `model + monitor`. A monitor that cannot be loaded
   fails the admission with `INVALID_PACKAGE`.
 
-### Added [#added-22]
+### Added [#added-23]
 
 - `tools/aipkg.py domain <package>` and monitor checks in
   `aipkg verify` (`read_monitor()`, the same rules as
@@ -6251,7 +6499,7 @@ Branch `harsh/v0.6-domain-monitor`.
 | Getting the QNX run right the first time | the runbook | `scripts/qnx_run.sh doctor` checks the computer first, `ACCEL=kvm` for timings close to hardware, and the eight rarest QNX calls checked against their 8.0 reference pages |
 | Tests | 339 unit checks | 431 unit checks; the C monitor cross-checked against its Python reference; `demo_odd`; the drive's monitor checks |
 
-### Added [#added-23]
+### Added [#added-24]
 
 - **Operating-domain monitor** (`core/aip_monitor.c`, AIPM v1 in
   docs/FORMATS.md). A package may carry `monitor/domain.aipm`, listed and
@@ -6307,7 +6555,7 @@ Branch `harsh/v0.6-domain-monitor`.
   against their QNX SDP 8.0 reference pages, with how the code reads each
   result.
 
-### Changed [#changed-20]
+### Changed [#changed-21]
 
 - **Protocol 5** (`AIP_PROTO_VERSION`): monitor fields in the invoke reply
   (synchronous, QM and the QNX asynchronous path) and in the model
@@ -6344,7 +6592,7 @@ at once when something fails. Branch `harsh/v0.5-automotive`.
 | `scoreai pkg activate` of a refused version | printed `OK` (with exit status 3) | prints the refusal |
 | Tests | 322 unit checks, 8 parser tests | 339 unit checks, 8 parser tests, timing admission end to end, `demo_death` |
 
-### Added [#added-24]
+### Added [#added-25]
 
 - **Timing admission.** A deployment rule can give a model `budget_us`.
   Activating a version first runs it on this computer, outside the core
@@ -6369,12 +6617,12 @@ at once when something fails. Branch `harsh/v0.5-automotive`.
   refuse a version that fails a deployment-defined check such as a timing
   budget on the target.
 
-### Changed [#changed-21]
+### Changed [#changed-22]
 
 - `scoreai pkg install` activates before it approves, so a version refused
   at activation never becomes a known-good one.
 
-### Fixed [#fixed-11]
+### Fixed [#fixed-12]
 
 - `scoreai pkg verify`, `activate` and `approve` printed `OK` for a refused
   operation (the exit status was right): the error code was read before the
@@ -6399,7 +6647,7 @@ timing claims. Branch `harsh/v0.4-automotive`.
 | Upstream | a review comment on S-CORE PR #19 | fixes for three findings in ai_platform#34; the codelab in QNX's official codelabs (qnx/codelabs#146) |
 | Tests | 322 unit checks | 322 unit checks, 8 kernel-trace parser tests, a hang phase in `demo_restart` |
 
-### Added [#added-25]
+### Added [#added-26]
 
 - **The kernel's own record** (QNX): the service names each request's client
   (pid and tid) and each deadline unblock in the kernel trace, and a status
@@ -6423,7 +6671,7 @@ timing claims. Branch `harsh/v0.4-automotive`.
   F7 and F9 in the Eclipse S-CORE model package draft ([eclipse-score/ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34)), and the
   codelab in QNX's official codelabs format ([qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146)).
 
-### Fixed [#fixed-12]
+### Fixed [#fixed-13]
 
 - Five small robustness bugs found by the audit: the supervisor could spawn a
   NULL path with an empty argument list, the Linux server read
@@ -6453,7 +6701,7 @@ path. Merged from `harsh/v0.3-automotive` (PR #58).
 | The LLM and the safety path on separate CPUs | no | QM workers pinned with a runmask (`-Q cpu=1`) |
 | Unit checks / demos in the QNX run | 297 / 10 | 322 / 13 |
 
-### Added [#added-26]
+### Added [#added-27]
 - **Supervisor** (`score-aip -W`, `core/aip_supervise.c`): runs the service
   as a child and restarts it when it dies; status, the CLI and
   `/dev/score/status` report supervision and restarts.
@@ -6503,7 +6751,7 @@ path. Merged from `harsh/v0.3-automotive` (PR #58).
   tag agree; part of `make test`), a release workflow that builds, tests and
   publishes a GitHub release for every `v*` tag, and [RELEASING.md](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/RELEASING.md).
 
-### Changed [#changed-22]
+### Changed [#changed-23]
 - e2e, the QNX run, the Linux demo and the QNX live demo start the service
   supervised. The QNX run saves the live status file mid-drive, crashes the
   service at 38 s and runs `demo_restart` last.
@@ -6516,7 +6764,7 @@ path. Merged from `harsh/v0.3-automotive` (PR #58).
   it kills the service and checks that the black box names the one cut off.
 - The changelog follows Keep a Changelog, with compare links per release.
 
-### Fixed [#fixed-13]
+### Fixed [#fixed-14]
 - `score-aip -V`, the status file header and `scoreai status` printed
   `0.2.0` from three hard-coded strings; they read the version source now.
 - Black box (found by ThreadSanitizer in CI before release): when the ring
@@ -6550,7 +6798,7 @@ Protocol 2. Merged from `harsh/v0.2-automotive` (PR #57).
 A rewrite around the Eclipse S-CORE AI Platform: real models, the package
 lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
 
-### Added [#added-27]
+### Added [#added-28]
 - **Core** (`core/`): connections, sessions, signed models, jobs; safety jobs
   inline at the client's priority, QM jobs on budgeted workers; cancellation
   by key; per-model metrics.
@@ -6829,11 +7077,12 @@ On light backgrounds the second lane is drawn in asphalt.
 | `brand/twinlane-logo-light.svg`, `-1200.png` | mark and name on light backgrounds |
 | `brand/twinlane-card.png` (1200 x 630) | link previews |
 | `brand/twinlane-thumb.png` (2400 x 1600, 3:2) | the Devpost thumbnail |
+| `brand/twinlane-youtube.png` (1280 x 720) | the film's YouTube thumbnail |
 
 `tools/make_brand.py` writes the mark and the logos; the name is drawn as
 outlines, so the logo looks the same without the font.
-`tools/make_gallery.py` writes the thumbnail, the link card and the
-gallery, with every number read from a results folder.
+`tools/make_gallery.py` writes the thumbnails, the link card, the gallery
+and the film's diagram frames, with every number read from a results folder.
 
 ## Colours [#colours]
 

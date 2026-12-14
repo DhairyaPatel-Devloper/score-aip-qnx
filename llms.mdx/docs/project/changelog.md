@@ -12,13 +12,76 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 ## Unreleased [#unreleased]
 
+## 0.6.25 - 2026-12-15 [#0625---2026-12-15]
+
+Protocol 5, unchanged; no code in the service changed. Theme: everything a
+judge reads explains before it claims, in the order the research on past
+QNX hackathon winners points to: a real moment from the QNX drive, what
+Twinlane is, proof that it runs on QNX, then why QNX. Every number comes
+from `results/qnx-20261214-2025`, the QNX run of release 0.6.24 (merged from
+main): 2,098 brake answers, none late, and back 49 ms after the SIGKILL.
+Branch `harsh/v0.6.25`.
+
+### Added [#added]
+
+- `docs/EXPLAIN.md`: how to explain Twinlane to someone who knows nothing.
+  A 20-second setup with the real moment from the QNX drive, the two lanes
+  in one picture, the dashboard point by point, what happens when things
+  break, why it is strict on purpose, why QNX in one sentence each, and the
+  words to use and avoid. The site carries it as "Explain it to anyone".
+- Gallery: three new pictures. The first is the dashboard served by QNX at
+  the drive's first emergency brake (61 km/h, a pedestrian 31 m ahead, the
+  co-pilot at 99% of its CPU). "Proof it runs on QNX OS 8.0" shows lines
+  from the run's own files, from `uname -a` and `qcc` to the priority each
+  request ran at. "QNX's own record" draws the tracelogger timeline in
+  Twinlane's colours, with 0 of 100 brake requests preempted.
+- `docs/brand/twinlane-youtube.png` (1280 x 720), the film's thumbnail, and
+  `make_gallery.py --frames`, which draws the film's diagram frames.
+- `twinlane.first_brake()`: the drive's first emergency brake, read from the
+  trace, so the README, the gallery, the site and the film open on the same
+  moment.
+
+### Changed [#changed]
+
+- README: the cover is the moment; then the pedestrian at 61 km/h, an honest
+  note on what is simulated, "The idea in one picture" and "How to read the
+  dashboard".
+- Devpost text, rewritten: tagline and pitch, the problem in one line, what
+  the research says, who it is for, what it does lane by lane, a "Why QNX,
+  and not Linux" table, how the entry meets each criterion and both bonus
+  prizes, the evidence of QNX use file by file, and the try-it-out links and
+  codelab URL for their form fields. Captions for all fifteen pictures.
+- `docs/JUDGES.md`: one minute, two minutes, a map from each criterion to
+  its evidence, an honest status table and the questions a judge may have.
+  The shadow figures are the QNX run's (1,851 scans, 87.6%).
+- The video storyboard explains first: the first BRAKE, what Twinlane is by
+  0:20, the problem, proof it runs on QNX, how to read the dashboard, then
+  why QNX in three steps, each against the same code on Linux.
+  `tools/video_numbers.py` reads the new numbers from the run (the first
+  BRAKE frame, the steps in `summary.txt`, the Linux reference's priority
+  and budget), groups the scenes into YouTube chapters of 10 s or more, and
+  writes a full YouTube page. The diagram frames are drawn in Twinlane's
+  look and keep the bottom band clear for captions; the updates frame went
+  with its scene.
+- The gallery is renumbered into story order, fifteen pictures; the site's
+  gallery, the brand page and the submission checklist follow.
+- The site's landing page opens with "The brake never waits" and the moment
+  from the run.
+
+### Fixed [#fixed]
+
+- The landing page's two buttons to the drive demo pointed at `/drive/`,
+  which is not a page; they open `/demo`.
+- A link to a picture in a docs page made Next prefetch it as a page and log
+  a 404; it is a plain link now.
+
 ## 0.6.24 - 2026-12-15 [#0624---2026-12-15]
 
 Protocol 5, unchanged; no code in the service changed. Theme: the site is
 built in CI, and the Devpost text leads with what the QNX run proved.
 Branch `harsh/v0.6.24`.
 
-### Added [#added]
+### Added [#added-1]
 
 - `.github/workflows/site.yml`: generates the site from the newest QNX run
   with `tools/make_site.py`, builds it as static files, checks that the home
@@ -26,7 +89,7 @@ Branch `harsh/v0.6.24`.
   runs for changes to the site, the docs, the results, the headers and the
   tools the site reads.
 
-### Changed [#changed]
+### Changed [#changed-1]
 
 - The Devpost text's "What it does" opens with the clean QNX run's results:
   26 of 26 steps, 0 of 2,092 brake answers late, served at priority 30, the
@@ -60,7 +123,7 @@ that explains it. Branch `harsh/v0.6.23`.
 | The dashboard | paragraphs of text | numbers, a real car and obstacles, only the sensor beams that hit something, replay controls |
 | The gallery | ten pictures | twelve, with every result on one chart, the story told in pictures anyone reads, a night-road look |
 
-### Added [#added-1]
+### Added [#added-2]
 
 - `./twinlane`, one command: `qnx` (check the computer, make the QNX image if
   missing, build with `qcc`, boot QNX, start the service and the drive, open
@@ -89,7 +152,7 @@ that explains it. Branch `harsh/v0.6.23`.
 - `tools/check_codelab.py`: a step can name lines a slower machine may not
   reach (`optional N`), so the codelab check passes on slow CI runners.
 
-### Changed [#changed-1]
+### Changed [#changed-2]
 
 - The brand, Twinlane 2: two lanes in road paint, the safety lane yellow;
   Barlow Condensed for display type; docs/BRAND.md rewritten.
@@ -101,7 +164,7 @@ that explains it. Branch `harsh/v0.6.23`.
   its captions; docs/RESULTS.md describes the committed QNX run and where
   each run really ran.
 
-### Fixed [#fixed]
+### Fixed [#fixed-1]
 
 - **Nothing could reach the service on QNX.** The QNX client transport had no
   devctl for the version handshake (`AIP_C_HELLO`, protocol 3 on), so every
@@ -184,7 +247,7 @@ stay score-aip. Branch `harsh/v0.6.22`.
 | The dashboard | the code name in the header | the mark and the name, a favicon, the code name in the subtitle |
 | The video | frames in Fira Sans, "score-aip" on the end card | frames in Barlow, the brand's type; the logo on the end card; the narration says Twinlane |
 
-### Added [#added-2]
+### Added [#added-3]
 
 - `docs/BRAND.md`: when to write Twinlane and when score-aip, the files,
   the colours (the dashboard's), the type (Barlow).
@@ -192,7 +255,7 @@ stay score-aip. Branch `harsh/v0.6.22`.
   180, 32 px), the logo for dark and light backgrounds, a 1200 x 630 link
   card, a 1200 x 800 Devpost thumbnail.
 
-### Changed [#changed-2]
+### Changed [#changed-3]
 
 - README: the logo (light and dark) and the product name at the top.
 - Devpost text: the project name and the thumbnail to upload.
@@ -222,7 +285,7 @@ it. Branch `harsh/v0.6.21`.
 | demo_stress / demo_secpol run alone | "0/2000 answered", "package lifecycle refused" | they say perception is not installed and how to install it, and exit 2 |
 | Running one demo correctly | only the test suite set the service up | `scripts/run_demo.sh <demo>` (`sudo` for `demo_secpol`) |
 
-### Fixed [#fixed-1]
+### Fixed [#fixed-2]
 
 - The QNX build error above. Every other constant in the stub headers was
   checked against where QNX documents it.
@@ -233,7 +296,7 @@ it. Branch `harsh/v0.6.21`.
   full plan; two checks failed once right after a machine started. The base
   is now the fastest of three plans.
 
-### Added [#added-3]
+### Added [#added-4]
 
 - `scripts/run_demo.sh` and `tests/test_run_demo.sh`; an end-to-end block
   for a service that trusts no key.
@@ -269,20 +332,20 @@ leaves the video ready to record. Branch `harsh/v0.6.20`.
 | `scripts/qnx_run.sh` usage text | two lines short of its header | the whole header, however long it grows |
 | Our codelab in QNX's official repo (qnx/codelabs#146) | as of 0.6.5, 17 pages | regenerated from 0.6.19, 20 pages with freeing space and shadow mode; claat renders it and that repository's 41 tests pass |
 
-### Added [#added-4]
+### Added [#added-5]
 
 - `scripts/qnx_run.sh results DIR`; `tests/test_qnx_results.sh` runs it on a
   copy of the Linux reference and checks a folder that does not exist is
   refused.
 
-### Changed [#changed-3]
+### Changed [#changed-4]
 
 - The runbook, checklist and storyboard copy the run's `VIDEO_SCRIPT.md`
   over `docs/VIDEO_SCRIPT.md` and commit it with the results.
 - `docs/SUBMISSION.md` and `docs/CONTEXT.md` describe the merged state; the
   checklist starts at tagging and runs the QNX run on main.
 
-### Fixed [#fixed-2]
+### Fixed [#fixed-3]
 
 - The end-to-end crash-storm check failed once in CI under ThreadSanitizer
   although the supervisor had paused: it timed the restart with
@@ -312,18 +375,18 @@ wrong scene. No code in the service changed. Branch `harsh/v0.6.19`.
 | How big the co-pilot is | "LLM co-pilot" in the opening; 449,760 parameters only further down | said in the opening: a small language model, small on purpose so the demo runs in a QNX virtual machine, handled as a large one would be |
 | Scenes with a diagram frame | written by hand, and wrong since 0.6.18 (said 14 for the end card, now scene 15) | counted from `video/frames/`; a test holds the storyboard to it |
 
-### Added [#added-5]
+### Added [#added-6]
 
 - Drive frames carry `shadow` (frames compared, agreed, dropped, p99, the
   commonest disagreement, `live`), documented in `docs/FORMATS.md`;
   `tests/check_drive.py` checks the frames carried it.
 
-### Changed [#changed-4]
+### Changed [#changed-5]
 
 - README and Devpost text: the co-pilot's size in the opening paragraphs.
 - Storyboard: the shadow scene's picture is the live Shadow row.
 
-### Fixed [#fixed-3]
+### Fixed [#fixed-4]
 
 - The storyboard and `docs/SUBMISSION.md` named scene 14 for the end card's
   diagram frame; it is scene 15.
@@ -359,7 +422,7 @@ car's own inputs before it drives. Branch `harsh/v0.6.18`.
 | Unit checks | 527 | 582 (test_core 201 to 256) |
 | Codelab | 16 steps, about 57 minutes, 16 outputs checked | 17 steps, about 62 minutes, 18 outputs checked |
 
-### Added [#added-6]
+### Added [#added-7]
 
 - Package op `AIP_PKG_SHADOW` (7): `<version>` starts a shadow, `-` stops
   it, `?` reports, `?rN` reads row N of the comparison matrix. At most 4
@@ -379,7 +442,7 @@ car's own inputs before it drives. Branch `harsh/v0.6.18`.
 - Upstream finding F12 (`docs/UPSTREAM.md`), PRD R47, a safety-case claim
   and a security control.
 
-### Changed [#changed-5]
+### Changed [#changed-6]
 
 - `aip_pkg_read_verified()` returns `NOT_FOUND` for a version that does not
   exist, as activation already did, instead of `NOT_VERIFIED`.
@@ -410,7 +473,7 @@ service changed. Branch `harsh/v0.6.17`.
 | The video script | 13 shots of QNX console, numbers typed in by hand, no plain-words opening | 14 scenes from the plain problem to the QNX details, every number filled from a results folder, a scene the run does not support marked for a rewrite; 2:55 |
 | Pictures for the scenes without footage | none | four diagram frames in the dashboard's colours (`video/frames/`) |
 
-### Added [#added-7]
+### Added [#added-8]
 
 - `docs/JUDGES.md`, linked from the top of the README.
 - README: "Why it matters", with sources.
@@ -422,7 +485,7 @@ service changed. Branch `harsh/v0.6.17`.
 - `video/frames/`: the problem, the updates, what score-aip is, the end
   card; `make_frames.py` draws them.
 
-### Fixed [#fixed-4]
+### Fixed [#fixed-5]
 
 - The README said the codelab takes about 50 minutes; it takes about 57.
 - The README counted only the first real ONNX Runtime run.
@@ -445,14 +508,14 @@ measured now, and the estimate was wrong. Branch `harsh/v0.6.16`.
 | Checks against the real library | 10, one run | 11, a second run: 11 of 11 |
 | Round trip, ONNX Runtime against the built-in runtime | one run, which made ONNX Runtime look faster | two runs: about the same (p50 49.1 against 51.1 µs, then 73.1 against 65.1 µs) |
 
-### Added [#added-8]
+### Added [#added-9]
 
 - `tests/ort_real.sh` times a Loop run that finishes and reports the cost
   of a pass and of the whole stopped run (`pass_us`, `full_run_h` on the
   RESULT line).
 - `results/onnxruntime-20261214/`: the second run (2284fde, 11 of 11).
 
-### Fixed [#fixed-5]
+### Fixed [#fixed-6]
 
 - The README, architecture, results, the Devpost text, the 0.6.15 notes
   and `tests/make_loop_onnx.py` said the stopped run would have taken
@@ -483,7 +546,7 @@ inference. Branch `harsh/v0.6.15`.
 | `-X` with the real library | not tried | sessions created and runs served under the lock, and the deadline stop |
 | The warm-up inference of an ONNX model | in `session_create()`, under the core lock, once per session | once in `model_load()`, outside the lock; creating a session runs nothing |
 
-### Added [#added-9]
+### Added [#added-10]
 
 - `.github/workflows/onnx-check.yml`: downloads one file, the ONNX Runtime
   1.29.1 release for Linux x64, checks its SHA-256, builds and runs
@@ -503,12 +566,12 @@ inference. Branch `harsh/v0.6.15`.
 - `tests/e2e_onnx.sh`: demo_onnx reports a runtime that answers
   differently, and a missing one (19 cases).
 
-### Changed [#changed-6]
+### Changed [#changed-7]
 
 - `ci.yml` skips the `onnx-check` branch; its test step names 527 unit
   checks.
 
-### Fixed [#fixed-6]
+### Fixed [#fixed-7]
 
 - The ONNX adapter ran its warm-up inference in `session_create()`, which
   the core calls under its lock (`session_new_locked()`): for a heavy model,
@@ -546,7 +609,7 @@ Branch `harsh/v0.6.14`.
 | Building without `-X` | not possible | `make NOCODE=0` (also `NOCODE=0 scripts/qnx_run.sh all`): `-X` then refuses to start, so only the run's third instance fails and every other result stands |
 | The runbook's build table | no entry for either file | both, with their switches |
 
-### Added [#added-10]
+### Added [#added-11]
 
 - `NOCODE` in the Makefile; the no-new-code lock compiles to a refusal
   with `NOCODE=0` on QNX and Linux, and `test_nocode` skips in such a
@@ -568,7 +631,7 @@ judge reads first say what has shipped. Branch `harsh/v0.6.13`.
 | docs/SAFETY_CASE.md | no argument for QM-only runtimes or for removal | both, each with its tests |
 | Unit checks | 520 | 525 |
 
-### Changed [#changed-7]
+### Changed [#changed-8]
 
 - `backends/backend_onnx.c`: a dynamic first dimension of a tensor with
   more than one axis is bound as 1; the refusal message says a dynamic
@@ -595,14 +658,14 @@ gone. Branch `harsh/v0.6.12`.
 | `scoreai pkg remove` | "remove: OK" | "remove: OK, freed 68.6 KiB" |
 | Unit checks | 519 | 520 |
 
-### Added [#added-11]
+### Added [#added-12]
 
 - `results/linux-20261213/nocode-0.6.11.txt` (the `-X` measurement) and
   `results/linux-20261213/codelab-0.6.12.txt`.
 - docs/AUDIT.md: the re-audit, how each new test was seen failing, and
   `backends/` in "How to repeat it".
 
-### Changed [#changed-8]
+### Changed [#changed-9]
 
 - `aip_pkg_remove()` reports the bytes it freed; the reply's detail and
   the log carry them.
@@ -628,7 +691,7 @@ executable or run another program. Branch `harsh/v0.6.11`.
 | On real QNX | (no `-X`) | an isolated third instance in the QNX run (`nocode.txt`), so a surprise there cannot spoil the other results |
 | Unit checks | 509 | 519 |
 
-### Added [#added-12]
+### Added [#added-13]
 
 - `score-aip -X` on QNX and Linux: `core/aip_nocode.h`,
   `os/qnx/aip_nocode_qnx.c`, `os/linux/aip_nocode_linux.c`.
@@ -637,7 +700,7 @@ executable or run another program. Branch `harsh/v0.6.11`.
   (`scripts/guest/run_all.sh`, docs/RUNBOOK_QNX.md).
 - `prot_exec` and `prot_write_and_exec` in the stub sysroot.
 
-### Changed [#changed-9]
+### Changed [#changed-10]
 
 - docs: README, ARCHITECTURE, SECURITY, SAFETY_CASE, PRD R46, ROADMAP,
   RESULTS, DEVPOST, CONTEXT.
@@ -668,7 +731,7 @@ cannot. Branch `harsh/v0.6.10`.
 | The ONNX library message with no `SCOREAI_ORT_LIB` | named only the last default it tried | names both defaults |
 | Unit checks | 484 | 509 (25 for removal) |
 
-### Added [#added-13]
+### Added [#added-14]
 
 - `aip_pkg_remove()`, `AIP_PKG_REMOVE` (6), `SCOREAI_PKG_VERSION_IN_USE`,
   `scoreai_pkg_remove()`, `scoreai pkg remove`. The core puts the reason
@@ -678,7 +741,7 @@ cannot. Branch `harsh/v0.6.10`.
 - Codelab step 16; `results/linux-20261213/codelab-0.6.10.txt`.
 - 25 checks in `tests/test_pkg.c`; a removal block in `tests/e2e_linux.sh`.
 
-### Changed [#changed-10]
+### Changed [#changed-11]
 
 - Rollback's choice is one function, shared by rollback and remove; the
   candidate is copied with `AIP_VER_MAX` (as a parameter, `sizeof` would
@@ -713,7 +776,7 @@ QM domain, and the service refuses them in the safety domain. Branch
 | The roadmap | listed COID-death pulses (shipped in 0.5.0) and asynchronous QM requests (0.3.0) as future work | done items listed as done, next steps current; UPSTREAM counts eleven findings |
 | Unit checks | 452 | 484 (32 for the ONNX Runtime adapter), and 13 end-to-end ONNX cases |
 
-### Added [#added-14]
+### Added [#added-15]
 
 - `backends/backend_onnx.c`, runtime id `onnxruntime`: one float32 input
   and output with fixed shapes; `dlopen()` of `SCOREAI_ORT_LIB` (a named
@@ -732,7 +795,7 @@ QM domain, and the service refuses them in the safety domain. Branch
 - `scripts/ci_tools.sh` and `tests/test_ci_tools.sh` (in `make test`).
 - `score-aip -h` names `SCOREAI_ORT_LIB`.
 
-### Changed [#changed-11]
+### Changed [#changed-12]
 
 - `onnx` is in the default `BACKENDS`; `make qnx-check` compiles the
   adapter (`dlfcn.h` and `pthread_once` in the stub sysroot).
@@ -770,12 +833,12 @@ release is rehearsed on every push. Branch `harsh/v0.6.8`.
 | What the QNX run's `fuzz.txt` should say | not described | the hostile-input counts, "0 other" |
 | docs/CONTEXT.md, read first by contributors and coding agents | still described v0.2 | the release state, the tools since, and their rules |
 
-### Added [#added-15]
+### Added [#added-16]
 
 - `tests/test_compare_results.py`, in `make test`.
 - A CI step: `tools/release_dry_run.sh "v$(make -s version)" HEAD`.
 
-### Changed [#changed-12]
+### Changed [#changed-13]
 
 - `tools/compare_results.py` refuses a missing directory, and one without
   `results.txt` when writing.
@@ -796,7 +859,7 @@ name is checked on each build. Branch `harsh/v0.6.7`.
 | Malformed monitor files | four hand-made ones in the unit tests | 3,000 mutations of the shipped monitor: 1,417 refused, 1,583 accepted and checked with NaN and infinite inputs; clean under ASan + UBSan |
 | Links and paths in the docs | unchecked; the PRD named a demo that no longer exists | 62 relative links, their anchors and 248 named paths checked by `make test`; the PRD fixed |
 
-### Added [#added-16]
+### Added [#added-17]
 
 - `tools/check_links.py`, run by `make test`: every relative link and
   anchor in README.md and the docs, and every repository path named in
@@ -805,13 +868,13 @@ name is checked on each build. Branch `harsh/v0.6.7`.
   session.
 - `test_core`: the monitor parser against 3,000 mutated files.
 
-### Fixed [#fixed-7]
+### Fixed [#fixed-8]
 
 - docs/PRD.md named a benchmark from before the rewrite (bench_mixed) for
   its success metrics; it is `demo/demo_mixed.c` (and the drive,
   `demo/demo_drive.c`).
 
-### Changed [#changed-13]
+### Changed [#changed-14]
 
 - 452 unit checks (`test_core` 201). docs/AUDIT.md records the fuzzing.
 
@@ -835,7 +898,7 @@ crash storm can no longer turn the supervisor into a CPU hog. Branch
 | What `scoreai status` says about the supervisor | "restarts the service if it dies or hangs" | what it does since 0.6.3; QNX's status file also gives the start-up limit |
 | The supervisor's `sigtimedwait()` and `sigprocmask()` on QNX | unchecked | checked against the QNX 8.0 reference pages (docs/AUDIT.md) |
 
-### Added [#added-17]
+### Added [#added-18]
 
 - `tools/release_dry_run.sh [-t] <tag> <commit>`: the release workflow's
   steps that need no GitHub, in a throwaway worktree: build, optionally
@@ -845,7 +908,7 @@ crash storm can no longer turn the supervisor into a CPU hog. Branch
   ("5 restarts in 1.2 s; next start in 500 ms").
 - Codelab step 15 shows `scoreai blackbox | grep " domain "`.
 
-### Changed [#changed-14]
+### Changed [#changed-15]
 
 - A domain event's description names the reason: `(bounds)`,
   `(novel, 1.50x the threshold)` or `(bounds; novel, ...)`.
@@ -874,13 +937,13 @@ generated from the checked one. Branch `harsh/v0.6.5`.
 | The codelab when another program's crash report is in `/tmp` (the drive demo's crash test writes one) | step 13 failed ("tail: option used in invalid context"), and the clean-up deleted every crash report in `/tmp` | its reports go to `/tmp/codelab`; it passes, and nothing else in `/tmp` is touched |
 | The codelab in QNX's official codelabs (qnx/codelabs#146) | a copy ported by hand from the 0.3.0 text, with the paste race | generated from the checked codelab (`tools/codelab_to_claat.py`); claat renders it, 0 warnings, their 41 tests pass; pushed once main has 0.6.3 |
 
-### Added [#added-18]
+### Added [#added-19]
 
 - `tools/codelab_to_claat.py`, `docs/codelab/claat_head.md` and
   `docs/codelab/README.md`: the claat version of the codelab, written from
   `docs/CODELAB.md` and an opening that only it has.
 
-### Changed [#changed-15]
+### Changed [#changed-16]
 
 - Codelab: step 12 exports `SCOREAI_POSTMORTEM_DIR=/tmp/codelab`; step 13
   reads the reports from there with `tail -n 3`, which takes several files;
@@ -888,7 +951,7 @@ generated from the checked one. Branch `harsh/v0.6.5`.
   step is referred to by its number.
 - docs/RUNBOOK_QNX.md: what `restart.txt` and `wait.txt` say from 0.6.3 on.
 
-### Fixed [#fixed-8]
+### Fixed [#fixed-9]
 
 - `linux_demo.sh` ran its clean-up under `set -e`, which holds inside a
   trap: a failing `kill` ended it before `rm -rf`. Steps that may fail now
@@ -916,7 +979,7 @@ was trained on. Branch `harsh/v0.6.4`.
 | `scoreai help`, `scoreai --help` | "unknown command help" | every command with its arguments |
 | `score-aip -h` | options only | also the environment it reads (hang and start-up limits, report directory, group rules) |
 
-### Added [#added-19]
+### Added [#added-20]
 
 - `SCOREAI_START_MS` (default 10000, 0 = off): the `-W` supervisor kills a
   child that has not beaten this long after its spawn and counts it as a
@@ -932,7 +995,7 @@ was trained on. Branch `harsh/v0.6.4`.
 - docs/UPSTREAM.md F11: a proposal that a package may say what its model
   was trained on (not posted).
 
-### Changed [#changed-16]
+### Changed [#changed-17]
 
 - `scoreai wait` retries only while the service is unavailable; any other
   answer ends it at once with what the answer was.
@@ -959,7 +1022,7 @@ own crashes, fixed here; measuring the fix found a fourth. Branch
 | The codelab, pasted a step at a time | step 5 fails (the install runs before the service listens); steps 12-13 describe an older demo; outputs from 0.3.0 | 17 command blocks run in CI, 15 of 15 outputs as shown (`make codelab-check`) |
 | The domain monitor in the codelab | not covered | step 15: a package with a monitor, `aipkg domain`, an input at 162 km/h flagged, then refused |
 
-### Added [#added-20]
+### Added [#added-21]
 
 - `scoreai wait [-t s]`: blocks until the service answers (asks every 5 ms,
   gives up after 5 s by default) and prints its version, pid and how long
@@ -977,7 +1040,7 @@ own crashes, fixed here; measuring the fix found a fourth. Branch
 - Codelab step 15, "Tell the platform what your model was trained on";
   `docs/codelab/brake.c` prints the monitor's verdict under the answer.
 
-### Changed [#changed-17]
+### Changed [#changed-18]
 
 - The service starts beating only once its endpoint is up (after
   `listen()` on Linux, after `resmgr_attach()` of `/dev/score/aip` on QNX,
@@ -993,7 +1056,7 @@ own crashes, fixed here; measuring the fix found a fourth. Branch
   (`SCOREAI_POSTMORTEM_DIR`) instead of `/tmp`.
 - 442 unit checks (`test_core` 191).
 
-### Fixed [#fixed-9]
+### Fixed [#fixed-10]
 
 - The supervisor treated any child that died within a second of its start
   as a start-up failure, so a service killed 0.4 s after it began serving
@@ -1030,7 +1093,7 @@ down to standstill, through the same signed lifecycle, with a rollback to
 | Spray caught by the model's own monitor | 31.5% | 60.9% |
 | Getting the better model onto the car | | a signed 1.1.0 package: verified with its monitor, admitted at p99 29 us of its 2 ms budget (model + monitor), activated; a rollback returns 1.0.0 (`demo_odd -P`, in the end-to-end test and the QNX run) |
 
-### Added [#added-21]
+### Added [#added-22]
 
 - **perception 1.1.0** (`models/src/perception-1.1.0`, package
   `models/packages/perception-1.1.0`): the same network and recipe as 1.0.0
@@ -1045,7 +1108,7 @@ down to standstill, through the same signed lifecycle, with a rollback to
   flagged), then rolls back to 1.0.0, which flags it again. The RESULT line
   gains `upgrade`, `inside_1_1`, `right_1_1` and `rolled_back`.
 
-### Changed [#changed-18]
+### Changed [#changed-19]
 
 - `train_perception.py --speed-min` (default 3, as for 1.0.0) and
   `speed_range` in `metrics.json`; `fit_monitor.py` fits on the trained
@@ -1053,7 +1116,7 @@ down to standstill, through the same signed lifecycle, with a rollback to
 - The packages are rebuilt and re-signed (new development key); 7 manifests
   pass the S-CORE schema.
 
-### Fixed [#fixed-10]
+### Fixed [#fixed-11]
 
 - `perception_data.py` never labelled an obstacle BRAKE at exactly 0 m/s:
   the time to collision was infinite and the update needs it below the
@@ -1076,7 +1139,7 @@ are decided. Branch `harsh/v0.6.1`.
 | What a model was trained on | read the bytes of `monitor/domain.aipm` | `tools/aipkg.py domain <package>`: each input group with its unit and trained range, and the novelty threshold |
 | Tests | 431 unit checks | 436 unit checks, plus 4 `aipkg` checks |
 
-### Changed [#changed-19]
+### Changed [#changed-20]
 
 - **Verification checks the monitor** after the hashes, the aggregate and
   the runtime: it must fit the manifest's single float32 input, with the
@@ -1089,7 +1152,7 @@ are decided. Branch `harsh/v0.6.1`.
   the detail ends with `model + monitor`. A monitor that cannot be loaded
   fails the admission with `INVALID_PACKAGE`.
 
-### Added [#added-22]
+### Added [#added-23]
 
 - `tools/aipkg.py domain <package>` and monitor checks in
   `aipkg verify` (`read_monitor()`, the same rules as
@@ -1117,7 +1180,7 @@ Branch `harsh/v0.6-domain-monitor`.
 | Getting the QNX run right the first time | the runbook | `scripts/qnx_run.sh doctor` checks the computer first, `ACCEL=kvm` for timings close to hardware, and the eight rarest QNX calls checked against their 8.0 reference pages |
 | Tests | 339 unit checks | 431 unit checks; the C monitor cross-checked against its Python reference; `demo_odd`; the drive's monitor checks |
 
-### Added [#added-23]
+### Added [#added-24]
 
 - **Operating-domain monitor** (`core/aip_monitor.c`, AIPM v1 in
   docs/FORMATS.md). A package may carry `monitor/domain.aipm`, listed and
@@ -1173,7 +1236,7 @@ Branch `harsh/v0.6-domain-monitor`.
   against their QNX SDP 8.0 reference pages, with how the code reads each
   result.
 
-### Changed [#changed-20]
+### Changed [#changed-21]
 
 - **Protocol 5** (`AIP_PROTO_VERSION`): monitor fields in the invoke reply
   (synchronous, QM and the QNX asynchronous path) and in the model
@@ -1210,7 +1273,7 @@ at once when something fails. Branch `harsh/v0.5-automotive`.
 | `scoreai pkg activate` of a refused version | printed `OK` (with exit status 3) | prints the refusal |
 | Tests | 322 unit checks, 8 parser tests | 339 unit checks, 8 parser tests, timing admission end to end, `demo_death` |
 
-### Added [#added-24]
+### Added [#added-25]
 
 - **Timing admission.** A deployment rule can give a model `budget_us`.
   Activating a version first runs it on this computer, outside the core
@@ -1235,12 +1298,12 @@ at once when something fails. Branch `harsh/v0.5-automotive`.
   refuse a version that fails a deployment-defined check such as a timing
   budget on the target.
 
-### Changed [#changed-21]
+### Changed [#changed-22]
 
 - `scoreai pkg install` activates before it approves, so a version refused
   at activation never becomes a known-good one.
 
-### Fixed [#fixed-11]
+### Fixed [#fixed-12]
 
 - `scoreai pkg verify`, `activate` and `approve` printed `OK` for a refused
   operation (the exit status was right): the error code was read before the
@@ -1265,7 +1328,7 @@ timing claims. Branch `harsh/v0.4-automotive`.
 | Upstream | a review comment on S-CORE PR #19 | fixes for three findings in ai_platform#34; the codelab in QNX's official codelabs (qnx/codelabs#146) |
 | Tests | 322 unit checks | 322 unit checks, 8 kernel-trace parser tests, a hang phase in `demo_restart` |
 
-### Added [#added-25]
+### Added [#added-26]
 
 - **The kernel's own record** (QNX): the service names each request's client
   (pid and tid) and each deadline unblock in the kernel trace, and a status
@@ -1289,7 +1352,7 @@ timing claims. Branch `harsh/v0.4-automotive`.
   F7 and F9 in the Eclipse S-CORE model package draft ([eclipse-score/ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34)), and the
   codelab in QNX's official codelabs format ([qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146)).
 
-### Fixed [#fixed-12]
+### Fixed [#fixed-13]
 
 - Five small robustness bugs found by the audit: the supervisor could spawn a
   NULL path with an empty argument list, the Linux server read
@@ -1319,7 +1382,7 @@ path. Merged from `harsh/v0.3-automotive` (PR #58).
 | The LLM and the safety path on separate CPUs | no | QM workers pinned with a runmask (`-Q cpu=1`) |
 | Unit checks / demos in the QNX run | 297 / 10 | 322 / 13 |
 
-### Added [#added-26]
+### Added [#added-27]
 - **Supervisor** (`score-aip -W`, `core/aip_supervise.c`): runs the service
   as a child and restarts it when it dies; status, the CLI and
   `/dev/score/status` report supervision and restarts.
@@ -1369,7 +1432,7 @@ path. Merged from `harsh/v0.3-automotive` (PR #58).
   tag agree; part of `make test`), a release workflow that builds, tests and
   publishes a GitHub release for every `v*` tag, and [RELEASING.md](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/blob/main/docs/RELEASING.md).
 
-### Changed [#changed-22]
+### Changed [#changed-23]
 - e2e, the QNX run, the Linux demo and the QNX live demo start the service
   supervised. The QNX run saves the live status file mid-drive, crashes the
   service at 38 s and runs `demo_restart` last.
@@ -1382,7 +1445,7 @@ path. Merged from `harsh/v0.3-automotive` (PR #58).
   it kills the service and checks that the black box names the one cut off.
 - The changelog follows Keep a Changelog, with compare links per release.
 
-### Fixed [#fixed-13]
+### Fixed [#fixed-14]
 - `score-aip -V`, the status file header and `scoreai status` printed
   `0.2.0` from three hard-coded strings; they read the version source now.
 - Black box (found by ThreadSanitizer in CI before release): when the ring
@@ -1416,7 +1479,7 @@ Protocol 2. Merged from `harsh/v0.2-automotive` (PR #57).
 A rewrite around the Eclipse S-CORE AI Platform: real models, the package
 lifecycle, criticality domains, and QNX mechanisms used the way QNX intends.
 
-### Added [#added-27]
+### Added [#added-28]
 - **Core** (`core/`): connections, sessions, signed models, jobs; safety jobs
   inline at the client's priority, QM jobs on budgeted workers; cancellation
   by key; per-model metrics.

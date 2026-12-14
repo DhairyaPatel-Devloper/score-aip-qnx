@@ -34,11 +34,12 @@ On light backgrounds the second lane is drawn in asphalt.
 | `brand/twinlane-logo-light.svg`, `-1200.png` | mark and name on light backgrounds |
 | `brand/twinlane-card.png` (1200 x 630) | link previews |
 | `brand/twinlane-thumb.png` (2400 x 1600, 3:2) | the Devpost thumbnail |
+| `brand/twinlane-youtube.png` (1280 x 720) | the film's YouTube thumbnail |
 
 `tools/make_brand.py` writes the mark and the logos; the name is drawn as
 outlines, so the logo looks the same without the font.
-`tools/make_gallery.py` writes the thumbnail, the link card and the
-gallery, with every number read from a results folder.
+`tools/make_gallery.py` writes the thumbnails, the link card, the gallery
+and the film's diagram frames, with every number read from a results folder.
 
 ## Colours [#colours]
 

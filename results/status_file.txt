@@ -1,20 +1,20 @@
-score-aip 0.6.22 on qnx, pid 1208340, up 5.1 s, protocol v5, supervised (1 restart)
+score-aip 0.6.24 on qnx, pid 1208340, up 5.0 s, protocol v5, supervised (1 restart)
 runtimes:   aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable
 QM workers: 1, SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1
 access:     secpol, no policy: SECPOL_scoreai_<perm>_GID or root; developer mode ON
 safety:     ability scoreai/safety (root by default, others by policy)
-requests 282: ok 282, partial 0, timeout 0, cancelled 0, denied 0, errors 0
+requests 368: ok 368, partial 0, timeout 0, cancelled 0, denied 0, errors 0
 lockdown:   30 abilities denied and locked after start-up
 code:       new code can still be mapped (-X forbids it)
 heartbeat:  every 50 ms to the supervisor, hang limit 500 ms, start-up limit 60000 ms (0 beats skipped)
 admission:  none yet (budget_us in the deployment config)
 connections 0, sessions 0, models 2, QM queue 0
-last crash: pid 806933 (v0.6.22) died after 87.2 s, killed by signal 9; in flight: planner for pid 1179672; last event 86.1 ms before...
+last crash: pid 806933 (v0.6.24) died after 85.5 s, killed by signal 9; in flight: planner for pid 1179670; last event 26.2 ms before...
 
 MODEL          VERSION   DOMAIN   SESS  REQUESTS  TIMEOUT  PARTIAL    P50 ms    P99 ms    MAX ms    CPU s  PRIO  FROM
-perception     1.0.0     safety      0       191        0        0     0.040     0.227     0.513     0.01    30    30
-  domain monitor (flags): checked 191, outside bounds 191, novel 0, refused 0; latest: ego_speed 2.72 m/s below the trained 2.92
-planner        1.0.0     qm          0        91        0        0    75.165   240.975   264.893     3.82     2    10
+perception     1.0.0     safety      0       197        0        0     0.020     0.074     0.099     0.00    30    30
+  domain monitor (flags): checked 197, outside bounds 189, novel 0, refused 0; latest: ego_speed 2.91 m/s below the trained 2.92
+planner        1.0.0     qm          0       171        0        0    45.171    83.881    87.969     3.96     2    10
 PRIO: priority the last request ran at inside the service. FROM: its client's priority.
 Safety requests run in the receiving thread, so PRIO = FROM (message-driven priority
 inheritance). QM requests run on sporadic workers at their own priority.
@@ -22,7 +22,7 @@ inheritance). QM requests run on sporadic workers at their own priority.
 PACKAGE        VERSION   STATE      LKG  KEY
 perception     1.0.0     active     yes  309a3b86535f889a
 perception     1.1.0     verified        309a3b86535f889a
-perception-xl  1.0.0     verified        644b442fa3359845
+perception-xl  1.0.0     verified        80fa4f555cc72b23
 planner        1.0.0     active     yes  309a3b86535f889a
 planner        1.1.0     inactive   yes  309a3b86535f889a
 planner        1.2.0     inactive        309a3b86535f889a
