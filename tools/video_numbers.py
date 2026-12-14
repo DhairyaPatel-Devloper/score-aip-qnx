@@ -61,6 +61,13 @@ def unit_checks():
     return m.group(1) if m else None
 
 
+def pct(part, whole):
+    try:
+        return f"{100.0 * float(part) / float(whole):.0f}" if part is not None and float(whole) > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
 def numbers(rel):
     """token -> (value or None, where it comes from)."""
     d = os.path.join(ROOT, rel)
@@ -90,6 +97,10 @@ def numbers(rel):
         "safety_jobs": (get(kt, "safety_jobs"), f"{src} (demo=kernel_trace, safety_jobs)"),
         "blocked_p99_us": (get(kt, "blocked_p99_us"), f"{src} (demo=kernel_trace, blocked_p99_us)"),
         "served_prio": (served_prio(d), f"{rel}/drive_trace.jsonl (served_prio) or priority.txt"),
+        "shadow_n": (get(drive, "shadow_n", lambda v: f"{int(v):,}"), f"{src} (demo=drive, shadow_n)"),
+        "shadow_agree_pct": (pct(drive.get("shadow_agree"), drive.get("shadow_n")),
+                             f"{src} (demo=drive, shadow_agree / shadow_n)"),
+        "shadow_dropped": (get(drive, "shadow_dropped"), f"{src} (demo=drive, shadow_dropped)"),
         "unit_checks": (unit_checks(), "README.md (make test)"),
     }
     os_name = next((k.get("os") for k in r.values() if k.get("os")), None)
@@ -127,6 +138,9 @@ def unmet(req, n, os_name):
         if q == "qnx":
             if os_name != "qnx":
                 out.append("a QNX run (this one is " + (os_name or "unknown") + ")")
+        elif q == "shadow":
+            if n["shadow_n"][0] is None:
+                out.append("a drive with a shadow (demo_drive -S 1.1.0, 0.6.18 on)")
         elif q == "budget":
             b = n["budget_pct"][0]
             if b is None or float(b) <= 0:
@@ -183,7 +197,7 @@ def render(rel):
     out.append("## The film at a glance")
     out.append("")
     out.append("From the plainest words to the QNX details: the problem (scenes 1 to 3), what it is (4),")
-    out.append("it working (5 to 7), why QNX (8 to 11), failure handled (12), proof (13), end card (14).")
+    out.append("it working (5 to 8), why QNX (9 to 12), failure handled (13), proof (14), end card (15).")
     out.append("")
     out.append("| # | Time | Scene | Its job | On screen |")
     out.append("|---|---|---|---|---|")

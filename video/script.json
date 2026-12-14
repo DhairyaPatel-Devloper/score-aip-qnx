@@ -36,7 +36,7 @@
       "narration": [
         "Cars are moving dozens of computers onto a few big ones.",
         "So the brake model now shares a chip with a chatty co-pilot.",
-        "If the co-pilot hogs the CPU, the brake answers late. And late is wrong."
+        "If the co-pilot hogs the CPU, the brake answers late, and late is wrong."
       ],
       "on_screen": "One chip. Two very different AIs.",
       "chips": [
@@ -73,7 +73,7 @@
       "narration": [
         "score-aip is one QNX service that runs both.",
         "The brake model runs at its caller's priority, inside a hard deadline.",
-        "The co-pilot gets a CPU allowance; every model is a signed package you can roll back."
+        "The co-pilot gets a CPU allowance, and every model is signed and reversible."
       ],
       "on_screen": "One service. Two lanes. Signed models."
     },
@@ -105,9 +105,9 @@
       "picture": "The dashboard's decisions list at 8, 11, 14 and 17 s; the QNX console installing perception-xl and its refusal; the dashboard at 27 s, the rollback.",
       "record": "Dashboard at 8 to 17 s and at 27 s; in the console: `scoreai pkg install /mnt/xl/perception-xl-1.0.0`.",
       "narration": [
-        "Now the updates. Forged: refused. Edited after signing: refused. Signed by a stranger: refused.",
-        "The real update installs. A model too slow for this computer is timed here, and refused.",
-        "And when a health check fails, the car rolls back to the last approved model."
+        "Now the updates. Forged, edited, or signed by a stranger: refused. The real update: live.",
+        "A model too slow for this computer is timed here, and refused.",
+        "A failed health check rolls back to the last approved model."
       ],
       "on_screen": "Ed25519 · SHA-256 · timed on the target",
       "chips": [
@@ -118,13 +118,33 @@
       ]
     },
     {
+      "id": "shadow",
+      "job": "A new model proves itself before it drives",
+      "picture": "The dashboard's timeline: at 0 s 'perception 1.1.0 runs in shadow beside 1.0.0', at 37 s its report; then the QNX console with the class matrix.",
+      "record": "Dashboard at 0 s and 37 s; in the console after the drive: `scoreai pkg shadow perception` (on the live image, start one first: `scoreai pkg shadow perception 1.1.0`, drive, then ask).",
+      "narration": [
+        "A new model first rides along in shadow: it sees every scan, and never answers.",
+        "This one agreed on {shadow_agree_pct} percent of {shadow_n} scans before it could drive."
+      ],
+      "on_screen": "Shadow: {shadow_n} scans, {shadow_agree_pct}% agree",
+      "chips": [
+        {
+          "text": "perception 1.1.0 beside 1.0.0: {shadow_n} scans, {shadow_agree_pct}% agree, {shadow_dropped} dropped",
+          "source": "{results}/results.txt (demo=drive, shadow_n)"
+        }
+      ],
+      "require": [
+        "shadow"
+      ]
+    },
+    {
       "id": "limits",
       "job": "AI that knows when it is out of its depth",
       "picture": "The QNX console: `scoreai perceive 60 41`, flagged, then `-s`, refused; the dashboard at 23 s with the amber 'Outside its training' line.",
       "record": "Console: `scoreai perceive 60 41`, then `scoreai perceive -s 60 41`; dashboard at 23 s.",
       "narration": [
         "The model also knows its limits: trained up to 35 metres per second, at 41 its answer is flagged.",
-        "In our own drive, this caught the car creeping at a pedestrian."
+        "In our drive, it caught the car creeping at a pedestrian."
       ],
       "on_screen": "Outside its training: flagged",
       "chips": [
@@ -160,8 +180,7 @@
       "picture": "The console: a plan with a 15 ms deadline comes back half-written; with 5 ms, nothing, and no CPU spent.",
       "record": "Console: `scoreai plan -d 15 \"SCENE pedestrian 18m ego 42kmh wet\"`, then the same with `-d 5`.",
       "narration": [
-        "Deadlines are kernel timeouts. When one fires, QNX pulses the service.",
-        "The model stops mid-sentence, and the app still gets an answer."
+        "Deadlines are kernel timeouts: when one fires, QNX pulses the service, and the model stops mid-sentence but still answers."
       ],
       "on_screen": "TimerTimeout() → unblock pulse → partial answer"
     },
@@ -191,7 +210,7 @@
       "record": "Console: `demo_safety_gate`, then `scoreai status`; `results/qnx-<date>/nocode.txt`.",
       "narration": [
         "Only apps the kernel vouches for can open the brake model, through a QNX ability the service created.",
-        "Once running, it locks away 30 abilities; with -X, it can never run new code."
+        "Once running, it locks away 30 abilities; with -X, new code too."
       ],
       "on_screen": "procmgr_ability_create() · ConnectClientInfoAble()",
       "chips": [
@@ -207,7 +226,7 @@
       "picture": "The dashboard at 38 s: the kill, 'service back after N ms', the black box line.",
       "record": "Dashboard at 38 to 42 s (the drive crashes the service on its own).",
       "narration": [
-        "Kill the AI service mid-drive. QNX clears the dead server at once, so nothing hangs.",
+        "Kill the AI service mid-drive: QNX clears the dead server at once.",
         "Perception is back after {outage_ms} milliseconds; a black box records what was in flight."
       ],
       "on_screen": "SIGKILL → back in {outage_ms} ms",
