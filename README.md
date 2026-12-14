@@ -225,6 +225,13 @@ scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
 ```
 
+One demo by hand: `scripts/run_demo.sh demo_lifecycle` (or `demo_stress`,
+`demo_deadline`, ...; `sudo` for `demo_secpol`). It starts a private service
+the way the tests do: the repository's trust key (`-K models/trust`),
+`models/deploy.conf`, and the packages the demo loads. A service started with
+no options trusts no key, so it refuses every package and says so in its
+first log line.
+
 ### QNX OS 8.0 in QEMU
 
 ```sh

@@ -34,6 +34,7 @@ merge and when the minor number changes (`docs/RELEASING.md`,
 | Run ONNX models | `backends/backend_onnx.c` (QM only), `SCOREAI_ORT_LIB`, `models/packages/perception-onnx-1.1.0`; tests against `tests/fake_ort.c`, a stand-in library (`tests/e2e_onnx.sh`); against the real one: `tests/ort_real.sh`, `demo_onnx`, `.github/workflows/onnx-check.yml` (run on request) |
 | Change what CI installs | `scripts/ci_tools.sh` (a down package source of the runner image does not fail the job) |
 | Free space on a target | `scoreai pkg remove`, `aip_pkg_remove()` (refuses the active version and the rollback target; keeps the removed version's hash) |
+| Run one demo by hand on Linux | `scripts/run_demo.sh <demo>` (a private service with `-K models/trust`, `models/deploy.conf` and the packages; `tests/test_run_demo.sh`); a bare service says it trusts no key |
 | Try a new model version on live requests | `scoreai pkg shadow <name> <version>`, `shadow_frames=N` in `deploy.conf`, shadow mode in `core/aip_core.c` (`shadow_*`), `demo_drive -S 1.1.0` |
 | Show the project to a judge, or record the video | `docs/JUDGES.md` (each criterion and its evidence), `docs/VIDEO_SCRIPT.md` (the storyboard), `tools/video_numbers.py` (its numbers from a results folder), `docs/DEVPOST.md` |
 
