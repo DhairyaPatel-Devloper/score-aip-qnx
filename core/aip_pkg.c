@@ -42,7 +42,7 @@ const char *aip_pkg_errname(int e)
         "OK", "INVALID_PACKAGE", "IDENTITY_CONFLICT", "STORAGE_ERROR", "NOT_FOUND",
         "SIGNATURE_INVALID", "HASH_MISMATCH", "RUNTIME_INCOMPATIBLE", "NOT_VERIFIED",
         "NO_ROLLBACK_TARGET", "ROLLBACK_FORBIDDEN", "NO_ACTIVE_VERSION",
-        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED", "VERSION_IN_USE"
+        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED", "VERSION_IN_USE", "SHADOW_PENDING"
     };
     return (e >= 0 && e < (int)(sizeof(n) / sizeof(n[0]))) ? n[e] : "UNKNOWN";
 }
@@ -1248,7 +1248,10 @@ int aip_pkg_read_verified(aip_pkg_store_t *s, const char *name, const char *vers
     if (!aip_name_ok(name) || !version || !*version) return AIP_PKGE_INVALID_ARGUMENT;
     pthread_mutex_lock(&s->mtx);
     int rc;
-    if (!has_record(s, name, version, ".verified")) {
+    char dir[1024];
+    if (pathf(dir, sizeof(dir), "%s/%s/%s", s->store, name, version) || !aip_file_exists(dir)) {
+        rc = AIP_PKGE_NOT_FOUND;         /* as activation says for a version it does not have */
+    } else if (!has_record(s, name, version, ".verified")) {
         rc = AIP_PKGE_NOT_VERIFIED;
     } else {
         rc = verify_locked(s, name, version, 0, &out->man, out->key_id, &out->backend,

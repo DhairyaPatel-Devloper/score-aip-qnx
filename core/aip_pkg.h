@@ -45,7 +45,10 @@ enum {
     /* extension: activation's timing admission (core/aip_core.c, admit()) */
     AIP_PKGE_BUDGET_EXCEEDED,
     /* extension: remove refuses the active version and the rollback target */
-    AIP_PKGE_VERSION_IN_USE
+    AIP_PKGE_VERSION_IN_USE,
+    /* extension: activation refused until the version has run in shadow on the
+     * frames its deployment rule asks for (shadow_frames=N) */
+    AIP_PKGE_SHADOW_PENDING
 };
 
 #define AIP_PKG_MAX_FILES    32

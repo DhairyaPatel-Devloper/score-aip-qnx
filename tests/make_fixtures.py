@@ -5,7 +5,7 @@ Usage: tests/make_fixtures.py <out_dir> <perception.aipw> <planner.aipl> [<plann
 
 Creates:
   <out>/trust/dev.pub, <out>/keys/dev.key, <out>/keys/other.{key,pub} (untrusted)
-  <out>/pkgs/perception-1.0.0, planner-1.0.0, planner-1.1.0, planner-1.2.0 (floor 1.2.0)
+  <out>/pkgs/perception-1.0.0, perception-1.1.0, planner-1.0.0, planner-1.1.0, planner-1.2.0 (floor 1.2.0)
   <out>/pkgs/stub-fast-1.0.0, stub-timed-1.0.0 (aip-stub; timed has fixed sizes)
   <out>/bad/bad-sig, bad-model, bad-manifest, bom-unlisted, untrusted, runtime-new,
          traversal, conflict (same identity as planner-1.0.0, different content)
@@ -66,6 +66,12 @@ def main():
     mon = os.path.join(os.path.dirname(perc), "monitor.aipm")
     mon = mon if os.path.exists(mon) else None
     build(P("perception-1.0.0"), "perception", "1.0.0", *mlp[:1], perc, mlp[1], mlp[2], "1.0.0", key, mon)
+    # the retrained network next to it, for shadow runs (test_core): floor 1.0.0, so 1.0.0 stays a rollback
+    perc11 = os.path.join(os.path.dirname(os.path.dirname(perc)), "perception-1.1.0", "perception.aipw")
+    if os.path.exists(perc11):
+        mon11 = os.path.join(os.path.dirname(perc11), "monitor.aipm")
+        build(P("perception-1.1.0"), "perception", "1.1.0", *mlp[:1], perc11, mlp[1], mlp[2], "1.0.0", key,
+              mon11 if os.path.exists(mon11) else None)
     build(P("planner-1.0.0"), "planner", "1.0.0", llm[0], plan, llm[1], llm[2], "1.0.0", key)
     build(P("planner-1.1.0"), "planner", "1.1.0", llm[0], plan_b, llm[1], llm[2], "1.0.0", key)
     build(P("planner-1.2.0"), "planner", "1.2.0", llm[0], plan_b, llm[1], llm[2], "1.2.0", key)

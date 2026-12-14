@@ -133,6 +133,11 @@ void aip_core_set_security(aip_core_t *core, const char *safety_gate, uint32_t a
 /* The latest timing admission ("perception 1.0.0 admitted: p99 ..."), "" if none */
 void aip_core_last_admission(aip_core_t *core, char *out, size_t len);
 
+/* One line per shadow (a version running on copies of the active version's
+ * requests): versions, frames compared, agreement, drops, p99, state. For
+ * the status file. Returns the length written. */
+size_t aip_core_shadow_text(aip_core_t *core, char *out, size_t len);
+
 
 /* Platform hooks, implemented per OS in os/<os>/aip_platform_*.c */
 int  aip_platform_start_qm_worker(pthread_t *t, void *(*fn)(void *), void *arg,
