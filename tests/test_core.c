@@ -1013,9 +1013,13 @@ static void test_shadow(const char *fx)
     snprintf(lm.name, sizeof(lm.name), "%s", "planner");
     CHECK_EQ(aip_core_load(k, c, &lm), SCOREAI_EOK, "load the planner");
     const char *scene = "SCENE pedestrian 18m ego 42kmh wet";
+    /* a shadow frame gets its request's deadline window (1 s without one):
+     * a generous deadline keeps a sanitizer build, where a plan can take
+     * over a second, from timing the shadow out */
+    const uint64_t window = 60ull * 1000000000ull;
     for (int i = 0; i < 3; i++) {
         tjob_t t;
-        tjob_init(&t, c, lm.session_id, scene, (uint32_t)strlen(scene), 0, 0);
+        tjob_init(&t, c, lm.session_id, scene, (uint32_t)strlen(scene), aip_now_ns() + window, 0);
         CHECK((run_wait(&t)) == (SCOREAI_EOK), "planner request %d", i);
     }
     n = shadow_frames_seen(k, "planner", &m);
@@ -1024,7 +1028,7 @@ static void test_shadow(const char *fx)
     CHECK_EQ(pkg_op(k, AIP_PKG_SHADOW, "planner", "-", &m), SCOREAI_EOK, "stop the planner's shadow");
     {
         tjob_t t;
-        tjob_init(&t, c, lm.session_id, scene, (uint32_t)strlen(scene), 0, 0);
+        tjob_init(&t, c, lm.session_id, scene, (uint32_t)strlen(scene), aip_now_ns() + window, 0);
         run_wait(&t);
     }
     usleep(50000);
