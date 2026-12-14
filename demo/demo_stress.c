@@ -31,6 +31,7 @@ static void *worker(void *arg)
 
 int main(void)
 {
+    if (demo_require_model("demo_stress", "perception", "perception-1.0.0")) return 2;
     scoreai_t c = demo_open();
     scoreai_status_t st0, st;
     scoreai_status(c, &st0);

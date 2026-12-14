@@ -624,6 +624,11 @@ void aip_pkg_close(aip_pkg_store_t *s)
     free(s);
 }
 
+const char *aip_pkg_trust_dir(const aip_pkg_store_t *s)
+{
+    return s->trust;
+}
+
 int aip_pkg_trusted_keys(aip_pkg_store_t *s)
 {
     pthread_mutex_lock(&s->mtx);

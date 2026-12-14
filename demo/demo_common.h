@@ -54,6 +54,27 @@ static inline scoreai_t demo_open(void)
     return c;
 }
 
+/* A demo that loads `name` needs it installed and active. Run by hand
+ * against a service started without packages or a trusted key, it says what
+ * to set up instead of failing every check: 2 = not installed. 0 when it
+ * loads, or when this caller may not load it (the demo's checks decide). */
+static inline int demo_require_model(const char *demo, const char *name, const char *pkg)
+{
+    scoreai_t c;
+    if (scoreai_open(&c, getenv("SCOREAI_PATH")) != SCOREAI_EOK) return 0;   /* demo_open() reports it */
+    scoreai_session_t s = 0;
+    int pe = 0, rc = scoreai_load(c, name, "^1.0.0", &s, NULL, &pe);
+    if (rc == SCOREAI_EOK) scoreai_unload(c, s);
+    scoreai_close(c);
+    if (rc != SCOREAI_EVERIFY) return 0;
+    printf("%s: %s is not installed in this service (%s). Install it on a service that\n"
+           "trusts its key, for example:\n"
+           "  score-aip -K models/trust -c models/deploy.conf &\n"
+           "  scoreai pkg install models/packages/%s\n"
+           "or let scripts/run_demo.sh %s set it all up.\n", demo, name, scoreai_pkg_strerror(pe), pkg, demo);
+    return 2;
+}
+
 /* Load a signed package; if it is not installed and the service runs in
  * developer mode, fall back to an unsigned model file. */
 static inline int demo_load(scoreai_t c, const char *name, const char *dev_runtime,

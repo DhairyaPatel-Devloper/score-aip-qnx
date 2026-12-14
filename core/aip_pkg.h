@@ -120,6 +120,7 @@ const char *aip_pkg_errname(int e);
 aip_pkg_store_t *aip_pkg_open(const char *store_dir, const char *trust_dir);
 void aip_pkg_close(aip_pkg_store_t *s);
 int  aip_pkg_trusted_keys(aip_pkg_store_t *s);              /* number loaded */
+const char *aip_pkg_trust_dir(const aip_pkg_store_t *s);   /* the -K directory */
 
 int  aip_pkg_register(aip_pkg_store_t *s, const char *src_dir,
                       char name[AIP_NAME_MAX], char version[AIP_VER_MAX]);

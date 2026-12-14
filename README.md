@@ -225,6 +225,13 @@ scripts/linux_demo.sh               # the drive scenario in the terminal
 scripts/linux_demo.sh web           # the same, dashboard at http://localhost:8080
 ```
 
+One demo by hand: `scripts/run_demo.sh demo_lifecycle` (or `demo_stress`,
+`demo_deadline`, ...; `sudo` for `demo_secpol`). It starts a private service
+the way the tests do: the repository's trust key (`-K models/trust`),
+`models/deploy.conf`, and the packages the demo loads. A service started with
+no options trusts no key, so it refuses every package and says so in its
+first log line.
+
 ### QNX OS 8.0 in QEMU
 
 ```sh
@@ -364,7 +371,7 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.6.20**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.6.21**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.

@@ -71,6 +71,7 @@ If the build fails:
 | `cannot find -lsecpol` | `make TARGET=qnx SECPOL=0`: builds without libsecpol (access control then allows everything, `scoreai status` says so). Tell Harsh. |
 | `cannot find -lsocket` | Only `demo_drive` needs it. Remove `-lsocket` from `DEMOLIBS` in the Makefile and report it. |
 | `cannot find -lslog2` or `sys/slog2.h` missing | `make TARGET=qnx SLOG2=0` (logs go to stderr only) and report it. |
+| `'_NTO_TRACE_USERFIRST' undeclared` in `os/qnx/aip_server_qnx.c` | Fixed in 0.6.21: `git checkout main && git pull`. The file did not include `<sys/trace.h>`, and the compile check's stub headers hid it. |
 | A compile error in `backends/backend_onnx.c` (`dlfcn.h`, the ONNX Runtime header) | `BACKENDS="stub mlp llm" scripts/qnx_run.sh all`: builds without the ONNX Runtime adapter; nothing else in the run uses it. Send the error. `scripts/qnx_run.sh doctor` compiles this file first and says so. |
 | A compile error in `os/qnx/aip_nocode_qnx.c` (`PROCMGR_AID_PROT_EXEC` or `PROCMGR_AID_PROT_WRITE_AND_EXEC` undeclared) | `NOCODE=0 scripts/qnx_run.sh all`: `-X` then refuses to start, so only the third instance (`nocode.txt`) fails; every other result is unaffected. Send the error. The doctor compiles this file first too. |
 | Any other compile error in `os/qnx/*.c` | Send the full error text. These files are compile-checked against stub headers written from the QNX docs; a real-header difference is exactly what this step can reveal. |
