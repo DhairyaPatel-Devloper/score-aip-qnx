@@ -3,17 +3,15 @@
 Deadline: **15 December 2026, 2:00 pm ET** (16 December, 00:30 IST). Judging
 runs 15 to 29 January 2027. Category: **Automotive & Mobility**.
 
-Each step says who does it and how long it takes. Steps 1, 4 and 6 can be done
+Each step says who does it and how long it takes. Steps 4 and 6 can be done
 from a phone.
 
-## 1. Merge and tag the releases (Harsh or Dhairya, 5 minutes, when Harsh says)
+## 1. Tag the releases (Harsh or Dhairya, 5 minutes)
 
-- Done: PR #61 (release 0.5.0) is merged; main was `ba39b8f`, CI green.
-- Open, not merged yet (Harsh decides when): PR #62 (release 0.6.0) and the
-  patch releases stacked on it: 0.6.1 in PR #63, 0.6.2 in PR #64, 0.6.3 in
-  PR #65, 0.6.4 in PR #66, 0.6.5 in PR #67, 0.6.6 in PR #68, 0.6.7 in
-  PR #69, 0.6.8 in PR #70, 0.6.9 in PR #71, 0.6.10 in PR #72, 0.6.11 in PR #73, 0.6.12 in PR #74, 0.6.13 in PR #75, 0.6.14 in PR #76, 0.6.15 in PR #77, 0.6.16 in PR #78, 0.6.17 in PR #79, 0.6.18 in PR #80, 0.6.19 in PR #81. Each later PR contains the earlier ones, so merging the newest (with a merge commit, not a squash)
-  brings them all in and closes the others.
+- Done: every release is merged. PR #61 (0.5.0), then on 14 Dec PRs #62
+  to #81 (0.6.0 to 0.6.19) in order, each with its own merge commit. main is
+  `07c1e35`, the same tree as release 0.6.19, and CI is green on it. The
+  `harsh/*` branches stay, so the tag commands below work as written.
 - Then tag from a laptop. Each release commit keeps its own tag; push at
   most three tags at once, or GitHub starts no workflow for them:
   `git fetch origin '+refs/heads/harsh/*:refs/remotes/origin/harsh/*' && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git tag -a v0.6.0 db8c071 -m "score-aip 0.6.0" && git tag -a v0.6.1 origin/harsh/v0.6.1 -m "score-aip 0.6.1" && git push origin v0.5.0 v0.6.0 v0.6.1`
@@ -32,10 +30,11 @@ from a phone.
   version header and the changelog agree, and publishes the release with
   the changelog notes, the source and Linux tarballs and their SHA-256
   sums. If it does not start: Actions → release → Run workflow → the tag.
-- After the merge (main then has `scoreai wait` and step 15), the codelab in
-  QNX's official codelabs is updated from the checked one: Claude has the
-  commit ready on Harsh's fork (`harshbhx/codelabs`, branch
-  `add-safety-ai-llm-codelab`); pushing it updates qnx/codelabs#146.
+- The codelab in QNX's official codelabs is updated from the checked one:
+  Claude has two commits ready on Harsh's fork (`harshbhx/codelabs`, branch
+  `add-safety-ai-llm-codelab`), regenerated from 0.6.19 and checked with
+  claat and that repository's 41 tests. Pushing them updates
+  qnx/codelabs#146; they wait for Harsh's OK.
 - Optional, the earlier releases (four tags: push them in two goes):
   `git tag -a v0.1.0 9df4c97 -m "score-aip 0.1.0" && git tag -a v0.2.0 50cc899 -m "score-aip 0.2.0" && git tag -a v0.3.0 5fa9f59 -m "score-aip 0.3.0" && git tag -a v0.4.0 872d133 -m "score-aip 0.4.0" && git push origin v0.1.0 v0.2.0 && git push origin v0.3.0 v0.4.0`
 
@@ -50,8 +49,8 @@ scripts/qnx_run.sh all
 
 This is the step the judges need most: the rules ask for proof that the
 project genuinely builds for or runs on QNX 8.0, and the video must show it
-running there. Run it on the final main, after the last merge (or, before
-any merge, on the newest release branch: `git checkout harsh/v0.6.19`).
+running there. Run it on main (`git checkout main && git pull`): since
+14 Dec it holds every release, up to 0.6.19.
 
 Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
 
