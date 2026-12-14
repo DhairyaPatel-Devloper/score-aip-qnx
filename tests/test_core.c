@@ -240,6 +240,14 @@ static void test_partial(void)
     uint64_t full = t.job.latency_ns;
     uint32_t tokens = t.job.progress;
     uint64_t plan_cpu = t.job.cpu_ns;
+    /* the deadlines below are fractions of a full plan, so time a warm one:
+     * a first run with cold caches (a machine just started) can take twice
+     * as long, and later runs then finish inside "75%" and "50%" */
+    for (int i = 0; i < 2; i++) {
+        tjob_t w;
+        tjob_init(&w, k, s, scene, (uint32_t)strlen(scene), 0, 0);
+        if (run_wait(&w) == SCOREAI_EOK && w.job.latency_ns < full) full = w.job.latency_ns;
+    }
     /* the planner computes, so most of its wall time is CPU time */
     CHECK(plan_cpu > full / 4, "planner used %llu ns CPU of %llu ns", (unsigned long long)plan_cpu,
           (unsigned long long)full);
