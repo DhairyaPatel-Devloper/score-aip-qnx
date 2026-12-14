@@ -21,7 +21,7 @@ these captions:
 3. When things go wrong: the software crashes or a forged model arrives, and the brake keeps going.
 4. The live dashboard, served by QNX from the target, replaying the drive recorded on QNX OS 8.0.
 5. Every result of the QNX run on one chart, each against its limit.
-6. 2,098 brake answers in the 42 s drive, none late against the 10 ms deadline.
+6. 2,092 brake answers in the 42 s drive on QNX OS 8.0, none late against the 10 ms deadline.
 7. The faults injected in the drive, and how fast each was handled.
 8. How it works: one QNX service, two lanes.
 9. Why QNX: the kernel mechanisms Twinlane is built on, each with what it measured.
@@ -68,6 +68,17 @@ is meant to be used.
 
 `score-aip` is a QNX resource manager at `/dev/score/aip` that owns every AI
 model on the machine. Applications call it through `libscoreai`.
+
+**Proven on QNX OS 8.0.** Built with `qcc` from QNX SDP 8.0 and run on QNX
+OS 8.0 in QEMU (x86-64, 2 vCPUs, KVM) by one command, `./twinlane test`: 26
+of 26 steps pass and 21 of 21 checks on the recorded drive
+(`results/qnx-20261214-1801`). In a 42 s drive with two clients loading the
+LLM, 2,092 brake answers and none late against the 10 ms deadline (p99
+0.720 ms, worst 1.581 ms); every one served at its client's priority, 30,
+where the same code on Linux serves it at 0; the LLM held to its 20% CPU
+budget beside a priority-5 hog on every CPU (Linux: 8%); and the QNX
+kernel's own trace shows 0 of 100 brake requests preempted. Every number,
+next to the Linux run: docs/RESULTS.md, or https://twinlane.dualmindlab.tech/docs/results.
 
 - **Safety models** (domain chosen by the integrator, not the model author)
   are served inline by the resource manager thread that receives the
@@ -142,9 +153,9 @@ model on the machine. Applications call it through `libscoreai`.
   shadow perception 1.1.0` gives the new version a copy of every request
   the active one answers, on a QM worker, and it never answers; the service
   compares the classes they pick. A deployment rule can refuse the
-  activation until it has been compared on N frames. In our drive, 1.1.0
-  compared 1,850 scans beside 1.0.0, dropped none and agreed on 87.6%,
-  while the brake loop kept every deadline.
+  activation until it has been compared on N frames. In the QNX drive,
+  1.1.0 compared 1,901 scans beside 1.0.0, dropped none and agreed on
+  88.0%, while the brake loop kept every deadline.
 - **The kernel checks our numbers:** the service writes each request's
   client, start, end and deadline unblocks into the QNX kernel trace; a
   2 s `tracelogger` capture is read back by `tools/kernel_trace.py`, which
