@@ -14,6 +14,40 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.20] - 2026-12-14
+
+Protocol 5, unchanged; no code in the service changed. Theme: the last
+steps before submitting. Every release is on main now, and the QNX run
+leaves the video ready to record. Branch `harsh/v0.6.20`.
+
+### Better than 0.6.19
+
+| | 0.6.19 | 0.6.20 |
+|---|---|---|
+| What main holds | release 0.5.0; 0.6.0 to 0.6.19 waited in open pull requests | every release: PRs #62 to #81 merged in order on 14 Dec, each with its own merge commit, CI green |
+| Video numbers after the QNX run | a command to run by hand | the run writes `results/qnx-<date>/VIDEO_SCRIPT.md`, the storyboard filled with its numbers and naming any scene it does not support |
+| Redoing the steps on this computer after the run | run the run again | `scripts/qnx_run.sh results <folder>`: the drive check, the Linux comparison, the kernel trace report and the storyboard, with no QNX |
+| `scripts/qnx_run.sh` usage text | two lines short of its header | the whole header, however long it grows |
+| Our codelab in QNX's official repo (qnx/codelabs#146) | as of 0.6.5, 17 pages | regenerated from 0.6.19, 20 pages with freeing space and shadow mode; claat renders it and that repository's 41 tests pass |
+
+### Added
+
+- `scripts/qnx_run.sh results DIR`; `tests/test_qnx_results.sh` runs it on a
+  copy of the Linux reference and checks a folder that does not exist is
+  refused.
+
+### Changed
+
+- The runbook, checklist and storyboard copy the run's `VIDEO_SCRIPT.md`
+  over `docs/VIDEO_SCRIPT.md` and commit it with the results.
+- `docs/SUBMISSION.md` and `docs/CONTEXT.md` describe the merged state; the
+  checklist starts at tagging and runs the QNX run on main.
+
+### Verified
+
+- `make test` (with the new test), the release rehearsal, links checked;
+  the new test failed before the change and passes after.
+
 ## [0.6.19] - 2026-12-14
 
 Protocol 5, unchanged. Theme: what a judge sees. The shadow from 0.6.18

@@ -9,6 +9,7 @@ client library, the CLI, `make dist`, the release workflow and
 
 | Version | Date | Protocol | What it brought |
 |---|---|---|---|
+| [0.6.20](CHANGELOG.md#0620---2026-12-14) | 2026-12-14 | 5 | Every release merged into main; the QNX run writes the video storyboard with its own numbers, and `scripts/qnx_run.sh results` redoes its host-side steps without QNX |
 | [0.6.19](CHANGELOG.md#0619---2026-12-14) | 2026-12-14 | 5 | The dashboard shows a shadow's comparison live; the docs say up front how small the co-pilot model is; the storyboard counts its diagram frames from the files |
 | [0.6.18](CHANGELOG.md#0618---2026-12-14) | 2026-12-14 | 5 | Shadow mode: a new model version runs on copies of live requests, never answers, and is compared with the active one; a deployment rule can hold its activation until it has been compared on N frames |
 | [0.6.17](CHANGELOG.md#0617---2026-12-14) | 2026-12-14 | 5 | A page for judges, a sourced case for why it matters, and a video storyboard filled from the run's numbers, with diagram frames |

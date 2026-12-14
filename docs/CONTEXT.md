@@ -8,8 +8,8 @@ score-aip implements the model execution and model lifecycle parts of the
 Eclipse S-CORE AI Platform as a QNX OS 8.0 resource manager
 (`/dev/score/aip`), with a Linux build of the same core for development and
 CI. Hackathon entry, category Automotive & Mobility; team Dhairya Patel and
-Harsh Bhanushali. `main` holds every release up to 0.6.19 (PRs #61 to #81,
-merged in order). From 0.6.0 the work ships as patch releases (0.6.1,
+Harsh Bhanushali. `main` holds every release (PRs #61 to #81 merged in order
+on 14 Dec; since then each patch release is merged once its CI passes). From 0.6.0 the work ships as patch releases (0.6.1,
 0.6.2, ...) that keep protocol 5, one branch and one pull request each
 (`harsh/v0.6.x`), each based on the one before; the team decides when to
 merge and when the minor number changes (`docs/RELEASING.md`,

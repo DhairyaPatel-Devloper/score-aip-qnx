@@ -9,9 +9,9 @@ from a phone.
 ## 1. Tag the releases (Harsh or Dhairya, 5 minutes)
 
 - Done: every release is merged. PR #61 (0.5.0), then on 14 Dec PRs #62
-  to #81 (0.6.0 to 0.6.19) in order, each with its own merge commit. main is
-  `07c1e35`, the same tree as release 0.6.19, and CI is green on it. The
-  `harsh/*` branches stay, so the tag commands below work as written.
+  to #81 (0.6.0 to 0.6.19) in order, each with its own merge commit; since
+  then each patch release is merged once its CI passes (0.6.20 in PR #82).
+  The `harsh/*` branches stay, so the tag commands below work as written.
 - Then tag from a laptop. Each release commit keeps its own tag; push at
   most three tags at once, or GitHub starts no workflow for them:
   `git fetch origin '+refs/heads/harsh/*:refs/remotes/origin/harsh/*' && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git tag -a v0.6.0 db8c071 -m "score-aip 0.6.0" && git tag -a v0.6.1 origin/harsh/v0.6.1 -m "score-aip 0.6.1" && git push origin v0.5.0 v0.6.0 v0.6.1`
@@ -21,6 +21,7 @@ from a phone.
   then `git tag -a v0.6.11 origin/harsh/v0.6.11 -m "score-aip 0.6.11" && git tag -a v0.6.12 origin/harsh/v0.6.12 -m "score-aip 0.6.12" && git tag -a v0.6.13 origin/harsh/v0.6.13 -m "score-aip 0.6.13" && git push origin v0.6.11 v0.6.12 v0.6.13`
   then `git tag -a v0.6.14 origin/harsh/v0.6.14 -m "score-aip 0.6.14" && git tag -a v0.6.15 origin/harsh/v0.6.15 -m "score-aip 0.6.15" && git tag -a v0.6.16 origin/harsh/v0.6.16 -m "score-aip 0.6.16" && git push origin v0.6.14 v0.6.15 v0.6.16`
   then `git tag -a v0.6.17 origin/harsh/v0.6.17 -m "score-aip 0.6.17" && git tag -a v0.6.18 origin/harsh/v0.6.18 -m "score-aip 0.6.18" && git tag -a v0.6.19 origin/harsh/v0.6.19 -m "score-aip 0.6.19" && git push origin v0.6.17 v0.6.18 v0.6.19`
+  then `git tag -a v0.6.20 origin/harsh/v0.6.20 -m "score-aip 0.6.20" && git push origin v0.6.20`
   (for a later patch release, tag its branch head the same way). The
   explicit fetch also works in a clone made with `--single-branch`. Claude
   rehearsed every tag with `tools/release_dry_run.sh` on 13 Dec (build,
@@ -50,7 +51,7 @@ scripts/qnx_run.sh all
 This is the step the judges need most: the rules ask for proof that the
 project genuinely builds for or runs on QNX 8.0, and the video must show it
 running there. Run it on main (`git checkout main && git pull`): since
-14 Dec it holds every release, up to 0.6.19.
+14 Dec it holds every release.
 
 Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
 
