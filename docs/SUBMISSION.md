@@ -11,7 +11,7 @@ from a phone.
 - Done: every release is merged. PR #61 (0.5.0), then on 14 Dec PRs #62
   to #81 (0.6.0 to 0.6.19) in order, each with its own merge commit; since
   then each patch release is merged once its CI passes (0.6.20 in PR #82,
-  0.6.21 in PR #83, 0.6.22 in PR #84).
+  0.6.21 in PR #83, 0.6.22 in PR #85).
   The `harsh/*` branches stay, so the tag commands below work as written.
 - Then tag from a laptop. Each release commit keeps its own tag; push at
   most three tags at once, or GitHub starts no workflow for them:
