@@ -12,7 +12,7 @@ evidence. If you only have one minute, read the first section and open the
 - **The one moment:** in our drive on QNX, a pedestrian steps out 31 m
   ahead of a car doing 61 km/h, while the co-pilot is using 99% of its CPU.
   The brake answer still comes back on time. In the whole 42 s drive, 0 of
-  2,092 brake answers were late against their 10 ms deadline.
+  2,098 brake answers were late against their 10 ms deadline.
 - **Why QNX:** a QNX message carries its sender's priority, so the brake is
   served at the brake's priority, 30 (the same code on Linux: 0). The
   co-pilot runs under QNX sporadic scheduling, held to 20% of a CPU beside a
@@ -47,7 +47,7 @@ and its budget. The point-by-point guide: [EXPLAIN.md](EXPLAIN.md).
 
 | Criterion | Evidence |
 |---|---|
-| **Technological implementation** | A resource manager with message-driven priority inheritance, kernel deadlines, sporadic scheduling, pulses, a custom ability, secpol and the kernel trace; each with its file, function and output in the [evidence table](DEVPOST.md#evidence-of-qnx-use). 26 of 26 steps pass on QNX OS 8.0 ([summary.txt](../results/qnx-20261214-1801/summary.txt)) |
+| **Technological implementation** | A resource manager with message-driven priority inheritance, kernel deadlines, sporadic scheduling, pulses, a custom ability, secpol and the kernel trace; each with its file, function and output in the [evidence table](DEVPOST.md#evidence-of-qnx-use). 26 of 26 steps pass on QNX OS 8.0 ([summary.txt](../results/qnx-20261214-2025/summary.txt)) |
 | **Design** | One command to run it; a live dashboard served by QNX; a [docs site](https://twinlane.dualmindlab.tech) with the recorded drive; signed packages with a full lifecycle; recovery from crashes and hangs; a codelab that CI runs as written ([below](#design-a-product-not-a-proof-of-concept)) |
 | **Potential impact** | Cars are moving AI onto shared central computers, and QNX already runs in more than 275 million vehicles; UN R156 and ISO/PAS 8800 ask for exactly the update and AI safety mechanisms built here ([below](#potential-impact)) |
 | **Innovation and AI creativity** | Two very different AIs kept apart by the QNX kernel itself; models timed on the target, proven in shadow, and able to say when an input is unlike their training ([below](#innovation-and-ai-creativity)) |
@@ -58,7 +58,7 @@ and its budget. The point-by-point guide: [EXPLAIN.md](EXPLAIN.md).
 
 | Part | State |
 |---|---|
-| The service on QNX OS 8.0: lanes, deadlines, budget, recovery, packages, access | Built and measured on QNX OS 8.0 in QEMU with KVM: 26 of 26 steps, 21 of 21 drive checks ([results/qnx-20261214-1801](../results/qnx-20261214-1801/)) |
+| The service on QNX OS 8.0: lanes, deadlines, budget, recovery, packages, access | Built and measured on QNX OS 8.0 in QEMU with KVM: 26 of 26 steps, 21 of 21 drive checks ([results/qnx-20261214-2025](../results/qnx-20261214-2025/)) |
 | The same code on Linux | Built and tested on every push: 595 unit checks, end-to-end suites, sanitizers |
 | The car and its sensor | **Simulated**: a 42 s scenario with a 64-beam range sensor |
 | The models | Real but small, trained by us on synthetic data: a 16,964-parameter perception network and a 449,760-parameter language model |
@@ -69,7 +69,7 @@ and its budget. The point-by-point guide: [EXPLAIN.md](EXPLAIN.md).
 
 | What QNX does here | Code | Where it shows |
 |---|---|---|
-| The model service is a resource manager, `/dev/score/aip`; requests arrive as devctl messages with deferred replies (`MsgReplyv()`), so a long LLM run never holds a service thread | `os/qnx/aip_server_qnx.c` (`qnx_devctl`, `do_invoke`, `qm_complete`) | `status.txt` and `status_file.txt` in `results/qnx-20261214-1801/` |
+| The model service is a resource manager, `/dev/score/aip`; requests arrive as devctl messages with deferred replies (`MsgReplyv()`), so a long LLM run never holds a service thread | `os/qnx/aip_server_qnx.c` (`qnx_devctl`, `do_invoke`, `qm_complete`) | `status.txt` and `status_file.txt` in `results/qnx-20261214-2025/` |
 | A safety request runs at its caller's priority: QNX passes the sender's priority to the receiving thread, and safety requests never queue | `do_invoke`; `aip_platform_cur_prio()` in `os/qnx/aip_platform_qnx.c` | `priority.txt`; `PRIO 30` / `FROM 30` in `status_file.txt`; the kernel trace's preemption count (`kernel_trace.md`) |
 | A late answer is refused by the kernel: the client arms `TimerTimeout()`, the service gets an unblock pulse, stops the model at its next layer or token and still answers | `os/qnx/scoreai_transport_qnx.c` (`aipc_call`); `qnx_unblock` | `deadline.txt`; the drive's partial plans in `results.txt` |
 | The LLM gets an allowance: QM workers run under `SCHED_SPORADIC`, confined to one CPU with a runmask | `aip_platform_start_qm_worker`, `qm_trampoline` | `budget.txt` (its CPU share alone, then with a priority-5 hog on every CPU) |
@@ -151,7 +151,7 @@ much, and a [release process](RELEASING.md) rehearsed on every push. The
 | Serve safety inference at the caller's priority | Most model servers queue requests; on QNX the request carries its sender's priority into the server, so the brake model is never behind the LLM (`priority.txt`) |
 | A deadline that stops the model, not just the wait | The kernel's unblock pulse reaches the model loop, which stops at the next layer or token and returns what it has: half an LLM plan instead of none (`qnx_unblock`) |
 | A safety lane guarded by a custom QNX ability | The client sends no flag the service would have to trust; the kernel answers whether the sender holds `scoreai/safety` (`safety_allowed`) |
-| A new version proves itself in shadow before it drives | A copy of each request the active version answers, taken after it answered, runs on the candidate on a QM worker and is compared class by class; a deployment rule refuses activation before N compared frames. In the QNX drive: 1,901 scans, 88.0% agreement, 0 dropped (`scoreai pkg shadow`) |
+| A new version proves itself in shadow before it drives | A copy of each request the active version answers, taken after it answered, runs on the candidate on a QM worker and is compared class by class; a deployment rule refuses activation before N compared frames. In the QNX drive: 1,851 scans, 87.6% agreement, 0 dropped (`scoreai pkg shadow`) |
 | A model too slow for this computer is refused at activation | A signature says who built a model, not whether it fits the ECU; activation times it here and refuses it over the integrator's budget (`admit` in `core/aip_core.c`) |
 | The model says when an input is outside its training | A signed monitor in the package checks every input; turned on in our own drive, it caught the car creeping at a pedestrian on an untrained CLEAR ([RESULTS.md](RESULTS.md)) |
 | A runtime that allocates is kept out of the safety lane | ONNX Runtime allocates while it runs; the service refuses it there at activation and at load, and runs it on one thread in the QM allowance |
@@ -186,7 +186,7 @@ CPU 1. With a CPU hog on every core it still got 20%, and no more.
 **What if the AI service itself crashes?** The QNX kernel removes the dead
 server's pathname and fails its pending messages at once, a supervisor
 starts a new one, and each app reconnects with its verified models. In the
-drive the brake answered again after 167 ms, the car ran its fail-safe
+drive the brake answered again after 49 ms, the car ran its fail-safe
 meanwhile, and nothing collided.
 
 ## What it is not

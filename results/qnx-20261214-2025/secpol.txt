@@ -1,0 +1,11 @@
+permission checks per operation (perception package must be installed)
+  client                             load   invoke lifecycle
+  app (gid 2000: load, invoke)       yes    yes    denied   
+  [PASS] app (gid 2000: load, invoke) gets exactly its permissions
+  OTA client (gid 3000: lifecycle)   denied denied yes      
+  [PASS] OTA client (gid 3000: lifecycle) gets exactly its permissions
+  untrusted (gid 4000: nothing)      denied denied denied   
+  [PASS] untrusted (gid 4000: nothing) gets exactly its permissions
+  [PASS] service counted 5 denials
+
+demo_secpol: PASS (0 failed checks)

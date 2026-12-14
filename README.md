@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://twinlane.dualmindlab.tech"><img src="docs/gallery/01-the-moment.png" width="100%" alt="The brake never waits. The Twinlane dashboard, served by QNX OS 8.0, 2.52 s into the recorded drive: the car at 61 km/h, a pedestrian 31.3 m ahead, the decision BRAKE. Beside it: 61 km/h and a pedestrian 31 m ahead, 1.8 s away; 99% of the co-pilot's CPU in use at that instant; 0 of 2,092 brake answers late in the whole 42 s drive."></a>
+<a href="https://twinlane.dualmindlab.tech"><img src="docs/gallery/01-the-moment.png" width="100%" alt="The brake never waits. The Twinlane dashboard, served by QNX OS 8.0, 2.52 s into the recorded drive: the car at 61 km/h, a pedestrian 31.3 m ahead, the decision BRAKE. Beside it: 61 km/h and a pedestrian 31 m ahead, 1.8 s away; 99% of the co-pilot's CPU in use at that instant; 0 of 2,098 brake answers late in the whole 42 s drive."></a>
 
 ### The brake never waits: two AIs, one QNX computer
 
@@ -14,7 +14,7 @@ A car's brake AI and its LLM co-pilot on one QNX OS 8.0 computer, each in its ow
 [![ci](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DhairyaPatel-Devloper/score-aip-qnx/actions/workflows/ci.yml)
 [![version 0.6.25](https://img.shields.io/badge/version-0.6.25-blue)](docs/CHANGELOG.md)
 [![QNX OS 8.0](https://img.shields.io/badge/QNX%20OS-8.0-informational)](docs/RUNBOOK_QNX.md)
-[![QNX run: 26 of 26 steps pass](https://img.shields.io/badge/QNX%20run-26%2F26%20pass-brightgreen)](results/qnx-20261214-1801/summary.txt)
+[![QNX run: 26 of 26 steps pass](https://img.shields.io/badge/QNX%20run-26%2F26%20pass-brightgreen)](results/qnx-20261214-2025/summary.txt)
 [![tests: 595 unit checks](https://img.shields.io/badge/tests-595%20unit%20checks-brightgreen)](#quick-start)
 [![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
@@ -45,7 +45,7 @@ this computer before it may drive, and a bad update rolls back.
 
 <div align="center">
 
-**0** of 2,092 brake answers late &nbsp;·&nbsp; served at priority **30** (Linux: 0) &nbsp;·&nbsp; the co-pilot held to **20%** of a CPU (Linux: 8%) &nbsp;·&nbsp; **0 of 100** brake requests preempted, by the QNX kernel's trace &nbsp;·&nbsp; **26 of 26** steps on QNX &nbsp;·&nbsp; **595** unit checks
+**0** of 2,098 brake answers late &nbsp;·&nbsp; served at priority **30** (Linux: 0) &nbsp;·&nbsp; the co-pilot held to **20%** of a CPU (Linux: 8%) &nbsp;·&nbsp; **0 of 100** brake requests preempted, by the QNX kernel's trace &nbsp;·&nbsp; **26 of 26** steps on QNX &nbsp;·&nbsp; **595** unit checks
 
 </div>
 
@@ -93,21 +93,21 @@ The drive recorded on QNX replays in the same dashboard at
 
 score-aip is built with `qcc` from **QNX SDP 8.0** and run on **QNX OS 8.0**
 in QEMU (x86-64, 2 vCPUs, KVM) by one command, `./twinlane test` (`scripts/qnx_run.sh all`). The
-latest run, from a clean build with no compiler warnings:
+latest run, release 0.6.24 from a clean build with no compiler warnings:
 **26 of 26 steps pass** and **21 of 21 drive checks pass**. Everything it
 measured is committed in
-[`results/qnx-20261214-1801/`](results/qnx-20261214-1801/).
+[`results/qnx-20261214-2025/`](results/qnx-20261214-2025/).
 
 | What the platform must do | On QNX OS 8.0 | Linux reference |
 |---|---|---|
 | Serve the brake model at its client's priority | **priority 30** for a priority-30 client, 10 for a priority-10 client | 0: a socket cannot pass the client's priority |
-| Answer every brake request inside 10 ms, in a 42 s drive (2,092 answers) | p50 / p99 / worst **0.139 / 0.720 / 1.581 ms**, **0 misses**, 0 collisions | 0.072 / 0.180 / 2.368 ms, 0 misses |
-| Keep that while two LLM clients load the service | 0.733 / 1.538 / 3.178 ms, **0 misses** | 0.049 / 0.105 / 0.218 ms, 0 misses |
+| Answer every brake request inside 10 ms, in a 42 s drive (2,098 answers) | p50 / p99 / worst **0.084 / 0.771 / 2.201 ms**, **0 misses**, 0 collisions | 0.072 / 0.180 / 2.368 ms, 0 misses |
+| Keep that while two LLM clients load the service | 1.024 / 1.651 / 3.887 ms, **0 misses** | 0.049 / 0.105 / 0.218 ms, 0 misses |
 | Keep the LLM to its allowance beside a priority-5 hog on every CPU | **20% of a core**, the sporadic budget held | 8%: no budget, starved |
-| Never let anything preempt a brake request (QNX kernel trace) | **0 of 100** preempted; client blocked p50 104 µs; the LLM kept on CPU 1 | no kernel trace |
-| Tell the safety loop the moment the service dies | **0.311 ms** (`_PULSE_CODE_COIDDEATH`) | 1.610 ms (`POLLHUP`) |
-| Survive a SIGKILL of the service mid-drive | back in 167 ms, the gap ran the fail-safe (8 frames), 0 collisions | 30 ms |
-| Survive a frozen service | killed and restarted after 551 ms without a heartbeat | 549 ms |
+| Never let anything preempt a brake request (QNX kernel trace) | **0 of 100** preempted; client blocked p50 51 µs; the LLM kept on CPU 1 | no kernel trace |
+| Tell the safety loop the moment the service dies | **0.171 ms** (`_PULSE_CODE_COIDDEATH`) | 1.610 ms (`POLLHUP`) |
+| Survive a SIGKILL of the service mid-drive | back in **49 ms**, the gap ran the fail-safe (2 frames), 0 collisions | 30 ms |
+| Survive a frozen service | killed and restarted after 473 ms without a heartbeat | 549 ms |
 | Say what a crashed service was doing | black box: *killed by signal 9, planner in flight* | same |
 | Give the safety lane only to trusted apps | untrusted app refused by a **kernel-checked ability**, and cannot take it back | group rule only |
 
@@ -117,13 +117,13 @@ LLM ran flat out. The full table, every row and its source file:
 [docs/RESULTS.md](docs/RESULTS.md).
 
 <p align="center">
-  <img src="results/qnx-20261214-1801/kernel_trace.svg" width="900"
+  <img src="results/qnx-20261214-2025/kernel_trace.svg" width="900"
        alt="QNX kernel trace over 2 seconds: the LLM worker (blue) fills CPU 1 the whole time, while 100 perception requests (red markers) are served on CPU 0 every 20 ms; a 20 ms zoom shows one request served without anything taking its place">
 </p>
 
 <p align="center"><sub>The QNX kernel's own record of 2 s of the benchmark (<code>tracelogger</code>, read back by <code>tools/kernel_trace.py</code>):
 the LLM (blue) owns CPU 1; every perception request (red) is served on CPU 0, and nothing preempts it.
-<a href="results/qnx-20261214-1801/kernel_trace.md">The numbers behind it.</a></sub></p>
+<a href="results/qnx-20261214-2025/kernel_trace.md">The numbers behind it.</a></sub></p>
 
 ## What it guarantees
 
@@ -187,7 +187,7 @@ a CPU allowance. Everything below that says "LLM" means that lane.
   request the active one answers, runs on a QM worker, never answers, and the
   service compares their choices. A deployment rule (`shadow_frames=N`) can
   refuse activation until N frames were compared. On QNX, 1.1.0 compared
-  1,901 scans beside 1.0.0, dropped none and agreed on 88.0%; the brake loop
+  1,851 scans beside 1.0.0, dropped none and agreed on 87.6%; the brake loop
   never waited for it.
 - **ONNX models run too, in the QM lane.** S-CORE names ONNX Runtime for
   non-safety work. The service opens any ONNX Runtime from 1.14 on at
@@ -371,14 +371,14 @@ safety and QM models on score-aip in about 62 minutes.
 1. **See it run on QNX:** the video (link in [docs/DEVPOST.md](docs/DEVPOST.md)),
    or a replay of a recorded run in your browser (`tools/make_replay.py`).
 2. **Check the QNX evidence** in
-   [`results/qnx-20261214-1801/`](results/qnx-20261214-1801/):
-   [`summary.txt`](results/qnx-20261214-1801/summary.txt) (every step, rc=0),
+   [`results/qnx-20261214-2025/`](results/qnx-20261214-2025/):
+   [`summary.txt`](results/qnx-20261214-2025/summary.txt) (every step, rc=0),
    `build.log` (the `qcc` build), `status_file.txt` (the live service read with
    `cat`, perception at `PRIO 30` from a priority-30 client), `priority.txt`,
-   `budget.txt`, [`check_drive.txt`](results/qnx-20261214-1801/check_drive.txt),
+   `budget.txt`, [`check_drive.txt`](results/qnx-20261214-2025/check_drive.txt),
    `restart.txt` (the service SIGKILLed mid-use and back),
    `status_restarted.txt` (its black box report), `safety_gate.txt` (the
-   kernel-checked safety lane), [`kernel_trace.md`](results/qnx-20261214-1801/kernel_trace.md)
+   kernel-checked safety lane), [`kernel_trace.md`](results/qnx-20261214-2025/kernel_trace.md)
    and `results.txt`.
 3. **Read the QNX core:** [os/qnx/aip_server_qnx.c](os/qnx/aip_server_qnx.c),
    starting with the two rules at the top, then `qnx_devctl()`,

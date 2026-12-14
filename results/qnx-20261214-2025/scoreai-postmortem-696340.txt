@@ -1,0 +1,68 @@
+score-aip black box of pid 696340 (v0.6.24), up 40.619 s, killed by signal 9
+pid 696340 (v0.6.24) died after 40.6 s, killed by signal 9; in flight: planner for pid 708626; last event 40.4 ms before this start
+
+last 64 events, times relative to the last one:
+ -380.760 ms  end     planner           pid 708626   session 9     qm  ok  34241 us
+ -380.638 ms  start   planner           pid 708626   session 8     qm  prio 10
+ -380.098 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -380.068 ms  end     perception        pid 708626   session 1     safety  ok  27 us
+ -359.936 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -359.895 ms  end     perception        pid 708626   session 1     safety  ok  37 us
+ -352.127 ms  end     planner           pid 708626   session 8     qm  ok  28485 us
+ -352.010 ms  start   planner           pid 708626   session 9     qm  prio 2
+ -339.879 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -339.483 ms  end     perception        pid 708626   session 1     safety  ok  124 us
+ -319.805 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -319.759 ms  end     perception        pid 708626   session 1     safety  ok  42 us
+ -312.271 ms  end     planner           pid 708626   session 9     qm  ok  39693 us
+ -312.135 ms  start   planner           pid 708626   session 8     qm  prio 2
+ -299.971 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -299.939 ms  end     perception        pid 708626   session 1     safety  ok  29 us
+ -280.716 ms  end     planner           pid 708626   session 8     qm  ok  31383 us
+ -280.566 ms  start   planner           pid 708626   session 9     qm  prio 10
+ -280.029 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -279.998 ms  end     perception        pid 708626   session 1     safety  ok  29 us
+ -259.871 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -259.837 ms  end     perception        pid 708626   session 1     safety  ok  31 us
+ -239.957 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -239.921 ms  end     perception        pid 708626   session 1     safety  ok  33 us
+ -239.558 ms  end     planner           pid 708626   session 9     qm  ok  40977 us
+ -239.434 ms  start   planner           pid 708626   session 8     qm  prio 2
+ -219.940 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -219.912 ms  end     perception        pid 708626   session 1     safety  ok  26 us
+ -211.656 ms  end     planner           pid 708626   session 8     qm  ok  27727 us
+ -211.543 ms  start   planner           pid 708626   session 9     qm  prio 2
+ -199.972 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -199.940 ms  end     perception        pid 708626   session 1     safety  ok  29 us
+ -186.769 ms  end     planner           pid 708626   session 9     qm  ok  24710 us
+ -186.639 ms  start   planner           pid 708626   session 8     qm  prio 10
+ -179.898 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -179.862 ms  end     perception        pid 708626   session 1     safety  ok  33 us
+ -159.946 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -159.918 ms  end     perception        pid 708626   session 1     safety  ok  25 us
+ -145.850 ms  end     planner           pid 708626   session 8     qm  ok  40747 us
+ -145.682 ms  start   planner           pid 708626   session 9     qm  prio 2
+ -139.978 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -139.947 ms  end     perception        pid 708626   session 1     safety  ok  29 us
+ -119.883 ms  start   perception        pid 708626   session 1     safety  prio 30
+ -119.849 ms  end     perception        pid 708626   session 1     safety  ok  31 us
+ -107.187 ms  end     planner           pid 708626   session 9     qm  ok  38463 us
+ -107.078 ms  start   planner           pid 708626   session 8     qm  prio 2
+  -99.898 ms  start   perception        pid 708626   session 1     safety  prio 30
+  -99.870 ms  end     perception        pid 708626   session 1     safety  ok  26 us
+  -79.800 ms  start   perception        pid 708626   session 1     safety  prio 30
+  -79.769 ms  end     perception        pid 708626   session 1     safety  ok  28 us
+  -79.374 ms  end     planner           pid 708626   session 8     qm  ok  27681 us
+  -79.262 ms  start   planner           pid 708626   session 9     qm  prio 10
+  -59.958 ms  start   perception        pid 708626   session 1     safety  prio 30
+  -59.930 ms  end     perception        pid 708626   session 1     safety  ok  26 us
+  -39.964 ms  start   perception        pid 708626   session 1     safety  prio 30
+  -39.876 ms  end     perception        pid 708626   session 1     safety  ok  84 us
+  -39.056 ms  end     planner           pid 708626   session 9     qm  ok  40163 us
+  -38.956 ms  start   planner           pid 708626   session 8     qm  prio 2
+  -19.966 ms  start   perception        pid 708626   session 1     safety  prio 30
+  -19.938 ms  end     perception        pid 708626   session 1     safety  ok  25 us
+   -1.323 ms  end     planner           pid 708626   session 8     qm  ok  37605 us
+   -1.239 ms  start   planner           pid 708626   session 9     qm  prio 2
+   -0.031 ms  start   perception        pid 708626   session 1     safety  prio 30
+   -0.000 ms  end     perception        pid 708626   session 1     safety  ok  28 us

@@ -6,7 +6,7 @@ Everything between **Paste from here** and **Paste to here** goes in the
 What it does, How we built it, Challenges, Accomplishments, What we learned,
 What's next), explains before it claims, and keeps the honest labels. Every
 number comes from the QNX run committed in
-[`results/qnx-20261214-1801`](../results/qnx-20261214-1801/).
+[`results/qnx-20261214-2025`](../results/qnx-20261214-2025/).
 
 ## Project name
 
@@ -36,7 +36,7 @@ these captions. The first five tell the story; the rest are the details.
 4. Proof it runs on QNX OS 8.0: lines from the run's own files, from `uname -a` to the priority each request ran at.
 5. How to read the live dashboard, served by QNX from the target.
 6. QNX's own record: the kernel trace shows 0 of 100 brake requests preempted.
-7. 2,092 brake answers in the 42 s drive on QNX OS 8.0, none late against the 10 ms deadline.
+7. 2,098 brake answers in the 42 s drive on QNX OS 8.0, none late against the 10 ms deadline.
 8. When things go wrong: the software crashes or a forged model arrives, and the brake keeps going.
 9. The faults injected in the drive, and how fast each was handled.
 10. Why QNX: the kernel mechanisms Twinlane is built on, each with what it measured.
@@ -57,7 +57,7 @@ and its source is [`docs/VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md).
 
 ![The brake never waits: the Twinlane dashboard, served by QNX OS 8.0, at the first emergency brake of the drive](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/01-the-moment.png)
 
-**In numbers, from the run on QNX OS 8.0:** 26 of 26 steps pass · 0 of 2,092 brake answers late · served at priority 30 (the same code on Linux: 0) · the co-pilot held to 20% of a CPU beside a CPU hog (Linux: 8%) · 0 of 100 brake requests preempted, by the QNX kernel's own trace · 595 unit checks · 2 pull requests upstream.
+**In numbers, from the run on QNX OS 8.0:** 26 of 26 steps pass · 0 of 2,098 brake answers late · served at priority 30 (the same code on Linux: 0) · the co-pilot held to 20% of a CPU beside a CPU hog (Linux: 8%) · 0 of 100 brake requests preempted, by the QNX kernel's own trace · 595 unit checks · 2 pull requests upstream.
 
 **See it without installing anything:** [twinlane.dualmindlab.tech](https://twinlane.dualmindlab.tech) replays the drive recorded on QNX in the real dashboard, with the docs and every result.
 
@@ -109,7 +109,7 @@ On an ordinary operating system, nothing in the request says which one matters m
 - **The safety lane** (the brake model). No queue: the request is served at once, in the thread that received it. QNX runs that thread at the priority of the app that asked, so the brake at priority 30 is served at 30. The service reads its own priority while it serves and prints it, so anyone can check: `cat /dev/score/status` shows `PRIO 30` next to `FROM 30`. Each request carries a kernel timeout (`TimerTimeout()`); when it fires, QNX tells the service with an unblock pulse, and the model stops at its next step with a clean reply.
 - **The co-pilot lane** (the language model). Requests queue by priority, then deadline, and run on worker threads with a QNX sporadic budget: 20 ms of CPU in every 100 ms at priority 10, then background priority, on CPU 1 only. The budget is a guarantee and a cap at once. Replies are deferred (`_RESMGR_NOREPLY`, later `MsgReplyv()`), so a long answer never holds a service thread, and an app can get each answer as a QNX pulse instead of waiting.
 
-**Proven on QNX OS 8.0.** Built with `qcc` from QNX SDP 8.0 and run on QNX OS 8.0 in QEMU (x86-64, 2 vCPUs, KVM) by one command, `./twinlane test`: 26 of 26 steps pass, and 21 of 21 checks on the recorded drive. In a 42 s drive with two apps loading the co-pilot, 2,092 brake answers came back and none was late against the 10 ms deadline (p99 0.720 ms, worst 1.581 ms). Every one was served at its client's priority, 30. Beside a priority-5 CPU hog on every core, the co-pilot kept its 20% (on Linux: 8%). The QNX kernel's own trace shows 0 of 100 brake requests preempted.
+**Proven on QNX OS 8.0.** Built with `qcc` from QNX SDP 8.0 and run on QNX OS 8.0 in QEMU (x86-64, 2 vCPUs, KVM) by one command, `./twinlane test`: 26 of 26 steps pass, and 21 of 21 checks on the recorded drive. In a 42 s drive with two apps loading the co-pilot, 2,098 brake answers came back and none was late against the 10 ms deadline (p99 0.771 ms, worst 2.201 ms). Every one was served at its client's priority, 30. Beside a priority-5 CPU hog on every core, the co-pilot kept its 20% (on Linux: 8%). The QNX kernel's own trace shows 0 of 100 brake requests preempted.
 
 ![Proof it runs on QNX OS 8.0: lines from the run's own files](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/04-on-qnx.png)
 
@@ -117,9 +117,9 @@ On an ordinary operating system, nothing in the request says which one matters m
 
 ![When things go wrong, the brake keeps going](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/08-when-things-break.png)
 
-- **A crash.** We kill the AI service with SIGKILL 38 s into the drive. QNX removes the dead server's pathname and fails its pending messages at once, a supervisor (`score-aip -W`) starts a new one, and each app's library reconnects and reloads its verified models on its next call. In the gap, calls fail fast, so the car runs its fail-safe instead of waiting. On QNX the brake answered again after 167 ms, 8 frames on the fail-safe, and nothing collided.
-- **A hang.** A frozen service is worse than a dead one: on QNX its clients stay blocked past their deadlines while the kernel waits for it. The service beats every 50 ms into shared memory the supervisor watches; after 500 ms without a beat, the supervisor kills it and starts a new one, which releases every client. On QNX: answering again after 551 ms.
-- **The loop knows at once.** A QNX channel created with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse the moment the service's channel is destroyed: 0.311 ms on QNX, before the next 20 ms frame is due.
+- **A crash.** We kill the AI service with SIGKILL 38 s into the drive. QNX removes the dead server's pathname and fails its pending messages at once, a supervisor (`score-aip -W`) starts a new one, and each app's library reconnects and reloads its verified models on its next call. In the gap, calls fail fast, so the car runs its fail-safe instead of waiting. On QNX the brake answered again after 49 ms, 2 frames on the fail-safe, and nothing collided.
+- **A hang.** A frozen service is worse than a dead one: on QNX its clients stay blocked past their deadlines while the kernel waits for it. The service beats every 50 ms into shared memory the supervisor watches; after 500 ms without a beat, the supervisor kills it and starts a new one, which releases every client. On QNX: answering again after 473 ms.
+- **The loop knows at once.** A QNX channel created with `_NTO_CHF_COID_DISCONNECT` gets a `_PULSE_CODE_COIDDEATH` pulse the moment the service's channel is destroyed: 0.171 ms on QNX, before the next 20 ms frame is due.
 - **A black box.** The service records every request in a lock-free ring in shared memory that outlives it. The next instance reads it and says what was running: "killed by signal 9; in flight: planner".
 
 ### Only signed, proven models drive
@@ -127,8 +127,8 @@ On an ordinary operating system, nothing in the request says which one matters m
 ![Every model update is signed, timed on this computer, shadowed and reversible](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/13-model-lifecycle.png)
 
 - **Signed packages** in the S-CORE draft format: an Ed25519 signature over the manifest, a SHA-256 for every file, an AI bill of materials, staged install, atomic activation, an approved last-known-good, and rollback with a signed floor. Forged, edited, or signed by a stranger: refused before anything runs.
-- **Timed on this computer.** A signature says who made a model, not whether it fits this computer. Activation runs the new version here first and refuses it if its p99 is over the integrator's budget: an 8.5-million-parameter network was refused on QNX at a p99 of 22 ms against a 2 ms budget, and the active version stayed.
-- **Proven in shadow.** A new version gets a copy of every request the active one answers, runs on a co-pilot worker, and never answers; the service compares the classes they pick. In the QNX drive, perception 1.1.0 was compared on 1,901 scans beside 1.0.0, agreed on 88.0%, and dropped none.
+- **Timed on this computer.** A signature says who made a model, not whether it fits this computer. Activation runs the new version here first and refuses it if its p99 is over the integrator's budget: an 8.5-million-parameter network was refused on QNX at a p99 of 6.5 ms against a 2 ms budget, and the active version stayed.
+- **Proven in shadow.** A new version gets a copy of every request the active one answers, runs on a co-pilot worker, and never answers; the service compares the classes they pick. In the QNX drive, perception 1.1.0 was compared on 1,851 scans beside 1.0.0, agreed on 87.6%, and dropped none.
 - **Knows its limits.** A package can carry what its model was trained on: the range of every input and a small novelty network. Every answer says inside or outside, and why: `ego_speed 38.62 m/s above the trained 35.08`, where the model had just called an obstacle that needs BRAKE "clear". Out-of-range speeds are caught every time, with 0.1% false alarms.
 
 ### Who may touch the brake
@@ -153,7 +153,7 @@ We run the same code on both, measured the same way. Linux is faster here in raw
 |---|---|---|
 | Priority the brake request ran at inside the service, for a client at 30 | **30**: the message carries it | 0: a socket can't |
 | The co-pilot's CPU beside a CPU hog on every core | **20%**, its sporadic budget | 8%, starved |
-| Told the service died | **0.311 ms**, a kernel pulse naming the connection | 1.610 ms, `POLLHUP` |
+| Told the service died | **0.171 ms**, a kernel pulse naming the connection | 1.610 ms, `POLLHUP` |
 | Who may open the brake model | an ability **the kernel** checks | a group rule |
 | An independent record of who ran when | the **kernel trace**: 0 of 100 preempted | none |
 
@@ -233,7 +233,7 @@ Fumadocs (the docs site), GitHub Actions.
 ## Evidence of QNX use
 
 Each QNX feature, the code that uses it, and the output that shows it in
-`results/qnx-20261214-1801/`.
+`results/qnx-20261214-2025/`.
 
 | QNX feature | Code (file: functions) | Output from the QNX run |
 |---|---|---|
@@ -241,10 +241,10 @@ Each QNX feature, the code that uses it, and the output that shows it in
 | Message-driven priority inheritance, read back with `sched_curpriority` | `os/qnx/aip_platform_qnx.c`: `aip_platform_cur_prio`; `core/aip_core.c`: `run_job` | `status_live.txt` (`PRIO 30`, `FROM 30`), `priority.txt` (30 for 30, 10 for 10) |
 | `TimerTimeout()` deadlines, `devctlv()`, `shm_open(SHM_ANON)` + `shm_create_handle()` | `os/qnx/scoreai_transport_qnx.c`: `aipc_call`, `aipc_buf_alloc`, `aipc_buf_handoff` | `deadline.txt`, `shm.txt` |
 | `SCHED_SPORADIC` co-pilot workers, a runmask on one CPU | `os/qnx/aip_platform_qnx.c`: `aip_platform_start_qm_worker`, `qm_trampoline` (`ThreadCtl(_NTO_TCTL_RUNMASK)`) | `budget.txt` (20% beside the hogs), `pidin_threads.txt` |
-| Asynchronous answers: `MsgRegisterEvent()` secure events, `MsgDeliverEvent()` with the ticket in an updateable pulse, `_NTO_CHF_FIXED_PRIORITY` | `os/qnx/aip_server_qnx.c`: `do_invoke_async`, `async_finish`, `do_collect`; `demo/demo_async.c` | `async.txt` (129 answers as pulses, 0 misses) |
+| Asynchronous answers: `MsgRegisterEvent()` secure events, `MsgDeliverEvent()` with the ticket in an updateable pulse, `_NTO_CHF_FIXED_PRIORITY` | `os/qnx/aip_server_qnx.c`: `do_invoke_async`, `async_finish`, `do_collect`; `demo/demo_async.c` | `async.txt` (268 answers as pulses, 0 misses) |
 | Kernel trace: `trace_logi()`/`trace_logf()` user events, read back from `tracelogger` | `os/qnx/aip_platform_qnx.c`: `aip_platform_trace`; `tools/kernel_trace.py` | `kernel_trace.md`, `kernel_trace.svg`, `score-aip.kev` (0 of 100 preempted) |
 | Crash recovery: kernel clean-up of a dead resource manager (`ESRCH`/`EBADF`), supervisor, client reconnect | `core/aip_supervise.c`, `client/scoreai.c`, `demo/demo_restart.c` | `restart.txt`, `status_restarted.txt`, the drive's crash test |
-| Death notice: `_NTO_CHF_COID_DISCONNECT`, `_PULSE_CODE_COIDDEATH` | `demo/demo_death.c` | `death.txt` (0.311 ms) |
+| Death notice: `_NTO_CHF_COID_DISCONNECT`, `_PULSE_CODE_COIDDEATH` | `demo/demo_death.c` | `death.txt` (0.171 ms) |
 | Alive supervision: heartbeat in shared memory | `core/aip_heartbeat.c`, `core/aip_supervise.c` | `restart.txt` (hang phase), `status_restarted.txt` |
 | Black box in `/dev/shmem` that outlives the process | `core/aip_blackbox.c`, `include/aip_blackbox.h` | `blackbox_live.txt`, `scoreai-postmortem-*.txt` |
 | Custom ability `scoreai/safety`, checked per load | `os/qnx/aip_server_qnx.c`: `safety_gate_init` (`procmgr_ability_create()`), `safety_allowed` (`ConnectClientInfoAble()`); `demo/demo_safety_gate.c` | `safety_gate.txt` |
@@ -253,7 +253,7 @@ Each QNX feature, the code that uses it, and the output that shows it in
 | libsecpol permissions on `_msg_info` | `os/qnx/aip_access_qnx.c`, `policy/scoreai.policy` | `secpol.txt` |
 | `/dev/score/status` read handler (`iofunc_read_verify`, `MsgReply`), slog2 logging | `os/qnx/aip_server_qnx.c`: `status_read`, `render_status`, `slog_init` | `status_file.txt`, `slog2.txt` |
 | Timing admission, measured on the target | `core/aip_core.c`: `admit` | `admission.txt` |
-| QNX build and QEMU run | `Makefile` (`TARGET=qnx`), `scripts/qnx_run.sh`, `scripts/guest/run_all.sh`, `./twinlane` | `build.log` (qcc), `target.txt` (`QNX noname 8.0.0 ... x86pc x86_64`), `summary.txt` (26 of 26) |
+| QNX build and QEMU run | `Makefile` (`TARGET=qnx`), `scripts/qnx_run.sh`, `scripts/guest/run_all.sh`, `./twinlane` | `build.log` (the qcc toolchain, `gcc_ntox86_64`), `file.txt` (every binary loads through QNX's `/usr/lib/ldqnx-64.so.2`), `target.txt` (`QNX noname 8.0.0 ... x86pc x86_64`), `summary.txt` (26 of 26) |
 | Demo on QNX | `scripts/guest/live.sh`, `demo/demo_drive.c`, `demo/drive_http.h` | the video; `./twinlane qnx` |
 
 ## Try it out links

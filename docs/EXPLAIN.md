@@ -92,4 +92,4 @@ Some things are meant to be strict, because they protect the brake.
 - Say **on time** and **never late**; say "deterministic" only to engineers, and only with a number.
 - Say **QNX OS 8.0 in a virtual machine on a laptop** for where the numbers come from, and **the same code on Linux** for the comparison.
 - Say **simulated car**, **small models we trained**, and **research prototype**. Never "certified", "production-ready" or "guaranteed safe".
-- Say **measured in our run**, and give the number; point to `results/qnx-20261214-1801/` if asked where it comes from.
+- Say **measured in our run**, and give the number; point to `results/qnx-20261214-2025/` if asked where it comes from.

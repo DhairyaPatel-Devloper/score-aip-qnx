@@ -1,0 +1,10 @@
+score-aip 0.6.24 on qnx, pid 1454100, protocol v5, up 0.0 s, developer mode
+runtimes:     aip-stub 1.0.0,aip-native-mlp 1.0.0,aip-native-llm 1.0.0,onnxruntime unavailable
+QM workers:   1, SCHED_SPORADIC prio 10 (budget 20 ms / 100 ms), then 2, on CPU 1
+Access:       secpol, no policy: SECPOL_scoreai_<perm>_GID or root
+Safety lane:  ability scoreai/safety (root by default, others by policy)
+Supervisor:   restarts the service at once if it dies, kills and restarts it if it hangs or never comes up, slows a crash storm (3 restarts so far)
+Lockdown:     30 abilities denied and locked after start-up
+models 1, sessions 0, connections 1, QM queue 0
+requests 1: ok 1, partial 0, timeout 0, cancelled 0, denied 0, errors 0
+Last crash:   pid 1450004 (v0.6.24) died after 0.2 s, hung, no heartbeat for 504 ms; nothing in flight; last event 472.2 ms before this start

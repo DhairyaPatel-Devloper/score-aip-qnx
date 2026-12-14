@@ -1,0 +1,43 @@
+1. install planner 1.0.0
+  [PASS] register planner-1.0.0                         -> success
+  [PASS] verify   planner 1.0.0 (Ed25519 + SHA-256)     -> success
+  [PASS] approve  planner 1.0.0 as last-known-good      -> success
+  [PASS] activate planner 1.0.0                         -> success
+  [PASS] Load(planner, ^1.0.0) resolved to 1.0.0; plan: PLAN slow down, give cyclist room on left.
+
+2. update to 1.1.0 (a client keeps its 1.0.0 session meanwhile)
+  [PASS] register planner-1.1.0                         -> success
+  [PASS] activate planner 1.1.0 before verify           -> NOT_VERIFIED
+  [PASS] verify   planner 1.1.0                         -> success
+  [PASS] activate planner 1.1.0                         -> success
+  [PASS] Load(planner, ^1.0.0) resolved to 1.1.0; plan: PLAN slow down, give cyclist room on left.
+  [PASS] the session opened before the switch still runs 1.0.0
+
+3. tampered and untrusted packages are refused
+  [PASS] register tamper-bad-model                      -> success
+  [PASS] verify   (one model byte flipped)              -> HASH_MISMATCH
+  [PASS] verify   (signature byte flipped)              -> SIGNATURE_INVALID
+  [PASS] verify   (manifest edited after signing)       -> SIGNATURE_INVALID
+  [PASS] verify   (signed by an untrusted key)          -> SIGNATURE_INVALID
+  [PASS] register (BOM not covered by a digest, F1)     -> INVALID_PACKAGE
+  [PASS] register (path traversal in files[])           -> INVALID_PACKAGE
+  [PASS] register (same identity, other content)        -> IDENTITY_CONFLICT
+
+4. rollback, and the signed rollback floor
+  [PASS] rollback planner (1.1.0 -> last-known-good)    -> success
+  [PASS] now active: 1.0.0
+  [PASS] Load(planner, ^1.0.0) resolved to 1.0.0; plan: PLAN slow down, give cyclist room on left.
+  [PASS] activate planner 1.2.0 (rollback.min_version 1.2.0) -> success
+  [PASS] rollback planner to 1.1.0 (below the floor)    -> ROLLBACK_FORBIDDEN
+  [PASS] Load(planner, ^1.0.0) resolved to 1.2.0; plan: PLAN slow down, give cyclist room on left.
+
+5. store contents
+   planner                1.0.0    inactive   last-known-good
+   planner                1.1.0    inactive   last-known-good
+   planner                1.2.0    active     
+   tamper-bad-manifest    1.0.0    registered 
+   tamper-bad-model       1.0.0    registered 
+   tamper-bad-sig         1.0.0    registered 
+   tamper-untrusted       1.0.0    registered 
+
+demo_lifecycle: PASS (0 failed checks)
