@@ -17,6 +17,14 @@ but optional, and it is hungry: give it the CPU and it will take all of it.
 Both must be exactly the models the manufacturer signed, and a bad update
 must be reversible.
 
+This is where cars are heading. Some premium cars carry 150 or more
+electronic control units, and new architectures move their functions onto a
+few central computers (McKinsey). QNX runs in more than 275 million
+vehicles (QNX, December 2025). UN Regulation No. 156 asks that software
+updates be authentic and intact and that a failed over-the-air update can be
+undone, and ISO/PAS 8800 (December 2024) is the first automotive standard
+on the safety of AI. Sources: docs/JUDGES.md in the repository.
+
 QNX SDP 8.0 is the foundational operating system of Eclipse S-CORE, the
 industry's open core stack for software-defined vehicles. S-CORE's AI
 Platform feature request names QNX as its first target and describes model

@@ -5,6 +5,9 @@
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 ![QNX OS 8.0](https://img.shields.io/badge/QNX%20OS-8.0-informational)
 
+**Judging?** [docs/JUDGES.md](docs/JUDGES.md) maps each of the four
+criteria to the code and the output that show it, in one page.
+
 A car's computer has to run AI with very different stakes side by side. The
 model that decides whether to brake must answer within milliseconds, every
 time. The LLM co-pilot that explains the road can wait, but it should not
@@ -126,6 +129,31 @@ QNX message passing:
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
+## Why it matters
+
+- **Cars are folding many computers into a few.** Some premium cars carry
+  150 or more electronic control units, and new architectures move their
+  functions onto a few central computers
+  ([McKinsey](https://mckinsey.com/industries/semiconductors/our-insights/getting-ready-for-next-generation-ee-architecture-with-zonal-compute)).
+  A brake model and a language model then share one CPU, and only the
+  operating system can stop the slow one from delaying the urgent one.
+- **QNX is already in those cars:** more than 275 million vehicles
+  ([QNX, December 2025](https://www.accessnewswire.com/newsroom/en/electronics-and-engineering/qnx-embedded-technology-now-powering-more-than-275-million-vehicles-on-1117036)).
+  score-aip uses only what QNX OS 8.0 ships.
+- **A model update is a regulated software update.** UN Regulation No. 156
+  asks a vehicle to protect the authenticity and integrity of software
+  updates and, when an over-the-air update fails, to restore the previous
+  version or reach a safe state
+  ([EUR-Lex](https://eur-lex.europa.eu/eli/reg/2021/388/oj)). score-aip
+  gives AI models both on the computer: signatures and hashes checked before
+  activation, and a rollback to the last approved version. Compliance is
+  the manufacturer's process; this is the mechanism it needs.
+- **AI safety now has an automotive standard.** ISO/PAS 8800 (December
+  2024) covers unsafe behaviour of AI elements in road vehicles, including
+  their output insufficiencies ([ISO](https://www.iso.org/standard/83303.html)).
+  The operating-domain monitor and the timing admission are mechanisms of
+  that kind, argued in [docs/SAFETY_CASE.md](docs/SAFETY_CASE.md).
+
 ![Live drive dashboard: the 64-beam scan the perception model sees, the brake decision, latency against the 10 ms deadline, the planner's advice and every lifecycle decision](docs/img/dashboard-linux-brake.png)
 
 *The live dashboard, here from the Linux development build. On QNX it is
@@ -190,7 +218,7 @@ scripts/qnx_run.sh live    # boot QNX with the dashboard served to http://localh
 
 [docs/RUNBOOK_QNX.md](docs/RUNBOOK_QNX.md) has every step and the expected
 output. [docs/CODELAB.md](docs/CODELAB.md) walks through building your own
-safety and QM models on score-aip in about 50 minutes.
+safety and QM models on score-aip in about 57 minutes.
 
 ## Review it in ten minutes
 
@@ -304,8 +332,8 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 - `make test` checks the ONNX Runtime adapter against a stand-in library
   with the same C API (`tests/fake_ort.c`). The real library is checked
   only on request, in CI (`.github/workflows/onnx-check.yml`): ONNX
-  Runtime 1.29.1 on Linux passed all 10 checks
-  (`results/onnxruntime-20261214/`). The QNX image has no ONNX Runtime
+  Runtime 1.29.1 on Linux passed every check in both runs, 10 of 10 and
+  then 11 of 11 (`results/onnxruntime-20261214/`). The QNX image has no ONNX Runtime
   until QNX's port is built for it.
 - The operating-domain monitor's rates are measured on the synthetic
   generator the model was trained on. It does not catch tunnel walls (every
@@ -342,6 +370,7 @@ docs/         architecture, spec mapping, runbook, codelab, formats, results
 
 ## Documentation
 
+[For judges](docs/JUDGES.md) ·
 [Architecture](docs/ARCHITECTURE.md) ·
 [S-CORE mapping](docs/SPEC_MAPPING.md) ·
 [QNX runbook](docs/RUNBOOK_QNX.md) ·
