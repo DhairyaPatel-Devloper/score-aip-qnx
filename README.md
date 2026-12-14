@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://twinlane.dualmindlab.tech"><img src="docs/gallery/01-twinlane.png" width="100%" alt="Twinlane: a safety AI and an LLM co-pilot on one QNX computer. On the right, two lanes of a road: the brake decision in its own lane, on time every time; the LLM co-pilot in the other lane, kept to 20% of a CPU. Below, in road-paint yellow: 0 late brake answers out of 2,092 on QNX OS 8.0; 0 of 100 brake requests preempted, by the QNX kernel's own trace; 20% CPU the LLM kept to, even beside a CPU hog."></a>
+<a href="https://twinlane.dualmindlab.tech"><img src="docs/gallery/01-the-moment.png" width="100%" alt="The brake never waits. The Twinlane dashboard, served by QNX OS 8.0, 2.52 s into the recorded drive: the car at 61 km/h, a pedestrian 31.3 m ahead, the decision BRAKE. Beside it: 61 km/h and a pedestrian 31 m ahead, 1.8 s away; 99% of the co-pilot's CPU in use at that instant; 0 of 2,092 brake answers late in the whole 42 s drive."></a>
 
 ### The brake never waits: two AIs, one QNX computer
 
@@ -68,7 +68,7 @@ feature request; it lists QNX as a priority-1 target. Category: **Automotive
 
 ## How to read the dashboard
 
-![The live dashboard, served by the QNX target, with five numbered parts](docs/gallery/04-dashboard.png)
+![The live dashboard, served by the QNX target, with five numbered parts](docs/gallery/05-dashboard.png)
 
 The dashboard is served by the QNX target itself, at port 8080. Read it in
 this order (the full guide: [docs/EXPLAIN.md](docs/EXPLAIN.md)):

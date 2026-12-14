@@ -34,7 +34,7 @@ site's [problem page](https://twinlane.dualmindlab.tech/docs/problem).
 
 Open the dashboard (live from `./twinlane qnx`, or the replay at
 [twinlane.dualmindlab.tech/demo](https://twinlane.dualmindlab.tech/demo)).
-The [numbered still](gallery/04-dashboard.png) has the same order.
+The [numbered still](gallery/05-dashboard.png) has the same order.
 
 | Point at | Say | Why it's there |
 |---|---|---|

@@ -27,21 +27,24 @@ are in `docs/brand/` (`docs/BRAND.md`).
 
 ## Gallery
 
-Upload `docs/gallery/01-twinlane.png` to `12-try-it.png`, in order, with
-these captions:
+Upload `docs/gallery/01-the-moment.png` to `15-try-it.png`, in order, with
+these captions. The first five tell the story; the rest are the details.
 
-1. Twinlane: a safety AI and an LLM co-pilot on one QNX OS 8.0 computer.
+1. The brake never waits: the first emergency brake of the drive on QNX OS 8.0, at 61 km/h, with the co-pilot using 99% of its CPU.
 2. The problem: on an ordinary operating system the brake decision waits behind the LLM.
-3. When things go wrong: the software crashes or a forged model arrives, and the brake keeps going.
-4. The live dashboard, served by QNX from the target, replaying the drive recorded on QNX OS 8.0.
-5. Every result of the QNX run on one chart, each against its limit.
-6. 2,092 brake answers in the 42 s drive on QNX OS 8.0, none late against the 10 ms deadline.
-7. The faults injected in the drive, and how fast each was handled.
-8. How it works: one QNX service, two lanes.
-9. Why QNX: the kernel mechanisms Twinlane is built on, each with what it measured.
-10. The same code on Linux and on QNX: what the operating system adds.
-11. Every model update is signed, timed on this computer, shadowed and reversible.
-12. Try it in one command.
+3. Twinlane: a safety AI and an LLM co-pilot on one QNX OS 8.0 computer, each in its own lane.
+4. Proof it runs on QNX OS 8.0: lines from the run's own files, from `uname -a` to the priority each request ran at.
+5. How to read the live dashboard, served by QNX from the target.
+6. QNX's own record: the kernel trace shows 0 of 100 brake requests preempted.
+7. 2,092 brake answers in the 42 s drive on QNX OS 8.0, none late against the 10 ms deadline.
+8. When things go wrong: the software crashes or a forged model arrives, and the brake keeps going.
+9. The faults injected in the drive, and how fast each was handled.
+10. Why QNX: the kernel mechanisms Twinlane is built on, each with what it measured.
+11. The same code on Linux and on QNX: what the operating system adds.
+12. How it works: one QNX service, two lanes, every QNX API labelled.
+13. Every model update is signed, timed on this computer, shadowed and reversible.
+14. Every result of the QNX run on one chart, each against its limit.
+15. Try it in one command.
 
 ## Video
 
@@ -52,7 +55,7 @@ and its source is [`docs/VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md).
 
 **Paste from here**
 
-![Twinlane: a safety AI and an LLM co-pilot on one QNX OS 8.0 computer](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/01-twinlane.png)
+![The brake never waits: the Twinlane dashboard, served by QNX OS 8.0, at the first emergency brake of the drive](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/01-the-moment.png)
 
 **In numbers, from the run on QNX OS 8.0:** 26 of 26 steps pass · 0 of 2,092 brake answers late · served at priority 30 (the same code on Linux: 0) · the co-pilot held to 20% of a CPU beside a CPU hog (Linux: 8%) · 0 of 100 brake requests preempted, by the QNX kernel's own trace · 595 unit checks · 2 pull requests upstream.
 
@@ -108,9 +111,11 @@ On an ordinary operating system, nothing in the request says which one matters m
 
 **Proven on QNX OS 8.0.** Built with `qcc` from QNX SDP 8.0 and run on QNX OS 8.0 in QEMU (x86-64, 2 vCPUs, KVM) by one command, `./twinlane test`: 26 of 26 steps pass, and 21 of 21 checks on the recorded drive. In a 42 s drive with two apps loading the co-pilot, 2,092 brake answers came back and none was late against the 10 ms deadline (p99 0.720 ms, worst 1.581 ms). Every one was served at its client's priority, 30. Beside a priority-5 CPU hog on every core, the co-pilot kept its 20% (on Linux: 8%). The QNX kernel's own trace shows 0 of 100 brake requests preempted.
 
+![Proof it runs on QNX OS 8.0: lines from the run's own files](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/04-on-qnx.png)
+
 ### When things break
 
-![When things go wrong, the brake keeps going](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/03-when-things-break.png)
+![When things go wrong, the brake keeps going](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/08-when-things-break.png)
 
 - **A crash.** We kill the AI service with SIGKILL 38 s into the drive. QNX removes the dead server's pathname and fails its pending messages at once, a supervisor (`score-aip -W`) starts a new one, and each app's library reconnects and reloads its verified models on its next call. In the gap, calls fail fast, so the car runs its fail-safe instead of waiting. On QNX the brake answered again after 167 ms, 8 frames on the fail-safe, and nothing collided.
 - **A hang.** A frozen service is worse than a dead one: on QNX its clients stay blocked past their deadlines while the kernel waits for it. The service beats every 50 ms into shared memory the supervisor watches; after 500 ms without a beat, the supervisor kills it and starts a new one, which releases every client. On QNX: answering again after 551 ms.
@@ -119,7 +124,7 @@ On an ordinary operating system, nothing in the request says which one matters m
 
 ### Only signed, proven models drive
 
-![Every model update is signed, timed on this computer, shadowed and reversible](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/11-model-lifecycle.png)
+![Every model update is signed, timed on this computer, shadowed and reversible](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/13-model-lifecycle.png)
 
 - **Signed packages** in the S-CORE draft format: an Ed25519 signature over the manifest, a SHA-256 for every file, an AI bill of materials, staged install, atomic activation, an approved last-known-good, and rollback with a signed floor. Forged, edited, or signed by a stranger: refused before anything runs.
 - **Timed on this computer.** A signature says who made a model, not whether it fits this computer. Activation runs the new version here first and refuses it if its p99 is over the integrator's budget: an 8.5-million-parameter network was refused on QNX at a p99 of 22 ms against a 2 ms budget, and the active version stayed.
@@ -134,7 +139,7 @@ On an ordinary operating system, nothing in the request says which one matters m
 
 ### See it, and try it
 
-![The live dashboard, served by QNX from the target](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/04-dashboard.png)
+![How to read the live dashboard, served by QNX from the target](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/05-dashboard.png)
 
 **How to read the dashboard.** Top left: the car, the pedestrian, and the beams of the sensor that hit something. The big word is the decision: CLEAR, CAUTION or BRAKE. Safety lane: every brake answer against its 10 ms deadline, and the priority it ran at. Co-pilot lane: the language model's latest advice, and its CPU budget. Models: which signed versions run, and the new one in shadow. Decisions: every refusal, upgrade, rollback and fault as it happens. The dashboard is served by the QNX target itself; the drive recorded on QNX replays at [twinlane.dualmindlab.tech/demo](https://twinlane.dualmindlab.tech/demo).
 
@@ -151,6 +156,8 @@ We run the same code on both, measured the same way. Linux is faster here in raw
 | Told the service died | **0.311 ms**, a kernel pulse naming the connection | 1.610 ms, `POLLHUP` |
 | Who may open the brake model | an ability **the kernel** checks | a group rule |
 | An independent record of who ran when | the **kernel trace**: 0 of 100 preempted | none |
+
+![QNX's own record: the kernel trace shows 0 of 100 brake requests preempted](https://raw.githubusercontent.com/DhairyaPatel-Devloper/score-aip-qnx/main/docs/gallery/06-kernel-trace.png)
 
 ## How we built it
 

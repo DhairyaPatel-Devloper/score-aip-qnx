@@ -87,10 +87,13 @@ to the v0.6.0 release.
   results/qnx-<date>` writes it again). It says on the spot if the run does
   not show what a scene claims (a missed deadline, no sporadic budget), so
   nothing false gets said on camera.
-- Follow docs/VIDEO_SCRIPT.md (2:58, fifteen scenes: the plain problem, what
-  it is, the drive on QNX, why QNX, proof), recorded from
-  `scripts/qnx_run.sh live`. The diagram frames for scenes 2, 3, 4 and 15 are
-  ready in `video/frames/`; the kernel-trace scene uses the files from step 2.
+- Follow docs/VIDEO_SCRIPT.md (2:56, fifteen scenes: a real moment from the
+  drive, what it is and the problem, proof it runs on QNX and how to read the
+  dashboard, why QNX in three steps, failure handled, try it), recorded from
+  `./twinlane qnx`. docs/EXPLAIN.md is the plain-words guide to every part.
+  The diagram frames for scenes 2, 3 and 15 are ready in `video/frames/`; the
+  kernel-trace scene uses the files from step 2. The YouTube thumbnail is
+  `docs/brand/twinlane-youtube.png`.
 - Under three minutes, public on YouTube, no copyrighted music.
 - Paste the link into docs/DEVPOST.md ("Links") and the README.
 
