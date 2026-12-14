@@ -118,6 +118,7 @@ ai_platform PR #19).
 | R41 | A service that hangs while it starts must not be waited for forever | `feat_req__ai_platform__safety_backends` | the supervisor kills a child with no first beat `SCOREAI_START_MS` after its spawn and counts it as a start-up failure; e2e (a service blocked on its `deploy.conf`) | v0.6.4 |
 | R42 | A post-mortem must show whether the model was answering outside its training | `feat_req__ai_platform__observability` | black box domain events at each change of a session's verdict; `test_core`, e2e | v0.6.4 |
 | R43 | A crash storm must not take a CPU from the rest of the system | `feat_req__ai_platform__safety_backends` (freedom from interference) | from the fifth restart within 10 s the supervisor waits 500 ms before each start; it never gives up on a service that starts; e2e, `results/linux-20261213/storm-0.6.6.txt` | v0.6.6 |
+| R44 | Hostile input must never reach a model unchecked, nor crash the service | `feat_req__ai_platform__safety_backends` | `demo_fuzz` sends hostile inputs to perception through its domain monitor (100,000 under ASan + UBSan, 1,500 in CI); `test_core` fuzzes the monitor parser | v0.6.7 |
 | R15 | Portable core, same API on Linux | `feat_req__ai_platform__qnx_linux_support` | UNIX socket transport, `SO_PEERCRED`, sealed `memfd` | v0.2 |
 | R16 | Efficient embedded runtime | `feat_req__ai_platform__embedded_efficiency` | Preallocated sessions, small models, measured footprint | v0.2 |
 
@@ -126,8 +127,9 @@ service, GPU accelerators, model encryption.
 
 ## 5. Success metrics
 
-Measured on QNX 8.0 in QEMU (x86_64) by `demo/bench_mixed` and recorded in
-`docs/RESULTS.md`. Absolute numbers on emulation are not hardware numbers; the
+Measured on QNX 8.0 in QEMU (x86_64) by the demos the QNX run executes
+(`demo/demo_mixed.c` for latency under load, `demo/demo_drive.c` for the
+drive, the others row by row) and recorded in `docs/RESULTS.md`. Absolute numbers on emulation are not hardware numbers; the
 comparison between configurations is the result.
 
 | Metric | Target |

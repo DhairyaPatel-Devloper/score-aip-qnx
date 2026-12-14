@@ -9,11 +9,13 @@ What has been measured, on what, and how to reproduce it. Raw output lives in
 | Check | Result | Where |
 |---|---|---|
 | Package store (register, verify, activate, approve, rollback, every refusal, poisoning and repair, the monitor shipped and verified) | 156 checks pass | `tests/test_pkg.c` |
-| Service core (domains, quotas, cancellation, teardown, CPU clock, priority, black box, timing admission, the operating-domain monitor against its Python reference and inside the service) | 197 checks pass | `tests/test_core.c` |
+| Service core (domains, quotas, cancellation, teardown, CPU clock, priority, black box, timing admission, the operating-domain monitor against its Python reference and inside the service) | 201 checks pass | `tests/test_core.c` |
 | Runtimes (C planner equals PyTorch greedy output on 40 prompts; MLP within 1e-3) | 95 checks pass | `tests/test_backends.c` |
 | Shipped manifests against the S-CORE schema | 7 packages valid | `tests/test_manifest_schema.py` |
 | End to end: lifecycle, deadline, priority, shared memory, stress (SIGKILL), fuzz (1,500 rounds), mixed load, access control, the drive scenario, restarts after crashes, an orderly stop | all pass | `tests/e2e_linux.sh` |
 | The codelab, run as a reader runs it: every command block in one shell, every output it shows | 17 blocks run, 15 of 15 outputs as shown | `make codelab-check`, `results/linux-20261213/codelab-0.6.3.txt` |
+| Hostile inputs to perception through its domain monitor, ASan + UBSan build | 100,000: every reply answered, refused, rejected or timed out; no sanitizer report | `demo/demo_fuzz.c`, `results/linux-20261213/fuzz-0.6.7.txt` |
+| Links, anchors and repository paths named in the docs | 62 links and 248 paths, none broken | `tools/check_links.py` (in `make test`) |
 | AddressSanitizer + UndefinedBehaviorSanitizer, ThreadSanitizer over all of the above | clean | `make sanitize`, `make tsan` |
 | Every QNX source against the stub QNX 8.0 sysroot, with and without libsecpol | compiles, no warnings | `make qnx-check` |
 

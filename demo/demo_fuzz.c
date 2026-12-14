@@ -5,7 +5,9 @@
  *
  * Sends thousands of malformed requests (random commands, sizes and bytes
  * through the raw transport, and random arguments through the API), then
- * checks that the service still answers and that nothing leaked.
+ * hostile inputs to a real model through a real session (so the
+ * operating-domain monitor and the model see them), and checks that the
+ * service still answers and that nothing leaked.
  */
 #include "demo_common.h"
 
@@ -20,6 +22,44 @@
 #endif
 
 static unsigned rnd(void) { return (unsigned)rand(); }
+
+/* Hostile inputs to perception, if it is installed, through a real session:
+ * random 32-bit patterns (NaN, infinities, denormals, huge values), one
+ * planted special value most of the time, now and then a wrong size, and
+ * the in-domain-only flag half the time. Every reply must be a defined
+ * outcome: answered, refused as outside the domain, rejected as invalid
+ * input, or timed out. Returns -1 if perception is not installed, else the
+ * number of replies that were none of these. */
+static int model_fuzz(scoreai_t c, int rounds, int counts[4])
+{
+    scoreai_session_t s;
+    scoreai_model_info_t info;
+    int pe = 0;
+    if (scoreai_load(c, "perception", "^1.0.0", &s, &info, &pe) != SCOREAI_EOK) return -1;
+    static const uint32_t special[] = { 0x7fc00000u, 0x7f800000u, 0xff800000u, 0x00000001u, 0x7f7fffffu, 0x80000000u };
+    int odd = 0;
+    for (int i = 0; i < rounds; i++) {
+        uint32_t in[66];
+        float out[4];
+        for (int j = 0; j < 66; j++) in[j] = ((uint32_t)rnd() << 16) ^ (uint32_t)rnd();
+        if (rnd() % 4) in[rnd() % 65] = special[rnd() % 6];
+        size_t size = rnd() % 8 == 0 ? rnd() % sizeof(in) : 65 * sizeof(float);
+        scoreai_request_t rq = { .input = in, .input_size = size, .output = out,
+                                 .output_capacity = sizeof(out),
+                                 .deadline_ns = scoreai_deadline_from_ms(50),
+                                 .flags = rnd() % 2 ? SCOREAI_F_IN_DOMAIN : 0 };
+        scoreai_result_t r;
+        switch (scoreai_invoke(c, s, &rq, &r)) {
+        case SCOREAI_EOK:      counts[0]++; break;
+        case SCOREAI_EDOMAIN:  counts[1]++; break;
+        case SCOREAI_EINVAL:   counts[2]++; break;
+        case SCOREAI_ETIMEOUT: counts[3]++; break;
+        default:               odd++; break;
+        }
+    }
+    scoreai_unload(c, s);
+    return odd;
+}
 
 static int raw_fuzz(int rounds)
 {
@@ -117,6 +157,18 @@ int main(int argc, char **argv)
         api_calls++;
     }
     DEMO_EXPECT(api_calls == rounds, "made %d random API calls", api_calls);
+
+    int counts[4] = { 0, 0, 0, 0 };
+    int odd = model_fuzz(c, rounds, counts);
+    if (odd < 0) {
+        printf("  (perception is not installed: hostile inputs to a real model skipped)\n");
+    } else {
+        DEMO_EXPECT(odd == 0, "%d hostile inputs to perception: %d answered, %d refused outside its domain, "
+                    "%d rejected as invalid, %d timed out, %d other", rounds, counts[0], counts[1], counts[2],
+                    counts[3], odd);
+        DEMO_EXPECT(counts[1] > 0 && counts[2] > 0, "the domain monitor refused some and the model rejected "
+                    "the wrong sizes");
+    }
 
     int rc = scoreai_status(c, &after);
     DEMO_EXPECT(rc == SCOREAI_EOK, "service still answers");

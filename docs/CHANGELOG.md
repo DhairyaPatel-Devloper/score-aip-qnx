@@ -14,6 +14,40 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.7] - 2026-12-13
+
+Protocol 5, unchanged. Theme: aim the tests where the attacks and the
+rot would be. Hostile bytes now reach a real model through its domain
+monitor, the monitor's parser is fuzzed, and every link and path the docs
+name is checked on each build. Branch `harsh/v0.6.7`.
+
+### Better than 0.6.6
+
+| | 0.6.6 | 0.6.7 |
+|---|---|---|
+| Hostile inputs reaching a real model | none: the fuzzer's invokes went to random session handles | 100,000 random inputs to perception through its domain monitor (NaN, infinities, denormals, wrong sizes) under ASan + UBSan: every reply a defined outcome, no sanitizer report, no leak; 1,500 in every CI job |
+| Malformed monitor files | four hand-made ones in the unit tests | 3,000 mutations of the shipped monitor: 1,417 refused, 1,583 accepted and checked with NaN and infinite inputs; clean under ASan + UBSan |
+| Links and paths in the docs | unchecked; the PRD named a demo that no longer exists | 62 relative links, their anchors and 248 named paths checked by `make test`; the PRD fixed |
+
+### Added
+
+- `tools/check_links.py`, run by `make test`: every relative link and
+  anchor in README.md and the docs, and every repository path named in
+  inline code, must exist.
+- `demo_fuzz`: a phase of hostile inputs to perception through a real
+  session.
+- `test_core`: the monitor parser against 3,000 mutated files.
+
+### Fixed
+
+- docs/PRD.md named a benchmark from before the rewrite (bench_mixed) for
+  its success metrics; it is `demo/demo_mixed.c` (and the drive,
+  `demo/demo_drive.c`).
+
+### Changed
+
+- 452 unit checks (`test_core` 201). docs/AUDIT.md records the fuzzing.
+
 ## [0.6.6] - 2026-12-13
 
 Protocol 5, unchanged. Theme: rehearse what has never run. The release
