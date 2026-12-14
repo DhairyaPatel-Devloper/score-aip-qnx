@@ -779,7 +779,7 @@ const MODE = { "CRUISE": "cruising", "CAUTION": "easing off", "AEB BRAKE": "emer
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const latHist = [];
 const events = new Map();
-let state = null, lastPlan = "", typed = "", typeTimer = null, faultSeed = 1, still = false;
+let state = null, lastPlan = "", typed = "", typeTimer = null, faultSeed = 1, still = false, traceEnd = 0;
 
 /* Same geometry as demo_scan() in demo/demo_common.h: 64 beams over +-30
    degrees, lane walls at 6 m, one 1.9 m wide obstacle in the ego lane. */
@@ -878,7 +878,8 @@ function drawTimeline() {
   const [g, w, h] = fit($("timeline"));
   g.clearRect(0, 0, w, h);
   if (!state) return;
-  const span = Math.max(40, Math.ceil(state.t / 40) * 40), x0 = 6, x1 = w - 6, y = 22;
+  /* a replay knows its length; a live drive grows the axis 40 s at a time */
+  const span = traceEnd ? Math.ceil(traceEnd / 5) * 5 : Math.max(40, Math.ceil(state.t / 40) * 40), x0 = 6, x1 = w - 6, y = 22;
   const X = (t) => x0 + (x1 - x0) * Math.min(t / span, 1);
   g.strokeStyle = C.hair2; g.lineWidth = 4; g.lineCap = "round";
   g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
@@ -984,7 +985,7 @@ function apply(s) {
   }
   if (s.svc.restarts > 0)
     m.append(row("Crash recovery", s.svc.restarts + " restart" + (s.svc.restarts > 1 ? "s" : "") + ", back in " +
-      s.svc.outage_ms.toFixed(0) + " ms; " + p.unavail + " fail-safe frame" + (p.unavail === 1 ? "" : "s")));
+      s.svc.outage_ms.toFixed(1) + " ms; " + p.unavail + " fail-safe frame" + (p.unavail === 1 ? "" : "s")));
   for (const e of s.events) events.set(e.t.toFixed(1) + e.text, e);
   const list = $("events"), all = [...events.values()].sort((a, b) => b.t - a.t);
   if (all.length) {
@@ -1005,6 +1006,7 @@ function setLink(kind, text) { $("dot").className = "dot " + kind; $("linktext")
 function replay(frames, label) {
   setLink("replay", label);
   const q = new URLSearchParams(location.search), from = parseFloat(q.get("t") || "0");
+  traceEnd = frames.length ? frames[frames.length - 1].t : 0;
   let i = Math.max(0, frames.findIndex((f) => f.t >= from));
   for (let k = 0; k < i; k++) {
     for (const e of frames[k].events) events.set(e.t.toFixed(1) + e.text, e);
