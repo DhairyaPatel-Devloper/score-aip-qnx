@@ -6,6 +6,13 @@
 # SPDX-License-Identifier: Apache-2.0
 R=/mnt/results
 D=/data/scoreai
+# the QEMU image keeps /data between boots: start every run from an empty
+# package store, or a rerun (qnx_run.sh test) finds the last run's packages.
+# /data is 60 MB of qnx6, which reuses freed blocks only after its next
+# snapshot: sync commits one, so the old copies' space (perception-xl alone
+# is 33 MB) is free before the first install, not some seconds later.
+rm -rf $D/store
+sync
 mkdir -p $R $D/store $D/trust /data/bin
 cp /mnt/bin/* /data/bin/ && chmod 755 /data/bin/*
 cp /mnt/trust/*.pub $D/trust/
@@ -41,6 +48,9 @@ run() {
 
 run status        scoreai status
 run lifecycle     demo_lifecycle $D/packages
+# the signed perception package every demo after this one loads (demo_lifecycle
+# works on the planner alone; scripts/run_demo.sh installs the same before a demo)
+run install       scoreai pkg install $D/packages/perception-1.0.0
 # timing admission: perception 1.0.0 was measured when it was installed; a
 # 4.3-million-parameter network must be refused against the same 2 ms budget
 if [ -d /mnt/xl/perception-xl-1.0.0 ]; then
