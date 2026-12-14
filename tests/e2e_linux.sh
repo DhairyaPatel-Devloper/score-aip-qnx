@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 BUILD=${BUILD:-build/linux}
 W=$(mktemp -d /tmp/aip-e2e.XXXXXX)
 export SCOREAI_SOCKET="$W/sock" SCOREAI_PKGS="$PWD/models/packages"
+export SCOREAI_POSTMORTEM_DIR="$W"     # black box reports stay in the work dir, not /tmp
 mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
 # timing admission: a perception network too big for its 2 ms budget, signed
 # with a key made for it (needs python3-cryptography)
@@ -20,17 +21,34 @@ fi
     -Q workers=1,cpu=1 > "$W/server.log" 2>&1 &
 SRV=$!
 # black boxes live in /dev/shm, named after the endpoint: remove ours at exit
-bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3"; do rm -f "/dev/shm/scoreai-bb$(printf %s "$e" | tr '/.' '__')"; done; }
+bbclean() { for e in "$W/sock" "$W/sock2" "$W/sock3" "$W/sock4" "$W/sock6"; do rm -f "/dev/shm/scoreai-bb$(printf %s "$e" | tr '/.' '__')"; done; }
 trap 'kill $SRV 2>/dev/null; bbclean; rm -rf "$W"' EXIT
-for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SCOREAI_SOCKET" ] && break; sleep 0.2; done
 fail=0
 t() { echo "-- $*"; "$@" > "$W/out" 2>&1; rc=$?; tail -n 3 "$W/out"; [ $rc -eq 0 ] || { cat "$W/out"; echo "FAILED ($rc): $*"; fail=1; }; }
+# scoreai wait: returns once the service just started answers (QNX: waitfor)
+t "$BUILD/scoreai" wait
+grep -q "^score-aip .* is up (pid [0-9]*) after [0-9.]* ms$" "$W/out" \
+    || { echo "FAILED: scoreai wait did not report the service up"; fail=1; }
+echo "-- scoreai wait -t 1 on an endpoint with no service (must fail)"
+SCOREAI_SOCKET="$W/nobody" "$BUILD/scoreai" wait -t 1 > "$W/out" 2>&1; rc=$?
+tail -n 1 "$W/out"
+[ $rc -eq 1 ] && grep -q "^scoreai: no service answered at $W/nobody within 1 s" "$W/out" \
+    || { echo "FAILED ($rc): scoreai wait -t 1 did not time out cleanly"; fail=1; }
 t "$BUILD/scoreai" version
 "$BUILD/scoreai" version | grep -q "service score-aip $(sed -n 's/^#define SCOREAI_VERSION_STRING "\(.*\)"/\1/p' include/scoreai_version.h)" \
     || { echo "FAILED: the service did not report this release's version"; fail=1; }
 t "$BUILD/scoreai" pkg install models/packages/perception-1.0.0
 grep -q "^timing admission: admitted: p99 .* within the 2.0 ms budget" "$W/out" \
     || { echo "FAILED: perception 1.0.0 was not measured and admitted"; fail=1; }
+# perceive -m: any package that reads a scan and returns the four scores
+t "$BUILD/scoreai" perceive -m perception 40 45
+grep -q "^  domain monitor: OUTSIDE what the model was trained on: ego_speed 45.00 m/s above the trained" "$W/out" \
+    || { echo "FAILED: perceive -m perception did not show the monitor's verdict"; fail=1; }
+echo "-- scoreai perceive -m nosuch (must fail, naming the package)"
+"$BUILD/scoreai" perceive -m nosuch 40 25 > "$W/out" 2>&1; rc=$?
+tail -n 1 "$W/out"
+[ $rc -eq 1 ] && grep -q "^scoreai: load nosuch: " "$W/out" \
+    || { echo "FAILED ($rc): perceive -m nosuch did not fail naming the package"; fail=1; }
 if [ -n "$XL" ]; then
     echo "-- scoreai pkg install perception-xl-1.0.0 (must be refused)"
     "$BUILD/scoreai" pkg install "$XL" > "$W/out" 2>&1; rc=$?
@@ -74,7 +92,7 @@ if [ "$(id -u)" = 0 ]; then
     SECPOL_scoreai_admin_GID=3000 "$BUILD/score-aip" -L "$S2" -S "$W/store" -K "$W/trust" \
         -c models/deploy.conf > "$W/server2.log" 2>&1 &
     S2PID=$!
-    sleep 0.5; chmod 777 "$W"
+    SCOREAI_SOCKET="$S2" "$BUILD/scoreai" wait > /dev/null; chmod 777 "$W"
     SCOREAI_SOCKET="$S2" t "$BUILD/demo_secpol"
     kill $S2PID
 fi
@@ -84,10 +102,68 @@ S3="$W/sock3"
 SECPOL_scoreai_safety_GID=4242 "$BUILD/score-aip" -L "$S3" -S "$W/store" -K "$W/trust" \
     -c models/deploy.conf -D > "$W/server3.log" 2>&1 &
 S3PID=$!
-for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$S3" ] && break; sleep 0.2; done
+SCOREAI_SOCKET="$S3" "$BUILD/scoreai" wait > /dev/null
 [ "$(id -u)" = 0 ] && chmod 777 "$W"
 SCOREAI_SOCKET="$S3" t "$BUILD/demo_safety_gate" -T linux-e2e
 grep -q "safety gate: pid" "$W/server3.log" || { echo "FAILED: the refusal is not in the service log"; fail=1; }
 kill $S3PID
+# A crash soon after start-up is still a crash: the -W supervisor restarts a
+# service that was serving at once. Only one that never came up counts
+# toward the crash-loop pause (200 ms, 400 ms, ...), which used to hit any
+# service that died within a second of starting.
+S4="$W/sock4"
+"$BUILD/score-aip" -W -L "$S4" -S "$W/store4" -K "$W/trust" -c models/deploy.conf > "$W/server4.log" 2>&1 &
+S4PID=$!
+SCOREAI_SOCKET="$S4" "$BUILD/scoreai" wait > "$W/out" 2>&1
+first=$(sed -n 's/.* after \([0-9]*\)\.[0-9] ms$/\1/p' "$W/out")
+SCOREAI_SOCKET="$S4" "$BUILD/scoreai" crash > /dev/null
+SCOREAI_SOCKET="$S4" "$BUILD/scoreai" wait > "$W/out" 2>&1
+back=$(sed -n 's/.* after \([0-9]*\)\.[0-9] ms$/\1/p' "$W/out")
+echo "-- crash right after start-up: first start ${first:-?} ms, back after ${back:-?} ms"
+[ -n "$first" ] && [ -n "$back" ] && [ "$back" -lt $((first + 150)) ] \
+    || { cat "$W/server4.log"; echo "FAILED: a crash soon after start-up was held back like a crash loop"; fail=1; }
+grep -q "next start in" "$W/server4.log" && { echo "FAILED: a pause after the crash of a serving service"; fail=1; }
+# A crash is seen the moment it happens (SIGCHLD), not at the supervisor's
+# next 50 ms heartbeat check: the median of eight restarts after a crash is
+# within 10 ms of a first start (polling put it about 35 ms later).
+backs=""
+for i in 1 2 3 4 5 6 7 8; do
+    SCOREAI_SOCKET="$S4" "$BUILD/scoreai" crash > /dev/null
+    SCOREAI_SOCKET="$S4" "$BUILD/scoreai" wait > "$W/out" 2>&1
+    backs="$backs $(sed -n 's/.* after \([0-9]*\)\.[0-9] ms$/\1/p' "$W/out")"
+done
+median=$(printf '%s\n' $backs | sort -n | sed -n 4p)
+echo "-- eight crashes: back after a median ${median:-?} ms (first start ${first:-?} ms; each:$backs)"
+[ -n "$median" ] && [ "$median" -le $((first + 10)) ] \
+    || { echo "FAILED: the supervisor noticed crashes late (median ${median:-?} ms)"; fail=1; }
+kill $S4PID
+# ... while a service that never comes up is retried with a growing pause,
+# then given up on, so a broken configuration cannot spin
+echo "-- a service that cannot start: retried with a pause, then given up on (about 2 s)"
+"$BUILD/score-aip" -W -L "$W/no/such/dir/sock" -S "$W/store5" -K "$W/trust" -c models/deploy.conf \
+    > "$W/server5.log" 2>&1; rc=$?
+tail -n 1 "$W/server5.log"
+[ $rc -eq 1 ] && grep -q "failed 5 times during start-up; giving up" "$W/server5.log" \
+    && grep -q "start-up failure 4 in a row; next start in 800 ms" "$W/server5.log" \
+    || { cat "$W/server5.log"; echo "FAILED ($rc): a start-up crash loop was not slowed and given up on"; fail=1; }
+# An orderly stop is not a crash: after SIGTERM the next instance on the
+# same endpoint finds the black box marked clean and reports nothing.
+S6="$W/sock6"
+"$BUILD/score-aip" -L "$S6" -S "$W/store" -K "$W/trust" -c models/deploy.conf > "$W/server6.log" 2>&1 &
+S6PID=$!
+SCOREAI_SOCKET="$S6" "$BUILD/scoreai" wait > /dev/null
+SCOREAI_SOCKET="$S6" "$BUILD/scoreai" perceive 25 20 > /dev/null
+kill $S6PID; wait $S6PID 2>/dev/null
+OLD6=$S6PID
+"$BUILD/score-aip" -L "$S6" -S "$W/store" -K "$W/trust" -c models/deploy.conf > "$W/server6b.log" 2>&1 &
+S6PID=$!
+SCOREAI_SOCKET="$S6" "$BUILD/scoreai" wait > /dev/null
+echo "-- an orderly stop, then a new instance on the same endpoint"
+if grep -q "previous instance" "$W/server6b.log" || [ -e "$W/scoreai-postmortem-$OLD6.txt" ] ||
+   SCOREAI_SOCKET="$S6" "$BUILD/scoreai" status | grep -q "^Last crash"; then
+    grep "previous instance" "$W/server6b.log"
+    echo "FAILED: an orderly stop (SIGTERM) was reported as a crash"; fail=1
+fi
+kill $S6PID; wait $S6PID 2>/dev/null
 kill -0 $SRV 2>/dev/null || { echo "service died"; cat "$W/server.log"; fail=1; }
 [ $fail -eq 0 ] && echo "e2e: PASS" || { echo "e2e: FAIL"; cat "$W/server.log" | tail -20; exit 1; }

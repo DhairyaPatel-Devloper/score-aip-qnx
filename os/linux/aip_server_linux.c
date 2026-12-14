@@ -506,7 +506,6 @@ int main(int argc, char **argv)
     cfg.endpoint = sock;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
-    if (aip_hb_start(g_core) > 0) aip_log("heartbeat: alive supervision by the -W supervisor");
     char gate[64];
     safety_desc(gate, sizeof(gate));
     aip_core_set_security(g_core, gate, 0);
@@ -523,6 +522,10 @@ int main(int argc, char **argv)
         return 1;
     }
     chmod(sock, 0666);
+    /* Beat only once clients can reach us: to the -W supervisor a service
+     * that has beaten is past its start-up, so its death is a crash to
+     * restart at once, not a start-up failure to slow down. */
+    if (aip_hb_start(g_core) > 0) aip_log("heartbeat: alive supervision by the -W supervisor");
     char be[96];
     aip_backend_list(be, sizeof(be));
     aip_log("listening on %s (runtimes: %s; QM: %s%s)", sock, be, aip_core_qm_desc(g_core),
@@ -573,6 +576,7 @@ int main(int argc, char **argv)
         }
     }
     aip_log("shutting down");
+    aip_bb_close();             /* an orderly stop: the next instance has no crash to report */
     close(ls);
     unlink(sock);
     return 0;

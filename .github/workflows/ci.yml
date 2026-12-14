@@ -23,14 +23,16 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q python3-cryptography
       - name: build
         run: make -j"$(nproc)"
-      - name: test (436 unit checks, end-to-end, drive scenario, version check)
+      - name: test (442 unit checks, end-to-end, drive scenario, version check)
         run: make test
+      - name: codelab, run as written (every command of docs/CODELAB.md, every output it shows)
+        run: make codelab-check
       - name: drive scenario trace
         if: always()
         run: |
           W=$(mktemp -d); mkdir -p "$W/trust"; cp models/trust/dev.pub "$W/trust/"
           build/linux/score-aip -L "$W/sock" -S "$W/store" -K "$W/trust" -c models/deploy.conf &
-          sleep 0.5
+          SCOREAI_SOCKET="$W/sock" build/linux/scoreai wait
           SCOREAI_SOCKET="$W/sock" build/linux/demo_drive -P models/packages -t 40 -n 2 -q -j -T ci \
             > drive_trace.jsonl || true
           grep RESULT drive_trace.jsonl || true

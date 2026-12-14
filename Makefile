@@ -89,7 +89,7 @@ DEMOS     := demo_deadline demo_mixed demo_lifecycle demo_secpol demo_shm demo_f
              demo_drive demo_budget demo_restart demo_async demo_safety_gate demo_death demo_odd
 DEMO_BINS := $(addprefix $(BUILD)/,$(DEMOS))
 
-.PHONY: all linux qnx test sanitize tsan qnx-check models clean version dist
+.PHONY: all linux qnx test codelab-check sanitize tsan qnx-check models clean version dist
 
 all: $(SRV) $(CLI) $(LIB) $(DEMO_BINS)
 
@@ -132,6 +132,11 @@ $(BUILD)/test_%: $(BUILD)/tests/test_%.o $(filter-out $(BUILD)/$(OSDIR)/aip_serv
 
 test: all $(TEST_BINS)
 	BUILD=$(BUILD) tests/run_tests.sh
+
+# Run docs/CODELAB.md as a reader would: every command, in order, in one
+# shell, and check each output the codelab shows (tools/check_codelab.py).
+codelab-check: all
+	python3 tools/check_codelab.py
 
 sanitize:
 	$(MAKE) BUILD=build/asan EXTRA_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -O1" \

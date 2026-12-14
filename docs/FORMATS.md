@@ -272,7 +272,9 @@ mode 0600) and passes its name to the service in `SCOREAI_HEARTBEAT`
 | `stalls` | atomic u32 | beats skipped because the core's lock stayed busy |
 | `pid` | atomic i32 | the service that beats |
 
-The supervisor sets `beat_ns` to 0 before each start, kills the service
-when `beat_ns` is older than `SCOREAI_HANG_MS` (default 500, 0 = off), and
-unlinks the object when it exits.
+The supervisor sets `beat_ns` to 0 before each start; the service writes
+its first beat once its endpoint is up, so a non-zero `beat_ns` tells the
+supervisor the service got through start-up (from 0.6.3). The supervisor
+kills the service when `beat_ns` is older than `SCOREAI_HANG_MS` (default
+500, 0 = off), and unlinks the object when it exits.
 

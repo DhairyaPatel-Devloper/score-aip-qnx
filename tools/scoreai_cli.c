@@ -5,6 +5,7 @@
  *
  *   scoreai status                         service status
  *   scoreai version                        library, protocol and service versions
+ *   scoreai wait [-t s]                    block until the service answers (default 5 s)
  *   scoreai top [-i ms] [-n count]         live per-model metrics
  *   scoreai models                         loaded models, one line each
  *   scoreai pkg list                       packages in the store
@@ -15,7 +16,8 @@
  *   scoreai pkg rollback <name>
  *   scoreai pkg install <dir>              register + verify + approve + activate
  *   scoreai plan [-d ms] "<scene>"         ask the planner, with a deadline
- *   scoreai perceive [-d ms] <obstacle_m> <speed_mps>   run the perception model
+ *   scoreai perceive [-d ms] [-s] [-m package] <obstacle_m> <speed_mps>
+ *                                          run a perception model (default "perception")
  *   scoreai crash [-f]                     SIGKILL the service, as a crash would (a
  *                                          supervised one, score-aip -W, comes back)
  *   scoreai freeze [-f]                    SIGSTOP the service, as a hang would; the
@@ -61,6 +63,57 @@ static scoreai_t open_or_die(void)
 }
 
 static double ms(uint64_t ns) { return (double)ns / 1e6; }
+
+/* The endpoint scoreai_open() uses for g_path, for messages. */
+static const char *endpoint(void)
+{
+    const char *p = g_path;
+#ifdef __QNXNTO__
+    if (!p) p = getenv("SCOREAI_DEVICE");
+    if (!p) p = "/dev/score/aip";
+#else
+    if (!p) p = getenv("SCOREAI_SOCKET");
+    if (!p) p = "/tmp/scoreai.sock";
+#endif
+    return p;
+}
+
+static uint64_t mono_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+}
+
+/* Block until a service answers (asked every 5 ms), for a script that has just started one in
+ * the background: the counterpart of QNX's "waitfor /dev/score/aip", but it
+ * waits for an answer, not only for the name to exist. */
+static int cmd_wait(int argc, char **argv)
+{
+    int secs = 5, opt;
+    optind = 1;
+    while ((opt = getopt(argc, argv, "t:")) != -1)
+        if (opt == 't') secs = atoi(optarg) > 0 ? atoi(optarg) : 1;
+    uint64_t t0 = mono_ns(), limit = (uint64_t)secs * 1000000000u;
+    for (;;) {
+        scoreai_t c;
+        if (scoreai_open(&c, g_path) == SCOREAI_EOK) {
+            scoreai_status_t st;
+            int rc = scoreai_status(c, &st);
+            scoreai_close(c);
+            if (rc == SCOREAI_EOK) {
+                printf("score-aip %s is up (pid %d) after %.1f ms\n", st.version, (int)st.server_pid,
+                       ms(mono_ns() - t0));
+                return 0;
+            }
+        }
+        if (mono_ns() - t0 >= limit) {
+            fprintf(stderr, "scoreai: no service answered at %s within %d s\n", endpoint(), secs);
+            return 1;
+        }
+        nanosleep(&(struct timespec){ .tv_nsec = 5 * 1000000 }, NULL);
+    }
+}
 
 static int cmd_version(void)
 {
@@ -284,27 +337,42 @@ static void make_scan(float *x, double obstacle_m, double speed)
     x[64] = (float)speed;
 }
 
+static int perceive_usage(void)
+{
+    fprintf(stderr, "scoreai perceive [-d ms] [-s] [-m package] <obstacle_m|0> <speed_mps>\n"
+                    "  -m  the package to run (default perception): any model that reads the\n"
+                    "      65-number scan and returns the four scores\n"
+                    "  -s  refuse an input outside the model's trained domain\n");
+    return 2;
+}
+
 static int cmd_perceive(int argc, char **argv)
 {
     static const char *cls[] = { "CLEAR", "CAUTION", "BRAKE", "SENSOR_FAULT" };
+    const char *model = "perception";
     int deadline_ms = 0, strict = 0, opt;
     optind = 1;
-    while ((opt = getopt(argc, argv, "d:s")) != -1) {
+    while ((opt = getopt(argc, argv, "d:m:s")) != -1) {
         if (opt == 'd') deadline_ms = atoi(optarg);
+        else if (opt == 'm') model = optarg;
         else if (opt == 's') strict = 1;
+        else return perceive_usage();          /* never run with shifted arguments */
     }
-    if (optind + 1 >= argc) {
-        fprintf(stderr, "scoreai perceive [-d ms] [-s] <obstacle_m|0> <speed_mps>\n"
-                        "  -s  refuse an input outside the model's trained domain\n");
-        return 2;
-    }
+    if (optind + 1 >= argc) return perceive_usage();
     float in[65], out[4] = { 0 };
     make_scan(in, atof(argv[optind]), atof(argv[optind + 1]));
     scoreai_t c = open_or_die();
     scoreai_session_t s;
     scoreai_model_info_t info;
-    int pe = 0, rc = scoreai_load(c, "perception", "^1.0.0", &s, &info, &pe);
-    if (rc) { if (rc == SCOREAI_EVERIFY) fprintf(stderr, "load perception: %s\n", scoreai_pkg_strerror(pe)); return die("load perception", rc); }
+    int pe = 0, rc = scoreai_load(c, model, "^1.0.0", &s, &info, &pe);
+    if (rc) {
+        if (rc == SCOREAI_EVERIFY)
+            fprintf(stderr, "scoreai: load %s: %s (%s)\n", model, scoreai_strerror(rc), scoreai_pkg_strerror(pe));
+        else
+            fprintf(stderr, "scoreai: load %s: %s\n", model, scoreai_strerror(rc));
+        scoreai_close(c);
+        return 1;
+    }
     scoreai_request_t rq = { .input = in, .input_size = sizeof(in), .output = out,
                              .output_capacity = sizeof(out),
                              .deadline_ns = deadline_ms ? scoreai_deadline_from_ms((uint32_t)deadline_ms) : 0,
@@ -312,20 +380,20 @@ static int cmd_perceive(int argc, char **argv)
     scoreai_result_t r;
     rc = scoreai_invoke(c, s, &rq, &r);
     if (rc == SCOREAI_EDOMAIN) {
-        printf("perception %s: refused, %s: %s\n", info.version, scoreai_strerror(rc), r.monitor_detail);
+        printf("%s %s: refused, %s: %s\n", model, info.version, scoreai_strerror(rc), r.monitor_detail);
         scoreai_close(c);
         return 3;
     }
     if (rc) return die("invoke", rc);
     if (r.output_size < sizeof(out)) {
-        fprintf(stderr, "perception returned %zu bytes, expected %zu\n", r.output_size, sizeof(out));
+        fprintf(stderr, "%s returned %zu bytes, expected %zu (the four scores)\n", model, r.output_size, sizeof(out));
         scoreai_close(c);
         return 1;
     }
     int best = 0;
     for (int i = 1; i < 4; i++) if (out[i] > out[best]) best = i;
-    printf("perception %s: %s  (scores %.2f %.2f %.2f %.2f)  %.3f ms in runtime, %.3f ms total\n",
-           info.version, cls[best], out[0], out[1], out[2], out[3], ms(r.latency_ns), ms(r.total_ns));
+    printf("%s %s: %s  (scores %.2f %.2f %.2f %.2f)  %.3f ms in runtime, %.3f ms total\n",
+           model, info.version, cls[best], out[0], out[1], out[2], out[3], ms(r.latency_ns), ms(r.total_ns));
     if (r.monitor & SCOREAI_MON_CHECKED) {
         if (r.monitor & (SCOREAI_MON_BOUNDS | SCOREAI_MON_NOVEL))
             printf("  domain monitor: OUTSIDE what the model was trained on: %s\n", r.monitor_detail);
@@ -442,12 +510,13 @@ int main(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "-p")) { g_path = argv[2]; argc -= 2; argv += 2; }
     if (argc < 2) {
-        fprintf(stderr, "usage: scoreai [-p path] status|top|models|pkg|plan|perceive|crash|freeze|blackbox|version ...\n");
+        fprintf(stderr, "usage: scoreai [-p path] status|wait|top|models|pkg|plan|perceive|crash|freeze|blackbox|version ...\n");
         return 2;
     }
     const char *cmd = argv[1];
     if (!strcmp(cmd, "version") || !strcmp(cmd, "--version")) return cmd_version();
     if (!strcmp(cmd, "status")) return cmd_status();
+    if (!strcmp(cmd, "wait")) return cmd_wait(argc - 1, argv + 1);
     if (!strcmp(cmd, "top")) return cmd_top(argc - 1, argv + 1);
     if (!strcmp(cmd, "models")) { scoreai_t c = open_or_die(); print_models(c, 1); scoreai_close(c); return 0; }
     if (!strcmp(cmd, "pkg")) return cmd_pkg(argc - 1, argv + 1);

@@ -865,6 +865,10 @@ static void on_signal(int s)
     static const char m[] = "score-aip: shutting down\n";
     (void)s;
     (void)!write(2, m, sizeof(m) - 1);
+    /* An orderly stop (slay, SIGTERM): mark the black box clean so the next
+     * instance reports no crash. Async-signal-safe: one store into the
+     * shared ring through a global pointer, no lock, no allocation. */
+    aip_bb_close();
     _exit(0);
 }
 
@@ -970,7 +974,6 @@ int main(int argc, char **argv)
     cfg.endpoint = path;
     g_core = aip_core_create(&cfg);
     if (!g_core) { aip_log("cannot start the core"); return 1; }
-    if (aip_hb_start(g_core) > 0) aip_log("heartbeat: alive supervision by the -W supervisor");
     char gate[64];
     safety_gate_init(gate, sizeof(gate));
 
@@ -995,6 +998,9 @@ int main(int argc, char **argv)
         aip_log("resmgr_attach %s: %s", path, strerror(errno));
         return 1;
     }
+    /* Beat only once the path is attached: to the -W supervisor a service
+     * that has beaten is past its start-up (see core/aip_supervise.c). */
+    if (aip_hb_start(g_core) > 0) aip_log("heartbeat: alive supervision by the -W supervisor");
     /* the status file: /dev/score/status next to the default device,
      * <path>.status next to any other (a second instance must not clash) */
     char spath[AIP_PATH_MAX + 16];

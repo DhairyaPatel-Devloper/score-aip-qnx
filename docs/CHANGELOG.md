@@ -14,6 +14,77 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.3] - 2026-12-13
+
+Protocol 5, unchanged. Theme: run as written. CI now runs the codelab the
+way a reader does, every command in order, and checks every output it
+shows. Run that way, it found three bugs in how the service handles its
+own crashes, fixed here; measuring the fix found a fourth. Branch
+`harsh/v0.6.3`.
+
+### Better than 0.6.2
+
+| | 0.6.2 | 0.6.3 |
+|---|---|---|
+| Back after a crash, service up 1.5 s (`tools/measure_restart.sh`, 10 crashes, same client) | median 51.0 ms, max 51.4 ms: the supervisor noticed at its next 50 ms poll | median 5.3 ms, max 5.4 ms: SIGCHLD wakes it at once |
+| Six crashes in a row, each right after start-up | held back 249, 447, 646, 849 ms, then the supervisor gave up and the service stayed down | back every time, max 5.3 ms; only a service that never comes up is held back and given up on |
+| An orderly stop (SIGTERM, Ctrl-C, `slay`) | reported by the next instance as a crash, with a post-mortem file | no report |
+| A crash report longer than the status line | cut mid-word in status, the log and the post-mortem file ("last event 502.7 ms be") | whole in the log and the file; whole words and "..." in status |
+| The codelab, pasted a step at a time | step 5 fails (the install runs before the service listens); steps 12-13 describe an older demo; outputs from 0.3.0 | 17 command blocks run in CI, 15 of 15 outputs as shown (`make codelab-check`) |
+| The domain monitor in the codelab | not covered | step 15: a package with a monitor, `aipkg domain`, an input at 162 km/h flagged, then refused |
+
+### Added
+
+- `scoreai wait [-t s]`: blocks until the service answers (asks every 5 ms,
+  gives up after 5 s by default) and prints its version, pid and how long
+  it took; the counterpart of QNX's `waitfor`, but it waits for an answer.
+  The end-to-end test and the QNX guest script use it instead of fixed
+  sleeps; the guest script keeps the resource manager's start-up time in
+  `wait.txt`.
+- `scoreai perceive -m <package>`: any package that reads the 65-number
+  scan and returns the four scores (default `perception`).
+- `tools/check_codelab.py` and `make codelab-check`: run
+  `docs/CODELAB.md` in one shell and check each output block; a CI step
+  after `make test`.
+- `tools/measure_restart.sh`: crash a supervised service n times and time
+  each restart, with this checkout's client against any service build.
+- Codelab step 15, "Tell the platform what your model was trained on";
+  `docs/codelab/brake.c` prints the monitor's verdict under the answer.
+
+### Changed
+
+- The service starts beating only once its endpoint is up (after
+  `listen()` on Linux, after `resmgr_attach()` of `/dev/score/aip` on QNX,
+  still before the lockdown), so to the supervisor "has beaten" means "was
+  serving".
+- The `-W` supervisor sleeps in `sigtimedwait()` with SIGCHLD blocked
+  instead of polling `waitpid()` every 50 ms; the heartbeat check keeps its
+  50 ms period. Its start-up pause is logged ("start-up failure 2 in a
+  row; next start in 400 ms").
+- Codelab steps 12 and 13 cover the crash and the freeze; step 13 reads
+  every report without a pid copied by hand; clean-up is a command block.
+- The end-to-end test writes black box reports into its work directory
+  (`SCOREAI_POSTMORTEM_DIR`) instead of `/tmp`.
+- 442 unit checks (`test_core` 191).
+
+### Fixed
+
+- The supervisor treated any child that died within a second of its start
+  as a start-up failure, so a service killed 0.4 s after it began serving
+  was held back 200 ms or more, and five such crashes made it give up on
+  a service that started fine every time. A start-up failure is now a
+  child that never beat; without a heartbeat object the old rule applies.
+- An orderly stop was reported as a crash: neither service marked its
+  black box clean on the way out (Linux returned from `main`, QNX called
+  `_exit()` from its SIGTERM handler). Both do now; on QNX inside the
+  handler, which is async-signal-safe (one store, no lock).
+- The crash summary was formatted into the 128-byte status field and the
+  log and the post-mortem file printed that field. The in-flight list
+  could also leave half an entry behind; it now counts what does not fit
+  ("+2 more").
+- `scoreai perceive` with an unknown option printed getopt's warning and
+  ran anyway with its arguments shifted; it now prints the usage.
+
 ## [0.6.2] - 2026-12-13
 
 Protocol 5, unchanged. Theme: close the gap the monitor found. 0.6.0's

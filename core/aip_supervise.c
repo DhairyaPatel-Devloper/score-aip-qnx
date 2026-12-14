@@ -10,11 +10,17 @@
  * environment let `scoreai status` and /dev/score/status say so. A clean exit
  * (status 0), or SIGTERM / SIGINT to the supervisor, ends both. A child that
  * keeps failing during start-up is retried with a growing pause and then given
- * up on, so a broken configuration cannot spin.
+ * up on, so a broken configuration cannot spin. "During start-up" means
+ * before it beat (it beats once its endpoint is up), not "within a second":
+ * a service that crashes 300 ms after it began serving comes back at once.
  * A service that hangs instead of dying (stopped, deadlocked) is caught by
  * alive supervision: it beats into a shared object every 50 ms, and a beat
  * older than SCOREAI_HANG_MS (default 500) gets it killed and restarted
  * (core/aip_heartbeat.h explains why this matters most on QNX).
+ *
+ * The supervisor sleeps in sigtimedwait() with SIGCHLD blocked, so a death
+ * wakes it at once; the timeout is only for the heartbeat check. (It used to
+ * poll waitpid() every 50 ms, which put up to 50 ms on every restart.)
  *
  * Why this is cheap on QNX: when a resource manager dies, the kernel removes
  * its pathnames and fails its clients' pending messages at once (ESRCH), so
@@ -81,6 +87,10 @@ int aip_supervise(int argc, char **argv)
     else if (hang_ms)
         aip_log("supervisor: alive supervision on: a beat every %u ms, hang limit %u ms", AIP_HB_PERIOD_MS, hang_ms);
 
+    sigset_t chld;
+    sigemptyset(&chld);
+    sigaddset(&chld, SIGCHLD);
+
     unsigned restarts = 0, fast = 0;
     while (!g_stop) {
         char num[16];
@@ -100,18 +110,21 @@ int aip_supervise(int argc, char **argv)
         g_child = pid;
         if (restarts) aip_log("supervisor: service restarted as pid %d (restart %u)", (int)pid, restarts);
         else aip_log("supervisor: service started as pid %d", (int)pid);
+        /* Block SIGCHLD only now, so the child did not inherit it blocked. A
+         * child that died before this line is still a zombie for waitpid(). */
+        sigprocmask(SIG_BLOCK, &chld, NULL);
         int status = 0;
         unsigned hung_ms = 0;
         for (;;) {
-            /* poll while watching the beat; block once there is nothing to watch */
-            int watch = hb && hang_ms && !hung_ms && !g_stop;
-            pid_t w = waitpid(pid, &status, watch ? WNOHANG : 0);
+            pid_t w = waitpid(pid, &status, WNOHANG);
             if (w == pid) break;
-            if (w < 0) {
-                if (errno == EINTR) continue;
-                break;
-            }
-            pause_ms(AIP_HB_PERIOD_MS);
+            if (w < 0 && errno != EINTR) break;
+            /* Sleep until the child changes state (SIGCHLD wakes us at once)
+             * or, while watching its beat, until the next beat is due. */
+            int watch = hb && hang_ms && !hung_ms && !g_stop;
+            struct timespec ts = { watch ? 0 : 1, watch ? (long)AIP_HB_PERIOD_MS * 1000000L : 0 };
+            (void)sigtimedwait(&chld, NULL, &ts);      /* EINTR (SIGTERM) or EAGAIN (timeout): look again */
+            if (!watch) continue;
             uint64_t beat = atomic_load(&hb->beat_ns), now = aip_now_ns();
             if (!g_stop && beat && now > beat && now - beat > (uint64_t)hang_ms * 1000000ull) {
                 hung_ms = (unsigned)((now - beat) / 1000000ull);
@@ -121,6 +134,7 @@ int aip_supervise(int argc, char **argv)
             }
         }
         g_child = 0;
+        sigprocmask(SIG_UNBLOCK, &chld, NULL);      /* the next child starts with it unblocked */
         if (g_stop) break;
         if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
             aip_log("supervisor: service exited cleanly; stopping");
@@ -142,16 +156,22 @@ int aip_supervise(int argc, char **argv)
         }
         setenv("SCOREAI_LAST_EXIT", how, 1);
         restarts++;
-        /* a hang kill needs beats that then stopped for the hang limit, so the
-         * service was up: not a start-up failure, no back-off */
-        fast = !hung_ms && up < FAST_FAIL_NS ? fast + 1 : 0;
+        /* A service that beat had its endpoint up: whatever killed it, it was
+         * past its start-up, so it is restarted at once (a hang kill always
+         * follows beats). Without a heartbeat object only the time since the
+         * spawn can tell, so a child that died within FAST_FAIL_NS counts. */
+        int was_up = hb ? atomic_load(&hb->beat_ns) != 0 : up >= FAST_FAIL_NS;
+        fast = !hung_ms && !was_up ? fast + 1 : 0;
         if (fast >= FAST_FAIL_MAX) {
             aip_log("supervisor: the service failed %u times during start-up; giving up", fast);
             aip_hb_destroy(hb, hb_name);
             free(cargv);
             return 1;
         }
-        if (fast) pause_ms(200u * fast);           /* a crash loop slows down */
+        if (fast) {                                 /* a crash loop slows down */
+            aip_log("supervisor: start-up failure %u in a row; next start in %u ms", fast, 200u * fast);
+            pause_ms(200u * fast);
+        }
     }
     aip_hb_destroy(hb, hb_name);
     free(cargv);

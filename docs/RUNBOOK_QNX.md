@@ -103,6 +103,7 @@ minutes. At the end the results are copied to `results/qnx-<date>-<time>/`:
 | `budget.txt` | the LLM's CPU share alone and with a priority-5 hog on every CPU |
 | `lifecycle.txt` ... `secpol.txt` | each demo's output |
 | `service.log`, `service2.log` | the service's own log |
+| `wait.txt` | `scoreai wait` for each service the script starts: `score-aip 0.6.3 is up (pid N) after X ms`, the resource manager's start-up time under this QEMU |
 | `score-aip.kev` | a 2 s tracelogger capture of the mixed benchmark (opens in the Momentics System Profiler) |
 | `kernel_trace.txt.gz`, `kernel_trace.md`, `kernel_trace.svg` | the capture as `traceprinter` text, and what `tools/kernel_trace.py` reads in it: perception clients' blocked time and model time from kernel timestamps, preemptions, the CPUs the LLM workers ran on, CPU time by role, and a timeline |
 | `libs.txt` | which shared libraries came from the payload because the image lacked them (usually empty) |

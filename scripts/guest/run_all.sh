@@ -24,7 +24,9 @@ pidin info >> $R/target.txt 2>&1
 # -Q cpu=1: the QM (LLM) workers stay on CPU 1 (a ThreadCtl runmask), so CPU 0
 # belongs to the safety path whatever the LLM is asked to do
 score-aip -W -Q cpu=1 -S $D/store -K $D/trust -c $D/deploy.conf -D -v > $R/service.log 2>&1 &
-sleep 2
+# wait for the resource manager to answer on /dev/score/aip (not a fixed sleep);
+# wait.txt records how long its start-up took under this QEMU
+scoreai wait -t 15 > $R/wait.txt 2>&1
 
 run() {
     name=$1; shift
@@ -86,7 +88,7 @@ fi
 SECPOL_scoreai_load_GID=2000 SECPOL_scoreai_invoke_GID=2000 \
 SECPOL_scoreai_lifecycle_GID=3000 SECPOL_scoreai_admin_GID=3000 \
     score-aip -p /dev/score/aip2 -S $D/store -K $D/trust -c $D/deploy.conf > $R/service2.log 2>&1 &
-sleep 2
+scoreai -p /dev/score/aip2 wait -t 15 >> $R/wait.txt 2>&1
 SCOREAI_DEVICE=/dev/score/aip2
 export SCOREAI_DEVICE
 run secpol        demo_secpol

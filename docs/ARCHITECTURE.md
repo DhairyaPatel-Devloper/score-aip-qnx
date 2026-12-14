@@ -182,10 +182,12 @@ A crash of the service must not take the safety function with it.
 - **Supervisor.** `score-aip -W` does not serve anything itself: it starts
   the service as a child (`posix_spawnp()` with the same arguments minus
   `-W`), waits for it, and starts it again when it dies from a signal or a
-  non-zero exit. A clean exit or SIGTERM ends both; a service that keeps
-  failing during start-up is retried with a growing pause and then given up
-  on. The child learns from its environment that it is supervised and how
-  often it was restarted, and status says so.
+  non-zero exit. A clean exit or SIGTERM ends both. A service that keeps
+  failing during start-up, which means dying before its first heartbeat
+  (it beats once its endpoint is up), is retried with a growing pause and
+  then given up on; one that was serving is restarted at once, however
+  soon it died. The child learns from its environment that it is
+  supervised and how often it was restarted, and status says so.
 - **What QNX does for us.** When a resource manager dies, the kernel removes
   its pathnames and fails the messages its clients have pending with
   `ESRCH`; later calls on their connections fail with `EBADF`. Nothing waits
@@ -218,19 +220,27 @@ So the supervisor also checks that the service is alive:
 
 - Before starting the service it creates a small shared-memory object
   (`/scoreai-hb-<supervisor pid>`) and names it in `SCOREAI_HEARTBEAT`.
-- The service maps it and a thread beats every 50 ms: it stores the time if
+- Once its endpoint is up (after `listen()` on Linux, after
+  `resmgr_attach()` of `/dev/score/aip` on QNX), the service maps it and a
+  thread beats every 50 ms: it stores the time if
   the core's lock can be taken (`pthread_mutex_trylock()`, which never
   waits). A lock that stays busy for 200 ms means a deadlock, because a
   request thread never holds it for long (inference runs outside it), so the
   thread stops beating. A stopped or stuck process stops beating anyway.
-- The supervisor polls `waitpid(WNOHANG)` every 50 ms and reads the beat.
-  When it is older than the hang limit (`SCOREAI_HANG_MS`, default 500 ms;
+- The supervisor sleeps in `sigtimedwait()` with SIGCHLD blocked, so a
+  death wakes it at once (a crash is restarted in about 5 ms on Linux,
+  `tools/measure_restart.sh`), and every 50 ms it reads the beat.
+  (Up to 0.6.2 it polled `waitpid()` every 50 ms, which put up to 50 ms on
+  every restart.) When the beat is older than the hang limit (`SCOREAI_HANG_MS`, default 500 ms;
   0 turns the check off) it kills the service with SIGKILL (which also ends a
   stopped process) and starts a new one. Death releases every blocked
   client at once, and the black box of the next instance says
   `hung, no heartbeat for N ms`.
-- A hang kill does not count as a start-up failure: beats that stopped for
-  the hang limit mean the service was up.
+- Only a service that never beat counts as a start-up failure: a hang
+  kill always follows beats, and a crash after the first beat is a crash.
+  Up to 0.6.2 any death within a second of the spawn counted, so five
+  quick crashes of a service that started fine every time made the
+  supervisor give up on it.
 
 ### Knowing the moment the service dies
 
@@ -254,7 +264,7 @@ back-off covers a service that keeps failing there.
 
 What the heartbeat bounds is how long a frozen server can hold a client, not
 whether it holds it: a synchronous call waits until the supervisor has
-replaced the server (the hang limit plus one 50 ms poll). A safety loop that
+replaced the server (the hang limit plus up to one 50 ms check). A safety loop that
 must never stall sends with `scoreai_invoke_async()` (on QNX the answer
 arrives as a pulse, see "Asynchronous requests") and runs its fail-safe on
 its own timer. A lower `SCOREAI_HANG_MS` shortens the wait at the price of
@@ -277,11 +287,14 @@ the way an event data recorder does for a car.
   entry only if its sequence number reads the same before and after, so it
   never sees half-written entries. Recording costs a few stores per request.
 - **The object outlives the process.** At start-up the service opens it.
-  If the last writer is dead and never set the clean-exit flag, the service
-  writes a post-mortem (`/tmp/scoreai-postmortem-<pid>.txt`: every event,
-  timed against the last one) and logs it. It keeps a one-line summary for
-  status: pid, version, how long it ran, how it died and what was in
-  flight. The supervisor knows how it died from `waitpid()` and passes it
+  An orderly stop sets the clean-exit flag on the way out (Linux after its
+  accept loop, QNX in its SIGTERM handler: one store, async-signal-safe).
+  If the last writer is dead and never set it, the service writes a
+  post-mortem (`/tmp/scoreai-postmortem-<pid>.txt`, or
+  `$SCOREAI_POSTMORTEM_DIR`: every event, timed against the last one) and
+  logs it. It keeps a one-line summary for status: pid, version, how long
+  it ran, how it died and what was in flight; the log and the file get
+  all of it, the 128-byte status field as many whole words as fit. The supervisor knows how it died from `waitpid()` and passes it
   on in `SCOREAI_LAST_EXIT`. If the last writer is still alive (a second
   instance on the same endpoint), the newcomer does not record.
 - **Reading it live.** `scoreai blackbox` maps the object read-only and
