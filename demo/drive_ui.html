@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twinlane live drive</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"%3E%3Cg%3E%3Crect x="0.00" y="0.00" width="64.00" height="64.00" rx="14.00" fill="%230B1015"/%3E%3Cpath d="M14.32,49.68 L29.96,49.68 L31.05,14.32 L25.20,14.32 Z" fill="%23FFD400"/%3E%3Cpath d="M34.04,49.68 L49.68,49.68 L38.80,14.32 L32.95,14.32 Z" fill="%23F3F5F6"/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg%3E%3Crect x='0' y='0' width='64' height='64' rx='14' fill='%230B1015'/%3E%3Cpath d='M14.32,49.68 L29.96,49.68 L31.05,14.32 L25.20,14.32 Z' fill='%23FFD400'/%3E%3Cpath d='M34.04,49.68 L49.68,49.68 L38.80,14.32 L32.95,14.32 Z' fill='%23F3F5F6'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 /* Twinlane: asphalt, lane white and road-paint yellow (docs/BRAND.md). The
    yellow marks the safety lane; green, amber and red are the tell-tales'
-   colours and mean nothing else here. */
+   colours and mean nothing else here. Long explanations live in the
+   tooltips (title) so the screen shows numbers, not paragraphs. */
 :root {
   --asphalt: #05080b;
   --s1: #0b1015;
   --s2: #10161c;
+  --s3: #151d25;
   --road: #0e141a;
   --hair: #1e2730;
   --hair2: #2b3540;
@@ -28,76 +30,97 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--asphalt); color: var(--ink2); font: 400 15px/1.45 var(--text); }
-body { height: 100vh; min-height: 640px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+body { height: 100vh; min-height: 660px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .num { font-variant-numeric: tabular-nums; }
-header { display: flex; align-items: center; gap: 1.1rem; padding: .7rem 1.25rem; border-bottom: 1px solid var(--hair); flex-wrap: wrap; }
-header h1 { margin: 0; display: flex; align-items: center; gap: .5rem; color: var(--ink); font: 600 1.65rem/1 var(--display); }
-header h1 .mark { width: 1.4rem; height: 1.4rem; flex: none; }
-header .sub { padding-left: 1.1rem; border-left: 1px solid var(--hair2); color: var(--mute); font-size: .92rem; }
-header .link { margin-left: auto; display: flex; align-items: center; gap: .5rem; padding: .28rem .75rem; border: 1px solid var(--hair2); border-radius: 999px; background: var(--s1); font-size: .86rem; }
-.dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--mute); }
+button { font: inherit; color: inherit; }
+
+header { display: flex; align-items: center; gap: .9rem; padding: .65rem 1.25rem; border-bottom: 1px solid var(--hair); }
+header h1 { margin: 0; display: flex; align-items: center; gap: .5rem; color: var(--ink); font: 600 1.6rem/1 var(--display); }
+header h1 .mark { width: 1.35rem; height: 1.35rem; flex: none; }
+.os { padding: .2rem .55rem; border-radius: 6px; background: var(--s2); border: 1px solid var(--hair2); color: var(--ink); font: 600 .95rem/1 var(--display); letter-spacing: .02em; }
+header .sub { color: var(--mute); font-size: .9rem; }
+header .link { margin-left: auto; display: flex; align-items: center; gap: .5rem; max-width: 50%; padding: .28rem .75rem; border: 1px solid var(--hair2); border-radius: 999px; background: var(--s1); font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: .5rem; height: .5rem; flex: none; border-radius: 50%; background: var(--mute); }
 .dot.live { background: var(--go); }
 .dot.replay { background: transparent; box-shadow: inset 0 0 0 2px var(--ink2); }
-main { display: grid; grid-template-columns: minmax(340px, 1.4fr) minmax(320px, 1fr); min-height: 0; }
-.scan { position: relative; overflow: hidden; min-height: 0; border-right: 1px solid var(--hair); background: var(--s1); }
+
+main { display: grid; grid-template-columns: minmax(360px, 1.45fr) minmax(340px, 1fr); min-height: 0; }
+.scan { position: relative; overflow: hidden; min-height: 0; background: var(--s1); border-right: 1px solid var(--hair); }
 .scan canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.scan .caption { position: absolute; left: 1.25rem; top: 1rem; max-width: 21rem; margin: 0; color: var(--mute); font-size: .86rem; line-height: 1.4; }
-.scan .scene { position: absolute; right: 1.25rem; top: 1rem; text-align: right; color: var(--ink); font-size: .95rem; line-height: 1.45; }
-.scan .scene .dom { display: inline-block; max-width: 24rem; margin-top: .45rem; padding: .3rem .55rem; background: var(--amber); color: var(--asphalt); font-size: .84rem; font-weight: 600; text-align: left; }
-.speed { position: absolute; left: 1.25rem; bottom: 1.1rem; color: var(--ink); }
-.speed b { display: block; font: 600 5.4rem/.82 var(--display); }
-.speed span { color: var(--mute); font-size: .95rem; }
-.tell { position: absolute; right: 1.25rem; bottom: 1.25rem; padding: .5rem 1.1rem .42rem; background: var(--go); color: var(--asphalt); font: 600 1.95rem/1 var(--display); letter-spacing: .02em; }
+.scene { position: absolute; left: 1.1rem; top: .95rem; right: 1.1rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.scene .cap { margin-right: auto; color: var(--mute); font-size: .84rem; }
+.tag { display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .55rem; border-radius: 6px; background: var(--s2); border: 1px solid var(--hair2); color: var(--ink); font-size: .84rem; white-space: nowrap; }
+.tag.warn { background: var(--amber); border-color: var(--amber); color: var(--asphalt); font-weight: 600; }
+.speed { position: absolute; left: 1.2rem; bottom: 1rem; color: var(--ink); }
+.speed b { display: block; font: 600 5.6rem/.8 var(--display); }
+.speed span { color: var(--mute); font-size: .9rem; }
+.tell { position: absolute; right: 1.2rem; bottom: 1.2rem; padding: .5rem 1.15rem .42rem; background: var(--go); color: var(--asphalt); font: 600 2rem/1 var(--display); letter-spacing: .02em; }
 .tell.caution, .tell.fault { background: var(--amber); }
 .tell.brake { background: var(--stop); }
-.tell.fault { padding-left: 2.3rem; }
+.tell.fault { padding-left: 2.35rem; }
 .tell.fault::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1.35rem; background: repeating-linear-gradient(135deg, var(--asphalt) 0 5px, transparent 5px 10px); }
-.side { display: grid; grid-template-rows: auto auto 1fr; min-width: 0; min-height: 0; overflow: auto; }
-section { position: relative; padding: 1rem 1.25rem 1.1rem 1.75rem; border-bottom: 1px solid var(--hair); }
-/* The two lanes: a solid yellow line for safety, a dashed white one for QM */
-section.lane::before { content: ""; position: absolute; left: .75rem; top: 1.1rem; bottom: 1.1rem; width: 4px; background: var(--paint); }
-section.lane.qm::before { width: 0; border-left: 3px dashed var(--ink2); background: none; }
-h2 { margin: 0 0 .6rem; color: var(--ink); font: 600 1.3rem/1.1 var(--display); }
-h2 small { margin-left: .5rem; color: var(--mute); font: 400 .86rem/1 var(--text); }
-.big { display: flex; gap: 1.9rem; align-items: flex-end; flex-wrap: wrap; }
-.big div b { display: block; color: var(--ink); font: 600 2.9rem/.9 var(--display); }
-.big div span { color: var(--mute); font-size: .84rem; }
-.big .ok b { color: var(--go); }
-.big .bad b { color: var(--stop); }
-.facts { margin-top: .6rem; color: var(--mute); font-size: .88rem; line-height: 1.5; }
-.facts em { color: var(--ink2); font-style: normal; font-weight: 600; }
-#lat { width: 100%; height: 88px; display: block; margin-top: .75rem; }
-.plan { min-height: 3.6rem; margin: .1rem 0 .55rem; color: var(--ink); font-size: 1.22rem; line-height: 1.38; }
+.mode { position: absolute; right: 1.25rem; bottom: 4.35rem; color: var(--mute); font-size: .84rem; text-align: right; }
+
+.side { display: grid; grid-auto-rows: min-content; align-content: start; min-width: 0; min-height: 0; overflow: auto; }
+.card { position: relative; padding: .95rem 1.2rem 1rem 1.7rem; border-bottom: 1px solid var(--hair); }
+.card.lane::before { content: ""; position: absolute; left: .75rem; top: 1.05rem; bottom: 1.05rem; width: 4px; background: var(--paint); }
+.card.lane.qm::before { width: 0; border-left: 3px dashed var(--ink2); background: none; }
+.card h2 { display: flex; align-items: baseline; gap: .55rem; margin: 0 0 .7rem; color: var(--ink); font: 600 1.3rem/1.1 var(--display); }
+.card h2 small { color: var(--mute); font: 400 .84rem/1 var(--text); }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.kpi { padding: .55rem .7rem .5rem; border-radius: 8px; background: var(--s1); border: 1px solid var(--hair); }
+.kpi b { display: block; color: var(--ink); font: 600 2.15rem/.95 var(--display); }
+.kpi span { color: var(--mute); font-size: .78rem; }
+.kpi.ok b { color: var(--go); }
+.kpi.bad b { color: var(--stop); }
+#lat { width: 100%; height: 76px; display: block; margin-top: .65rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+.chip { display: inline-flex; gap: .3rem; padding: .18rem .5rem; border-radius: 6px; background: var(--s1); border: 1px solid var(--hair); color: var(--ink2); font-size: .8rem; white-space: nowrap; cursor: help; }
+.chip i { color: var(--mute); font-style: normal; }
+.chip.ok { border-color: rgba(49, 208, 124, .45); }
+.chip.st { cursor: default; color: var(--asphalt); font-weight: 600; border: 0; background: var(--mute); }
+.chip.st.full { background: var(--go); } .chip.st.partial { background: var(--amber); } .chip.st.timeout, .chip.st.error { background: var(--stop); }
+.plan { min-height: 3.3rem; margin: 0; color: var(--ink); font-size: 1.18rem; line-height: 1.38; }
 .plan .cursor { display: inline-block; width: .5ch; background: var(--ink); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
-.pill { display: inline-block; padding: .06rem .45rem; background: var(--mute); color: var(--asphalt); font-size: .78rem; font-weight: 600; }
-.pill.full { background: var(--go); } .pill.partial { background: var(--amber); } .pill.timeout, .pill.error { background: var(--stop); }
-.models { font-size: .9rem; line-height: 1.5; }
-.models h2 { margin-bottom: .35rem; }
-.models div { display: flex; justify-content: space-between; gap: 1rem; padding: .32rem 0; border-top: 1px solid var(--hair); }
-.models div:first-of-type { border-top: 0; }
-.models span:first-child { flex: none; color: var(--mute); }
-.models span:last-child { color: var(--ink2); text-align: right; overflow-wrap: anywhere; }
-footer { display: grid; grid-template-columns: minmax(280px, 1.4fr) minmax(300px, 1fr); gap: 1.5rem; padding: .8rem 1.25rem .95rem; border-top: 1px solid var(--hair); background: var(--s1); }
-footer h2 { margin-bottom: .45rem; font-size: 1.08rem; }
-#timeline { width: 100%; height: 56px; display: block; }
-ol.events { list-style: none; margin: 0; padding: 0; max-height: 6.3rem; overflow: auto; font-size: .88rem; line-height: 1.4; }
-ol.events li { display: grid; grid-template-columns: 3.6rem 1fr; gap: .6rem; padding: .17rem 0; border-top: 1px solid var(--hair); }
+.rows div { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: .8rem; padding: .3rem 0; border-top: 1px solid var(--hair); font-size: .88rem; }
+.rows div:first-child { border-top: 0; }
+.rows span:first-child { color: var(--mute); }
+.rows span:last-child { color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows .ok { color: var(--go); }
+
+footer { display: grid; grid-template-columns: minmax(300px, 1.45fr) minmax(320px, 1fr); gap: 1.5rem; padding: .7rem 1.25rem .85rem; border-top: 1px solid var(--hair); background: var(--s1); }
+footer h2 { margin: 0 0 .4rem; color: var(--ink); font: 600 1.05rem/1.1 var(--display); }
+#timeline { width: 100%; height: 50px; display: block; cursor: pointer; }
+ol.events { list-style: none; margin: 0; padding: 0; max-height: 5.3rem; overflow: auto; font-size: .86rem; line-height: 1.38; }
+ol.events li { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .6rem; padding: .15rem 0; border-top: 1px solid var(--hair); }
 ol.events li:first-child { border-top: 0; }
 ol.events li time { color: var(--mute); text-align: right; }
+ol.events li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k-reject, .k-breach { color: var(--stop); } .k-upgrade { color: var(--go); }
 .k-rollback, .k-health, .k-fault { color: var(--amber); } .k-info { color: var(--ink2); }
 .k-shadow { color: var(--ink); }
 .empty { color: var(--mute); }
+
+/* replay transport (replay only; ?embed hides it for pages that bring their own) */
+.transport { display: none; align-items: center; gap: .8rem; padding: .55rem 1.25rem; border-top: 1px solid var(--hair); background: var(--asphalt); }
+body.replaying .transport { display: flex; }
+body.embed .transport { display: none; }
+.transport button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.2rem; height: 2rem; padding: 0 .7rem; border: 1px solid var(--hair2); border-radius: 8px; background: var(--s2); cursor: pointer; }
+.transport button:hover { background: var(--s3); }
+.transport button.play { min-width: 4.6rem; background: var(--paint); border-color: var(--paint); color: var(--asphalt); font-weight: 600; }
+.transport input[type=range] { flex: 1; accent-color: var(--paint); }
+.transport .clock { min-width: 4.5rem; color: var(--ink); font: 600 1rem/1 var(--display); text-align: right; }
+.transport select { height: 2rem; padding: 0 .4rem; border: 1px solid var(--hair2); border-radius: 8px; background: var(--s2); color: var(--ink); font: inherit; }
+.transport .hint { color: var(--mute); font-size: .78rem; }
 :focus-visible { outline: 2px solid var(--paint); outline-offset: 2px; }
-@media (max-width: 860px) {
+
+@media (max-width: 900px) {
   body { height: auto; }
   main, footer { grid-template-columns: 1fr; }
-  .scan { border-right: 0; border-bottom: 1px solid var(--hair); min-height: 440px; }
+  .scan { border-right: 0; border-bottom: 1px solid var(--hair); min-height: 460px; }
   .side { overflow: visible; }
-  .scan .caption { right: 1.25rem; max-width: none; }
-  .scan .scene { top: 5.6rem; left: 1.25rem; right: auto; text-align: left; }
-  header .sub { border-left: 0; padding-left: 0; }
+  header .sub, .transport .hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .plan .cursor { animation: none; } }
 </style>
@@ -724,54 +747,62 @@ STZ3OV9eDC6yy3+4U5F9/cBuejjtHW2RJqcFoxd8JtNvXvuGN8pvfSd1daDLNQA=") format("woff2
 <body>
 <header>
   <h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M6.00,58.00 L29.00,58.00 L30.60,6.00 L22.00,6.00 Z" fill="#FFD400"/><path d="M35.00,58.00 L58.00,58.00 L42.00,6.00 L33.40,6.00 Z" fill="#F3F5F6"/></svg>Twinlane</h1>
-  <span class="sub" id="sub">score-aip, the S-CORE AI Platform: one service for safety and QM models</span>
-  <span class="link"><span class="dot" id="dot"></span><span id="linktext">Connecting to the target</span></span>
+  <span class="os" id="os">QNX OS 8.0</span>
+  <span class="sub" id="sub">a safety AI and an LLM co-pilot, one service, two lanes</span>
+  <span class="link" id="link"><span class="dot" id="dot"></span><span id="linktext">Connecting to the target</span></span>
 </header>
 <main>
-  <div class="scan" aria-label="Forward range scan seen by the perception model">
+  <div class="scan" aria-label="Forward range scan seen by the perception model"
+       title="What the perception model sees: 64 range beams, 50 times a second. Beams that hit something take the colour of its decision.">
     <canvas id="scan"></canvas>
-    <p class="caption">What the perception model sees: 64 range beams, 50 times a second. Beams that hit something take the colour of its decision.</p>
-    <div class="scene num" id="scene"></div>
+    <div class="scene" id="scene"><span class="cap">Perception's view: 64 beams, 50 times a second</span></div>
     <div class="speed num"><b id="kmh">0</b><span>km/h</span></div>
+    <div class="mode" id="mode"></div>
     <div class="tell" id="tell">CLEAR</div>
   </div>
   <div class="side">
-    <section class="lane">
+    <section class="card lane" aria-label="Safety lane">
       <h2>Safety lane <small id="percsub">perception</small></h2>
-      <div class="big num">
-        <div id="missbox" class="ok"><b id="misses">0</b><span>deadline misses</span></div>
-        <div><b id="p99">0.00</b><span>p99 ms</span></div>
-        <div><b id="n">0</b><span>requests</span></div>
+      <div class="kpis num">
+        <div class="kpi ok" id="missbox" title="Answers later than the 10 ms deadline"><b id="misses">0</b><span>deadline misses</span></div>
+        <div class="kpi" title="99th percentile of the time from request to answer"><b id="p99">0.00</b><span>p99, ms</span></div>
+        <div class="kpi" title="Perception answers so far"><b id="n">0</b><span>answers</span></div>
       </div>
-      <canvas id="lat" aria-label="Perception latency, each frame, log scale"></canvas>
-      <div class="facts num" id="percfacts"></div>
+      <canvas id="lat" aria-label="Perception latency, each answer, log scale"></canvas>
+      <div class="chips num" id="percchips"></div>
     </section>
-    <section class="lane qm">
+    <section class="card lane qm" aria-label="Co-pilot lane">
       <h2>Co-pilot lane <small id="plansub">planner LLM, QM</small></h2>
       <p class="plan" id="plan" aria-live="polite"><span class="empty">Waiting for the first plan</span></p>
-      <div class="facts num" id="planfacts"></div>
+      <div class="chips num" id="planchips"></div>
     </section>
-    <section class="models" id="models"></section>
+    <section class="card" aria-label="Models and policy">
+      <h2>Models and policy</h2>
+      <div class="rows num" id="models"></div>
+    </section>
   </div>
 </main>
 <footer>
-  <div>
-    <h2>Timeline</h2>
-    <canvas id="timeline" aria-label="Scenario timeline with lifecycle events"></canvas>
-  </div>
-  <div>
-    <h2>Decisions</h2>
-    <ol class="events" id="events"><li class="empty">Nothing yet</li></ol>
-  </div>
+  <div><h2>Timeline</h2><canvas id="timeline" aria-label="Scenario timeline with lifecycle events"></canvas></div>
+  <div><h2>Decisions</h2><ol class="events" id="events"><li class="empty">Nothing yet</li></ol></div>
 </footer>
+<div class="transport" id="transport" aria-label="Replay controls">
+  <button class="play" id="playbtn" title="Play or pause (space)">Pause</button>
+  <button id="back5" title="Back 5 s (left arrow)">&minus;5 s</button>
+  <button id="fwd5" title="Forward 5 s (right arrow)">+5 s</button>
+  <input type="range" id="scrub" min="0" max="42" step="0.1" value="0" aria-label="Replay position">
+  <span class="clock num" id="clock">0.0 s</span>
+  <select id="speed" aria-label="Replay speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select>
+  <span class="hint">space, arrows, or click the timeline</span>
+</div>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
 const css = getComputedStyle(document.documentElement);
 const V = (n) => css.getPropertyValue("--" + n).trim();
-const C = { go: V("go"), amber: V("amber"), stop: V("stop"), paint: V("paint"), mute: V("mute"),
+const C = { go: V("go"), amber: V("amber"), stop: V("stop"), paint: V("paint"), mute: V("mute"), s1: V("s1"),
             hair: V("hair"), hair2: V("hair2"), road: V("road"), ink: V("ink"), ink2: V("ink2") };
-const FONT = V("text"), DISPLAY = V("display");
+const FONT = V("text");
 const CLS = { CLEAR: ["CLEAR", "", C.go], CAUTION: ["CAUTION", "caution", C.amber], BRAKE: ["BRAKE", "brake", C.stop],
               SENSOR_FAULT: ["SENSOR FAULT", "fault", C.amber], MISS: ["NO RESULT", "brake", C.stop] };
 const MODE = { "CRUISE": "cruising", "CAUTION": "easing off", "AEB BRAKE": "emergency braking",
@@ -780,6 +811,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const latHist = [];
 const events = new Map();
 let state = null, lastPlan = "", typed = "", typeTimer = null, faultSeed = 1, still = false, traceEnd = 0;
+let seekTo = null;          /* set by a replay: jump to a time (the timeline and the transport use it) */
 
 /* Same geometry as demo_scan() in demo/demo_common.h: 64 beams over +-30
    degrees, lane walls at 6 m, one 1.9 m wide obstacle in the ego lane. */
@@ -806,49 +838,98 @@ function fit(cv) {
   return [g, w, h];
 }
 
+/* A car seen from above, nose up, centred on (cx, cy), w x h pixels. */
+function carShape(g, cx, cy, w, h, body, brake) {
+  const x = cx - w / 2, y = cy - h / 2, r = w * 0.34;
+  g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.roundRect(x + 2, y + 3, w, h, r); g.fill();
+  g.fillStyle = "#3a4652";                                      /* wheels */
+  for (const wy of [y + h * 0.13, y + h * 0.68]) for (const wx of [x - w * 0.08, x + w * 0.9])
+    { g.beginPath(); g.roundRect(wx, wy, w * 0.18, h * 0.17, 2); g.fill(); }
+  g.fillStyle = body; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill();
+  g.fillStyle = "rgba(255,255,255,.18)"; g.beginPath(); g.roundRect(x + w * 0.2, y + h * 0.42, w * 0.6, h * 0.3, 3); g.fill();
+  g.fillStyle = "rgba(11,16,21,.85)";                           /* windscreen and rear window */
+  g.beginPath(); g.moveTo(x + w * 0.16, y + h * 0.4); g.lineTo(x + w * 0.1, y + h * 0.26); g.lineTo(x + w * 0.9, y + h * 0.26); g.lineTo(x + w * 0.84, y + h * 0.4); g.fill();
+  g.beginPath(); g.moveTo(x + w * 0.16, y + h * 0.76); g.lineTo(x + w * 0.84, y + h * 0.76); g.lineTo(x + w * 0.88, y + h * 0.86); g.lineTo(x + w * 0.12, y + h * 0.86); g.fill();
+  g.fillStyle = "#fff7c2";                                      /* headlights */
+  g.fillRect(x + w * 0.14, y + 1, w * 0.18, 3); g.fillRect(x + w * 0.68, y + 1, w * 0.18, 3);
+  g.fillStyle = brake ? "#ff2d2d" : "#7a1d1d";                  /* brake lights, lit when braking */
+  g.fillRect(x + w * 0.12, y + h - 4, w * 0.2, 3); g.fillRect(x + w * 0.68, y + h - 4, w * 0.2, 3);
+}
+
+/* What the obstacle is, seen from above, in the decision's colour. */
+function obstacleShape(g, kind, cx, cy, s, col) {
+  g.fillStyle = "rgba(0,0,0,.45)";
+  if (kind === "car" || kind === "truck") {
+    carShape(g, cx, cy, s * 1.9, s * (kind === "truck" ? 5.4 : 3.6), col, false);
+    return;
+  }
+  g.beginPath(); g.ellipse(cx + 2, cy + 3, s * 0.95, s * 0.6, 0, 0, 7); g.fill();
+  if (kind === "cyclist") { g.strokeStyle = "#3a4652"; g.lineWidth = s * 0.3; g.beginPath(); g.moveTo(cx, cy - s * 1.6); g.lineTo(cx, cy + s * 1.6); g.stroke(); }
+  if (kind === "debris") { g.fillStyle = col; g.beginPath(); g.moveTo(cx - s, cy + s * 0.4); g.lineTo(cx - s * 0.2, cy - s * 0.8); g.lineTo(cx + s, cy - s * 0.1); g.lineTo(cx + s * 0.5, cy + s * 0.7); g.fill(); return; }
+  g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, s, s * 0.62, 0, 0, 7); g.fill();   /* shoulders */
+  g.fillStyle = "#ffe1d6"; g.beginPath(); g.arc(cx, cy, s * 0.42, 0, 7); g.fill();       /* head */
+}
+
 function drawScan(s) {
   const [g, w, h] = fit($("scan"));
   g.clearRect(0, 0, w, h);
-  const top = w < 600 ? 200 : 150, bottom = h - 46, range = 100;
+  const cw = Math.max(26, Math.min(40, w * 0.045)), ch = cw * 1.85;   /* our car, in pixels */
+  const top = w < 600 ? 120 : 92, bottom = h - ch - 18, range = 100;
   const ox = w / 2, oy = bottom;
   const ky = (bottom - top) / range;
-  const kx = Math.min(w * 0.36 / 6, ky * 10);         /* lateral scale, exaggerated for legibility */
+  const kx = Math.min(w * 0.34 / 6, ky * 10);         /* lateral scale, exaggerated for legibility */
   const P = (x, y) => [ox + x * kx, oy - y * ky];
   const [rx1, ry1] = P(-6, range), [rx2, ry2] = P(6, 0);  /* the road between the walls */
   g.fillStyle = C.road; g.fillRect(rx1, ry1, rx2 - rx1, ry2 - ry1);
+  g.save(); g.beginPath(); g.rect(rx1, ry1, rx2 - rx1, ry2 - ry1 + 2); g.clip();
+  const fov = (deg) => { const a = deg * Math.PI / 180; return P(range * 1.3 * Math.sin(a), range * 1.3 * Math.cos(a)); };
+  const [fx1, fy1] = fov(-30), [fx2, fy2] = fov(30);  /* the sensor's field of view, faint */
+  g.fillStyle = "rgba(243,245,246,.035)"; g.beginPath(); g.moveTo(ox, oy); g.lineTo(fx1, fy1); g.lineTo(fx2, fy2); g.closePath(); g.fill();
+  g.restore();
   g.strokeStyle = C.hair2; g.lineWidth = 1; g.font = "12px " + FONT; g.fillStyle = C.mute;
-  for (let m = 10; m <= range; m += 10) {             /* distance tape */
+  for (let m = 20; m <= range; m += 20) {             /* distance tape */
     const [, y] = P(0, m);
-    g.globalAlpha = m % 50 ? 0.45 : 1;
-    g.beginPath(); g.moveTo(ox - 6 * kx, y); g.lineTo(ox + 6 * kx, y); g.stroke();
-    g.globalAlpha = 1;
-    if (m % 20 === 0) g.fillText(m + " m", ox + 6 * kx + 8, y + 4);
+    g.globalAlpha = 0.6; g.beginPath(); g.moveTo(ox - 6 * kx, y); g.lineTo(ox + 6 * kx, y); g.stroke(); g.globalAlpha = 1;
+    g.fillText(m + " m", ox + 6 * kx + 8, y + 4);
   }
-  g.strokeStyle = C.ink; g.lineWidth = 2; g.globalAlpha = 0.55;   /* road edges, in road paint */
+  g.strokeStyle = C.ink; g.lineWidth = 2; g.globalAlpha = 0.32;  /* road edges, in road paint */
   for (const side of [-6, 6]) { const [x1, y1] = P(side, 0), [x2, y2] = P(side, range); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
-  g.lineWidth = 1.5; g.globalAlpha = 0.3; g.setLineDash([12, 14]);  /* the ego lane, 3.6 m */
+  g.lineWidth = 1.5; g.globalAlpha = 0.28; g.setLineDash([12, 14]);  /* the ego lane, 3.6 m */
   for (const side of [-1.8, 1.8]) { const [x1, y1] = P(side, 0), [x2, y2] = P(side, range); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
   g.setLineDash([]); g.globalAlpha = 1;
   const cls = CLS[s.cls] || CLS.CLEAR;
-  g.save(); g.beginPath(); g.rect(rx1, ry1, rx2 - rx1, ry2 - ry1 + 2); g.clip();   /* beams stay on the road */
+  g.save(); g.beginPath(); g.rect(rx1, ry1, rx2 - rx1, ry2 - ry1 + 2); g.clip();
+  /* Beams that hit the obstacle are drawn whole, in the decision's colour;
+     the others only as the point where they meet the road's edge. */
   for (const b of scanRanges(s.obst, s.fault)) {
-    const len = b.d > 0 ? b.d : 14, [ex, ey] = P(len * Math.sin(b.a), len * Math.cos(b.a));
-    g.strokeStyle = b.d === 0 ? "rgba(255,159,28,.45)" : b.hit ? cls[2] : "rgba(243,245,246,.2)";
-    g.lineWidth = b.hit ? 2 : 1;
-    if (b.d === 0) g.setLineDash([3, 5]);
-    g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke(); g.setLineDash([]);
-    if (b.d > 0) { g.fillStyle = b.hit ? cls[2] : C.ink2; g.beginPath(); g.arc(ex, ey, b.hit ? 2.6 : 1.5, 0, 7); g.fill(); }
+    if (b.d === 0) {                                   /* dropped beam (sensor fault) */
+      const [ex, ey] = P(10 * Math.sin(b.a), 10 * Math.cos(b.a));
+      g.strokeStyle = "rgba(255,159,28,.5)"; g.lineWidth = 1; g.setLineDash([3, 4]);
+      g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke(); g.setLineDash([]);
+      continue;
+    }
+    const [ex, ey] = P(b.d * Math.sin(b.a), b.d * Math.cos(b.a));
+    if (b.hit) {
+      g.strokeStyle = cls[2]; g.lineWidth = 1.6; g.globalAlpha = 0.9;
+      g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke(); g.globalAlpha = 1;
+      g.fillStyle = cls[2]; g.beginPath(); g.arc(ex, ey, 2.6, 0, 7); g.fill();
+    } else {
+      g.fillStyle = "rgba(243,245,246,.9)"; g.beginPath(); g.arc(ex, ey, 2.1, 0, 7); g.fill();
+    }
   }
   g.restore();
   if (s.obst > 0 && s.obst <= range) {                 /* the obstacle itself */
     const [x1, y1] = P(-0.95, s.obst + 2.2), [x2, y2] = P(0.95, s.obst);
-    g.fillStyle = "rgba(243,245,246,.08)"; g.strokeStyle = cls[2]; g.lineWidth = 2;
-    g.fillRect(x1, y1, x2 - x1, y2 - y1); g.strokeRect(x1, y1, x2 - x1, y2 - y1);
-    g.fillStyle = C.ink; g.font = "600 14px " + FONT;
-    g.fillText(s.kind + ", " + s.obst.toFixed(1) + " m", x2 + 10, (y1 + y2) / 2 + 5);
+    g.strokeStyle = cls[2]; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.globalAlpha = 0.7;
+    g.strokeRect(x1, y1, x2 - x1, y2 - y1); g.setLineDash([]); g.globalAlpha = 1;
+    obstacleShape(g, s.kind, (x1 + x2) / 2, (y1 + y2) / 2, Math.max(7, Math.min(13, (x2 - x1) * 0.32)), cls[2]);
+    const label = s.kind + ", " + s.obst.toFixed(1) + " m";
+    g.font = "600 13px " + FONT;
+    const tw = g.measureText(label).width;
+    g.fillStyle = C.s1; g.fillRect(x2 + 8, (y1 + y2) / 2 - 10, tw + 12, 20);
+    g.fillStyle = C.ink; g.fillText(label, x2 + 14, (y1 + y2) / 2 + 5);
   }
-  const [cx1, cy1] = P(-0.9, 0), [cx2, cy2] = P(0.9, -4.5);   /* ego car */
-  g.fillStyle = C.ink; g.beginPath(); g.roundRect(cx1, cy1, cx2 - cx1, Math.max(cy2 - cy1, 18), 3); g.fill();
+  carShape(g, ox, oy + ch / 2 - 2, cw, ch, C.ink, s.cls === "BRAKE" || s.mode === "AEB BRAKE");   /* nose at the sensor */
 }
 
 function drawLat() {
@@ -869,17 +950,23 @@ function drawLat() {
   for (let i = 0; i < n; i++) {
     const us = latHist[i], x = w - (n - i) * step, y = Y(us);
     if (x < gx) continue;
-    g.fillStyle = us > 10000 ? C.stop : C.ink2;
-    g.fillRect(x, y, Math.max(step - 0.5, 1), h - 4 - y);
+    g.fillStyle = us > 10000 ? C.stop : C.paint;
+    g.globalAlpha = us > 10000 ? 1 : 0.8;
+    g.fillRect(x, y, Math.max(step - 0.6, 1), h - 4 - y);
   }
+  g.globalAlpha = 1;
+}
+
+function timelineSpan() {
+  /* a replay knows its length; a live drive grows the axis 40 s at a time */
+  return traceEnd ? Math.ceil(traceEnd / 5) * 5 : Math.max(40, Math.ceil((state ? state.t : 0) / 40) * 40);
 }
 
 function drawTimeline() {
   const [g, w, h] = fit($("timeline"));
   g.clearRect(0, 0, w, h);
   if (!state) return;
-  /* a replay knows its length; a live drive grows the axis 40 s at a time */
-  const span = traceEnd ? Math.ceil(traceEnd / 5) * 5 : Math.max(40, Math.ceil(state.t / 40) * 40), x0 = 6, x1 = w - 6, y = 22;
+  const span = timelineSpan(), x0 = 6, x1 = w - 6, y = 18;
   const X = (t) => x0 + (x1 - x0) * Math.min(t / span, 1);
   g.strokeStyle = C.hair2; g.lineWidth = 4; g.lineCap = "round";
   g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
@@ -887,12 +974,12 @@ function drawTimeline() {
   g.lineCap = "butt";
   const col = { reject: C.stop, breach: C.stop, upgrade: C.go, rollback: C.amber, health: C.amber, fault: C.amber,
                 info: C.mute, shadow: C.ink };
-  g.lineWidth = 2; g.strokeStyle = V("s1");
+  g.lineWidth = 2; g.strokeStyle = C.s1;
   for (const e of events.values()) {
     g.fillStyle = col[e.kind] || C.mute; g.beginPath(); g.arc(X(e.t), y, 5.5, 0, 7); g.fill(); g.stroke();
   }
   g.fillStyle = C.mute; g.font = "12px " + FONT;
-  for (let t = 0; t <= span; t += 10) g.fillText(t + " s", Math.min(X(t), x1 - 26), y + 26);
+  for (let t = 0; t <= span; t += 10) g.fillText(t + " s", Math.min(X(t), x1 - 26), y + 24);
 }
 
 function typePlan(text) {
@@ -911,112 +998,183 @@ function typePlan(text) {
   }, 18);
 }
 
-function row(label, value) {
-  const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("span");
-  a.textContent = label; b.textContent = value; d.append(a, b); return d;
+/* A chip: a short label and value on screen, the long explanation on hover. */
+function chip(label, value, title, cls) {
+  const c = document.createElement("span");
+  c.className = "chip" + (cls ? " " + cls : "");
+  if (label) c.append(Object.assign(document.createElement("i"), { textContent: label }));
+  c.append(value);
+  if (title) c.title = title;
+  return c;
 }
 
-// Which priority the request ran at inside the service, and what that shows.
-function servedText(s, p) {
-  if (!(p.served_prio >= 0)) return "Served inline by the receiving thread.";
-  const at = "Inside the service it ran at priority " + p.served_prio;
-  if (p.rt && p.served_prio === p.prio)
-    return at + ", its client's: QNX message-driven priority inheritance.";
-  if (s.os === "linux")
-    return at + ": a Linux socket server keeps its own priority. On QNX the receiving thread takes the client's.";
-  return at + " (client priority " + p.prio + ").";
+function row(label, value, title, cls) {
+  const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("span");
+  a.textContent = label; b.textContent = value; b.title = title || value;
+  if (cls) b.className = cls;
+  d.append(a, b); return d;
 }
+
+const ms = (us, p) => (us / 1000).toFixed(p === undefined ? 3 : p) + " ms";
 
 function apply(s) {
   state = s;
   const p = s.perc, pl = s.plan;
-  const osName = s.os === "qnx" ? "QNX OS 8.0" : s.os === "linux" ? "Linux (development build)" : s.os;
-  $("sub").textContent = "score-aip on " + osName + ": one service for safety and QM models";
+  $("os").textContent = s.os === "qnx" ? "QNX OS 8.0" : s.os === "linux" ? "Linux" : s.os;
+  $("os").title = s.os === "linux" ? "The Linux development build: the same code, without QNX's guarantees" : "Running on QNX OS 8.0";
   $("kmh").textContent = Math.round(s.v * 3.6);
   const cls = CLS[s.cls] || CLS.CLEAR, tell = $("tell");
   tell.textContent = cls[0]; tell.className = "tell " + cls[1];
-  $("scene").innerHTML = "";
-  $("scene").append(s.obst > 0 ? s.kind + " ahead" : "Clear road", document.createElement("br"),
-                    s.road + " road", document.createElement("br"), MODE[s.mode] || s.mode);
+  $("mode").textContent = MODE[s.mode] || s.mode;
+  const scene = $("scene");
+  scene.replaceChildren(Object.assign(document.createElement("span"), { className: "cap", textContent: "Perception's view: 64 beams, 50 times a second" }));
+  scene.append(Object.assign(document.createElement("span"), { className: "tag", textContent: s.obst > 0 ? s.kind + " ahead" : "clear road" }),
+               Object.assign(document.createElement("span"), { className: "tag", textContent: s.road + " road" }));
   if (s.dom && s.dom.out)   /* 0.6.0: the model's own operating-domain monitor */
-    $("scene").append(document.createElement("br"), Object.assign(document.createElement("span"), {
-      className: "dom", textContent: "Outside its training: " + s.dom.detail +
-        (s.dom.held ? ". Holding: lane occupied." : ".") }));
+    scene.append(Object.assign(document.createElement("span"), {
+      className: "tag warn", textContent: "outside its training" + (s.dom.held ? ": holding, lane occupied" : ""),
+      title: "Perception's domain monitor: " + s.dom.detail + (s.dom.held ? ". The lane rule holds the car." : ".") }));
+
   $("misses").textContent = p.misses;
-  $("missbox").className = p.misses ? "bad" : "ok";
+  $("missbox").className = "kpi " + (p.misses ? "bad" : "ok");
   $("p99").textContent = (p.p99_us / 1000).toFixed(p.p99_us < 1000 ? 3 : 2);
-  $("n").textContent = p.n;
-  $("percsub").textContent = "perception at priority " + p.prio + (p.rt ? "" : " (not real-time here)") + ", 50 Hz";
-  $("percfacts").innerHTML = "";
-  $("percfacts").append("p50 ", Object.assign(document.createElement("em"), { textContent: (p.p50_us / 1000).toFixed(3) + " ms" }),
-    ", worst ", Object.assign(document.createElement("em"), { textContent: (p.max_us / 1000).toFixed(3) + " ms" }),
-    ", collisions ", Object.assign(document.createElement("em"), { textContent: String(s.collisions) }),
-    ". The 20 ms loop woke at most ", Object.assign(document.createElement("em"), {
-      textContent: ((p.jit_max_us || 0) / 1000).toFixed(3) + " ms" }),
-    " late. ", servedText(s, p),
-    p.ipc_p50_us !== undefined ? " Of a median answer the model takes " + (p.model_p50_us / 1000).toFixed(3) +
-      " ms, the trip through the service " + (p.ipc_p50_us / 1000).toFixed(3) + " ms." : "",
-    s.dom ? " The model's domain monitor flagged " + s.dom.frames + " answers as outside its training; on " +
-      s.dom.held_frames + " the lane rule held the car." : "");
+  $("n").textContent = p.n.toLocaleString("en-US");
+  $("percsub").textContent = "perception, priority " + p.prio + (p.rt ? "" : " (not real-time here)") + ", 50 Hz";
+  const pc = $("percchips");
+  pc.replaceChildren();
+  if (p.served_prio >= 0) {
+    const inherited = p.rt && p.served_prio === p.prio;
+    pc.append(chip("served at priority", String(p.served_prio),
+      inherited ? "Inside the service the request ran at its client's priority: QNX message-driven priority inheritance."
+        : s.os === "linux" ? "A Linux socket server keeps its own priority. On QNX the receiving thread takes the client's."
+        : "Client priority " + p.prio + ".", inherited ? "ok" : ""));
+  }
+  pc.append(chip("p50", ms(p.p50_us), "Median time from request to answer"),
+            chip("worst", ms(p.max_us), "The slowest answer so far"));
+  if (p.ipc_p50_us !== undefined)
+    pc.append(chip("model", ms(p.model_p50_us), "Median answer: time in the model " + ms(p.model_p50_us) +
+                   ", the trip through the service (IPC, checks, copies) " + ms(p.ipc_p50_us)));
+  pc.append(chip("loop late", ms(p.jit_max_us || 0), "The latest the 20 ms loop woke up so far"));
+  if (s.dom) pc.append(chip("out of domain", s.dom.frames.toLocaleString("en-US"),
+    "Answers perception's domain monitor flagged as outside its training; the lane rule held the car on " + s.dom.held_frames + " frames"));
+
   for (const v of s.lat.slice(-5)) latHist.push(v);
   while (latHist.length > 300) latHist.shift();
+
   if (pl.n) typePlan(pl.text);
   $("plansub").textContent = "planner LLM " + pl.ver + ", QM";
-  $("planfacts").innerHTML = "";
-  const pill = Object.assign(document.createElement("span"), { className: "pill " + pl.status, textContent: pl.status });
-  $("planfacts").append(pill, " " + pl.ms.toFixed(0) + " ms (" + pl.queue_ms.toFixed(0) + " ms queued" +
-    (pl.cpu_ms !== undefined ? ", " + pl.cpu_ms.toFixed(0) + " ms of CPU" : "") +
-    (pl.served_prio >= 0 ? ", ran at priority " + pl.served_prio : "") + "), " + pl.tokens +
-    " tokens. Deadline " + pl.deadline_ms + " ms with partial results: " + pl.full + " full, " + pl.partial + " partial, " +
-    pl.timeout + " timed out. " + s.load.clients + " assistant clients sent " + s.load.reqs + " requests to the same model" +
-    (s.load.qm_cpu_pct !== undefined ? "; all LLM work used " + s.load.qm_cpu_pct.toFixed(0) + "% of one CPU core." : "."));
+  const qc = $("planchips");
+  qc.replaceChildren(chip("", pl.status, "The last plan finished " + pl.status + "; with partial results at its " + pl.deadline_ms + " ms deadline", "st " + pl.status),
+    chip("took", pl.ms.toFixed(0) + " ms", pl.queue_ms.toFixed(0) + " ms of it queued"));
+  if (pl.cpu_ms !== undefined) qc.append(chip("CPU", pl.cpu_ms.toFixed(0) + " ms", "CPU time the plan used, from the worker's CPU clock"));
+  if (pl.served_prio >= 0) qc.append(chip("priority", String(pl.served_prio), "The priority the worker ran at: 10 while its sporadic budget lasts, then 2"));
+  qc.append(chip("plans", pl.full + " full, " + pl.partial + " partial, " + pl.timeout + " timed out", "Deadline " + pl.deadline_ms + " ms with partial results"),
+            chip("assistants", s.load.clients + ", " + s.load.reqs.toLocaleString("en-US") + " requests",
+                 "Assistant clients sending requests to the same model" +
+                 (s.load.qm_cpu_pct !== undefined ? "; all LLM work used " + s.load.qm_cpu_pct.toFixed(0) + "% of one CPU" : "")));
+
   const m = $("models");
-  m.innerHTML = "";
-  m.append(Object.assign(document.createElement("h2"), { textContent: "Models and policy" }),
-    row("Perception", s.models.perception + ", signed"),
-    row("Planner", s.models.planner + ", signed (last-known-good " + s.models.lkg + ")"),
-    row("QM scheduling", s.svc.qm_sched), row("Access control", s.svc.access));
+  m.replaceChildren(row("Perception", s.models.perception + ", signed"),
+    row("Planner", s.models.planner + ", signed, last-known-good " + s.models.lkg));
+  const b = /budget ([\d.]+ ms \/ [\d.]+ ms)\)?.*?(on CPU \d+)?$/.exec(s.svc.qm_sched || "");
+  m.append(row("LLM budget", b ? b[1].replace(" / ", " per ") + (b[2] ? ", " + b[2] : "") : s.svc.qm_sched, s.svc.qm_sched),
+           row("Access", (s.svc.access || "").split(":")[0], s.svc.access));
   if (s.shadow) {
     const sh = s.shadow, pct = sh.n ? (100 * sh.agree / sh.n).toFixed(1) : "0";
-    m.append(row("Shadow", "perception " + sh.ver + " beside " + sh.against + ": " + sh.n.toLocaleString("en-US") +
-      " scans compared, " + pct + "% agree, " + sh.dropped + " dropped" +
-      (sh.top_n ? "; most often " + sh.top_said + " where " + sh.against + " said " + sh.top_was + " (" + sh.top_n + ")" : "") +
-      (sh.live ? "; it never answers" : "; ended with the service, last report")));
+    m.append(row("Shadow", sh.ver + " agrees " + pct + "% of " + sh.n.toLocaleString("en-US") + (sh.live ? "" : ", ended"),
+      "perception " + sh.ver + " beside " + sh.against + ": " + sh.n.toLocaleString("en-US") + " scans compared, " + pct +
+      "% agree, " + sh.dropped + " dropped" + (sh.top_n ? "; most often " + sh.top_said + " where " + sh.against + " said " +
+      sh.top_was + " (" + sh.top_n + ")" : "") + (sh.live ? "; it never answers" : "; ended with the service, last report")));
   }
   if (s.svc.restarts > 0)
-    m.append(row("Crash recovery", s.svc.restarts + " restart" + (s.svc.restarts > 1 ? "s" : "") + ", back in " +
-      s.svc.outage_ms.toFixed(1) + " ms; " + p.unavail + " fail-safe frame" + (p.unavail === 1 ? "" : "s")));
+    m.append(row("Crash recovery", "back in " + s.svc.outage_ms.toFixed(1) + " ms, " + p.unavail + " fail-safe frame" + (p.unavail === 1 ? "" : "s"),
+      s.svc.restarts + " restart" + (s.svc.restarts > 1 ? "s" : "") + " by the supervisor", "ok"));
+
   for (const e of s.events) events.set(e.t.toFixed(1) + e.text, e);
   const list = $("events"), all = [...events.values()].sort((a, b) => b.t - a.t);
   if (all.length) {
-    list.innerHTML = "";
+    list.replaceChildren();
     for (const e of all) {
       const li = document.createElement("li"), t = document.createElement("time"), sp = document.createElement("span");
-      t.textContent = e.t.toFixed(1) + " s"; sp.textContent = e.text; sp.className = "k-" + e.kind;
+      t.textContent = e.t.toFixed(1) + " s"; sp.textContent = e.text; sp.title = e.text; sp.className = "k-" + e.kind;
       li.append(t, sp); list.append(li);
     }
-  }
+  } else list.replaceChildren(Object.assign(document.createElement("li"), { className: "empty", textContent: "Nothing yet" }));
   drawScan(s); drawLat(); drawTimeline();
 }
 
-function setLink(kind, text) { $("dot").className = "dot " + kind; $("linktext").textContent = text; }
+function setLink(kind, text) { $("dot").className = "dot " + kind; $("linktext").textContent = text; $("link").title = text; }
 
-/* ?t=S starts the replay at S seconds, with the events and latency history
-   before it; ?still shows that one frame and stops (for screenshots). */
+/* A recorded run: ?t=S starts at S seconds (with the events and latency
+   history before it), ?still shows that one frame and stops (screenshots),
+   ?embed hides the transport for a page that brings its own. A parent page
+   can drive it with postMessage {type: "twinlane", cmd: "play" | "pause" |
+   "toggle" | "seek" | "speed", t, x}; it hears {type: "twinlane-state", t,
+   playing, speed, end} on every frame. */
 function replay(frames, label) {
   setLink("replay", label);
-  const q = new URLSearchParams(location.search), from = parseFloat(q.get("t") || "0");
+  document.body.classList.add("replaying");
+  const q = new URLSearchParams(location.search);
+  if (q.has("embed")) document.body.classList.add("embed");
   traceEnd = frames.length ? frames[frames.length - 1].t : 0;
-  let i = Math.max(0, frames.findIndex((f) => f.t >= from));
-  for (let k = 0; k < i; k++) {
-    for (const e of frames[k].events) events.set(e.t.toFixed(1) + e.text, e);
-    for (const v of frames[k].lat.slice(-5)) latHist.push(v);
-  }
-  latHist.splice(0, Math.max(0, latHist.length - 300));
-  if (q.has("still")) { still = true; apply(frames[i]); return; }
-  const tick = () => { if (i >= frames.length) { i = 0; events.clear(); latHist.length = 0; } apply(frames[i++]); };
-  tick(); setInterval(tick, 100);
+  let i = 0, playing = !q.has("still"), speed = 1, timer = null;
+  const embedded = window.parent !== window;
+  const now = () => frames[Math.max(0, i - 1)].t;
+  const post = () => {
+    $("scrub").value = now(); $("clock").textContent = now().toFixed(1) + " s";
+    $("playbtn").textContent = playing ? "Pause" : "Play";
+    if (embedded) window.parent.postMessage({ type: "twinlane-state", t: now(), playing, speed, end: traceEnd }, "*");
+  };
+  const seek = (t) => {
+    events.clear(); latHist.length = 0; lastPlan = "";
+    i = Math.max(0, frames.findIndex((f) => f.t >= t));
+    for (let k = 0; k < i; k++) {
+      for (const e of frames[k].events) events.set(e.t.toFixed(1) + e.text, e);
+      for (const v of frames[k].lat.slice(-5)) latHist.push(v);
+    }
+    latHist.splice(0, Math.max(0, latHist.length - 300));
+    apply(frames[i++]); post();
+  };
+  seekTo = seek;
+  const tick = () => {
+    if (i >= frames.length) { seek(0); return; }
+    apply(frames[i++]); post();
+  };
+  const run = () => { clearInterval(timer); timer = playing ? setInterval(tick, 100 / speed) : null; post(); };
+  const toggle = () => { playing = !playing; run(); };
+  $("scrub").max = traceEnd.toFixed(1);
+  $("playbtn").onclick = toggle;
+  $("back5").onclick = () => seek(Math.max(0, now() - 5));
+  $("fwd5").onclick = () => seek(Math.min(traceEnd, now() + 5));
+  $("scrub").oninput = (e) => seek(parseFloat(e.target.value));
+  $("speed").onchange = (e) => { speed = parseFloat(e.target.value); run(); };
+  addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.key === " ") { e.preventDefault(); toggle(); }
+    else if (e.key === "ArrowLeft") $("back5").click();
+    else if (e.key === "ArrowRight") $("fwd5").click();
+  });
+  addEventListener("message", (ev) => {
+    const m = ev.data;
+    if (!m || m.type !== "twinlane" || ev.source !== window.parent) return;
+    if (m.cmd === "play") { playing = true; run(); }
+    else if (m.cmd === "pause") { playing = false; run(); }
+    else if (m.cmd === "toggle") toggle();
+    else if (m.cmd === "seek") seek(+m.t || 0);
+    else if (m.cmd === "speed") { speed = +m.x || 1; $("speed").value = String(speed); run(); }
+  });
+  if (q.has("still")) { still = true; seek(parseFloat(q.get("t") || "0")); return; }
+  seek(parseFloat(q.get("t") || "0"));
+  run();
+  if (embedded) window.parent.postMessage({ type: "twinlane-ready", end: traceEnd, os: frames[0] && frames[0].os }, "*");
 }
+
+/* Clicking the timeline jumps there (replays only). */
+$("timeline").addEventListener("click", (e) => {
+  if (!seekTo || !state) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  seekTo(Math.max(0, Math.min(1, (e.clientX - r.left - 6) / (r.width - 12))) * timelineSpan());
+});
 
 function start() {
   if (window.AIP_TRACE) { replay(window.AIP_TRACE, window.AIP_TRACE_LABEL || "Replay of a recorded run"); return; }
