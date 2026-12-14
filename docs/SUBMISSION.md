@@ -16,6 +16,7 @@ from a phone.
 - Then tag from a laptop. Each release commit keeps its own tag; push at
   most three tags at once, or GitHub starts no workflow for them:
   `git fetch origin && git tag -a v0.5.0 ba39b8f -m "score-aip 0.5.0" && git tag -a v0.6.0 db8c071 -m "score-aip 0.6.0" && git tag -a v0.6.1 origin/harsh/v0.6.1 -m "score-aip 0.6.1" && git push origin v0.5.0 v0.6.0 v0.6.1`
+  then `git tag -a v0.6.2 origin/harsh/v0.6.2 -m "score-aip 0.6.2" && git push origin v0.6.2`
   (for a later patch release, tag its branch head the same way). Each tag
   starts the release workflow: it runs the tests, checks that the tag, the
   version header and the changelog agree, and publishes the release with
@@ -36,7 +37,7 @@ scripts/qnx_run.sh all
 This is the step the judges need most: the rules ask for proof that the
 project genuinely builds for or runs on QNX 8.0, and the video must show it
 running there. Run it on the final main, after the last merge (or, before
-any merge, on the newest release branch: `git checkout harsh/v0.6.1`).
+any merge, on the newest release branch: `git checkout harsh/v0.6.2`).
 
 Check (details in docs/RUNBOOK_QNX.md, "What good looks like"):
 

@@ -173,7 +173,10 @@ every lifecycle decision.
 - Turning the monitor on in our own drive scenario found a real problem we
   had not seen: 42% of the frames were below the trained speeds, and at 23 s
   the car crawled towards a pedestrian on an untrained CLEAR. The drive now
-  holds there, and the end-to-end test checks it.
+  holds there, and the end-to-end test checks it. Then we closed the gap the
+  way a car maker would: perception 1.1.0, trained down to standstill,
+  misses 8.5% of brakes at creeping speeds instead of 28%, and ships as a
+  signed package with a rollback.
 - A codelab that takes a developer from a model file to a signed, deadline-
   bound, access-controlled service in about 50 minutes, now submitted to
   QNX's official codelabs (qnx/codelabs#146).

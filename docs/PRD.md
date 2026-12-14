@@ -111,6 +111,7 @@ ai_platform PR #19).
 | R34 | A client or an integrator must be able to refuse out-of-domain answers | `feat_req__ai_platform__safety_backends` | `SCOREAI_F_IN_DOMAIN` per request, `monitor=enforce` per deployment rule: `SCOREAI_EDOMAIN`, the model does not run | v0.6 |
 | R35 | The drive must not move on an out-of-domain CLEAR alone | system level (demo) | lane rule on the scan within 20 m, dashboard verdict, `check_drive.py --monitor` | v0.6 |
 | R36 | The QNX run must fail early and say why | process | `scripts/qnx_run.sh doctor`; `ACCEL` recorded in `target.txt`; prototype check of the rarest calls against the 8.0 reference | v0.6 |
+| R37 | A gap in a model's trained domain must be closable through the lifecycle | `feat_req__ai_platform__model_lifecycle` | perception 1.1.0 trained on the missing speeds, signed with its own monitor, verified, admitted, activated, rolled back in `demo_odd -P`; `compare_models.py` | v0.6.2 |
 | R15 | Portable core, same API on Linux | `feat_req__ai_platform__qnx_linux_support` | UNIX socket transport, `SO_PEERCRED`, sealed `memfd` | v0.2 |
 | R16 | Efficient embedded runtime | `feat_req__ai_platform__embedded_efficiency` | Preallocated sessions, small models, measured footprint | v0.2 |
 

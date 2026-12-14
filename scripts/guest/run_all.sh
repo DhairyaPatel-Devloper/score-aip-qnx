@@ -109,7 +109,7 @@ run status_restarted scoreai status                # "Last crash": the new insta
 # kill it once more between two ticks of a 50 Hz loop: a _PULSE_CODE_COIDDEATH
 # pulse tells the loop at once (a channel with _NTO_CHF_COID_DISCONNECT)
 run death         demo_death -T qnx-qemu
-run odd           demo_odd                     # operating-domain monitor: six real scans
+run odd           demo_odd -P $D/packages      # operating-domain monitor; 1.1.0 installed, rolled back
 cp /tmp/scoreai-postmortem-*.txt $R/ 2>/dev/null  # the post-mortem it wrote
 
 grep -h "^RESULT" $R/*.txt > $R/results.txt 2>/dev/null

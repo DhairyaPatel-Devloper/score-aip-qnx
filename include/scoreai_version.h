@@ -16,10 +16,10 @@
 
 #define SCOREAI_VERSION_MAJOR 0
 #define SCOREAI_VERSION_MINOR 6
-#define SCOREAI_VERSION_PATCH 1
-#define SCOREAI_VERSION_STRING "0.6.1"
+#define SCOREAI_VERSION_PATCH 2
+#define SCOREAI_VERSION_STRING "0.6.2"
 
-/* One number to compare against: 0x000601 for 0.6.1. */
+/* One number to compare against: 0x000602 for 0.6.2. */
 #define SCOREAI_VERSION_NUMBER \
     ((SCOREAI_VERSION_MAJOR << 16) | (SCOREAI_VERSION_MINOR << 8) | SCOREAI_VERSION_PATCH)
 

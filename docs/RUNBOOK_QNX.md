@@ -142,7 +142,10 @@ What good looks like:
 - `odd.txt`: `demo_odd: PASS`; the service's verdict matches the offline
   one for all 6 scans (`agree=6` in the RESULT line), the motorway scan says
   `OUTSIDE: ego_speed ... above the trained 35.08`, and with
-  `SCOREAI_F_IN_DOMAIN` it is refused. `status_file.txt` has a
+  `SCOREAI_F_IN_DOMAIN` it is refused. Section 4 installs perception 1.1.0
+  (`admitted: ... model + monitor`), the creeping scan is `inside`, and the
+  rollback returns 1.0.0 (`upgrade=1 inside_1_1=1 rolled_back=1`).
+  `status_file.txt` has a
   `domain monitor (flags): checked ...` line under perception; after the
   drive it counts the frames below the trained speeds.
 - `death.txt`: `demo_death: PASS`; the loop was told by a

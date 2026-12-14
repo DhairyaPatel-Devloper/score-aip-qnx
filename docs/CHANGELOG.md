@@ -14,6 +14,56 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.2] - 2026-12-13
+
+Protocol 5, unchanged. Theme: close the gap the monitor found. 0.6.0's
+monitor showed that perception 1.0.0 was never trained below 3 m/s, where
+the drive spends much of its time; 0.6.2 ships perception 1.1.0, trained
+down to standstill, through the same signed lifecycle, with a rollback to
+1.0.0. The packages are re-signed with a new development key: trust the new
+`models/trust/dev.pub`. Branch `harsh/v0.6.2`.
+
+### Better than 0.6.1
+
+| | 0.6.1 | 0.6.2 |
+|---|---|---|
+| Brakes missed at creeping speeds (0.5-2.5 m/s, same 5,000 scans) | 28.0%, and every such answer flagged outside the domain | 8.5% with perception 1.1.0, answers inside its domain (0.4% flagged) |
+| Brakes missed standing still (0 m/s) | 19.4% | 4.1% |
+| At normal speeds (3-35 m/s) | 92.0% right, 10.0% missed | 92.4% right, 9.9% missed: no loss |
+| Spray caught by the model's own monitor | 31.5% | 60.9% |
+| Getting the better model onto the car | | a signed 1.1.0 package: verified with its monitor, admitted at p99 29 us of its 2 ms budget (model + monitor), activated; a rollback returns 1.0.0 (`demo_odd -P`, in the end-to-end test and the QNX run) |
+
+### Added
+
+- **perception 1.1.0** (`models/src/perception-1.1.0`, package
+  `models/packages/perception-1.1.0`): the same network and recipe as 1.0.0
+  (150,000 scans, seed 7, 30 epochs) on ego speeds of 0 to 35 m/s; test
+  accuracy 0.9226, BRAKE recall 0.8967, SENSOR_FAULT recall 0.9812. Its
+  monitor is fitted on its own training stream (speeds -0.09 to 35.09 m/s,
+  novelty threshold 0.7894). Rollback floor 1.0.0.
+- `tools/train/compare_models.py`: two versions on the same scans per
+  condition; `compare-1.0.0.json` next to 1.1.0's weights.
+- `demo_odd -P <packages>`: installs 1.1.0, shows the creeping scan inside
+  its domain and answered BRAKE (the true label; 1.0.0 said CAUTION and was
+  flagged), then rolls back to 1.0.0, which flags it again. The RESULT line
+  gains `upgrade`, `inside_1_1`, `right_1_1` and `rolled_back`.
+
+### Changed
+
+- `train_perception.py --speed-min` (default 3, as for 1.0.0) and
+  `speed_range` in `metrics.json`; `fit_monitor.py` fits on the trained
+  speeds.
+- The packages are rebuilt and re-signed (new development key); 7 manifests
+  pass the S-CORE schema.
+
+### Fixed
+
+- `perception_data.py` never labelled an obstacle BRAKE at exactly 0 m/s:
+  the time to collision was infinite and the update needs it below the
+  infinite starting value, so the 6 m rule never ran. It is now a large
+  finite number. Neither training stream contains an exact zero, so no model
+  changes; evaluations at standstill are now labelled right.
+
 ## [0.6.1] - 2026-12-13
 
 Protocol 5, unchanged: 0.6.0 clients and services work with 0.6.1 ones.

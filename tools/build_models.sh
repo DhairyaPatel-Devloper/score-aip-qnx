@@ -19,6 +19,12 @@ rmdir "$OUT/trust"
 rm -f "$OUT/stub-fast.txt"
 mv "$OUT"/pkgs/* "$OUT"/
 rmdir "$OUT/pkgs"
+# perception 1.1.0: trained down to standstill (the gap 1.0.0's monitor found);
+# rollback floor 1.0.0, so a rollback can return to it
+python3 tools/aipkg.py build --name perception --version 1.1.0 --runtime "aip-native-mlp>=1.0.0" \
+    --model models/src/perception-1.1.0/perception.aipw --input scan:float32:1,65 --output scores:float32:1,4 \
+    --rollback-min 1.0.0 --key models/keys/dev.key --monitor models/src/perception-1.1.0/monitor.aipm \
+    --out "$OUT/perception-1.1.0" > /dev/null
 for p in "$OUT"/perception-* "$OUT"/planner-* "$OUT"/stub-*; do
     python3 tools/aipkg.py schema "$p"
     python3 tools/aipkg.py verify "$p" --pub models/trust/dev.pub

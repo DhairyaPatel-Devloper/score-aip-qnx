@@ -163,9 +163,11 @@ def main():
     a = ap.parse_args()
     meta = json.load(open(os.path.join(a.src, "metrics.json")))
     seed, n_train = meta["seed"], meta["train_examples"]
+    trained = {"speed_range": tuple(meta.get("speed_range", (3.0, 35.0)))}   # 1.0.0 predates the field
     t0 = time.time()
-    Xtr, _ = pdata.dataset(n_train, seed)
-    print(f"training stream: {n_train} samples, seed {seed} ({time.time() - t0:.0f} s)")
+    Xtr, _ = pdata.dataset(n_train, seed, **trained)
+    print(f"training stream: {n_train} samples, seed {seed}, speeds {trained['speed_range']} m/s "
+          f"({time.time() - t0:.0f} s)")
 
     lo, hi = fit_bounds(Xtr)
     mean = Xtr.mean(0).astype(np.float32)
@@ -179,7 +181,7 @@ def main():
     model = load_aipw(os.path.join(a.src, "perception.aipw"))
     rows, examples = [], []
     for k, (name, cond, what) in enumerate(CONDITIONS):
-        X, y = pdata.dataset(a.condition_n, seed + 1000 if not cond else 5000 + k, **cond)
+        X, y = pdata.dataset(a.condition_n, seed + 1000 if not cond else 5000 + k, **(cond or trained))
         b = bounds_flag(X, lo, hi)
         nv = novelty(ae, mean, scale, X) > threshold
         p = forward(model, X).argmax(1)
@@ -212,7 +214,7 @@ def main():
         f.write(struct.pack("<II", len(E), N) + E.tobytes() + flags.tobytes() + ratio.tobytes())
     report = {
         "format": "AIPM v1", "file": "monitor/domain.aipm in the package", "bytes": size,
-        "training": {"examples": n_train, "seed": seed},
+        "training": {"examples": n_train, "seed": seed, "speed_range": list(trained["speed_range"])},
         "bounds": {"margin_of_span": MARGIN, "speed_m_s": [round(float(lo[-1]), 3), round(float(hi[-1]), 3)]},
         "novelty": {"autoencoder": AE_DIMS, "epochs": a.epochs, "threshold": threshold,
                     "threshold_quantile_on_training": QUANTILE},

@@ -45,6 +45,7 @@ or that is licensed for it.
 - 1:52 "TimerTimeout() → unblock pulse → partial result"
 - 2:04 "Kernel trace: tracelogger + trace_logi() events → tools/kernel_trace.py"
 - 2:18 "Operating-domain monitor: signed in the package, checked before every answer"
+- 2:24 "The gap it found, closed: perception 1.1.0 misses 8.5% of brakes at creeping speed (1.0.0: 28%)"
 - 2:30 "Custom ability scoreai/safety: procmgr_ability_create() + ConnectClientInfoAble()"
 
 ## Crash test on camera

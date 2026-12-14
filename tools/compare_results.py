@@ -145,6 +145,10 @@ def table(dirs):
         "wrong answers flagged; out-of-domain request refused",
         lambda d, r: (f"{r['odd']['agree']}/{r['odd']['scans']} match; {r['odd']['wrong_flagged']} of "
                       f"{r['odd']['wrong']} wrong answers flagged; refused {r['odd']['refused']}"
+                      + (f"; perception 1.1.0 installed, the creeping scan inside its domain"
+                         f"{' and answered right' if r['odd'].get('right_1_1') == '1' else ''}, rolled back"
+                         if r['odd'].get('upgrade') == '1' and r['odd'].get('inside_1_1') == '1'
+                         and r['odd'].get('rolled_back') == '1' else "")
                       if 'agree' in r.get('odd', {}) else None))
     row("Black box after the crash: names the dead service and the request in flight",
         lambda d, r: ("yes: killed by signal 9, planner in flight"

@@ -99,6 +99,12 @@ QNX message passing:
   untrained CLEAR; now the car holds (`demo_odd`, the 23 s mark below).
   `tools/aipkg.py domain models/packages/perception-1.0.0` prints what the
   model was trained on.
+- **And the gap it found gets closed the way a car would get it.** The
+  monitor showed perception had never been trained below 3 m/s. Version
+  1.1.0, trained down to standstill, misses 8.5% of brakes at creeping
+  speeds instead of 28% (no loss at normal speeds), and ships as a signed
+  package: verified with its monitor, admitted on this computer, activated,
+  with a rollback to 1.0.0 (`demo_odd -P models/packages`).
 
 Category: **Automotive & Mobility**. Team: Dhairya Patel, Harsh Bhanushali.
 
@@ -284,7 +290,7 @@ official codelabs as [qnx/codelabs#146](https://github.com/qnx/codelabs/pull/146
 ## Versions
 
 Releases follow [Semantic Versioning](https://semver.org): the current one
-is **0.6.1**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
+is **0.6.2**, protocol 5 ([changelog](docs/CHANGELOG.md), with a measured
 "better than" table for each release; [how releases are cut](docs/RELEASING.md)). The
 version lives in one header, every connection checks it, and a client and a
 service from different protocols refuse each other instead of misreading.
