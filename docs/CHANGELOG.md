@@ -14,6 +14,44 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.17] - 2026-12-14
+
+Protocol 5, unchanged. Theme: the people who judge it. A page that takes the
+four criteria one by one, a sourced case for why the problem matters, and a
+video storyboard whose numbers come from the run itself. No code in the
+service changed. Branch `harsh/v0.6.17`.
+
+### Better than 0.6.16
+
+| | 0.6.16 | 0.6.17 |
+|---|---|---|
+| A judge checking a criterion | the README and twenty docs to search | `docs/JUDGES.md`: each criterion, the claims, the code and the output that shows them |
+| Why the problem matters | said, without sources | sourced: 150+ ECUs in some premium cars moving onto a few computers (McKinsey), QNX in more than 275 million vehicles, UN Regulation No. 156, ISO/PAS 8800 |
+| The video script | 13 shots of QNX console, numbers typed in by hand, no plain-words opening | 14 scenes from the plain problem to the QNX details, every number filled from a results folder, a scene the run does not support marked for a rewrite; 2:55 |
+| Pictures for the scenes without footage | none | four diagram frames in the dashboard's colours (`video/frames/`) |
+
+### Added
+
+- `docs/JUDGES.md`, linked from the top of the README.
+- README: "Why it matters", with sources.
+- `video/script.json` (the storyboard's words), `tools/video_numbers.py`
+  (fills the numbers from a results folder and writes
+  `docs/VIDEO_SCRIPT.md`, with a YouTube description, chapters and
+  sources), `tests/test_video_numbers.py`; `make test` checks the
+  storyboard is up to date.
+- `video/frames/`: the problem, the updates, what score-aip is, the end
+  card; `make_frames.py` draws them.
+
+### Fixed
+
+- The README said the codelab takes about 50 minutes; it takes about 57.
+- The README counted only the first real ONNX Runtime run.
+
+### Verified
+
+- `make test`, the storyboard check and the generator's tests; the release
+  rehearsal; links checked.
+
 ## [0.6.16] - 2026-12-14
 
 Protocol 5, unchanged. Theme: one number in 0.6.15 was an estimate. It is
