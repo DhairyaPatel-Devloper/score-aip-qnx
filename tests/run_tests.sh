@@ -25,6 +25,7 @@ run python3 tools/check_links.py
 run python3 tools/video_numbers.py --check docs/VIDEO_SCRIPT.md
 run python3 tests/test_video_numbers.py
 run python3 tests/test_compare_results.py
+run sh tests/test_qnx_results.sh
 run sh tests/test_ci_tools.sh
 run env BUILD="$BUILD" tests/e2e_linux.sh
 run env BUILD="$BUILD" tests/e2e_onnx.sh
