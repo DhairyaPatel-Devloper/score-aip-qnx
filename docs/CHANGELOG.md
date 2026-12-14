@@ -14,6 +14,54 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.21] - 2026-12-14
+
+Protocol 5, unchanged. Theme: Dhairya's bug list. One real QNX build error,
+fixed at its cause; the rest were demos run by hand against a service
+started without its trust key or packages, which now say so and how to fix
+it. Branch `harsh/v0.6.21`.
+
+### Better than 0.6.20
+
+| | 0.6.20 | 0.6.21 |
+|---|---|---|
+| A QNX SDP 8.0 build | failed: `'_NTO_TRACE_USERFIRST' undeclared` in `os/qnx/aip_server_qnx.c` | the file includes `<sys/trace.h>`; the stub headers now have the constant where the SDP does, so `make qnx-check` reproduces the error without the include |
+| A service started with no options | refused every package with SIGNATURE_INVALID, which looked like a wrong key | says at start-up that it trusts no key and how to fix it; a refused verify says "no trusted key in DIR" or "does not check out against the N keys in DIR" |
+| demo_lifecycle run by hand against it | 15 of 23 checks failed with no reason given, and one line printed uninitialised memory | the first refusal comes with a hint; no stray bytes |
+| demo_stress / demo_secpol run alone | "0/2000 answered", "package lifecycle refused" | they say perception is not installed and how to install it, and exit 2 |
+| Running one demo correctly | only the test suite set the service up | `scripts/run_demo.sh <demo>` (`sudo` for `demo_secpol`) |
+
+### Fixed
+
+- The QNX build error above. Every other constant in the stub headers was
+  checked against where QNX documents it.
+- `scoreai_load()` clears the caller's session handle and model info first,
+  so a refused load leaves nothing to misread.
+- demo_lifecycle's "(expected ...)" lines missed their closing bracket.
+- `test_core` set its partial-plan deadlines from the first, possibly cold,
+  full plan; two checks failed once right after a machine started. The base
+  is now the fastest of three plans.
+
+### Added
+
+- `scripts/run_demo.sh` and `tests/test_run_demo.sh`; an end-to-end block
+  for a service that trusts no key.
+- Start-up log line `trust: N public key(s) in DIR`, or that it has none.
+
+### Not a bug
+
+- The packages are signed by the key in `models/trust/dev.pub`: all eight
+  verify against it (`python3 tools/aipkg.py verify <pkg> --pub
+  models/trust/dev.pub`).
+
+### Verified
+
+- `make test` passes, and so does `make qnx-check`. The QNX check fails with
+  the original error when the include is removed.
+- The three reported demos pass through `scripts/run_demo.sh`.
+- The new end-to-end block failed before the fixes and passes after them.
+- Links checked; the release rehearsal passes.
+
 ## [0.6.20] - 2026-12-14
 
 Protocol 5, unchanged; no code in the service changed. Theme: the last
