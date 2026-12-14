@@ -236,7 +236,7 @@ rc=$(r8 pkg remove planner 1.2.0)
 [ "$rc" = 3 ] && grep -q "^remove: VERSION_IN_USE (refused: it is the active version)$" "$W/out" ||
     { cat "$W/out"; echo "FAILED ($rc): removing the active version was not refused"; fail=1; }
 rc=$(r8 pkg remove planner 1.1.0)
-[ "$rc" = 0 ] && grep -q "^remove: OK$" "$W/out" ||
+[ "$rc" = 0 ] && grep -q "^remove: OK, freed [0-9.]* MiB$" "$W/out" ||
     { cat "$W/out"; echo "FAILED ($rc): planner 1.1.0 was not removed"; fail=1; }
 r8 pkg list > /dev/null
 grep -q "^planner .*1\.1\.0" "$W/out" && { echo "FAILED: planner 1.1.0 is still listed"; fail=1; }

@@ -81,6 +81,9 @@ rc=$?
 stop
 
 echo "-- with -X: no new code after start-up"
+if ! grep -q "^Seccomp:" /proc/self/status; then
+    echo "skip this kernel has no seccomp, so -X cannot work here"
+else
 env SCOREAI_ORT_LIB="$FAKE" "$BUILD/score-aip" -X -L "$W/sock" -S "$W/store" -K "$W/trust" -c "$W/deploy.conf" \
     > "$W/log" 2>&1 &
 SRV=$!
@@ -94,6 +97,7 @@ cli perceive -m onnx-stats 40 25 > "$W/out" 2>&1 && cli pkg install "$W/pkg/onnx
     cli perceive -m onnx-x 40 25 > "$W/out" 2>&1 && cli perceive -m onnx-stats 15 20 > "$W/out" 2>&1 &&
     ok "requests and a new install still work under it" || bad "the service did not work under -X"
 stop
+fi
 
 echo "-- a version activated earlier, now deployed in the safety domain"
 sed 's/^onnx-stats .*/onnx-stats   safety/' "$W/deploy.conf" > "$W/d2" && mv "$W/d2" "$W/deploy.conf"

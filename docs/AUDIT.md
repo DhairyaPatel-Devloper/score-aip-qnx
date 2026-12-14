@@ -8,7 +8,7 @@ with the reason.
 
 | Check | Tool | Covers |
 |---|---|---|
-| Static analysis | gcc 13.3 `-fanalyzer` | every C source of ours: `core/`, `client/`, `os/linux/`, `tools/`, `demo/` (not `third_party/`) |
+| Static analysis | gcc 13.3 `-fanalyzer` | every C source of ours: `core/`, `backends/` (from 0.6.12), `client/`, `os/linux/`, `tools/`, `demo/` (not `third_party/`) |
 | Static analysis | clang 18.1 `--analyze` | the same files |
 | Static analysis | cppcheck 2.13 (`warning`, `performance`, `portability`) | the same files |
 | Memory and undefined behaviour | ASan and UBSan builds, `make test` | every unit test and demo (CI on every push) |
@@ -87,6 +87,38 @@ misspelled path in step 15, and the post-mortem test fails when the
 reader's domain branch is removed. ASan + UBSan and ThreadSanitizer run all
 of it in CI, clean (PRs #65 and #66).
 
+## Re-audit of the 0.6.9 to 0.6.11 code, and the runtimes (13 December, 0.6.12)
+
+The audits above ran the analysers on `core/`, `client/`, `os/linux/`,
+`tools/` and `demo/`, but not on `backends/`: the runtimes that parse model
+bytes (AIPW, AIPL) were never statically analysed. They are now in scope,
+with everything 0.6.9 to 0.6.11 added or changed: `backends/` (all five,
+the ONNX Runtime adapter with C API 14), `core/aip_pkg.c` (remove, the
+rollback target, the removed-version record), `core/aip_core.c`,
+`client/scoreai.c`, `os/linux/aip_nocode_linux.c` (the seccomp filter),
+`os/linux/aip_server_linux.c`, `tools/scoreai_cli.c` and `tests/fake_ort.c`.
+
+cppcheck 2.13 reports nothing. gcc 13.3 `-fanalyzer` and clang 18.1
+`--analyze` report only A6 again (`lc_unref()` and the reader's clean-up,
+now lines 130, 191, 433 and 436): the same reference count, unchanged. The
+runtimes and the new code: nothing.
+
+The new tests were seen failing first, or broken on purpose:
+- the ONNX Runtime adapter's tests fail when `interrupt()` does nothing
+  (2 checks), without the one-thread setting (1), and when the runtime is
+  not `qm_only` (1 unit check and both safety-domain refusals end to end);
+- removal: its tests did not build before the store had it; the compiler's
+  `-Wsizeof-array-argument` (an error in `make qnx-check`) caught a
+  `sizeof` of an array parameter in the refactored rollback, which would
+  have cut versions longer than seven characters;
+- `-X`: `test_nocode` fails without `SECCOMP_FILTER_FLAG_TSYNC` (the thread
+  started before the lock), without the `execve` rule, and without the
+  `PROT_EXEC` test; it was red (unresolved symbol) before the filter
+  existed;
+- CI tools: the old `apt-get update && apt-get install` exits 100 here
+  with a source the proxy refuses, as packages.microsoft.com did on
+  GitHub's runner; `scripts/ci_tools.sh` installs.
+
 ## Fuzzing the operating-domain monitor (13 December, 0.6.7)
 
 `demo_fuzz` sent its invokes to random session handles, which almost never
@@ -141,14 +173,15 @@ asks for the full error text if a header differs.
 
 ```sh
 # static analysis (from the repository root)
-for f in core/*.c client/*.c os/linux/*.c tools/*.c demo/*.c; do
-  gcc -std=gnu11 -D_GNU_SOURCE -O1 -Iinclude -Icore -Iclient -Ithird_party/jsmn \
-      -Ithird_party/monocypher -fanalyzer -c "$f" -o /dev/null
-  clang -std=gnu11 -D_GNU_SOURCE -Iinclude -Icore -Iclient -Ithird_party/jsmn \
-      -Ithird_party/monocypher --analyze "$f" -o /dev/null
+INC="-Iinclude -Icore -Iclient -Ithird_party/jsmn -Ithird_party/monocypher \
+     -isystem third_party/onnxruntime -DAIP_HAVE_STUB -DAIP_HAVE_MLP -DAIP_HAVE_LLM -DAIP_HAVE_ONNX"
+for f in core/*.c backends/*.c client/*.c os/linux/*.c tools/*.c demo/*.c; do
+  gcc -std=gnu11 -D_GNU_SOURCE -O1 $INC -fanalyzer -c "$f" -o /dev/null
+  clang -std=gnu11 -D_GNU_SOURCE $INC --analyze "$f" -o /dev/null
 done
-cppcheck -q --std=c11 --enable=warning,performance,portability -D_GNU_SOURCE \
-    -Iinclude -Icore -Iclient --suppress=missingIncludeSystem core client os/linux tools demo
+cppcheck -q --std=c11 --enable=warning,performance,portability -D_GNU_SOURCE -DAIP_HAVE_ONNX \
+    -Iinclude -Icore -Iclient -Ithird_party/onnxruntime --suppress=missingIncludeSystem \
+    core backends client os/linux tools demo
 
 # sanitizers and races
 make sanitize && make tsan

@@ -127,8 +127,9 @@ int  aip_pkg_approve(aip_pkg_store_t *s, const char *name, const char *version);
 /* Delete a version that is neither active nor the one a rollback would
  * select now (upstream finding F6). A version that verifies leaves a record
  * of its aggregate hash, so it can only be registered again with the same
- * bytes. Crash-safe: the version disappears by rename() first. */
-int  aip_pkg_remove(aip_pkg_store_t *s, const char *name, const char *version);
+ * bytes. Crash-safe: the version disappears by rename() first. freed (may
+ * be NULL) gets the size of the files it deleted. */
+int  aip_pkg_remove(aip_pkg_store_t *s, const char *name, const char *version, uint64_t *freed);
 /* Load resolution: active + currently verified + constraint satisfied */
 int  aip_pkg_resolve(aip_pkg_store_t *s, const char *name, const char *constraint,
                      aip_resolved_t *out);

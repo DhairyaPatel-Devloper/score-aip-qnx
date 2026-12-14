@@ -24,7 +24,7 @@ jobs:
       - name: build
         id: build
         run: make -j"$(nproc)"
-      - name: test (519 unit checks, end-to-end, ONNX adapter, drive scenario, version check)
+      - name: test (520 unit checks, end-to-end, ONNX adapter, drive scenario, version check)
         run: make test
       - name: codelab, run as written (every command of docs/CODELAB.md, every output it shows)
         run: make codelab-check

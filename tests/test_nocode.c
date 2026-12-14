@@ -78,11 +78,28 @@ static int child(const char *lib)
     return bits;
 }
 
+/* Does this kernel have seccomp at all? It says so in /proc/self/status.
+ * Only its absence skips the test: a filter the kernel refuses is a failure. */
+static int kernel_has_seccomp(void)
+{
+    FILE *f = fopen("/proc/self/status", "r");
+    char line[256];
+    int yes = 0;
+    while (f && fgets(line, sizeof(line), f))
+        if (strncmp(line, "Seccomp:", 8) == 0) yes = 1;
+    if (f) fclose(f);
+    return yes;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
         fprintf(stderr, "usage: test_nocode <shared library>\n");
         return 2;
+    }
+    if (!kernel_has_seccomp()) {
+        printf("test_nocode: skipped (this kernel has no seccomp; -X cannot work here)\n");
+        return 0;
     }
     /* the same mapping works before the lock, so a refusal below is the lock's */
     void *pre = mmap(NULL, 4096, PROT_READ | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);

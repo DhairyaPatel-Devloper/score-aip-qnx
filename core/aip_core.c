@@ -1152,8 +1152,9 @@ int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
     case AIP_PKG_APPROVE:
         pe = aip_pkg_approve(c->store, name, version);
         break;
-    case AIP_PKG_REMOVE:
-        pe = aip_pkg_remove(c->store, name, version);
+    case AIP_PKG_REMOVE: {
+        uint64_t freed = 0;
+        pe = aip_pkg_remove(c->store, name, version, &freed);
         if (pe == AIP_PKGE_VERSION_IN_USE) {
             char act[AIP_VER_MAX] = "";
             int active = aip_pkg_resolve_light(c->store, name, "*", act) == AIP_PKGE_OK &&
@@ -1161,9 +1162,15 @@ int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
             snprintf(m->detail, sizeof(m->detail), "refused: %s",
                      active ? "it is the active version" : "a rollback would select it");
         } else if (pe == AIP_PKGE_OK) {
-            aip_log("package %s %s removed from the store", name, version);
+            /* the reply says what the space came to: the reason to remove */
+            if (freed >= 1048576)
+                snprintf(m->detail, sizeof(m->detail), "freed %.1f MiB", (double)freed / 1048576.0);
+            else
+                snprintf(m->detail, sizeof(m->detail), "freed %.1f KiB", (double)freed / 1024.0);
+            aip_log("package %s %s removed from the store (%s)", name, version, m->detail);
         }
         break;
+    }
     default:
         m->pkg_error = AIP_PKGE_INVALID_ARGUMENT;
         return SCOREAI_EINVAL;
