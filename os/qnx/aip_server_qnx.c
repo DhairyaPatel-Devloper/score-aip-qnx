@@ -779,6 +779,15 @@ static size_t render_status(void)
     char adm[160];
     aip_core_last_admission(g_core, adm, sizeof(adm));
     o = snap_printf(o, "admission:  %s\n", adm[0] ? adm : "none yet (budget_us in the deployment config)");
+    char sh[512];
+    if (aip_core_shadow_text(g_core, sh, sizeof(sh)) > 0) {
+        for (char *line = sh, *nl; *line; line = nl + 1) {     /* one line per shadow */
+            nl = strchr(line, '\n');
+            if (!nl) break;
+            *nl = '\0';
+            o = snap_printf(o, "shadow:     %s\n", line);
+        }
+    }
     o = snap_printf(o, "connections %u, sessions %u, models %u, QM queue %u\n", st.connections, st.sessions,
                     st.models_loaded, st.qm_queue_depth);
     if (st.last_crash[0]) o = snap_printf(o, "last crash: %s\n", st.last_crash);

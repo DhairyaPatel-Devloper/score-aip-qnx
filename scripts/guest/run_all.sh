@@ -76,7 +76,7 @@ run mixed_idle    demo_mixed -t 10 -r 50 -d 10 -n 0 -T qnx-qemu-no-planner
 run budget        demo_budget -t 5 -T qnx-qemu
 # the live state as a file mid-drive, before the crash test at 38 s restarts the service
 ( sleep 30; cat /dev/score/status > $R/status_live.txt 2>&1 ) &
-run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -K 38 -T qnx-qemu
+run drive         demo_drive -P $D/packages -t 42 -n 2 -q -j -K 38 -S 1.1.0 -T qnx-qemu   # 1.1.0 in shadow
 run status_after  scoreai status
 run models        scoreai models
 run status_file   cat /dev/score/status            # the resource manager's text view

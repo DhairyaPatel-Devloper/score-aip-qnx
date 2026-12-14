@@ -32,6 +32,7 @@ typedef struct {
     int  max_sessions;
     long budget_us;                  /* timing admission at activation, 0 = none */
     int  mon_enforce;                /* monitor=enforce: refuse out-of-domain inputs */
+    long shadow_frames;              /* frames a new version must run in shadow first, 0 = none */
     char params[160];
 } deploy_rule_t;
 
@@ -80,6 +81,46 @@ struct aip_conn {
 
 enum { JS_QUEUED = 1, JS_RUNNING = 2 };
 
+/* Shadow mode: a verified version that is not active runs on copies of the
+ * active version's requests, on a QM worker, and never answers. The copy is
+ * taken when the active version's request is complete, so the requester
+ * never waits for the shadow; a full queue drops the frame and counts it. */
+#define AIP_SHADOW_MAX     4
+#define SHADOW_SLOTS       32              /* frames waiting for a QM worker */
+#define SHADOW_IO_MAX      4096            /* input or output bytes a frame keeps */
+#define SHADOW_CLASSES     8               /* float32 outputs up to this many are classes */
+#define SHADOW_LAT_KEEP    256             /* latest run times kept for the p99 */
+#define SHADOW_DEADLINE_NS 1000000000ull   /* a shadow run's time when its request had no deadline */
+#define SHADOW_SLICE_NS    2000000ull      /* shadow work a worker does between two requests */
+
+typedef struct {
+    uint32_t in_len, out_len;
+    uint64_t budget_ns;                    /* the time the active version's client gave it */
+    uint8_t  in[SHADOW_IO_MAX];
+    uint8_t  out[SHADOW_IO_MAX];           /* what the active version answered */
+} shadow_frame_t;
+
+typedef struct {
+    int      used;                         /* holds a record */
+    int      watching;                     /* runs on the requests now */
+    int      busy;                         /* a QM worker is running a frame */
+    int      release;                      /* free the runtime once that frame is done */
+    char     name[AIP_NAME_MAX], version[AIP_VER_MAX], against[AIP_VER_MAX];
+    const aip_backend_t *be;
+    void    *be_model, *be_sess;
+    shadow_frame_t *ring;                  /* SHADOW_SLOTS frames; head is the next to run */
+    uint8_t *out;                          /* the shadow's own answer */
+    int      head, count;
+    int      classes;                      /* outputs compared by their largest score; 0: byte for byte */
+    atomic_int stop;
+    uint64_t n, agree, differ, dropped, errors;
+    uint32_t matrix[SHADOW_CLASSES][SHADOW_CLASSES];   /* [active class][shadow class] */
+    float    max_diff;
+    uint32_t lat_us[SHADOW_LAT_KEEP];
+    int      lat_n, lat_i;
+    char     note[48];
+} aip_shadow_t;
+
 struct aip_core {
     pthread_mutex_t mtx;
     pthread_cond_t  qcv;
@@ -107,6 +148,7 @@ struct aip_core {
     uint32_t qdepth;
     char     safety_gate[64];        /* set by the OS layer */
     uint32_t abilities_locked;
+    aip_shadow_t shadows[AIP_SHADOW_MAX];
 };
 
 /* ---------------------------------------------------------------- */
@@ -152,6 +194,8 @@ static void load_deploy(aip_core_t *c, const char *path)
         r->budget_us = aip_param_long(rest, "budget_us", 0);
         if (r->budget_us < 0) r->budget_us = 0;
         r->mon_enforce = param_is(rest, "monitor", "enforce");
+        r->shadow_frames = aip_param_long(rest, "shadow_frames", 0);
+        if (r->shadow_frames < 0) r->shadow_frames = 0;
         aip_strlcpy(r->params, rest, sizeof(r->params));
         c->n_rules++;
     }
@@ -194,6 +238,7 @@ void aip_core_set_security(aip_core_t *c, const char *safety_gate, uint32_t abil
 /* ---------------------------------------------------------------- */
 
 static void *qm_worker(void *arg);
+static void shadow_release_all(aip_core_t *c);
 
 aip_core_t *aip_core_create(const aip_core_config_t *cfg)
 {
@@ -243,6 +288,7 @@ void aip_core_destroy(aip_core_t *c)
     pthread_mutex_unlock(&c->mtx);
     for (int i = 0; i < c->n_workers; i++) pthread_join(c->workers[i], NULL);
     free(c->workers);
+    shadow_release_all(c);                 /* no worker is left to be running one */
     pthread_mutex_lock(&c->mtx);
     while (c->sessions) free_session_locked(c, c->sessions);
     while (c->models) model_free_locked(c, c->models);
@@ -631,6 +677,176 @@ static void count_result_locked(aip_core_t *c, int r)
     }
 }
 
+/* ---- shadow mode: frames in, comparisons out ---- */
+
+static aip_shadow_t *shadow_find_locked(aip_core_t *c, const char *name)
+{
+    for (int i = 0; i < AIP_SHADOW_MAX; i++)
+        if (c->shadows[i].used && strcmp(c->shadows[i].name, name) == 0) return &c->shadows[i];
+    return NULL;
+}
+
+/* The active version answered: keep a copy of the request and its answer for
+ * the shadow. Never waits; with the queue full the frame is dropped. */
+static void shadow_feed_locked(aip_core_t *c, const aip_model_t *md, const aip_job_t *j)
+{
+    aip_shadow_t *sh = shadow_find_locked(c, md->name);
+    if (!sh || !sh->watching || strcmp(md->version, sh->against) != 0) return;
+    if (sh->count >= SHADOW_SLOTS || !j->in || !j->in_len || j->in_len > SHADOW_IO_MAX ||
+        j->out_len > SHADOW_IO_MAX) {
+        sh->dropped++;
+        return;
+    }
+    shadow_frame_t *f = &sh->ring[(sh->head + sh->count) % SHADOW_SLOTS];
+    memcpy(f->in, j->in, j->in_len);
+    f->in_len = j->in_len;
+    memcpy(f->out, j->out, j->out_len);
+    f->out_len = j->out_len;
+    /* the shadow gets the time the active version had: its client's deadline */
+    f->budget_ns = j->deadline_ns > j->enq_ns ? j->deadline_ns - j->enq_ns : SHADOW_DEADLINE_NS;
+    sh->count++;
+    pthread_cond_signal(&c->qcv);
+}
+
+static aip_shadow_t *shadow_ready_locked(aip_core_t *c)
+{
+    for (int i = 0; i < AIP_SHADOW_MAX; i++) {
+        aip_shadow_t *sh = &c->shadows[i];
+        if (sh->used && sh->watching && sh->count > 0 && !sh->busy) return sh;
+    }
+    return NULL;
+}
+
+/* Hand the shadow's runtime and buffers to the caller, who frees them with
+ * shadow_free() outside the core lock (runtimes never run under it). */
+typedef struct {
+    const aip_backend_t *be;
+    void *be_model, *be_sess;
+    shadow_frame_t *ring;
+    uint8_t *out;
+} shadow_res_t;
+
+static shadow_res_t shadow_take_locked(aip_shadow_t *sh)
+{
+    shadow_res_t r = { sh->be, sh->be_model, sh->be_sess, sh->ring, sh->out };
+    sh->be_model = sh->be_sess = NULL;
+    sh->ring = NULL;
+    sh->out = NULL;
+    sh->count = sh->head = 0;
+    sh->release = 0;
+    return r;
+}
+
+static void shadow_free(shadow_res_t r)
+{
+    if (r.be && r.be_sess) r.be->session_destroy(r.be_sess);
+    if (r.be && r.be_model) r.be->model_unload(r.be_model);
+    free(r.ring);
+    free(r.out);
+}
+
+static int argmax_f32(const uint8_t *p, int n)
+{
+    float best = 0.0f;
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        float v;
+        memcpy(&v, p + 4 * (size_t)i, sizeof(v));
+        if (i == 0 || v > best) { best = v; k = i; }
+    }
+    return k;
+}
+
+/* A QM worker runs the oldest frame on the shadow and compares its answer
+ * with the active version's. Called and returns with the core lock held. */
+static void shadow_run_locked(aip_core_t *c, aip_shadow_t *sh)
+{
+    sh->busy = 1;
+    shadow_frame_t *f = &sh->ring[sh->head];
+    const aip_backend_t *be = sh->be;
+    void *sess = sh->be_sess;
+    uint8_t *out = sh->out;
+    int classes = sh->classes;
+    atomic_store(&sh->stop, AIP_STOP_NONE);
+    pthread_mutex_unlock(&c->mtx);
+
+    uint64_t t0 = aip_now_ns();
+    aip_invoke_ctx_t ctx = {
+        .in = f->in, .in_len = f->in_len, .out = out, .out_cap = SHADOW_IO_MAX, .out_len = 0,
+        .progress = 0, .partial_ok = 0, .cancel = &sh->stop, .deadline_ns = t0 + f->budget_ns,
+    };
+    int rc = be->invoke(sess, &ctx);
+    uint64_t dt = aip_now_ns() - t0;
+    int ok = rc == AIP_BE_OK;          /* it ran; a different answer, of any length, is a difference */
+    int a = 0, b = 0, same = 0;
+    float diff = 0.0f;
+    if (ok && classes && ctx.out_len == f->out_len) {
+        a = argmax_f32(f->out, classes);
+        b = argmax_f32(out, classes);
+        same = a == b;
+        for (int i = 0; i < classes; i++) {
+            float x, y;
+            memcpy(&x, f->out + 4 * i, sizeof(x));
+            memcpy(&y, out + 4 * i, sizeof(y));
+            float d = x > y ? x - y : y - x;
+            if (d > diff) diff = d;
+        }
+    } else if (ok && classes) {
+        classes = 0;                    /* scores of another size: not comparable class by class */
+    } else if (ok) {
+        same = ctx.out_len == f->out_len && memcmp(f->out, out, f->out_len) == 0;
+    }
+
+    pthread_mutex_lock(&c->mtx);
+    sh->busy = 0;
+    if (sh->release || !sh->ring) {
+        /* stopped or replaced while the frame ran: this worker frees it */
+        shadow_res_t r = shadow_take_locked(sh);
+        pthread_mutex_unlock(&c->mtx);
+        shadow_free(r);
+        pthread_mutex_lock(&c->mtx);
+        return;
+    }
+    sh->head = (sh->head + 1) % SHADOW_SLOTS;
+    sh->count--;
+    if (!ok) {
+        sh->errors++;
+    } else {
+        sh->n++;
+        if (same) sh->agree++;
+        else sh->differ++;
+        if (classes) {
+            sh->matrix[a][b]++;
+            if (diff > sh->max_diff) sh->max_diff = diff;
+        }
+    }
+    uint64_t us = dt / 1000;
+    sh->lat_us[sh->lat_i] = us > UINT32_MAX ? UINT32_MAX : (uint32_t)us;
+    sh->lat_i = (sh->lat_i + 1) % SHADOW_LAT_KEEP;
+    if (sh->lat_n < SHADOW_LAT_KEEP) sh->lat_n++;
+}
+
+/* Shadow frames run between real QM requests, for up to SHADOW_SLICE_NS
+ * (always one frame at least), so a QM lane that never empties neither
+ * starves the shadow nor waits long for it. */
+static void shadow_slice_locked(aip_core_t *c)
+{
+    uint64_t t0 = aip_now_ns();
+    aip_shadow_t *sh;
+    while (!c->stopping && (sh = shadow_ready_locked(c)) != NULL) {
+        shadow_run_locked(c, sh);
+        if (aip_now_ns() - t0 >= SHADOW_SLICE_NS) break;
+    }
+}
+
+static void shadow_release_all(aip_core_t *c)
+{
+    for (int i = 0; i < AIP_SHADOW_MAX; i++) {
+        c->shadows[i].watching = 0;
+        shadow_free(shadow_take_locked(&c->shadows[i]));
+    }
+}
+
 /* Drop the job's references and free a session orphaned by a disconnect. */
 static void job_complete_bookkeeping_locked(aip_core_t *c, aip_job_t *j)
 {
@@ -653,6 +869,7 @@ static void job_complete_bookkeeping_locked(aip_core_t *c, aip_job_t *j)
             s->model->last_prio = j->served_prio;
             s->model->last_client_prio = j->client_prio;
         }
+        if (j->result == SCOREAI_EOK && j->out_len && !s->model->dev) shadow_feed_locked(c, s->model, j);
         s->busy = 0;
         if (s->closing) free_session_locked(c, s);
         j->sess = NULL;
@@ -819,8 +1036,12 @@ static void *qm_worker(void *arg)
     aip_core_t *c = arg;
     pthread_mutex_lock(&c->mtx);
     for (;;) {
-        while (!c->stopping && !c->qhead) pthread_cond_wait(&c->qcv, &c->mtx);
+        while (!c->stopping && !c->qhead && !shadow_ready_locked(c)) pthread_cond_wait(&c->qcv, &c->mtx);
         if (c->stopping) break;
+        if (!c->qhead) {            /* no request waiting: shadow frames */
+            shadow_slice_locked(c);
+            continue;
+        }
         aip_job_t *j = c->qhead;
         c->qhead = j->qnext;
         c->qdepth--;
@@ -835,6 +1056,7 @@ static void *qm_worker(void *arg)
         pthread_mutex_unlock(&c->mtx);
         j->complete(j);              /* transport replies and frees the job */
         pthread_mutex_lock(&c->mtx);
+        shadow_slice_locked(c);      /* frames that waited behind it, a slice at most */
     }
     pthread_mutex_unlock(&c->mtx);
     return NULL;
@@ -1116,6 +1338,214 @@ void aip_core_last_admission(aip_core_t *c, char *out, size_t len)
     pthread_mutex_unlock(&c->adm_mtx);
 }
 
+/* ---- shadow mode: the lifecycle side ---- */
+
+static size_t out_bytes_of(const aip_resolved_t *r)
+{
+    return r->man.n_outputs == 1 ? aip_tensor_bytes(&r->man.outputs[0]) : 0;
+}
+
+/* Start: load the version as a shadow of the active one. */
+static int shadow_start(aip_core_t *c, const char *name, const char *version, char *detail, size_t dlen)
+{
+    if (c->n_workers <= 0) {
+        snprintf(detail, dlen, "refused: the service has no QM worker to run a shadow on");
+        return AIP_PKGE_INVALID_ARGUMENT;
+    }
+    char act[AIP_VER_MAX] = "";
+    if (aip_pkg_resolve_light(c->store, name, "*", act) != AIP_PKGE_OK || !act[0]) {
+        snprintf(detail, dlen, "refused: %s has no active version to compare with", name);
+        return AIP_PKGE_NO_ACTIVE_VERSION;
+    }
+    if (strcmp(act, version) == 0) {
+        snprintf(detail, dlen, "refused: %s %s is the active version", name, version);
+        return AIP_PKGE_INVALID_ARGUMENT;
+    }
+    aip_resolved_t cand, cur;
+    int pe = aip_pkg_read_verified(c->store, name, version, &cand);
+    if (pe != AIP_PKGE_OK) return pe;
+    pe = aip_pkg_read_verified(c->store, name, act, &cur);
+    if (pe != AIP_PKGE_OK) {
+        aip_pkg_resolved_free(&cand);
+        return pe;
+    }
+    size_t cin = cand.man.n_inputs == 1 ? aip_tensor_bytes(&cand.man.inputs[0]) : 0;
+    size_t ain = cur.man.n_inputs == 1 ? aip_tensor_bytes(&cur.man.inputs[0]) : 0;
+    size_t cout = out_bytes_of(&cand), aout = out_bytes_of(&cur);
+    int same_shape = cand.man.n_inputs == cur.man.n_inputs && cand.man.n_outputs == cur.man.n_outputs &&
+                     cin == ain && cout == aout;
+    int classes = cand.man.n_outputs == 1 && strcmp(cand.man.outputs[0].dtype, "float32") == 0 && cout >= 8 &&
+                  cout % 4 == 0 && cout / 4 <= SHADOW_CLASSES ? (int)(cout / 4) : 0;
+    aip_pkg_resolved_free(&cur);
+    if (!same_shape) {
+        aip_pkg_resolved_free(&cand);
+        snprintf(detail, dlen, "refused: %s %s takes or gives other sizes than the active %s", name, version, act);
+        return AIP_PKGE_INVALID_ARGUMENT;
+    }
+    const deploy_rule_t *rule = rule_for(c, name);
+    shadow_res_t r = { cand.backend, NULL, NULL, calloc(SHADOW_SLOTS, sizeof(shadow_frame_t)), malloc(SHADOW_IO_MAX) };
+    if (!r.ring || !r.out || r.be->model_load(cand.blob, cand.blob_len, rule ? rule->params : "", &r.be_model) != 0 ||
+        r.be->session_create(r.be_model, &r.be_sess) != 0) {
+        aip_pkg_resolved_free(&cand);
+        shadow_free(r);
+        snprintf(detail, dlen, "refused: the shadow could not load %s %s", name, version);
+        return AIP_PKGE_RUNTIME_INCOMPATIBLE;
+    }
+    aip_pkg_resolved_free(&cand);
+
+    pthread_mutex_lock(&c->mtx);
+    aip_shadow_t *sh = shadow_find_locked(c, name);
+    for (int i = 0; !sh && i < AIP_SHADOW_MAX; i++)
+        if (!c->shadows[i].used) sh = &c->shadows[i];
+    for (int i = 0; !sh && i < AIP_SHADOW_MAX; i++)         /* reuse a finished record */
+        if (!c->shadows[i].watching && !c->shadows[i].busy) sh = &c->shadows[i];
+    if (!sh) {
+        pthread_mutex_unlock(&c->mtx);
+        shadow_free(r);
+        snprintf(detail, dlen, "refused: %d shadows already run; stop one first", AIP_SHADOW_MAX);
+        return AIP_PKGE_INVALID_ARGUMENT;
+    }
+    for (int tries = 0; sh->busy && tries < 2000; tries++) {    /* a frame of the old one is running */
+        atomic_store(&sh->stop, AIP_STOP_CANCEL);
+        pthread_mutex_unlock(&c->mtx);
+        struct timespec ts = { 0, 500000 };                     /* 0.5 ms; the run stops at its next layer */
+        nanosleep(&ts, NULL);
+        pthread_mutex_lock(&c->mtx);
+    }
+    if (sh->busy) {
+        pthread_mutex_unlock(&c->mtx);
+        shadow_free(r);
+        snprintf(detail, dlen, "refused: the previous shadow of %s did not stop", name);
+        return AIP_PKGE_INVALID_ARGUMENT;
+    }
+    shadow_res_t old = shadow_take_locked(sh);
+    memset(sh, 0, sizeof(*sh));
+    sh->used = sh->watching = 1;
+    aip_strlcpy(sh->name, name, sizeof(sh->name));
+    aip_strlcpy(sh->version, version, sizeof(sh->version));
+    aip_strlcpy(sh->against, act, sizeof(sh->against));
+    sh->be = r.be;
+    sh->be_model = r.be_model;
+    sh->be_sess = r.be_sess;
+    sh->ring = r.ring;
+    sh->out = r.out;
+    sh->classes = classes;
+    atomic_store(&sh->stop, AIP_STOP_NONE);
+    pthread_mutex_unlock(&c->mtx);
+    shadow_free(old);
+    snprintf(detail, dlen, "watching: %s %s runs on copies of %s's requests and never answers", name, version, act);
+    aip_log("shadow %s %s: watching the requests of %s (%s)", name, version, act,
+            classes ? "compared by class" : "compared byte for byte");
+    return AIP_PKGE_OK;
+}
+
+/* Stop watching; the record stays for the report and the activation rule. */
+static void shadow_stop_locked(aip_shadow_t *sh, const char *why, shadow_res_t *out)
+{
+    sh->watching = 0;
+    aip_strlcpy(sh->note, why, sizeof(sh->note));
+    if (sh->busy) {
+        sh->release = 1;            /* the worker running its frame frees it */
+        atomic_store(&sh->stop, AIP_STOP_CANCEL);
+        *out = (shadow_res_t){ 0 };
+    } else {
+        *out = shadow_take_locked(sh);
+    }
+}
+
+static uint32_t shadow_p99_locked(const aip_shadow_t *sh)
+{
+    if (!sh->lat_n) return 0;
+    uint64_t v[SHADOW_LAT_KEEP];
+    for (int i = 0; i < sh->lat_n; i++) v[i] = sh->lat_us[i];
+    qsort(v, (size_t)sh->lat_n, sizeof(v[0]), cmp_u64);
+    return (uint32_t)v[(size_t)((sh->lat_n * 99 + 99) / 100) - 1];
+}
+
+static int shadow_op(aip_core_t *c, const char *name, const char *version, char *detail, size_t dlen)
+{
+    if (!name[0] || !version[0]) return AIP_PKGE_INVALID_ARGUMENT;
+    if (version[0] != '?' && strcmp(version, "-") != 0) return shadow_start(c, name, version, detail, dlen);
+    int pe = AIP_PKGE_OK;
+    shadow_res_t r = { 0 };
+    pthread_mutex_lock(&c->mtx);
+    aip_shadow_t *sh = shadow_find_locked(c, name);
+    if (!sh) {
+        snprintf(detail, dlen, "no shadow has run for %s", name);
+        pe = AIP_PKGE_NOT_FOUND;
+    } else if (strcmp(version, "-") == 0) {
+        if (sh->watching) shadow_stop_locked(sh, "stopped", &r);
+        if (snprintf(detail, dlen, "stopped: %s %s compared on %llu frames", name, sh->version,
+                     (unsigned long long)sh->n) < 0)
+            detail[0] = '\0';
+    } else if (version[1] == 'r') {
+        int row = atoi(version + 2), k = sh->classes;
+        if (row < 0 || row >= k) {
+            pe = AIP_PKGE_INVALID_ARGUMENT;
+        } else {
+            size_t o = (size_t)snprintf(detail, dlen, "r=%d", row);
+            for (int i = 0; i < k && o < dlen; i++)
+                o += (size_t)snprintf(detail + o, dlen - o, " %u", sh->matrix[row][i]);
+        }
+    } else {
+        if (snprintf(detail, dlen, "on=%d v=%s vs=%s n=%llu agree=%llu differ=%llu dropped=%llu err=%llu queued=%d "
+                     "p99_us=%u k=%d dmax=%.2g", sh->watching, sh->version, sh->against, (unsigned long long)sh->n,
+                     (unsigned long long)sh->agree, (unsigned long long)sh->differ, (unsigned long long)sh->dropped,
+                     (unsigned long long)sh->errors, sh->count, shadow_p99_locked(sh), sh->classes,
+                     (double)sh->max_diff) < 0)
+            detail[0] = '\0';
+    }
+    pthread_mutex_unlock(&c->mtx);
+    shadow_free(r);
+    return pe;
+}
+
+/* A rule's shadow_frames=N: a version other than the active one is activated
+ * only after it ran in shadow beside the active one on N frames. The first
+ * version, and a rollback, are never held back. */
+static int shadow_gate(aip_core_t *c, const char *name, const char *version, long frames, char *detail, size_t dlen)
+{
+    char act[AIP_VER_MAX] = "";
+    if (aip_pkg_resolve_light(c->store, name, "*", act) != AIP_PKGE_OK || !act[0] || !strcmp(act, version))
+        return AIP_PKGE_OK;
+    int pe = AIP_PKGE_OK;
+    pthread_mutex_lock(&c->mtx);
+    aip_shadow_t *sh = shadow_find_locked(c, name);
+    if (!sh || strcmp(sh->version, version) != 0 || strcmp(sh->against, act) != 0) {
+        if (snprintf(detail, dlen, "refused: %s has not run in shadow beside %s; its rule asks for %ld frames",
+                     version, act, frames) < 0)
+            detail[0] = '\0';
+        pe = AIP_PKGE_SHADOW_PENDING;
+    } else if (sh->n < (uint64_t)frames) {
+        if (snprintf(detail, dlen, "refused: it has run in shadow on %llu of the %ld frames its rule asks for",
+                     (unsigned long long)sh->n, frames) < 0)
+            detail[0] = '\0';
+        pe = AIP_PKGE_SHADOW_PENDING;
+    }
+    pthread_mutex_unlock(&c->mtx);
+    return pe;
+}
+
+size_t aip_core_shadow_text(aip_core_t *c, char *out, size_t len)
+{
+    size_t o = 0;
+    if (len) out[0] = '\0';
+    pthread_mutex_lock(&c->mtx);
+    for (int i = 0; i < AIP_SHADOW_MAX && o < len; i++) {
+        const aip_shadow_t *sh = &c->shadows[i];
+        if (!sh->used) continue;
+        double pct = sh->n ? 100.0 * (double)sh->agree / (double)sh->n : 0.0;
+        int w = snprintf(out + o, len - o, "%s %s beside %s: %llu frames, %.1f%% agree, %llu dropped, p99 %u us, %s\n",
+                         sh->name, sh->version, sh->against, (unsigned long long)sh->n, pct,
+                         (unsigned long long)sh->dropped, shadow_p99_locked(sh),
+                         sh->watching ? "watching" : (sh->note[0] ? sh->note : "stopped"));
+        if (w < 0) break;
+        o += (size_t)w;
+    }
+    pthread_mutex_unlock(&c->mtx);
+    return o < len ? o : len;
+}
+
 int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
 {
     char path[AIP_PATH_MAX], name[AIP_NAME_MAX], version[AIP_VER_MAX];
@@ -1141,9 +1571,21 @@ int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
                      "refused: %s is for QM workloads; the deployment config puts it in the safety domain",
                      rt->id);
             pe = AIP_PKGE_RUNTIME_INCOMPATIBLE;
-        } else if (rule && rule->budget_us > 0)
+        } else if (rule && rule->shadow_frames > 0) {
+            pe = shadow_gate(c, name, version, rule->shadow_frames, m->detail, sizeof(m->detail));
+        }
+        if (pe == AIP_PKGE_OK && rule && rule->budget_us > 0)
             pe = admit(c, name, version, rule, m->detail, sizeof(m->detail));
         if (pe == AIP_PKGE_OK) pe = aip_pkg_activate(c->store, name, version);
+        if (pe == AIP_PKGE_OK) {
+            /* the shadow of this version has nothing left to watch */
+            shadow_res_t r = { 0 };
+            pthread_mutex_lock(&c->mtx);
+            aip_shadow_t *sh = shadow_find_locked(c, name);
+            if (sh && sh->watching && strcmp(sh->version, version) == 0) shadow_stop_locked(sh, "activated", &r);
+            pthread_mutex_unlock(&c->mtx);
+            shadow_free(r);
+        }
         break;
     }
     case AIP_PKG_ROLLBACK:
@@ -1151,6 +1593,9 @@ int aip_core_pkg(aip_core_t *c, aip_msg_pkg_t *m)
         break;
     case AIP_PKG_APPROVE:
         pe = aip_pkg_approve(c->store, name, version);
+        break;
+    case AIP_PKG_SHADOW:
+        pe = shadow_op(c, name, version, m->detail, sizeof(m->detail));
         break;
     case AIP_PKG_REMOVE: {
         uint64_t freed = 0;

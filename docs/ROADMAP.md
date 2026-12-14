@@ -34,8 +34,8 @@ What comes after the hackathon, in rough order of value.
 ## Medium term
 
 - **Upstream.** Findings F1 to F9 are posted on the S-CORE package draft
-  and fixes for F1, F7 and F9 are open (`docs/UPSTREAM.md`). Post F10 and
-  F11, then align score-aip with what is merged. S-CORE uses C++ and Rust with Bazel; a port of the core to one of
+  and fixes for F1, F7 and F9 are open (`docs/UPSTREAM.md`). Post F10, F11
+  and F12, then align score-aip with what is merged. S-CORE uses C++ and Rust with Bazel; a port of the core to one of
   them, starting with the manifest and package parsers (Rust), would make
   upstreaming realistic.
 - **Health policy hook.** Let an integrator's health monitor call `approve`
@@ -45,6 +45,10 @@ What comes after the hackathon, in rough order of value.
   in the signed manifest data (finding F2).
 
 ## Done since this list was first written
+
+- **Shadow mode** (0.6.18), our upstream finding F12: a verified version
+  runs on copies of the active version's requests and is compared with it;
+  `shadow_frames=N` holds back its activation until N frames are compared.
 
 - **No new code after start-up** (0.6.11, `-X`): QNX denies and locks
   `prot_exec` and `prot_write_and_exec`; Linux uses a seccomp filter, which

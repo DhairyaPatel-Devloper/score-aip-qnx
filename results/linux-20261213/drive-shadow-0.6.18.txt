@@ -1,0 +1,24 @@
+# demo_drive -P models/packages -t 42 -n 2 -q -j -K 38 -S 1.1.0 (0.6.18, Linux, 2 vCPU): perception 1.1.0 in shadow
+event: "perception 1.1.0 runs in shadow beside 1.0.0: it sees every scan and never answers"
+event: "shadow: perception 1.1.0 agreed with 1.0.0 on 1621 of 1850 scans (87.6%); most often CAUTION where 1.0.0 said CLEAR (101)"
+shadow: perception 1.1.0 beside 1.0.0: 1850 scans compared, 1621 agree, 229 differ, 0 dropped, p99 0.03 ms
+  [PASS] frames recorded
+  [PASS] forged identity refused
+  [PASS] edited model refused
+  [PASS] unknown signer refused
+  [PASS] nothing hostile accepted
+  [PASS] signed upgrade activated
+  [PASS] rollback to last-known-good
+  [PASS] sensor fault detected
+  [PASS] no collision
+  [PASS] plans produced
+  [PASS] service reported the priority it ran at
+  [PASS] perception came back after the crash test (supervised restart)
+  [PASS] the new service's black box reported the crash (killed by signal 9)
+  [PASS] planner CPU time measured
+  [PASS] the shadow compared the scans before the crash test, dropping under 5%
+  [PASS] the shadow's report reached the timeline
+  [PASS] no perception deadline miss
+  [PASS] perception's monitor flagged frames outside its trained domain
+  [PASS] no out-of-domain CLEAR moved the car towards an obstacle in its lane
+RESULT tag=linux-ref os=linux demo=drive seconds=42.0 perception_n=2099 p50_us=96.7 p99_us=416.0 max_us=3102.8 misses=0 jitter_p99_us=418.1 jitter_max_us=8351.7 collisions=0 plans=42 full=41 partial=0 timeout=0 assistants=2 assistant_reqs=2160 rt_prio=1 restarts=1 outage_ms=33.2 unavail=1 model_p50_us=15.4 ipc_p50_us=80.2 dom_frames=1053 dom_held=111 shadow_n=1850 shadow_agree=1621 shadow_differ=229 shadow_dropped=0 shadow_p99_us=27

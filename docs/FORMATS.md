@@ -80,6 +80,7 @@ tamper-*           qm
 | `max_new_tokens` | LLM: tokens generated per request at most (default 96) |
 | `budget_us` | timing admission: activation refuses a version whose p99 on this computer is over it |
 | `monitor=enforce` | refuse every input outside the model's trained domain (`SCOREAI_EDOMAIN`); the default only flags it |
+| `shadow_frames` | activating a version other than the active one needs a shadow run of it beside the active version on at least this many frames (`SHADOW_PENDING` otherwise); the first version and a rollback are never held back |
 
 ## AIPW v1: dense network (runtime `aip-native-mlp`)
 
@@ -178,10 +179,22 @@ and the request flag `AIP_INV_IN_DOMAIN` (0x4); a refused request ends with
 | INVOKE | 0x93 | `aip_msg_invoke_t` + input (≤ 16 KiB inline, or a shared-memory handle) → header + output |
 | CANCEL | 0x94 | session → result |
 | MODEL_STATS | 0x95 | index → per-model metrics |
-| PKG | 0x96 | lifecycle operation → result, package error |
+| PKG | 0x96 | lifecycle operation → result, package error, detail |
 | PKG_LIST | 0x97 | index → package state |
 | INVOKE_ASYNC | 0x98 | `aip_msg_invoke_async_t` (invoke header, registered event) + input → ticket (QNX) |
 | COLLECT | 0x99 | `aip_msg_collect_t` (ticket) → invoke reply + output, `SCOREAI_EBUSY` until done (QNX) |
+
+Package operations (`aip_msg_pkg_t.op`): REGISTER 1, VERIFY 2, ACTIVATE 3,
+ROLLBACK 4, APPROVE 5, REMOVE 6 (0.6.10 on), SHADOW 7 (0.6.18 on). SHADOW
+with a version starts a shadow of it, with `-` stops it, with `?` reports in
+the detail, as `on=1 v=1.1.0 vs=1.0.0 n=1850 agree=1621 differ=229
+dropped=0 err=0 queued=0 p99_us=27 k=4 dmax=13`, and with `?r<i>` gives row
+i of the class matrix, `r=<i>` followed by one count per shadow class. The
+report travels as text, so the message layout and protocol 5 stay;
+`scoreai_pkg_shadow_report()` parses it. A service before 0.6.18 answers
+SHADOW with `SCOREAI_EINVAL` and `INVALID_ARGUMENT` and no detail, which the
+client reports as `SCOREAI_ENOSYS`. Error code 16, `SHADOW_PENDING`, is new
+in 0.6.18.
 
 On QNX each command is a `devctl` code in class `_DCMD_MISC` that encodes the
 struct size, so a client and service built from different headers fail with

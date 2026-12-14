@@ -7,7 +7,8 @@ Fails unless: three forged packages were refused (identity conflict, hash
 mismatch, untrusted signature), the signed upgrade activated, the injected
 health failure rolled back, the blinded sensor was classified SENSOR_FAULT,
 no collision, plans were produced, and (with --strict-rt) no perception
-deadline was missed. Traces that carry them also need the priority each
+deadline was missed. A drive with a shadow (demo_drive -S) must have
+compared scans before the crash test; how many it dropped is reported. Traces that carry them also need the priority each
 request ran at inside the service and the planner's CPU time; on QNX, with
 real-time priorities granted, perception must have run at its client's
 priority (message-driven priority inheritance).
@@ -61,6 +62,14 @@ def main(path: str, strict: bool, monitor: bool = False) -> int:
     if "cpu_ms" in last.get("plan", {}):
         # the last plan may have expired in the queue, so look across the run
         checks.append(("planner CPU time measured", any(f["plan"].get("cpu_ms", 0) > 0 for f in frames)))
+    if " shadow_n=" in result:     # 0.6.18 on: demo_drive -S, a perception version in shadow
+        kv = dict(p.split("=", 1) for p in result.split()[1:] if "=" in p)
+        n, dropped = int(kv.get("shadow_n", 0)), int(kv.get("shadow_dropped", 0))
+        # Dropped copies are allowed by design (the brake loop never waits for the
+        # shadow); how many a slow target drops is reported, not judged.
+        checks.append((f"the shadow compared scans before the crash test ({n} compared, {dropped} dropped)", n > 0))
+        checks.append(("the shadow's report reached the timeline",
+                       any(e["kind"] == "shadow" and "agreed" in e["text"] for e in events.values())))
     if strict:
         checks.append(("no perception deadline miss", perc.get("misses", 1) == 0))
     if monitor or "dom" in last:   # 0.6.0 on: the operating-domain monitor's verdict per frame

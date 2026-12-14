@@ -6,7 +6,7 @@ upstream items we build on, the gaps we found while implementing them, and
 what we sent back.
 
 **Status, 13 Dec 2026.** Findings F1 to F9 are posted on ai_platform PR #19
-(F10 and F11, from releases 0.5.0 and 0.6.4, are not posted yet).
+(F10, F11 and F12, from releases 0.5.0, 0.6.4 and 0.6.18, are not posted yet).
 Fixes for three of them (F1, F7 and F9) are open as
 [ai_platform#34](https://github.com/eclipse-score/ai_platform/pull/34). Our
 codelab is open in QNX's official codelabs as
@@ -233,6 +233,29 @@ speeds, which perception 1.1.0 then closed through the normal signed
 lifecycle (`tools/train/compare_models.py`). Tests: `tests/test_core.c`,
 `tests/test_pkg.c`, `tests/test_aipkg_monitor.py`, `demo/demo_odd.c`,
 codelab step 15.
+
+### F12. Nothing between verified and active (medium, proposal)
+
+Not posted yet. In the draft a version goes from verified straight to
+active: the first time it answers for the vehicle is the first time it sees
+the vehicle's inputs. A signature proves origin and the hashes prove the
+bytes; neither shows the model gives the right answers on this fleet's
+inputs, which is the question a release decision needs answered.
+
+Suggested text: "An implementation MAY run a verified version that is not
+active on copies of the active version's inputs, without its outputs
+reaching any consumer, and compare the two (a shadow run). A deployment MAY
+require a minimum shadow run before such a version is activated. A shadow
+run MUST NOT delay the active version's requests, and its results MUST be
+available to the operator. Rollback MUST NOT require a shadow run."
+
+Our implementation (0.6.18): `scoreai pkg shadow <name> <version>`, the
+copy taken after the active version answered and run on a QM worker within
+its budget, a class-by-class comparison matrix, the deployment rule
+`shadow_frames=N` with the error `SHADOW_PENDING`, and the report over the
+existing package reply (protocol unchanged). In our reference drive,
+perception 1.1.0 compared 1,850 scans beside 1.0.0 with 0 dropped and 87.6%
+agreement. Tests: `tests/test_core.c`, `tests/e2e_linux.sh`, codelab step 17.
 
 ### Answers to the draft's open questions, from our build
 

@@ -15,6 +15,8 @@
  *   scoreai pkg approve <name> <version>   record last-known-good approval
  *   scoreai pkg rollback <name>
  *   scoreai pkg remove <name> <version>    free space: not the active version or the rollback target
+ *   scoreai pkg shadow <name> <version>    run a verified version beside the active one, never answering
+ *   scoreai pkg shadow <name> [-]          what it agreed and differed on; - stops it
  *   scoreai pkg install <dir>              register + verify + approve + activate
  *   scoreai plan [-d ms] "<scene>"         ask the planner, with a deadline
  *   scoreai perceive [-d ms] [-s] [-m package] <obstacle_m> <speed_mps>
@@ -226,6 +228,37 @@ static int cmd_top(int argc, char **argv)
 /* The last step of a pkg command: print the result with the service's
  * detail (e.g. the timing admission at activation), close the connection,
  * return the exit status. */
+static void print_shadow(const char *name, const scoreai_shadow_report_t *r)
+{
+    static const char *perc[] = { "CLEAR", "CAUTION", "BRAKE", "SENSOR_FAULT" };
+    int named = r->classes == 4 && strstr(name, "perception");   /* the 4-class networks of this repo */
+    double pct = r->frames ? 100.0 * (double)r->agree / (double)r->frames : 0.0;
+    printf("shadow %s %s beside %s, %s\n", name, r->version, r->against, r->watching ? "watching" : "stopped");
+    printf("  compared %llu frames: %llu agree (%.1f%%), %llu differ; %llu dropped, %llu not finished, %u queued\n",
+           (unsigned long long)r->frames, (unsigned long long)r->agree, pct, (unsigned long long)r->differ,
+           (unsigned long long)r->dropped, (unsigned long long)r->errors, r->queued);
+    printf("  the shadow's run time: p99 %.2f ms", r->p99_us / 1000.0);
+    if (r->classes) printf("; largest score difference %.3g", (double)r->max_diff);
+    printf("\n");
+    if (!r->classes) {
+        printf("  outputs compared byte for byte\n");
+        return;
+    }
+    printf("  rows: %s's answer; columns: %s's\n", r->against, r->version);
+    printf("  %-14s", "");
+    for (uint32_t k = 0; k < r->classes; k++) {
+        if (named) printf(" %13s", perc[k]);
+        else printf("      class %u", k);
+    }
+    printf("\n");
+    for (uint32_t i = 0; i < r->classes; i++) {
+        if (named) printf("  %-14s", perc[i]);
+        else printf("  class %-8u", i);
+        for (uint32_t k = 0; k < r->classes; k++) printf(" %13u", r->matrix[i][k]);
+        printf("\n");
+    }
+}
+
 static int pkg_result(scoreai_t c, const char *what, int rc, int pe)
 {
     const char *d = scoreai_pkg_detail(c);
@@ -245,7 +278,7 @@ static int pkg_result(scoreai_t c, const char *what, int rc, int pe)
 
 static int cmd_pkg(int argc, char **argv)
 {
-    if (argc < 2) { fprintf(stderr, "scoreai pkg list|register|verify|activate|approve|rollback|remove|install\n"); return 2; }
+    if (argc < 2) { fprintf(stderr, "scoreai pkg list|register|verify|activate|approve|rollback|remove|install|shadow\n"); return 2; }
     scoreai_t c = open_or_die();
     const char *op = argv[1];
     int pe = 0, rc = 0;
@@ -280,6 +313,17 @@ static int cmd_pkg(int argc, char **argv)
             return 3;
         }
         return pkg_result(c, "remove", rc, pe);
+    } else if (!strcmp(op, "shadow") && argc >= 3) {
+        if (argc >= 4) rc = scoreai_pkg_shadow(c, argv[2], argv[3], &pe);
+        scoreai_shadow_report_t r;
+        if (argc < 4) rc = scoreai_pkg_shadow_report(c, argv[2], &r, &pe);
+        if (rc == SCOREAI_ENOSYS) {
+            printf("shadow: the service is %s; shadow mode needs 0.6.18 or later\n", scoreai_server_version(c));
+            scoreai_close(c);
+            return 3;
+        }
+        if (argc >= 4 || rc != SCOREAI_EOK) return pkg_result(c, "shadow", rc, pe);
+        print_shadow(argv[2], &r);
     } else if (!strcmp(op, "rollback") && argc >= 3) {
         rc = scoreai_pkg_rollback(c, argv[2], ver, sizeof(ver), &pe);
         if (rc == SCOREAI_EOK) printf("rolled back %s to %s\n", argv[2], ver);
@@ -538,6 +582,9 @@ static int cmd_help(void)
            "  models                          loaded models, one line each, with monitor counts\n"
            "  pkg list | install <dir> | register <dir> | verify|activate|approve|remove <name> <version>\n"
            "      | rollback <name>           packages and the S-CORE lifecycle\n"
+           "  pkg shadow <name> <version>     run a verified version beside the active one, never\n"
+           "                                  answering; pkg shadow <name>: what they agreed on;\n"
+           "                                  pkg shadow <name> -: stop it\n"
            "  plan [-d ms] \"<scene>\"          ask the planner (an LLM), with a deadline\n"
            "  perceive [-d ms] [-s] [-m package] <obstacle_m> <speed_mps>\n"
            "                                  run a perception model; -s refuses an input\n"

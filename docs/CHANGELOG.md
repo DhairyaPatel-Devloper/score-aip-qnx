@@ -14,6 +14,58 @@ other at connect (`SCOREAI_EVERSION`, from 0.3.0 on).
 
 Nothing yet.
 
+## [0.6.18] - 2026-12-14
+
+Protocol 5, unchanged: one new package op (7) and one new error code (16);
+no message layout changed. Theme: a new model has to prove itself on the
+car's own inputs before it drives. Branch `harsh/v0.6.18`.
+
+### Better than 0.6.17
+
+| | 0.6.17 | 0.6.18 |
+|---|---|---|
+| Knowing a new model version answers right on this car | nothing between "verified" and "active": the signature says who built it, timing admission says it is fast enough | shadow mode: it answers copies of every request the active version answered, never a client, and the service compares the two class by class |
+| Holding back a version that has not been compared | not possible | `shadow_frames=N` in `deploy.conf`: activation is refused (`SHADOW_PENDING`) until N frames are compared; rollbacks and the first activation are never held |
+| Cost to the safety lane | n/a | none measured: the shadow runs only on QM workers, in slices of at most 2 ms, from a bounded ring; perception p99 416 us and 0 missed deadlines in the drive with a shadow |
+| What the drive shows | perception 1.0.0 only | perception 1.1.0 compared on 1,850 scans beside 1.0.0: 87.6% agreement, 0 copies dropped, most often CAUTION where 1.0.0 said CLEAR (101 scans) |
+| Unit checks | 527 | 582 (test_core 201 to 256) |
+| Codelab | 16 steps, about 57 minutes, 16 outputs checked | 17 steps, about 62 minutes, 18 outputs checked |
+
+### Added
+
+- Package op `AIP_PKG_SHADOW` (7): `<version>` starts a shadow, `-` stops
+  it, `?` reports, `?rN` reads row N of the comparison matrix. At most 4
+  shadows, a 32-frame ring each; outputs of up to 8 float32 values are
+  compared by the class they pick, others byte for byte; state is kept in
+  memory only.
+- `scoreai_pkg_shadow()`, `scoreai_pkg_shadow_report()`, error code
+  `SCOREAI_PKG_SHADOW_PENDING` (16); `scoreai pkg shadow`; a service older
+  than 0.6.18 answers `ENOSYS`.
+- `shadow_frames=N` in a `deploy.conf` rule.
+- `/dev/score/status` lists running shadows.
+- `demo_drive -S <version>`; the scripts that run the drive pass `-S 1.1.0`
+  and `tests/check_drive.py` checks the shadow's verdict reached the
+  timeline.
+- Codelab step 17; end-to-end block for the activation rule; a shadow
+  scene in the video storyboard.
+- Upstream finding F12 (`docs/UPSTREAM.md`), PRD R47, a safety-case claim
+  and a security control.
+
+### Changed
+
+- `aip_pkg_read_verified()` returns `NOT_FOUND` for a version that does not
+  exist, as activation already did, instead of `NOT_VERIFIED`.
+
+### Verified
+
+- `make test` (582 unit checks, both end-to-end suites), `make tsan` with
+  no warnings, `make qnx-check`, the codelab run as a reader runs it
+  (18 of 18 outputs), the Linux reference drive with the shadow, links
+  checked, the release rehearsal.
+- Deliberately broken builds fail the tests: with the copy into the ring
+  removed, 8 checks fail; with the activation rule removed, the gate checks
+  fail.
+
 ## [0.6.17] - 2026-12-14
 
 Protocol 5, unchanged. Theme: the people who judge it. A page that takes the

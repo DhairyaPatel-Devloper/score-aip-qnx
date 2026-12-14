@@ -696,6 +696,70 @@ int scoreai_pkg_remove(scoreai_t c, const char *name, const char *version, int *
     return rc;
 }
 
+int scoreai_pkg_shadow(scoreai_t c, const char *name, const char *version, int *pkg_err)
+{
+    if (pkg_err) *pkg_err = SCOREAI_PKG_OK;
+    if (!c || !name || !name[0] || !version || !version[0] || version[0] == '?') return SCOREAI_EINVAL;
+    aip_msg_pkg_t m;
+    int rc = pkg_op(c, AIP_PKG_SHADOW, NULL, name, version, &m);
+    if (rc == SCOREAI_EINVAL && m.pkg_error == SCOREAI_PKG_INVALID_ARGUMENT && !m.detail[0])
+        return SCOREAI_ENOSYS;          /* a service before 0.6.18 does not know the operation */
+    if (pkg_err) *pkg_err = m.pkg_error;
+    return rc;
+}
+
+/* The report travels as text in the reply's detail, so the protocol stays 5:
+ * "on=1 v=1.1.0 vs=1.0.0 n=... agree=... k=4 ...", then "r=<i> c0 c1 ..." per
+ * row of the class matrix. */
+static const char *field(const char *d, const char *key)
+{
+    size_t kl = strlen(key);
+    for (const char *p = d; (p = strstr(p, key)) != NULL; p += kl)
+        if ((p == d || p[-1] == ' ') && p[kl] == '=') return p + kl + 1;
+    return NULL;
+}
+
+int scoreai_pkg_shadow_report(scoreai_t c, const char *name, scoreai_shadow_report_t *r, int *pkg_err)
+{
+    if (pkg_err) *pkg_err = SCOREAI_PKG_OK;
+    if (!c || !name || !name[0] || !r) return SCOREAI_EINVAL;
+    memset(r, 0, sizeof(*r));
+    aip_msg_pkg_t m;
+    int rc = pkg_op(c, AIP_PKG_SHADOW, NULL, name, "?", &m);
+    if (rc == SCOREAI_EINVAL && m.pkg_error == SCOREAI_PKG_INVALID_ARGUMENT && !m.detail[0]) return SCOREAI_ENOSYS;
+    if (pkg_err) *pkg_err = m.pkg_error;
+    if (rc != SCOREAI_EOK) return rc;
+    char d[sizeof(m.detail) + 1];
+    put(d, sizeof(d), m.detail);
+    const char *v;
+    if ((v = field(d, "on"))) r->watching = atoi(v);
+    if ((v = field(d, "v"))) sscanf(v, "%31s", r->version);
+    if ((v = field(d, "vs"))) sscanf(v, "%31s", r->against);
+    if ((v = field(d, "n"))) r->frames = strtoull(v, NULL, 10);
+    if ((v = field(d, "agree"))) r->agree = strtoull(v, NULL, 10);
+    if ((v = field(d, "differ"))) r->differ = strtoull(v, NULL, 10);
+    if ((v = field(d, "dropped"))) r->dropped = strtoull(v, NULL, 10);
+    if ((v = field(d, "err"))) r->errors = strtoull(v, NULL, 10);
+    if ((v = field(d, "queued"))) r->queued = (uint32_t)strtoul(v, NULL, 10);
+    if ((v = field(d, "p99_us"))) r->p99_us = (uint32_t)strtoul(v, NULL, 10);
+    if ((v = field(d, "k"))) r->classes = (uint32_t)strtoul(v, NULL, 10);
+    if ((v = field(d, "dmax"))) r->max_diff = (float)strtod(v, NULL);
+    if (r->classes > 8) r->classes = 8;
+    for (uint32_t i = 0; i < r->classes; i++) {
+        char q[16];
+        snprintf(q, sizeof(q), "?r%u", i);
+        if (pkg_op(c, AIP_PKG_SHADOW, NULL, name, q, &m) != SCOREAI_EOK) break;
+        put(d, sizeof(d), m.detail);
+        const char *p = strchr(d, ' ');
+        for (uint32_t k = 0; p && k < r->classes; k++) {
+            char *end;
+            r->matrix[i][k] = (uint32_t)strtoul(p, &end, 10);
+            p = end;
+        }
+    }
+    return SCOREAI_EOK;
+}
+
 int scoreai_pkg_list(scoreai_t c, uint32_t index, scoreai_pkg_info_t *info, uint32_t *count)
 {
     if (!c) return SCOREAI_EINVAL;
@@ -797,7 +861,7 @@ const char *scoreai_pkg_strerror(int e)
         "OK", "INVALID_PACKAGE", "IDENTITY_CONFLICT", "STORAGE_ERROR", "NOT_FOUND",
         "SIGNATURE_INVALID", "HASH_MISMATCH", "RUNTIME_INCOMPATIBLE", "NOT_VERIFIED",
         "NO_ROLLBACK_TARGET", "ROLLBACK_FORBIDDEN", "NO_ACTIVE_VERSION",
-        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED", "VERSION_IN_USE"
+        "VERSION_UNSATISFIED", "INVALID_ARGUMENT", "BUDGET_EXCEEDED", "VERSION_IN_USE", "SHADOW_PENDING"
     };
     return (e >= 0 && e < (int)(sizeof(n) / sizeof(n[0]))) ? n[e] : "UNKNOWN";
 }

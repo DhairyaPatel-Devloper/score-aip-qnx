@@ -106,6 +106,13 @@ model on the machine. Applications call it through `libscoreai`.
   condition: out-of-range speeds caught every time, wider roads 96%, spray
   32%, 0.1% false alarms. A client or the integrator can have such inputs
   refused before the model runs.
+- **A new model proves itself in shadow before it drives:** `scoreai pkg
+  shadow perception 1.1.0` gives the new version a copy of every request
+  the active one answers, on a QM worker, and it never answers; the service
+  compares the classes they pick. A deployment rule can refuse the
+  activation until it has been compared on N frames. In our drive, 1.1.0
+  compared 1,850 scans beside 1.0.0, dropped none and agreed on 87.6%,
+  while the brake loop kept every deadline.
 - **The kernel checks our numbers:** the service writes each request's
   client, start, end and deadline unblocks into the QNX kernel trace; a
   2 s `tracelogger` capture is read back by `tools/kernel_trace.py`, which
@@ -152,7 +159,7 @@ every lifecycle decision.
   on a small target without losing the way back or a version's meaning.
 - **One core, two transports:** the same core and API on Linux (UNIX socket)
   for development and CI, so the QNX build's differences are measurable.
-- **Verification:** 527 unit checks, 100,000 hostile inputs to the
+- **Verification:** 582 unit checks, 100,000 hostile inputs to the
   perception model and its domain monitor under the sanitizers, end-to-end tests of every demo, the
   codelab run in CI exactly as written (every command, every output shown),
   AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer, a fuzzer
@@ -212,7 +219,7 @@ every lifecycle decision.
   signed package with a rollback.
 - A codelab that takes a developer from a model file to a signed, deadline-
   bound, access-controlled service that says what its model was trained on,
-  in about 57 minutes. CI runs every command in it exactly as written and
+  in about 62 minutes. CI runs every command in it exactly as written and
   checks every output it shows; it is submitted to QNX's official codelabs
   (qnx/codelabs#146).
 

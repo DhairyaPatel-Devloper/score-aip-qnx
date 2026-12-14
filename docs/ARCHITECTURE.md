@@ -396,6 +396,7 @@ model files and an AI bill of materials. The service keeps its own store:
 | approve | marks a verified version last-known-good |
 | rollback | newest approved, verified predecessor; refuses to go below the signed `rollback.min_version` (`ROLLBACK_FORBIDDEN`) |
 | remove | refuses the active version and the version a rollback would select now (`VERSION_IN_USE`); keeps a removed version's aggregate hash, so register accepts that name and version again only with the same bytes; leaves the store by `rename()` before the files are deleted, and an interrupted removal finishes when the store opens (upstream finding F6) |
+| shadow | runs a verified version that is not active on copies of the active version's requests and compares (below); with `shadow_frames=N` in the deployment rule, activate refuses another version (`SHADOW_PENDING`) until it has been compared on N frames |
 | load | resolves name + constraint (`*`, `=`, `>=`, `^`) to the active version and returns its verified bytes |
 
 ### Timing admission
@@ -426,6 +427,42 @@ and fail on a slower one. On this repository's reference machine,
 perception 1.0.0 is admitted at a p99 of about 30 us of its 2 ms budget and
 `perception-xl`, an 8.5-million-parameter network made by
 `tools/make_xl_package.py` for the purpose, is refused at 8 to 16 ms.
+
+### Shadow mode: a new version proves itself on the car's own inputs
+
+A signature says who built a model and the timing admission says it is fast
+enough. Neither says it gives the right answers on the inputs this car
+sees. A shadow run does: `scoreai pkg shadow perception 1.1.0` loads the
+verified 1.1.0 next to the active 1.0.0, and from then on
+
+- every request 1.0.0 answers is copied when it is complete (input, output
+  and the deadline its client gave it) into a queue of 32 frames, so the
+  requester never waits for the shadow; a full queue drops the copy and
+  counts it;
+- a QM worker runs the copy on 1.1.0, with the time the client had given
+  1.0.0, and never sends the answer anywhere: it is compared with 1.0.0's.
+  Outputs of up to 8 float32 scores are compared by their largest score
+  (which class each picked), in a matrix of 1.0.0's class by 1.1.0's, with
+  the largest score difference; other outputs byte for byte;
+- shadow frames run between real QM requests, in slices of 2 ms at most
+  (at least one frame), so a QM lane that never empties neither starves the
+  shadow nor waits long for it. On QNX that is inside the workers'
+  `SCHED_SPORADIC` budget, like every QM request.
+
+`scoreai pkg shadow perception` shows the report; `-` stops it, and so does
+activating the version. The integrator can make it a rule: `shadow_frames=500`
+in the deployment config refuses to activate another version of that model
+until it has been compared on 500 frames beside the version now active
+(`SHADOW_PENDING`, with the count in the reply). The first version of a
+model and a rollback are never held back. The shadow lives in the
+service's memory: a restart ends it, and the frames are gathered again.
+At most four shadows run at once.
+
+In our 42 s reference drive (`demo_drive -S 1.1.0`), perception 1.1.0
+compared 1,850 scans beside 1.0.0 before the crash test, dropped none, and
+agreed on 87.6%; it most often said CAUTION where 1.0.0 said CLEAR, at
+the low speeds it was retrained for. The drive's perception deadlines held
+(`results/linux-20261213/drive-shadow-0.6.18.txt`).
 
 ### The operating domain: is this input like the training data?
 
@@ -551,7 +588,7 @@ own, and the same under `-X` (`results/onnxruntime-20261214/`).
 |---|---|
 | `load` | opening a session on a signed package |
 | `invoke` | running inference |
-| `lifecycle` | register, verify, activate, approve, rollback, remove |
+| `lifecycle` | register, verify, activate, approve, rollback, remove, shadow |
 | `admin` | developer-mode loads of unsigned models |
 
 On QNX (`SECPOL=1`, the default) these are permissions of the custom secpol

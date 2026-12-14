@@ -856,6 +856,200 @@ static void test_monitor_core(const char *fx)
     }
 }
 
+/* Shadow mode: a verified version runs on copies of the active version's
+ * requests in the QM lane, never answers, and is compared with it; a rule can
+ * ask for N compared frames before the version may be activated. */
+static int pkg_op(aip_core_t *k, uint32_t op, const char *name, const char *version, aip_msg_pkg_t *m)
+{
+    memset(m, 0, sizeof(*m));
+    m->op = op;
+    snprintf(m->name, sizeof(m->name), "%s", name);
+    snprintf(m->version, sizeof(m->version), "%s", version);
+    return aip_core_pkg(k, m);
+}
+
+static long report_field(const char *detail, const char *key)
+{
+    char want[32];
+    snprintf(want, sizeof(want), " %s=", key);
+    char padded[200];
+    snprintf(padded, sizeof(padded), " %s", detail);
+    const char *p = strstr(padded, want);
+    return p ? strtol(p + strlen(want), NULL, 10) : -1;
+}
+
+static long shadow_frames_seen(aip_core_t *k, const char *name, aip_msg_pkg_t *m)
+{
+    for (int i = 0; i < 300; i++) {             /* the QM worker catches up within 3 s */
+        pkg_op(k, AIP_PKG_SHADOW, name, "?", m);
+        long n = report_field(m->detail, "n"), queued = report_field(m->detail, "queued");
+        if (queued == 0) return n;
+        usleep(10000);
+    }
+    return report_field(m->detail, "n");
+}
+
+static void test_shadow(const char *fx)
+{
+    if (!fx) return;
+    char p10[512], p11[512], pl10[512], pl11[512], trust[512];
+    snprintf(p10, sizeof(p10), "%s/pkgs/perception-1.0.0", fx);
+    snprintf(p11, sizeof(p11), "%s/pkgs/perception-1.1.0", fx);
+    snprintf(pl10, sizeof(pl10), "%s/pkgs/planner-1.0.0", fx);
+    snprintf(pl11, sizeof(pl11), "%s/pkgs/planner-1.1.0", fx);
+    snprintf(trust, sizeof(trust), "%s/trust", fx);
+    if (access(p11, F_OK) != 0) { CHECK(0, "fixture %s", p11); return; }
+    uint8_t *tv = NULL;
+    size_t tvn = 0;
+    if (aip_read_file("models/src/perception-1.1.0/testvec.bin", 1u << 22, &tv, &tvn) != 0 || tvn < 12) {
+        CHECK(0, "read the perception test vectors");
+        return;
+    }
+    uint32_t hdr[3];
+    memcpy(hdr, tv, sizeof(hdr));
+    const float *X = (const float *)(tv + 12);
+    char store[200], conf[256], cmd[600];
+    snprintf(store, sizeof(store), "/tmp/aip-shadow-test-%d", (int)getpid());
+    snprintf(conf, sizeof(conf), "%s.conf", store);
+    FILE *f = fopen(conf, "w");
+    CHECK(f != NULL, "write %s", conf);
+    if (!f) { free(tv); return; }
+    fprintf(f, "perception safety shadow_frames=50\nplanner qm\n");
+    fclose(f);
+    aip_core_config_t cfg = { 0 };
+    cfg.store_dir = store;
+    cfg.trust_dir = trust;
+    cfg.deploy_conf = conf;
+    cfg.max_sessions_per_conn = 4;
+    cfg.qm = (aip_qm_sched_t){ .workers = 1, .hi_prio = 10, .lo_prio = 2, .budget_us = 20000, .period_us = 100000 };
+    aip_core_t *k = aip_core_create(&cfg);
+    CHECK(k != NULL, "core with a shadow rule");
+    if (!k) { free(tv); return; }
+    core = k;                                     /* run_wait() submits to it */
+    aip_msg_pkg_t m;
+    const char *paths[] = { p10, p11, pl10, pl11 };
+    for (int i = 0; i < 4; i++) {
+        memset(&m, 0, sizeof(m));
+        m.op = AIP_PKG_REGISTER;
+        aip_strlcpy(m.path, paths[i], sizeof(m.path));
+        CHECK((aip_core_pkg(k, &m)) == (SCOREAI_EOK), "register %s %s", m.out_name, m.out_version);
+        char n[AIP_NAME_MAX], v[AIP_VER_MAX];
+        aip_strlcpy(n, m.out_name, sizeof(n));
+        aip_strlcpy(v, m.out_version, sizeof(v));
+        CHECK((pkg_op(k, AIP_PKG_VERIFY, n, v, &m)) == (SCOREAI_EOK), "verify %s %s", n, v);
+    }
+    CHECK_EQ(pkg_op(k, AIP_PKG_SHADOW, "perception", "1.1.0", &m), SCOREAI_EVERIFY,
+             "no shadow without an active version to compare with");
+    CHECK_EQ(m.pkg_error, AIP_PKGE_NO_ACTIVE_VERSION, "NO_ACTIVE_VERSION");
+    CHECK_EQ(pkg_op(k, AIP_PKG_ACTIVATE, "perception", "1.0.0", &m), SCOREAI_EOK,
+             "the first version is activated without a shadow run: there is nothing to compare it with");
+    CHECK_EQ(pkg_op(k, AIP_PKG_APPROVE, "perception", "1.0.0", &m), SCOREAI_EOK, "and approved as last-known-good");
+    CHECK_EQ(pkg_op(k, AIP_PKG_ACTIVATE, "perception", "1.1.0", &m), SCOREAI_EVERIFY,
+             "1.1.0 is refused before it has run in shadow");
+    CHECK_EQ(m.pkg_error, AIP_PKGE_SHADOW_PENDING, "SHADOW_PENDING");
+    CHECK(strstr(m.detail, "not run in shadow") && strstr(m.detail, "50"), "and the reply says why: %s", m.detail);
+    CHECK_EQ(pkg_op(k, AIP_PKG_SHADOW, "perception", "1.0.0", &m), SCOREAI_EVERIFY,
+             "the active version cannot shadow itself");
+    CHECK((m.pkg_error) == (AIP_PKGE_INVALID_ARGUMENT), "INVALID_ARGUMENT: %s", m.detail);
+    CHECK_EQ(pkg_op(k, AIP_PKG_SHADOW, "perception", "9.9.9", &m), SCOREAI_EVERIFY, "an unknown version");
+    CHECK_EQ(m.pkg_error, AIP_PKGE_NOT_FOUND, "NOT_FOUND");
+    CHECK((pkg_op(k, AIP_PKG_SHADOW, "perception", "1.1.0", &m)) == (SCOREAI_EOK), "1.1.0 shadows 1.0.0: %s", m.detail);
+    CHECK(strstr(m.detail, "1.1.0") && strstr(m.detail, "1.0.0") && strstr(m.detail, "never answers"),
+          "the reply says what a shadow does: %s", m.detail);
+
+    aip_conn_t *c = NULL;
+    {
+        aip_client_id_t id = { 400, getuid(), getgid() };
+        c = aip_conn_open(k, &id);
+    }
+    aip_msg_load_t lm;
+    memset(&lm, 0, sizeof(lm));
+    snprintf(lm.name, sizeof(lm.name), "%s", "perception");
+    CHECK_EQ(aip_core_load(k, c, &lm), SCOREAI_EOK, "load perception");
+    CHECK(strcmp(lm.version, "1.0.0") == 0, "clients get the active 1.0.0, not the shadow: %s", lm.version);
+    uint32_t sent = 0, right = 0;
+    for (uint32_t i = 0; i < 80; i++) {
+        tjob_t t;
+        tjob_init(&t, c, lm.session_id, X + (size_t)(i % hdr[0]) * hdr[1], hdr[1] * 4, 0, 0);
+        if (run_wait(&t) == SCOREAI_EOK && t.job.out_len == 16) sent++;
+        right += t.job.out_len == 16;
+        if (i % 8 == 7) usleep(2000);            /* a 50 Hz loop leaves time between frames */
+    }
+    CHECK_EQ(sent, 80, "80 requests answered by 1.0.0");
+    long n = shadow_frames_seen(k, "perception", &m);
+    long agree = report_field(m.detail, "agree"), differ = report_field(m.detail, "differ");
+    long dropped = report_field(m.detail, "dropped"), errs = report_field(m.detail, "err");
+    CHECK(n + dropped == 80 && n >= 50, "every request reached the shadow or was counted as dropped: %s", m.detail);
+    CHECK(agree + differ == n && agree > 0, "each compared frame agrees or differs: %s", m.detail);
+    CHECK_EQ(errs, 0, "the shadow ran every frame");
+    CHECK_EQ(report_field(m.detail, "k"), 4, "compared class by class (4 scores)");
+    CHECK_EQ(report_field(m.detail, "on"), 1, "still watching");
+    long rows = 0;
+    for (int r = 0; r < 4; r++) {
+        pkg_op(k, AIP_PKG_SHADOW, "perception", r == 0 ? "?r0" : r == 1 ? "?r1" : r == 2 ? "?r2" : "?r3", &m);
+        long a, b, cc, d;
+        CHECK(sscanf(m.detail, "r=%*d %ld %ld %ld %ld", &a, &b, &cc, &d) == 4, "matrix row %d: %s", r, m.detail);
+        rows += a + b + cc + d;
+    }
+    CHECK_EQ(rows, n, "the matrix holds every compared frame (active class by shadow class)");
+
+    CHECK((pkg_op(k, AIP_PKG_ACTIVATE, "perception", "1.1.0", &m)) == (SCOREAI_EOK),
+             "after %ld frames in shadow, 1.1.0 may be activated", n);
+    pkg_op(k, AIP_PKG_SHADOW, "perception", "?", &m);
+    CHECK((report_field(m.detail, "on")) == (0), "activated: it stops watching, its record stays: %s", m.detail);
+    CHECK((report_field(m.detail, "n")) == (n), "with its %ld frames", n);
+    CHECK_EQ(pkg_op(k, AIP_PKG_ROLLBACK, "perception", "", &m), SCOREAI_EOK, "a rollback is never held back");
+    CHECK(strcmp(m.out_version, "1.0.0") == 0, "back to 1.0.0");
+    aip_conn_close(k, c);
+
+    /* a QM model: outputs compared byte for byte, frames from the QM workers */
+    CHECK_EQ(pkg_op(k, AIP_PKG_ACTIVATE, "planner", "1.0.0", &m), SCOREAI_EOK, "planner 1.0.0 active");
+    CHECK_EQ(pkg_op(k, AIP_PKG_SHADOW, "planner", "1.1.0", &m), SCOREAI_EOK, "planner 1.1.0 in shadow");
+    {
+        aip_client_id_t id = { 401, getuid(), getgid() };
+        c = aip_conn_open(k, &id);
+    }
+    memset(&lm, 0, sizeof(lm));
+    snprintf(lm.name, sizeof(lm.name), "%s", "planner");
+    CHECK_EQ(aip_core_load(k, c, &lm), SCOREAI_EOK, "load the planner");
+    const char *scene = "SCENE pedestrian 18m ego 42kmh wet";
+    for (int i = 0; i < 3; i++) {
+        tjob_t t;
+        tjob_init(&t, c, lm.session_id, scene, (uint32_t)strlen(scene), 0, 0);
+        CHECK((run_wait(&t)) == (SCOREAI_EOK), "planner request %d", i);
+    }
+    n = shadow_frames_seen(k, "planner", &m);
+    CHECK((n) == (3), "three planner requests reached the shadow: %s", m.detail);
+    CHECK_EQ(report_field(m.detail, "k"), 0, "text outputs are compared byte for byte");
+    CHECK_EQ(pkg_op(k, AIP_PKG_SHADOW, "planner", "-", &m), SCOREAI_EOK, "stop the planner's shadow");
+    {
+        tjob_t t;
+        tjob_init(&t, c, lm.session_id, scene, (uint32_t)strlen(scene), 0, 0);
+        run_wait(&t);
+    }
+    usleep(50000);
+    pkg_op(k, AIP_PKG_SHADOW, "planner", "?", &m);
+    CHECK(report_field(m.detail, "on") == 0 && report_field(m.detail, "n") == 3,
+          "stopped: no new frames, the record stays: %s", m.detail);
+    aip_conn_close(k, c);
+    aip_core_destroy(k);
+    core = NULL;
+
+    /* without QM workers there is nothing to run a shadow on */
+    cfg.qm.workers = 0;
+    k = aip_core_create(&cfg);
+    CHECK(k != NULL, "core without QM workers");
+    if (k) {
+        CHECK((pkg_op(k, AIP_PKG_SHADOW, "perception", "1.1.0", &m)) == (SCOREAI_EVERIFY),
+                 "a shadow is refused without QM workers: %s", m.detail);
+        CHECK(strstr(m.detail, "QM worker") != NULL, "and the reply says why: %s", m.detail);
+        aip_core_destroy(k);
+    }
+    free(tv);
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s' '%s'", store, conf);
+    CHECK(system(cmd) == 0, "clean up %s", store);
+}
+
 int main(int argc, char **argv)
 {
     planner_path = argc > 1 ? argv[1] : "models/src/planner-1.0.0/planner.aipl";
@@ -886,6 +1080,7 @@ int main(int argc, char **argv)
     test_monitor_unit();
     test_monitor_parser_fuzz();
     test_monitor_core(fixtures);
+    test_shadow(fixtures);
     aip_rmtree(store);
     return t_done("test_core");
 }

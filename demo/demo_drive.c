@@ -20,12 +20,17 @@
  *          the approved last-known-good 1.0.0
  *    33 s  blinds the sensor for 1.5 s                       -> SENSOR_FAULT,
  *          minimal-risk stop
+ * With -S 1.1.0, perception 1.1.0 runs in shadow from the start: every scan
+ * perception 1.0.0 answers is copied to 1.1.0 on a QM worker, which never
+ * answers, and the end of the drive says where the two agreed and differed;
+ * the brake loop never waits for the shadow.
  * while the dashboard shows perception latency, deadline misses, plans
  * (full or partial), model versions and every lifecycle decision.
  *
  *   demo_drive [-P pkg_dir] [-t seconds] [-n assistants] [-d plan_deadline_ms]
  *              [-p perception_prio] [-H port] [-R hz] [-j] [-q] [-a] [-l] [-T tag]
  *     -P  package directory (installs perception and planner 1.0.0 first)
+ *     -S  run that version of perception (from -P) in shadow during the drive
  *     -H  serve the dashboard over HTTP from this process (browser view)
  *     -R  terminal refresh rate (default 10; use 2 on a serial console)
  *     -j  print one JSON state line every 100 ms (for traces and replays)
@@ -106,7 +111,7 @@ static double g_t0_s;
 static int g_assistants = 2, g_plan_deadline = 400, g_prio = 30, g_seconds = 45;
 static int g_json, g_quiet, g_ascii, g_loop, g_port, g_render_hz = 10;
 static double g_kill_at;            /* -K: SIGKILL the service at this time (s), 0 = never */
-static const char *g_pkgs, *g_tag = "drive";
+static const char *g_pkgs, *g_tag = "drive", *g_shadow;
 
 static double now_s(void) { return (double)scoreai_clock_ns() / 1e9 - g_t0_s; }
 
@@ -155,6 +160,76 @@ static void attack(scoreai_t c, const char *sub, const char *what)
         event("breach", "ACCEPTED %s %s (%s): THIS IS A BUG", name, v, what);
     else
         event("reject", "refused %s %s at %s: %s (%s)", name, v, stage, scoreai_pkg_strerror(pe), what);
+}
+
+/* -S: perception <version> from the package directory runs in shadow beside
+ * 1.0.0 for the whole drive. The shadow lives in the service's memory, so a
+ * crash ends it: its report is taken before the crash test (-K). */
+static int g_shadow_on, g_shadow_have;
+static scoreai_shadow_report_t g_shadow_rep;
+
+static void shadow_begin(scoreai_t c, const char *version)
+{
+    char dir[512], name[64], v[32];
+    snprintf(dir, sizeof(dir), "%s/perception-%s", g_pkgs, version);
+    int pe = 0, rc = scoreai_pkg_register(c, dir, name, sizeof(name), v, sizeof(v), &pe);
+    if (rc == SCOREAI_EOK) rc = scoreai_pkg_verify(c, "perception", version, &pe);
+    if (rc == SCOREAI_EOK) rc = scoreai_pkg_shadow(c, "perception", version, &pe);
+    if (rc == SCOREAI_EOK) g_shadow_on = 1;
+    else fprintf(stderr, "shadow perception %s: %s (%s %s)\n", version, scoreai_strerror(rc),
+                 scoreai_pkg_strerror(pe), scoreai_pkg_detail(c));
+}
+
+static void shadow_event(const scoreai_shadow_report_t *rp)
+{
+    scoreai_shadow_report_t r = *rp;
+    static const char *cls[] = { "CLEAR", "CAUTION", "BRAKE", "SENSOR_FAULT" };
+    uint32_t top = 0, ti = 0, tk = 0;                /* the commonest disagreement */
+    for (uint32_t i = 0; i < r.classes && i < 4; i++)
+        for (uint32_t k = 0; k < r.classes && k < 4; k++)
+            if (i != k && r.matrix[i][k] > top) { top = r.matrix[i][k]; ti = i; tk = k; }
+    if (top)
+        event("shadow", "shadow: perception %s agreed with %s on %llu of %llu scans (%.1f%%); most often %s where %s "
+              "said %s (%u)", r.version, r.against, (unsigned long long)r.agree, (unsigned long long)r.frames,
+              100.0 * (double)r.agree / (double)r.frames, cls[tk], r.against, cls[ti], top);
+    else
+        event("shadow", "shadow: perception %s agreed with %s on all %llu scans", r.version, r.against,
+              (unsigned long long)r.frames);
+}
+
+/* Keeps the latest shadow report, once a second, so the one from before a
+ * crash survives it, and puts it on the timeline shortly before the crash
+ * test or the end of the drive. */
+static void *shadow_thread(void *arg)
+{
+    (void)arg;
+    scoreai_t c = demo_open();
+    double t_rep = (g_seconds < TIMELINE_S ? g_seconds : TIMELINE_S) - 1.5;
+    if (g_kill_at > 1.0 && g_kill_at - 1.0 < t_rep) t_rep = g_kill_at - 1.0;
+    int told = 0;
+    while (!atomic_load(&g_stop)) {
+        scoreai_shadow_report_t r;
+        int pe = 0;
+        if (scoreai_pkg_shadow_report(c, "perception", &r, &pe) == SCOREAI_EOK && r.frames) {
+            pthread_mutex_lock(&G.mtx);
+            g_shadow_rep = r;
+            g_shadow_have = 1;
+            pthread_mutex_unlock(&G.mtx);
+        }
+        if (!told && now_s() >= t_rep) {
+            told = 1;
+            pthread_mutex_lock(&G.mtx);
+            scoreai_shadow_report_t last = g_shadow_rep;
+            int have = g_shadow_have;
+            pthread_mutex_unlock(&G.mtx);
+            if (have) shadow_event(&last);
+        }
+        double next = now_s() + 1.0;
+        if (!told && next > t_rep) next = t_rep;
+        while (!atomic_load(&g_stop) && now_s() < next) demo_sleep_ms(20);
+    }
+    scoreai_close(c);
+    return NULL;
 }
 
 static void sleep_to(double t_s)
@@ -653,13 +728,15 @@ static void usage(void)
 {
     fprintf(stderr, "usage: demo_drive [-P pkg_dir] [-t seconds] [-n assistants] [-d plan_deadline_ms]\n"
                     "                  [-p prio] [-H port] [-R hz] [-j] [-q] [-a] [-l] [-T tag] [-K kill_at_s]\n"
-                    "  -K  crash test: SIGKILL the (supervised) service at this time\n");
+                    "                  [-S shadow_version]\n"
+                    "  -K  crash test: SIGKILL the (supervised) service at this time\n"
+                    "  -S  run this perception version from -P in shadow beside 1.0.0 during the drive\n");
 }
 
 int main(int argc, char **argv)
 {
     int opt;
-    while ((opt = getopt(argc, argv, "P:t:n:d:p:H:R:jqalT:K:h")) != -1) {
+    while ((opt = getopt(argc, argv, "P:t:n:d:p:H:R:jqalT:K:S:h")) != -1) {
         switch (opt) {
         case 'P': g_pkgs = optarg; break;
         case 't': g_seconds = atoi(optarg); break;
@@ -674,6 +751,7 @@ int main(int argc, char **argv)
         case 'l': g_loop = 1; break;
         case 'T': g_tag = optarg; break;
         case 'K': g_kill_at = atof(optarg); break;
+        case 'S': g_shadow = optarg; break;
         default: usage(); return opt == 'h' ? 0 : 2;
         }
     }
@@ -696,6 +774,7 @@ int main(int argc, char **argv)
         install(c, dir, 1, NULL, 0);
         snprintf(dir, sizeof(dir), "%s/planner-1.0.0", g_pkgs);
         install(c, dir, 1, NULL, 0);
+        if (g_shadow) shadow_begin(c, g_shadow);
     }
     scoreai_session_t ps;
     scoreai_model_info_t pinfo;
@@ -715,9 +794,12 @@ int main(int argc, char **argv)
     if (g_port && drive_http_start(g_port) != 0) fprintf(stderr, "http: cannot listen on %d\n", g_port);
 
     g_t0_s = (double)scoreai_clock_ns() / 1e9;
-    pthread_t ui, plan, ops, kt, as[8];
+    if (g_shadow_on)
+        event("shadow", "perception %s runs in shadow beside %s: it sees every scan and never answers", g_shadow,
+              G.ver_perc);
+    pthread_t ui, plan, ops, kt, shw, as[8];
     /* join only the threads that started (g_kill_at and g_pkgs are globals) */
-    int kt_on = 0, ops_on = 0, n_as = 0;
+    int kt_on = 0, ops_on = 0, shw_on = 0, n_as = 0;
     if (pthread_create(&ui, NULL, ui_thread, NULL) != 0 ||
         pthread_create(&plan, NULL, planner_thread, NULL) != 0) {
         fprintf(stderr, "demo_drive: cannot start threads\n");
@@ -725,6 +807,7 @@ int main(int argc, char **argv)
     }
     if (g_kill_at > 0) kt_on = pthread_create(&kt, NULL, kill_thread, NULL) == 0;
     if (g_pkgs) ops_on = pthread_create(&ops, NULL, ops_thread, NULL) == 0;
+    if (g_shadow_on) shw_on = pthread_create(&shw, NULL, shadow_thread, NULL) == 0;
     for (int i = 0; i < g_assistants; i++)
         if (pthread_create(&as[n_as], NULL, assistant_thread, (void *)(uintptr_t)(i + 1)) == 0) n_as++;
     event("info", "perception %s (safety, prio %d) and planner (QM) loaded; %d assistant client%s",
@@ -830,21 +913,45 @@ int main(int argc, char **argv)
     if (kt_on) pthread_join(kt, NULL);
     pthread_join(plan, NULL);
     if (ops_on) pthread_join(ops, NULL);
+    if (shw_on) pthread_join(shw, NULL);
     for (int i = 0; i < n_as; i++) pthread_join(as[i], NULL);
     drive_http_stop();
 
     pstats_t fs;
     pstats(&fs);
+    scoreai_shadow_report_t sr;
+    memset(&sr, 0, sizeof(sr));
+    int spe = 0;
+    if (g_shadow_on) {
+        /* the latest report: now, or the one kept from before a crash ended the shadow */
+        if (scoreai_pkg_shadow_report(c, "perception", &sr, &spe) != SCOREAI_EOK || !sr.frames) {
+            pthread_mutex_lock(&G.mtx);
+            if (g_shadow_have) sr = g_shadow_rep;
+            pthread_mutex_unlock(&G.mtx);
+        }
+        if (sr.frames)
+            printf("\nshadow: perception %s beside %s: %llu scans compared, %llu agree, %llu differ, %llu dropped, "
+                   "p99 %.2f ms\n", sr.version, sr.against, (unsigned long long)sr.frames,
+                   (unsigned long long)sr.agree, (unsigned long long)sr.differ, (unsigned long long)sr.dropped,
+                   sr.p99_us / 1000.0);
+        else
+            printf("\nshadow: no report (the service restarted before the first one was kept)\n");
+    }
     pthread_mutex_lock(&G.mtx);
     printf("\nRESULT tag=%s os=%s demo=drive seconds=%.1f perception_n=%llu p50_us=%.1f p99_us=%.1f max_us=%.1f "
            "misses=%llu jitter_p99_us=%.1f jitter_max_us=%.1f collisions=%u plans=%u full=%u partial=%u "
            "timeout=%u assistants=%d assistant_reqs=%u rt_prio=%d restarts=%u outage_ms=%.1f unavail=%u "
-           "model_p50_us=%.1f ipc_p50_us=%.1f dom_frames=%u dom_held=%u\n",
+           "model_p50_us=%.1f ipc_p50_us=%.1f dom_frames=%u dom_held=%u",
            g_tag, G.os, G.sc.t, (unsigned long long)G.lat_n, (double)fs.p50 / 1e3, (double)fs.p99 / 1e3,
            (double)G.lat_max / 1e3, (unsigned long long)G.misses, (double)fs.jit_p99 / 1e3,
            (double)G.jit_max / 1e3, G.sc.collisions, G.plan_n, G.plan_full,
            G.plan_partial, G.plan_timeout, g_assistants, G.load_reqs, G.prio_ok, G.restarts, G.outage_ms,
            G.unavail, (double)fs.model_p50 / 1e3, (double)fs.ipc_p50 / 1e3, G.dom_frames, G.dom_held_n);
+    if (g_shadow_on)
+        printf(" shadow_n=%llu shadow_agree=%llu shadow_differ=%llu shadow_dropped=%llu shadow_p99_us=%u",
+               (unsigned long long)sr.frames, (unsigned long long)sr.agree, (unsigned long long)sr.differ,
+               (unsigned long long)sr.dropped, sr.p99_us);
+    printf("\n");
     int ok = G.misses == 0 && G.sc.collisions == 0;
     pthread_mutex_unlock(&G.mtx);
     scoreai_unload(c, ps);
