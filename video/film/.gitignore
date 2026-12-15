@@ -42,3 +42,5 @@ brand/ph/
 scenes/title4/plate.jpg
 scenes/endcard2/plate.jpg
 brand/bg_plate.jpg
+# the Devpost thumbnail base, made by scenes/devthumb/make_bg.py
+scenes/devthumb/bg.jpg

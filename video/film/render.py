@@ -19,6 +19,7 @@ ap.add_argument("--scale", type=float, default=1.0)
 ap.add_argument("--map", default="")
 ap.add_argument("--out")
 ap.add_argument("--still", type=float, action="append", help="write a PNG of this scene time and stop")
+ap.add_argument("--size", default="1920x1080", help="page size, WxH (a thumbnail is 1800x1200)")
 a = ap.parse_args()
 scene = os.path.abspath(a.scene)
 sid = os.path.basename(scene.rstrip("/"))
@@ -52,7 +53,8 @@ os.makedirs(os.path.dirname(out), exist_ok=True)
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--force-color-profile=srgb", "--hide-scrollbars"])
-    pg = b.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=1)
+    W_, H_ = (int(v) for v in a.size.split("x"))
+    pg = b.new_page(viewport={"width": W_, "height": H_}, device_scale_factor=1)
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
