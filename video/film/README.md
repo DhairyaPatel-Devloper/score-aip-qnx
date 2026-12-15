@@ -1,0 +1,65 @@
+# The Twinlane film
+
+A 2:53 film for the QNX Global Hackathon: the problem first, then Twinlane, then why QNX. Every number
+in it comes from a primary source or from our own QNX run, and it says so on screen.
+
+| Part | Time | What it shows |
+|---|---|---|
+| The moment | 0:00 | A person steps off the kerb 31 m ahead of a car doing 61 km/h: 1.8 s (illustration) |
+| Why it matters | 0:16 | WHO road deaths, what automatic braking does (IIHS), the law (EU, US), what a delay costs |
+| The problem | 0:42 | Many computers become one; the brake's AI gets an LLM neighbour; Mars Pathfinder, 1997 (chalk diagrams) |
+| Twinlane | 1:07 | Two AI models on one QNX computer, each in its own lane |
+| Proof | 1:21 | Real output of the QNX run: QNX OS 8.0, built with qcc, one command, 26 of 26 steps |
+| The drive | 1:32 | The drive recorded on QNX OS 8.0, replayed in the real dashboard: the brake, the kill, back in 49 ms |
+| Why QNX | 1:53 | Same code on Linux and on QNX: priority 30 against 0, the co-pilot at 20% against 8% |
+| Kernel rules | 2:17 | Kernel deadlines, a kernel budget, signed models, the microkernel cleaning up |
+| The numbers | 2:30 | 0 of 100 brake requests preempted in QNX's kernel trace; QNX in 275M+ vehicles |
+| The close | 2:42 | The car stops in time. The brake never waits. |
+
+The voices are Sarvam's Bulbul v4 (`shubh_enhi_banking` for the story, `aparna_en_edtech` for the guide).
+The music and the sound are made in code (`audio/score.py`). Several scenes are built on getdesign.md
+video templates; the rest (the street, the proof, the drive, the race, the Mars diagram) are ours.
+
+## What is real, and what is not
+
+- Real: QNX OS 8.0 in QEMU on a laptop, the binaries built with qcc, the drive and every measurement,
+  all from [results/qnx-20261214-2025](../../results/qnx-20261214-2025/). The Linux figures are from
+  [results/linux-20261213](../../results/linux-20261213/), with the same code.
+- Not real: the car and its sensor are simulated; the street scenes and chalk diagrams are illustrations
+  and are labelled so. Twinlane is a research prototype, not a certified safety system. The end card says so.
+- Both systems met every brake deadline in our test. The film says this on screen and never claims Linux
+  missed one; it shows only what we measured as different (the priority the brake is served at, and the
+  co-pilot's share beside a CPU hog).
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `script.json` | The narration, scene by scene, with each scene's template and minimum length |
+| `voice/` | `make_voice.py` voices each changed line with Sarvam (`sarvam_tts.py`), trims it and writes `lines.json`; `stt_check.py` reads the clips back with Sarvam speech-to-text to check the words |
+| `timeline.py` | Sets every scene's length from its voice lines and writes `timeline.json` and each scene's `cues.js` |
+| `scenes/` | Our own scenes, and `build_*.py`, which restyle the templates and put our words and timings in them |
+| `render.py`, `render_all.py` | Film each scene frame by frame in Chrome (every frame is a pure function of time), with transition handles |
+| `audio/` | `score.py` (music and effects from the timeline) and `mix.py` (voice, ducked music, -15 LUFS) |
+| `captions.py` | `captions.srt` for YouTube and the burned-in captions, from the same text and timings |
+| `assemble.py` | Joins the scenes with transitions, burns the captions and adds the mix |
+| `YOUTUBE.md` | Title, description, chapters and sources for the upload |
+
+## Rebuild it
+
+You need Python 3 with Playwright, Chrome, ffmpeg, fontTools, a Sarvam API key, and the getdesign.md
+templates website-kit-94, -104, -124, -128 and -150 in `templates/` (a paid download, not in this repo).
+
+```sh
+cd video/film && ./setup.sh
+export SARVAM_API_KEY=...            # or put it in video/film/.sarvam_key (ignored by git)
+python3 voice/make_voice.py          # only changed lines are voiced again
+python3 timeline.py
+for b in scenes/build_*.py; do python3 "$b"; done
+python3 render_all.py                # skips scenes already rendered; pass names to re-render them
+python3 audio/score.py && python3 audio/mix.py
+python3 captions.py && python3 assemble.py   # out/twinlane-film.mp4
+```
+
+To change one line: edit `script.json`, then run `voice/make_voice.py`, `timeline.py`, and
+`render_all.py <scene>` for the scenes whose times moved, then the audio, captions and assembly steps.
