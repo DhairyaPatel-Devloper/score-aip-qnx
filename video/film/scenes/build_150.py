@@ -38,7 +38,7 @@ for a, b in rep:
 HOOK = """
 (() => {
   // film time -> template time: the count and pill on the first line, then the line-chart number on the second
-  const MAP = [[0, 0], [0.3, 0.05], [1.9, 0.95], [2.3, 1.3], [3.0, 1.95], [6.25, 2.85], [6.251, 15.98], [7.4, 16.3], [8.4, 16.65], [10.0, 17.7], [12.4, 18.0]]
+  const MAP = [[0, 0], [0.3, 0.05], [1.9, 0.95], [2.3, 1.3], [3.0, 1.95], [5.9, 2.85], [5.901, 15.98], [7.0, 16.3], [8.0, 16.65], [9.6, 17.7], [12.0, 18.0]]
   const remap = (t) => { if (t <= MAP[0][0]) return MAP[0][1]; for (let i = 1; i < MAP.length; i++) if (t <= MAP[i][0]) { const [a, A] = MAP[i - 1], [b, B] = MAP[i]; return A + (B - A) * (t - a) / (b - a) } return MAP[MAP.length - 1][1] }
   window.__render = (vt) => window.dispatchEvent(new CustomEvent('hf-seek', { detail: { time: remap(vt) } }))
 })()

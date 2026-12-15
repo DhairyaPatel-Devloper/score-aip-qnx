@@ -78,21 +78,12 @@ build("mind", dict(base, status=["navigating", "answering", "talking"], ask="Wha
         }
 """)
 
+REVEAL_SRC = '\nr2 = next(l for l in rv["lines"] if l["id"] == "reveal2")\ncaps = ["Two AI models on one QNX computer, each in its own lane.", "The brake\'s lane has no queue.",\n        "The co-pilot\'s lane gets a fixed slice of one CPU,", "and no more."]\nct = phrase_times([r2["start"] - rv["start"], r2["end"] - rv["start"]], caps)\nbuild("reveal", dict(base, markLine="One computer. Two lanes.", captions=caps, url="Built on QNX OS 8.0"),\n      f"""const DUR = window.SCENE.seconds\n        const T = {{\n          words: [-9, -8.9, -8.8], cut: 0.0, ask: -9,\n          markLine: 0.12, cursor: [0.12, 0.6], press: 0.66, light: [0.72, 1.16], lineOut: [1.05, 1.25],\n          fly: [1.22, 1.66], slide: [1.42, 1.84], caps: {json.dumps(ct)}, url: {ct[0] + 0.6}, sheens: [2.6, 6.2, 9.8],\n        }}\n""")\n\n'
 # reveal: the mark lights, Twinlane slides in, captions follow the second line
 cue = json.load(open(os.path.join(HERE, "..", "timeline.json")))
-rv = next(s for s in cue["scenes"] if s["id"] == "reveal")
-r2 = next(l for l in rv["lines"] if l["id"] == "reveal2")
-caps = ["Two AI models on one QNX computer, each in its own lane.", "The brake's lane has no queue.",
-        "The co-pilot's lane gets a fixed slice of one CPU,", "and no more."]
-ct = phrase_times([r2["start"] - rv["start"], r2["end"] - rv["start"]], caps)
-build("reveal", dict(base, markLine="One computer. Two lanes.", captions=caps, url="Built on QNX OS 8.0"),
-      f"""const DUR = window.SCENE.seconds
-        const T = {{
-          words: [-9, -8.9, -8.8], cut: 0.0, ask: -9,
-          markLine: 0.12, cursor: [0.12, 0.6], press: 0.66, light: [0.72, 1.16], lineOut: [1.05, 1.25],
-          fly: [1.22, 1.66], slide: [1.42, 1.84], caps: {json.dumps(ct)}, url: {ct[0] + 0.6}, sheens: [2.6, 6.2, 9.8],
-        }}
-""")
+rv = next((s for s in cue["scenes"] if s["id"] == "reveal"), None)
+if rv is not None:
+  exec(compile(REVEAL_SRC, "reveal", "exec"))
 
 # endcard: the lockup in place, the last line, the site and the honest label
 build("endcard", dict(base, captions=["The brake never waits."], url="twinlane.dualmindlab.tech"),
@@ -102,6 +93,15 @@ build("endcard", dict(base, captions=["The brake never waits."], url="twinlane.d
           markLine: -9, cursor: [-6, -5.9], press: -5.8, light: [-5.7, -5.6], lineOut: [-5.5, -5.4],
           fly: [-0.6, -0.1], slide: [-0.05, 0.4], caps: [0.35], url: 1.0, sheens: [0.9, 3.4],
         }
+""", extra_css="""
+      .nrow { position: absolute; left: 0; width: 1920px; top: 768px; display: flex; justify-content: center; gap: 22px; }
+      .ntile { width: 372px; padding: 14px 22px 16px; border-radius: 14px; background: rgba(11,16,21,0.92); box-shadow: inset 0 0 0 1.5px #1E2730; text-align: left; box-sizing: border-box; }
+      .ntile b { display: block; font-family: var(--display); font-weight: 600; font-size: 56px; line-height: 1; color: #F3F5F6; font-variant-numeric: tabular-nums; }
+      .ntile b.y { color: #FFD400; } .ntile b.g { color: #31D07C; }
+      .ntile span { display: block; margin-top: 6px; font-family: var(--mono); font-size: 16px; color: #8A949E; white-space: nowrap; }
 """, extra_build="""        const honest = el(CAPS, 'honest', '', 'Simulated car and sensor  ·  QNX OS 8.0 in QEMU on a laptop  ·  a research prototype, not a certified safety system')
+        const nrow = el(CAPS, 'nrow', '', '')
+        const NT = [['g', '0 / 2,098', 'brake answers late'], ['', '0 / 100', 'preempted, QNX kernel trace'], ['y', '49 ms', 'back after a software crash'], ['', '26 / 26', 'steps on real QNX OS 8.0']].map(([c, v, l]) => el(nrow, 'ntile', '', `<b class="${c}">${v}</b><span>${l}</span>`))
 """, extra_render="""          honest.style.opacity = eo3((t - 1.4) / 0.6)
+          NT.forEach((e, i) => { const k = eo3((t - 0.85 - i * 0.12) / 0.5); e.style.opacity = Math.max(0, Math.min(1, k * 1.4)); e.style.transform = `translateY(${(1 - Math.max(0, Math.min(1, k))) * 16}px)` })
 """)
