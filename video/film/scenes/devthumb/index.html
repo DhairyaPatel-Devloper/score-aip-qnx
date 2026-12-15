@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · Devpost thumbnail (1800x1200)</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<style>
+  html, body { margin: 0; background: #05080B; }
+  #root { position: relative; width: 1800px; height: 1200px; overflow: hidden; }
+  #bg { position: absolute; inset: 0; width: 1800px; height: 1200px; }
+  #lock { position: absolute; left: 0; width: 1800px; top: 150px; display: flex; justify-content: center; align-items: center; gap: 46px; }
+  #lock svg { width: 196px; height: 196px; filter: drop-shadow(0 0 28px rgba(255,212,0,0.28)); }
+  #lock b { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 252px; line-height: 0.8; color: #F6F2EA; letter-spacing: -0.005em;
+            text-shadow: 0 6px 30px rgba(0,0,0,0.65), 0 0 2px rgba(0,0,0,0.4); padding-top: 18px; }
+  #tag { position: absolute; left: 0; width: 1800px; top: 418px; text-align: center; font-family: 'Barlow'; font-weight: 600; font-size: 64px;
+         color: #FFD400; text-shadow: 0 3px 22px rgba(0,0,0,0.85); letter-spacing: 0.005em; }
+</style></head>
+<body><div id="root">
+  <img id="bg" src="bg.jpg" />
+  <div id="lock">
+    <svg viewBox="0 0 64 64"><path d="M6,58 L29,58 L30.6,6 L22,6 Z" fill="#FFD400"/><path d="M35,58 L58,58 L42,6 L33.4,6 Z" fill="#F6F2EA"/></svg>
+    <b>Twinlane</b>
+  </div>
+  <div id="tag">The brake never waits</div>
+</div>
+<script>window.__render = async () => { await document.fonts.ready; await document.getElementById('bg').decode() }</script>
+</body></html>
