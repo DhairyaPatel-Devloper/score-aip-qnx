@@ -160,5 +160,11 @@
   "voice": "story",
   "text": "The brake never waits.",
   "seconds": 1.713
+ },
+ "close3": {
+  "scene": "close",
+  "voice": "story",
+  "text": "See the whole drive, live, on our site.",
+  "seconds": 3.516
  }
 }

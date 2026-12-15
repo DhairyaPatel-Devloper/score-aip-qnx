@@ -63,6 +63,17 @@ def bell(f, amp, dec=1.6):
     s = sum(np.sin(2 * np.pi * f * m * t) * w * np.exp(-t / (dec / m ** 0.5)) for m, w in ((1, 1), (2.01, 0.5), (3.02, 0.25), (4.17, 0.12)))
     s[: int(0.003 * SR)] *= np.linspace(0, 1, int(0.003 * SR)); return s * amp
 
+def road(dur, amp, f0=180.0, f1=420.0):
+    """Tyres on a wet road: noise through a slow one-pole low-pass that opens as the car passes."""
+    n = int(dur * SR); x = rng.standard_normal(n); k = np.arange(n) / n
+    fc = f0 + (f1 - f0) * np.sin(np.pi * k) ** 2; a = np.exp(-2 * np.pi * fc / SR); y = np.zeros(n); acc = 0.0
+    for i in range(n): acc = a[i] * acc + (1 - a[i]) * x[i]; y[i] = acc
+    return y * np.sin(np.pi * k) ** 0.7 * amp * 6
+def scrub(dur, amp):
+    """Braking on a wet road: a band of noise that falls in pitch and fades."""
+    n = int(dur * SR); x = rng.standard_normal(n); t = np.arange(n) / SR
+    y = x * np.sin(2 * np.pi * (1500 - 500 * t / dur) * t) ; y = np.convolve(y, np.ones(24) / 24, mode="same")
+    return y * np.exp(-t / (dur * 0.45)) * amp * 2.2
 hz = lambda n: 440 * 2 ** ((n - 69) / 12)
 CH = {"Dm": [50, 53, 57], "Bb": [46, 50, 53], "F": [53, 57, 60], "C": [48, 52, 55], "Gm": [55, 58, 62]}
 BASS = {"Dm": 38, "Bb": 34, "F": 41, "C": 36, "Gm": 43}
@@ -70,17 +81,20 @@ BEAT = 0.6; BAR = 4 * BEAT
 st = lambda sid: SC[sid]["start"]
 en = lambda sid: SC[sid]["end"]
 
-# 1 · the moment: a low drone and a heartbeat, then time stops on "1.8 seconds"
-M2 = LN["moment2"]["start"]
-add(mus, 0.0, pad(hz(38), M2 + 0.6, 0.10, bright=4), 0, 1)
-add(mus, 0.0, pad(hz(45), M2 + 0.6, 0.06, bright=3), 0.2, 1)
-for k in range(5):
-    t0 = 0.6 + k * 1.15
-    add(sfx, t0, thump(0.55)); add(sfx, t0 + 0.24, thump(0.38))
-add(sfx, M2 - 0.35, whoosh(0.5, 0.25, rise=0.85))        # the stop
-for tt in (M2 + 0.55, M2 + 1.55):
-    add(sfx, tt, tick(0.30, 2200), -0.2); add(sfx, tt + 0.5, tick(0.22, 1800), 0.2)
+# 1 · the moment: the car passes, the street, a rise as time slows, a hit when it stops, a heartbeat while it holds
+M2 = LN["moment2"]["start"]; CUT1, FREEZE = 1.9, 3.4
+add(mus, 0.0, pad(hz(38), M2 + 0.6, 0.09, bright=4), 0, 1)
+add(mus, 0.0, pad(hz(45), M2 + 0.6, 0.05, bright=3), 0.2, 1)
+add(sfx, 0.0, road(2.2, 0.20), -0.25); add(sfx, CUT1 - 0.05, thump(0.5))
+add(sfx, CUT1, whoosh(FREEZE - CUT1 + 0.1, 0.26, rise=0.97))            # time slowing
+add(sfx, FREEZE, kick(1.0)); add(sfx, FREEZE, thump(0.9)); add(sfx, FREEZE + 0.02, bell(hz(50), 0.10, 2.4))
+for k in range(4):
+    t0 = FREEZE + 0.75 + k * 0.92
+    add(sfx, t0, thump(0.5)); add(sfx, t0 + 0.22, thump(0.34))
+add(sfx, FREEZE + 0.3, tick(0.14, 1900), 0.2); add(sfx, FREEZE + 1.55, tick(0.14, 1700), -0.2)
+add(sfx, M2, kick(0.8)); add(sfx, M2 + 0.02, bell(hz(62), 0.07, 1.8))
 add(mus, M2, pad(hz(26), en("moment") - M2 + 0.8, 0.10, bright=2), 0, 1)
+add(sfx, en("moment") - 0.45, whoosh(0.8, 0.3, rise=0.6))                # out through the headlights
 
 # 2 · the title (the Day One Reel): keys while ./twinlane qnx types, a blip per row, a ping for the dot,
 # a boom into the manifesto, a whoosh on the wipe, rolling ticks under each count, pops for the pills
@@ -126,7 +140,7 @@ def progression(t_start, t_end, chords, amp_pad=0.07, amp_pl=0.05, kick_every=No
 progression(st("stakes"), st("problem") + 0.0, ["Dm", "Bb", "F", "C"], 0.055, 0.035, kick_every=4)
 progression(st("problem"), en("problem"), ["Dm", "Bb", "Gm", "C"], 0.06, 0.04, kick_every=2)
 add(sfx, st("problem") + 16.2 + 4.1, thump(0.6))                       # the Mars reset
-add(sfx, st("stakes") - 0.3, whoosh(0.7, 0.18)); add(sfx, st("problem") - 0.3, whoosh(0.6, 0.16))
+add(sfx, st("stakes") - 0.38, whoosh(0.75, 0.3, rise=0.5)); add(sfx, st("problem") - 0.4, whoosh(0.85, 0.24, rise=0.8))
 
 # 4 · the title and how it works: a lift into F major, then a calm explanation
 progression(st("title") + 0.35, en("title"), ["F", "C", "Dm", "Bb"], 0.065, 0.045, kick_every=4, octave=12)
@@ -157,17 +171,22 @@ for dt in (1.15, 3.2, 5.3, 7.6, 9.6, 11.5):
     add(sfx, st("dial") + dt, tick(0.16, 1900), 0.1)
 add(sfx, st("stats") + 2.3, bell(hz(81), 0.06, 0.7)); add(sfx, st("stats") + 6.25, whoosh(0.4, 0.14)); add(sfx, st("stats") + 8.4, bell(hz(88), 0.05, 1.0))
 
-# 7 · the close: the car stops, a resolve, the name
-c0 = st("close")
-add(sfx, c0 - 0.4, whoosh(0.8, 0.2))
+# 7 · the close: time starts again, the car brakes and stops, a resolve; then the name, and where to see more
+c0 = st("close"); B0 = c0 + 0.85; STOP = B0 + 0.15 + (61 / 3.6) / 7
+add(sfx, c0 - 0.5, whoosh(0.9, 0.2))
 for n in CH["F"] + [65]:
     add(mus, c0, pad(hz(n), en("close") - c0 + 0.8, 0.07), (n % 3 - 1) * 0.3)
 add(mus, c0, pad(hz(41), en("close") - c0 + 0.8, 0.08, bright=3))
-for i, n in enumerate([72, 77, 81, 84]):
-    add(mus, c0 + 0.6 + i * 0.9, pluck(hz(n), 0.05, 0.7), -0.3 + 0.2 * i)
-add(sfx, c0 + 0.55, hat(0.25, 0.25))                                    # brakes
-e0 = c0 + 4.95
-add(mus, e0 + 0.35, bell(hz(77), 0.11, 2.2)); add(mus, e0 + 0.35, bell(hz(84), 0.07, 2.2)); add(mus, e0 + 0.35, kick(0.6))
+add(sfx, B0, kick(0.7)); add(sfx, B0 + 0.05, scrub(STOP - B0, 0.22), 0.1)
+add(sfx, STOP, thump(0.6)); add(sfx, STOP + 0.25, bell(hz(77), 0.07, 1.4))
+for i, n in enumerate([72, 77, 81]):
+    add(mus, STOP + 0.4 + i * 0.5, pluck(hz(n), 0.05, 0.7), -0.3 + 0.3 * i)
+e0 = c0 + 4.95; L3 = LN["close3"]["start"]
+add(sfx, e0 - 0.1, whoosh(0.8, 0.14, rise=0.5))
+add(mus, e0 + 0.45, bell(hz(77), 0.11, 2.2)); add(mus, e0 + 0.45, bell(hz(84), 0.07, 2.2)); add(mus, e0 + 0.45, kick(0.6))
+for i in range(4): add(sfx, e0 + 0.95 + i * 0.09, tick(0.12, 1500 + i * 120), -0.3 + 0.2 * i)
+add(sfx, L3 - 0.5, whoosh(0.7, 0.16, rise=0.55)); add(mus, L3 + 0.1, bell(hz(81), 0.08, 1.8)); add(mus, L3 + 0.1, bell(hz(89), 0.05, 1.8))
+add(sfx, L3 + 0.75, tick(0.16, 2100)); add(sfx, L3 + 2.0, bell(hz(93), 0.05, 1.2))
 # gentle fade at the very end
 fade = np.ones(N); i0 = S(T["seconds"] - 1.2); fade[i0:] = np.linspace(1, 0, N - i0) ** 1.4
 mus *= fade[:, None]; sfx *= fade[:, None]

@@ -4,7 +4,7 @@ burn.ass (the burned-in captions, skipping lines whose words are already on scre
 import json, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 T = json.load(open(os.path.join(HERE, "timeline.json")))
-SKIP_BURN = {"title1", "stats1", "stats2", "close2", "drive2"}
+SKIP_BURN = {"title1", "stats1", "stats2", "close2", "close3", "drive2"}
 TOP = {"drive1", "drive3"}
 MAXC = 46
 # the voice reads words; the captions show digits
