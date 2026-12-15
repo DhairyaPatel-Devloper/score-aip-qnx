@@ -29,3 +29,16 @@ photos/nasa/
 scenes/title63/
 scenes/title/
 scenes/*/assets/logos/
+# the 3D set: downloaded models and textures, the Blender module, rendered frames
+b3d/assets/
+b3d/frames/
+b3d/.venv-bpy/
+b3d/*.log
+scenes/hook/frames/
+scenes/hook/track_*.js
+scenes/endcard2/qr.svg
+brand/ph/
+# lens-blur plates made from the 3D frames
+scenes/title4/plate.jpg
+scenes/endcard2/plate.jpg
+brand/bg_plate.jpg
