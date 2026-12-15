@@ -53,7 +53,7 @@
   const write = (e, k) => { e.style.display = k > 0.001 ? '' : 'none'; e.style.clipPath = `inset(-40px ${((1 - clamp(k)) * 100).toFixed(2)}% -40px -40px)` }
   const box = (x, y, w, h, r = 14) => `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`
   const wob = (cx, cy, rx, ry, seed = 3, turn = 1.12) => { const pts = []; for (let i = 0; i <= 64; i++) { const a = -2.4 + (i / 64) * Math.PI * 2 * turn; const w = 1 + 0.035 * Math.sin(a * 2 + seed) + 0.02 * Math.sin(a * 3 + seed * 2) + 0.03 * (i / 64); pts.push(`${(cx + Math.cos(a) * rx * w).toFixed(1)} ${(cy + Math.sin(a) * ry * w).toFixed(1)}`) } return 'M' + pts.join(' L') }
-  const DUR = 13.6, PB = 4.12   // part B (Mars) starts here
+  const DUR = 13.2, PB = 4.07   // part B (Mars) starts here
 
   /* ═══ A · one lane: the brake waits behind the chatter ═══ */
   const A = document.getElementById('A'), ga = layer(A), gac = sv(ga, 'g', { class: 'chalky' })
@@ -79,7 +79,15 @@
   const lateU = path(gac, 'M990 870 C1080 862 1170 872 1250 860', 6, 'var(--pink)')
 
   /* ═══ B · Mars, 1997: the urgent task waits, the spacecraft resets ═══ */
-  const B = document.getElementById('B'), gb = layer(B), gbc = sv(gb, 'g', { class: 'chalky' })
+  const B = document.getElementById('B')
+  const photo = el(B, '', 'position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;box-shadow:0 0 0 4px rgba(243,245,246,0.85);border-radius:0px')
+  const photoImg = document.createElement('img'); photoImg.src = '../../photos/nasa/mars_pathfinder.jpg'
+  photoImg.style.cssText = 'position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0'
+  photo.appendChild(photoImg)
+  const photoCap = el(B, '', 'position:absolute;left:70px;top:900px;font-family:"JetBrains Mono",monospace;font-size:22px;color:#F3F5F6;padding:10px 18px;border-radius:10px;background:rgba(5,8,11,0.72);white-space:nowrap', 'Mars Pathfinder and the Sojourner rover, July 1997 · photo: NASA/JPL')
+  const cardLab = el(B, 'hand', 'left:1474px;top:300px;font-size:44px', 'Mars, 1997')
+  const cardSub = el(B, 'meta', 'left:1478px;top:362px', 'NASA Pathfinder')
+  const gb = layer(B), gbc = sv(gb, 'g', { class: 'chalky' })
   const mars = path(gbc, wob(1660, 200, 86, 86, 5, 1.05), 5, 'var(--orange)')
   const crat = [[1628, 176, 16], [1690, 230, 11], [1700, 172, 7]].map(([x, y, r]) => path(gbc, wob(x, y, r, r * 0.8, 7, 1.02), 3, 'var(--orange)'))
   const marsT = el(B, 'hand', 'left:1430px;top:312px;font-size:54px', 'Mars, 1997')
@@ -112,27 +120,37 @@
   const MX = (i) => X0 + 0.95 * PX + i * 0.72 * PX           // where each medium burst starts on its lane
 
   function renderB(tb) {
-    draw(mars, win(tb, 0.0, 0.7)); crat.forEach((c, i) => draw(c, win(tb, 0.5 + i * 0.1, 0.8 + i * 0.1)))
-    write(marsT, win(tb, 0.3, 1.0)); write(marsS, win(tb, 0.7, 1.1))
-    LN.forEach((l, i) => { draw(l.line, win(tb, 0.6 + i * 0.12, 1.2 + i * 0.12)); write(l.lab, win(tb, 0.7 + i * 0.12, 1.0 + i * 0.12)); write(l.sub, win(tb, 0.85 + i * 0.12, 1.3 + i * 0.12)) })
+    // the photo: full frame while the voice says "In 1997, NASA's Pathfinder", then it moves to the corner
+    const kc = eio(win(tb, 2.35, 3.0))
+    const W = lerp(1920, 330, kc), H = lerp(1080, 186, kc), X = lerp(0, 1470, kc), Y = lerp(0, 96, kc)
+    photo.style.left = X.toFixed(1) + 'px'; photo.style.top = Y.toFixed(1) + 'px'; photo.style.width = W.toFixed(1) + 'px'; photo.style.height = H.toFixed(1) + 'px'
+    photo.style.borderRadius = (14 * kc).toFixed(1) + 'px'; photo.style.boxShadow = `0 0 0 ${(4 * kc).toFixed(1)}px rgba(243,245,246,0.85)`
+    const zz = lerp(1.12, 1.0, eio(win(tb, -0.2, 2.4))), sc = W / 1920 * zz
+    photoImg.style.transform = `translate(${(-(1920 * sc - W) / 2).toFixed(1)}px, ${(-(1080 * sc - H) * 0.62).toFixed(1)}px) scale(${sc.toFixed(4)})`
+    photo.style.opacity = eio(win(tb, -0.15, 0.25)).toFixed(3)
+    photoCap.style.opacity = (win(tb, 0.3, 0.7) * (1 - win(tb, 2.2, 2.5))).toFixed(3)
+    write(cardLab, win(tb, 2.9, 3.4)); write(cardSub, win(tb, 3.2, 3.5))
+    ;[mars, ...crat].forEach((c) => { c.style.display = 'none' }); marsT.style.display = 'none'; marsS.style.display = 'none'
+    LN.forEach((l, i) => { draw(l.line, win(tb, 2.5 + i * 0.1, 2.95 + i * 0.1)); write(l.lab, win(tb, 2.55 + i * 0.1, 2.8 + i * 0.1)); write(l.sub, win(tb, 2.65 + i * 0.1, 3.0 + i * 0.1)) })
     // the low task starts and takes the lock
-    lowA.setAttribute('x', X0); lowA.setAttribute('width', (clamp(tb, 1.3, 2.1) - 1.3) * PX)
-    const lk = eback(win(tb, 1.75, 2.05))
+    lowA.setAttribute('x', X0); lowA.setAttribute('width', ((clamp(tb, 2.8, 3.3) - 2.8) / 0.5 * 0.8 * PX).toFixed(1))
+    const lk = eback(win(tb, 3.1, 3.35))
     lockG.setAttribute('transform', `translate(${X0 + 0.55 * PX} 612) scale(${lk.toFixed(3)})`); lockG.style.display = lk > 0.01 ? '' : 'none'
     // the high task arrives and needs that lock, so it waits
-    const hx = X0 + 0.9 * PX, hW = Math.max(0, (Math.min(tb, 4.3) - 2.15) * PX)
-    hiWait.setAttribute('x', hx); hiWait.setAttribute('width', hW); hiWait.style.display = tb > 2.15 ? '' : 'none'
-    write(waitT, win(tb, 2.3, 2.9)); waitT.style.left = (hx + 4) + 'px'; waitT.style.top = '244px'
+    const hx = X0 + 0.9 * PX, fullW = (4.3 - 2.15) * PX
+    const hW = fullW * clamp((tb - 3.4) / 1.05)
+    hiWait.setAttribute('x', hx); hiWait.setAttribute('width', hW.toFixed(1)); hiWait.style.display = tb > 3.4 ? '' : 'none'
+    write(waitT, win(tb, 3.5, 3.9)); waitT.style.left = (hx + 4) + 'px'; waitT.style.top = '244px'
     // medium work keeps running, so the low task never finishes and never lets go
-    MED.forEach((m, i) => { const s0 = 2.3 + i * 0.7; m.setAttribute('x', MX(i)); m.setAttribute('width', (clamp(tb, s0, s0 + 0.6) - s0) * PX) })
+    MED.forEach((m, i) => { const s0 = 3.45 + i * 0.35; m.setAttribute('x', MX(i)); m.setAttribute('width', ((clamp(tb, s0, s0 + 0.3) - s0) / 0.3 * 0.6 * PX).toFixed(1)) })
     // a watchdog sees the bus manager never ran, and resets the spacecraft
-    write(reset, win(tb, 4.1, 4.45)); draw(resetU, win(tb, 4.35, 4.65))
-    const dim = 1 - 0.72 * eio(win(tb, 5.1, 5.5))
+    write(reset, win(tb, 4.45, 4.8)); draw(resetU, win(tb, 4.7, 5.0))
+    const dim = 1 - 0.72 * eio(win(tb, 5.15, 5.5))
     reset.style.opacity = dim; resetU.style.opacity = dim
-    reset.style.transform = `rotate(-8deg) scale(${(1 + 0.08 * Math.sin(clamp((tb - 4.1) / 0.3) * Math.PI)).toFixed(3)})`
-    flash.style.opacity = (tb > 4.1 ? 0.22 * Math.exp(-(tb - 4.1) * 7) : 0).toFixed(3)
+    reset.style.transform = `rotate(-8deg) scale(${(1 + 0.08 * Math.sin(clamp((tb - 4.45) / 0.3) * Math.PI)).toFixed(3)})`
+    flash.style.opacity = (tb > 4.45 ? 0.22 * Math.exp(-(tb - 4.45) * 7) : 0).toFixed(3)
     // why: urgent work stuck behind less important work
-    const fullW = (4.3 - 2.15) * PX, wx = hx + fullW / 2, wR = fullW / 2 + 40
+    const wx = hx + fullW / 2, wR = fullW / 2 + 40
     urgRing.setAttribute('d', wob(wx, 326, wR, 50, 9, 1.08)); draw(urgRing, win(tb, 5.3, 5.8))
     write(urgT, win(tb, 5.5, 5.95)); urgT.style.left = (wx + wR + 24) + 'px'; urgT.style.top = '298px'
     const bx0 = X0 - 10, bx1 = MX(2) + 0.6 * PX + 10, bm = (bx0 + bx1) / 2
@@ -140,6 +158,7 @@
     draw(lessBrace, win(tb, 6.6, 7.1))
     write(lessT, win(tb, 6.9, 7.45)); lessT.style.left = (bm - 125) + 'px'; lessT.style.top = '768px'
   }
+
 
   function render(t) {
     t = clamp(t, 0, DUR)
@@ -179,7 +198,7 @@
     const tb = t - PB
     B.style.display = tb > -0.1 ? '' : 'none'
     if (tb > -0.1) { B.style.opacity = eio(win(tb, -0.1, 0.3)); renderB(tb) }
-    SRC.textContent = t > PB ? "Illustration after G. Reeves (JPL), 'What really happened on Mars?', 1997" : 'Illustration'
+    SRC.textContent = t > PB ? (t < PB + 2.5 ? '' : "Illustration after G. Reeves (JPL), 'What really happened on Mars?', 1997") : 'Illustration'
     SRC.style.opacity = t > PB ? clamp((t - PB - 0.6) / 0.4) : clamp(t / 0.5) * (1 - clamp((t - PB + 0.3) / 0.3))
   }
   window.__render = render

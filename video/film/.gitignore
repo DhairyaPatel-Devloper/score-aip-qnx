@@ -23,3 +23,9 @@ scenes/drive/dash.html
 brand/*.woff2
 brand/gsap.min.js
 brand/ttf/
+# the two real photographs are fetched by photos/fetch_photos.py, not stored
+photos/street/
+photos/nasa/
+scenes/title63/
+scenes/title/
+scenes/*/assets/logos/
