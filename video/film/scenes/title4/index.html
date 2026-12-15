@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · title: what it is, then what it did on real QNX (drawn from the drive's own data)</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<script src="../title/cues.js"></script>
+<script src="data.js"></script>
+<style>
+  html, body { margin: 0; background: #05080B; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05080B; }
+  #plate { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 1075px 560px; }
+  #shade { position: absolute; inset: 0; background: #05080B; }
+  #cv { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<div id="root">
+  <img id="plate" src="plate.jpg" />
+  <div id="shade"></div>
+  <canvas id="cv" width="1920" height="1080"></canvas>
+</div>
+<script>
+(() => {
+  // ───────────── motion language: one easing family, a 0.4 s unit, about 80 ms stagger ─────────────
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k
+  const win = (t, a, b) => clamp((t - a) / (b - a))
+  const bez = (x1, y1, x2, y2) => (x) => { x = clamp(x); let u = x; for (let i = 0; i < 7; i++) { const cx = 3 * x1 * u * (1 - u) ** 2 + 3 * x2 * u * u * (1 - u) + u ** 3 - x; const d = 3 * x1 * (1 - u) ** 2 + 6 * (x2 - x1) * u * (1 - u) + 3 * (1 - x2) * u * u; u -= cx / (d || 1e-6) } u = clamp(u); return 3 * y1 * u * (1 - u) ** 2 + 3 * y2 * u * u * (1 - u) + u ** 3 }
+  const out = bez(0.16, 1, 0.3, 1), inout = bez(0.65, 0, 0.35, 1), exit = bez(0.7, 0, 0.84, 0)
+  const INK = '#F3F5F6', INK2 = '#C7CED5', MUTE = '#8A949E', PAINT = '#FFD400', STOP = '#FF5A4E'
+  const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${clamp(a).toFixed(3)})` }
+  const D = window.DRIVE, S = D.samples
+  const cv = document.getElementById('cv'), g = cv.getContext('2d')
+  const BC = (px) => `600 ${px}px "Barlow Condensed"`, BR = (px, w = 400) => `${w} ${px}px "Barlow"`
+
+  // ───────────── when things are said (scene seconds; measured from the voice clips' pauses) ─────────────
+  const C = window.CUES, T1 = C.title1[0], T2 = C.title2[0]
+  const SAY = { name: T1, brake: T1 + 1.49, copilot: T1 + 2.95, copilot2: T1 + 4.14, one: T1 + 5.1, qnx: T1 + 5.78, lane: T1 + 7.55,
+                drive: T2, count: T2 + 2.0, count_end: T2 + 4.14, zero: T2 + 4.42, crash: T2 + 5.35, brake2: T2 + 7.35, back: T2 + 7.8, n49: T2 + 8.55 }
+
+  // ───────────── text helpers: masked rises, so words arrive like they were under a lid ─────────────
+  function text(str, x, y, font, color, k = 1, opt = {}) {
+    if (k <= 0.001) return
+    g.save(); g.font = font; g.textAlign = opt.align || 'left'; g.textBaseline = 'alphabetic'
+    const m = g.measureText(str), w = m.width, asc = m.actualBoundingBoxAscent, desc = m.actualBoundingBoxDescent
+    const x0 = opt.align === 'center' ? x - w / 2 : opt.align === 'right' ? x - w : x
+    if (opt.mask !== false) { g.beginPath(); g.rect(x0 - 40, y - asc - 18, w + 80, asc + desc + 30); g.clip() }
+    const dy = (opt.mask === false ? (opt.dy ?? 14) : (asc + 20)) * (1 - out(k))
+    g.globalAlpha *= (opt.alpha ?? 1) * clamp(k * 1.6); g.fillStyle = color
+    if (opt.glow) { g.shadowColor = opt.glow; g.shadowBlur = opt.glowR || 30 }
+    g.fillText(str, x, y + dy); g.restore(); return w
+  }
+  const width = (str, font) => { g.font = font; return g.measureText(str).width }
+
+  // ───────────── the mark: two lanes (64-unit art from brand/mark.svg) ─────────────
+  const LANE_Y = [[6, 58], [29, 58], [30.6, 6], [22, 6]], LANE_W = [[35, 58], [58, 58], [42, 6], [33.4, 6]]
+  function mark(cx, cy, s, reveal = 1, alpha = 1) {   // centred on the art's middle (32, 32); reveal rises from the bottom
+    g.save(); g.globalAlpha *= alpha
+    g.beginPath(); g.rect(cx - 40 * s, cy + 26 * s - 52 * s * reveal, 80 * s, 52 * s * reveal + 1); g.clip()
+    for (const [P, col] of [[LANE_Y, PAINT], [LANE_W, INK]]) {
+      g.beginPath(); P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](cx + (x - 32) * s, cy + (y - 32) * s)); g.closePath(); g.fillStyle = col; g.fill()
+    }
+    g.restore()
+  }
+  // the lockup: mark + name, laid out once the font is in
+  const LOCK = { size: 200, gap: 40, markH: 168 }
+  function lockup(cx, cy, scale, kName, alpha = 1, letters = true) {
+    const word = 'Twinlane', f = BC(LOCK.size), wW = width(word, f), mW = LOCK.markH, total = mW + LOCK.gap + wW
+    g.save(); g.translate(cx, cy); g.scale(scale, scale); g.globalAlpha *= alpha
+    const x0 = -total / 2
+    mark(x0 + mW / 2, 0, mW / 52)
+    // the name rises letter by letter under a lid at the mark's baseline
+    g.font = f; let x = x0 + mW + LOCK.gap; const base = mW / 2 - 4
+    g.beginPath(); g.rect(x - 10, -LOCK.size, wW + 40, LOCK.size + base + 6); g.clip()
+    for (let i = 0; i < word.length; i++) {
+      const ch = word[i], k = letters ? out(clamp(kName * 1.9 - i * 0.11)) : 1
+      g.save(); g.fillStyle = INK; g.globalAlpha *= clamp(k * 3); g.fillText(ch, x, base + (1 - k) * 170); g.restore(); x += g.measureText(ch).width
+    }
+    g.restore()
+  }
+
+  // ───────────── the drive chart: x = drive seconds, y = how long one brake answer took ─────────────
+  const CH = { x0: 210, x1: 1710, base: 800, msPx: 33 }      // 10 ms deadline sits 330 px above the brake lane
+  const yOf = (us) => CH.base - Math.max(3, us / 1000 * CH.msPx)
+  const nAt = (tt) => { if (tt <= S[0][0]) return Math.round(S[0][2] * tt / S[0][0]); for (let i = 1; i < S.length; i++) if (S[i][0] >= tt) return Math.round(lerp(S[i - 1][2], S[i][2], (tt - S[i - 1][0]) / (S[i][0] - S[i - 1][0]))); return D.n }
+  const fmt = (n) => n.toLocaleString('en-US')
+
+  function rrect(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath() }
+
+  window.__render = async (t) => {
+    await document.fonts.load(BC(200)); await document.fonts.load(BR(30)); await document.fonts.load(BR(30, 600))
+    const img = document.getElementById('plate'); if (!img.complete) await img.decode()
+    g.clearRect(0, 0, 1920, 1080)
+    const B = inout(win(t, 9.3, 10.3))                         // 0 = what it is, 1 = what it did
+    // background: the street from the opening, out of focus, drifting closer; darker under the chart
+    img.style.transform = `scale(${(1.04 + 0.06 * win(t, -0.4, 20)).toFixed(4)})`
+    document.getElementById('shade').style.opacity = (lerp(0.46, 0.72, B) + 0.5 * (1 - out(win(t, -0.35, 0.5)))).toFixed(3)
+
+    // ── A1: "This is Twinlane": two lanes rise like road paint, then the camera pulls back into the lockup ──
+    const kRise = out(win(t, SAY.name - 0.05, SAY.name + 0.5)), kPull = inout(win(t, SAY.name + 0.3, SAY.name + 1.05))
+    const kName = win(t, SAY.name + 0.88, SAY.name + 1.4)          // the name waits until the road has become the mark
+    const kUp = inout(win(t, SAY.brake - 0.05, SAY.brake + 0.75))                 // the lockup makes room for the two lanes
+    const kHead = inout(win(t, 9.35, 10.15))                                         // and later becomes the chart's small header
+    if (kPull < 1) {
+      if (t > SAY.name - 0.1) {
+        const word = 'Twinlane', wW = width(word, BC(LOCK.size)), total = LOCK.markH + LOCK.gap + wW
+        mark(lerp(960, 960 - total / 2 + LOCK.markH / 2, kPull), lerp(560, 540, kPull), lerp(1080 * 1.3 / 52, LOCK.markH / 52, kPull), kRise)
+        if (kName > 0) {          // only the name: the mark is still the shrinking road
+          g.save(); const f = BC(LOCK.size); g.translate(960, 540); g.font = f; let x = -total / 2 + LOCK.markH + LOCK.gap; const base = LOCK.markH / 2 - 4
+          g.beginPath(); g.rect(x - 10, -LOCK.size, wW + 40, LOCK.size + base + 6); g.clip()
+          for (let i = 0; i < word.length; i++) { const k = out(clamp(kName * 1.9 - i * 0.11)); g.save(); g.fillStyle = INK; g.globalAlpha *= clamp(k * 3); g.fillText(word[i], x, base + (1 - k) * 170); g.restore(); x += g.measureText(word[i]).width }
+          g.restore()
+        }
+      }
+    } else {
+      lockup(lerp(960, 210 + 0.2 * 600, kHead), lerp(lerp(540, 216, kUp), 96, kHead), lerp(lerp(1, 0.56, kUp), 0.2, kHead), kName, 1, true)
+    }
+
+    // ── A2: two lanes, one computer ──
+    const kOut = inout(win(t, 9.25, 9.95))                                          // the lane contents leave sideways
+    const kLine = out(win(t, SAY.brake + 0.25, SAY.brake + 0.95)), kSolid = inout(win(t, SAY.lane, SAY.lane + 0.7))
+    const LX = 960, LY0 = 432, LY1 = 828
+    // the centre line: dashed lane paint, solid once they are "each in its own lane"; then it turns and lies down as the brake lane
+    const kTurn = inout(win(t, 9.45, 10.35))
+    if (kLine > 0) {
+      const ax = lerp(LX, CH.x0, kTurn), ay = lerp(LY0, CH.base, kTurn), bx = lerp(LX, CH.x1, kTurn), by = lerp(LY1, CH.base, kTurn)
+      const col = kTurn > 0 ? `rgb(${Math.round(lerp(243, 255, kTurn))},${Math.round(lerp(245, 212, kTurn))},${Math.round(lerp(246, 0, kTurn))})` : INK
+      g.save(); g.lineCap = 'butt'
+      const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, drawn = L * kLine
+      // dashes
+      g.strokeStyle = rgba(INK, 0.85 * (1 - kSolid)); g.lineWidth = 5; g.setLineDash([34, 22]); g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + ux * drawn, ay + uy * drawn); g.stroke()
+      // the solid line fills from the computer upward
+      g.setLineDash([]); g.strokeStyle = col; g.lineWidth = lerp(5, 4, kTurn); g.shadowColor = kTurn > 0.5 ? rgba(PAINT, 0.55) : 'rgba(255,255,255,0.55)'; g.shadowBlur = 16
+      if (kTurn > 0) { g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke() }
+      else if (kSolid > 0) { g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - ux * L * kSolid, by - uy * L * kSolid); g.stroke() }
+      g.restore()
+    }
+    const kernel = out(win(t, SAY.lane + 0.35, SAY.lane + 0.95)) * (1 - kOut)
+    text('kept apart by the QNX kernel', 960, 402, BR(27), INK2, kernel, { align: 'center' })
+
+    // left lane: the brake AI, answering 50 times a second
+    if (t > SAY.brake - 0.2 && kOut < 1) {
+      g.save(); g.translate(-90 * kOut, 0); g.globalAlpha = 1 - kOut
+      const xL = 900                                          // mirrored about the lane line: the brake's words sit against it
+      text('Brake AI', xL, 568, BC(132), PAINT, win(t, SAY.brake + 0.35, SAY.brake + 0.95), { align: 'right' })
+      text('sees the person, decides to brake', xL, 624, BR(34), INK2, win(t, SAY.brake + 0.6, SAY.brake + 1.15), { align: 'right' })
+      const kM = win(t, SAY.brake + 0.85, SAY.brake + 1.35)
+      if (kM > 0) {
+        const N = 24, sp = 22, period = N / 50                                      // the light runs at the brake's real rate: 50 answers a second
+        for (let i = 0; i < N; i++) {
+          const ph = ((t - (SAY.brake + 0.85)) / period * N - i) % N, lit = ph >= 0 ? Math.exp(-ph / 3.2) : 0
+          g.fillStyle = rgba(PAINT, (0.16 + 0.84 * lit) * out(kM)); rrect(xL - 8 - (N - 1 - i) * sp, 676, 8, 34, 3); g.fill()
+        }
+        text('answers 50 times a second', xL, 760, BR(25), MUTE, kM, { align: 'right' })
+      }
+      g.restore()
+    }
+    // right lane: the co-pilot, talking (its real words from our drive)
+    if (t > SAY.copilot - 0.2 && kOut < 1) {
+      g.save(); g.translate(90 * kOut, 0); g.globalAlpha = 1 - kOut
+      const xR = 1020
+      text('AI co-pilot', xR, 568, BC(132), INK, win(t, SAY.copilot, SAY.copilot + 0.6))
+      text('talks, plans, explains', xR, 624, BR(34), INK2, win(t, SAY.copilot + 0.32, SAY.copilot + 0.9))
+      const kB = out(win(t, SAY.copilot2, SAY.copilot2 + 0.45))
+      if (kB > 0) {
+        const msg = D.plan_text, shown = Math.floor(clamp((t - SAY.copilot2 - 0.3) * 34, 0, msg.length))
+        g.font = BR(27, 600); const words = msg.split(' '), lines = []; let cur = ''
+        for (const w of words) { const nx = cur ? cur + ' ' + w : w; if (g.measureText(nx).width > 500) { lines.push(cur); cur = w } else cur = nx }
+        lines.push(cur)
+        const bw = Math.max(...lines.map((l) => g.measureText(l).width)) + 48, bh = 34 * lines.length + 34, by = 664
+        g.save(); g.translate(xR, by + bh); g.scale(lerp(0.92, 1, kB), lerp(0.92, 1, kB)); g.translate(-xR, -(by + bh)); g.globalAlpha *= clamp(kB * 1.5)
+        // bubble with a tail at the bottom-left
+        g.beginPath(); const r = 18; g.moveTo(xR + r, by); g.arcTo(xR + bw, by, xR + bw, by + bh, r); g.arcTo(xR + bw, by + bh, xR, by + bh, r); g.lineTo(xR + 26, by + bh); g.lineTo(xR, by + bh + 16); g.lineTo(xR + 4, by + bh - 4); g.arcTo(xR, by, xR + bw, by, r); g.closePath()
+        g.fillStyle = 'rgba(243,245,246,0.95)'; g.fill()
+        g.fillStyle = '#05080B'; let left = shown, cx = null, cy = null
+        lines.forEach((l, i) => { const part = l.slice(0, clamp(left, 0, l.length)); g.fillText(part, xR + 24, by + 44 + i * 34); if (cx === null && left <= l.length) { cx = xR + 24 + g.measureText(part).width + 3; cy = by + 21 + i * 34 } left -= l.length + 1 })
+        if (shown < msg.length && cx !== null && Math.floor(t * 4) % 2 === 0) g.fillRect(cx, cy, 3, 29)
+        g.restore()
+        text('its own words, from our drive log', xR, by + bh + 50, BR(23), MUTE, win(t, SAY.copilot2 + 0.5, SAY.copilot2 + 1.0))
+      }
+      g.restore()
+    }
+    // the base: one QNX computer under both lanes
+    const kSlab = out(win(t, SAY.one - 0.1, SAY.one + 0.8))
+    if (kSlab > 0 && kOut < 1) {
+      g.save(); g.globalAlpha = 1 - kOut; g.translate(0, 30 * kOut)
+      const x = 300, y = LY1, w = 1320, h = 110
+      g.fillStyle = rgba(INK, 0.06 * kSlab); rrect(x, y, w, h, 22); g.fill()
+      // the outline is traced clockwise from the top centre
+      const r = 22; g.beginPath(); g.moveTo(x + w / 2, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.lineTo(x + w / 2, y)
+      const per = 2 * (w + h); g.strokeStyle = rgba(INK, 0.42); g.lineWidth = 2; g.setLineDash([per * kSlab, per]); g.stroke(); g.setLineDash([])
+      text('one QNX computer', 960, y + 76, BC(66), INK, win(t, SAY.qnx, SAY.qnx + 0.6), { align: 'center' })
+      text('QNX OS 8.0', x + w - 34, y + 66, BR(24), INK2, win(t, SAY.qnx + 0.5, SAY.qnx + 1.0), { align: 'right' })
+      text('2 CPU cores', x + 34, y + 66, BR(24), INK2, win(t, SAY.qnx + 0.6, SAY.qnx + 1.1))
+      g.restore()
+    }
+
+    // ── B: what it did, on real QNX ──
+    if (t > 9.4) {
+      const kHdr = win(t, SAY.drive, SAY.drive + 0.6)
+      text('Our drive on real QNX OS 8.0 · 42 seconds', 210 + 0.2 * 1100 + 40, 108, BR(28), INK2, win(t, 10.05, 10.6))
+      text(`${S.length} of ${fmt(D.n)} answers drawn · results/qnx-20261214-2025`, 1710, 108, BR(20), '#6E7A86', win(t, SAY.drive + 0.4, SAY.drive + 1.0), { align: 'right' })
+      // the zoom onto the crash: window width shrinks exponentially, the crash point glides from right to left third
+      const kZ = inout(win(t, SAY.crash + 0.75, SAY.crash + 1.85))
+      const W0 = D.seconds, W1 = 0.30, ww = W0 * Math.pow(W1 / W0, kZ), F = D.crash_t, frac = lerp(F / W0, 0.36, kZ), a0 = F - frac * ww
+      const X = (tt) => CH.x0 + (tt - a0) / ww * (CH.x1 - CH.x0)
+      g.save(); g.beginPath(); g.rect(CH.x0 - 2, 140, CH.x1 - CH.x0 + 4, 860); g.clip()
+      // deadline: 10 ms above the lane
+      const kDl = out(win(t, 10.1, 10.9)), yDl = CH.base - D.deadline_ms * CH.msPx, flash = Math.sin(Math.PI * win(t, SAY.zero, SAY.zero + 0.9))
+      g.strokeStyle = rgba(INK, (0.5 + 0.45 * flash) * (1 - kZ)); g.lineWidth = 2 + 1.5 * flash; g.setLineDash([16, 11]); g.beginPath(); g.moveTo(CH.x0, yDl); g.lineTo(lerp(CH.x0, CH.x1, kDl), yDl); g.stroke(); g.setLineDash([])
+      g.restore()
+      text(`deadline, ${D.deadline_ms} ms`, CH.x0, yDl - 16, BR(24, 600), INK2, kDl * (1 - kZ))
+      // every sampled brake answer, as the sweep passes: height = how long it took
+      const kSw = clamp((t - SAY.count) / (SAY.count_end + 0.15 - SAY.count)), sweepT = D.seconds * (1 - Math.pow(1 - kSw, 2.2))
+      g.save(); g.beginPath(); g.rect(CH.x0 - 2, 140, CH.x1 - CH.x0 + 4, 860); g.clip()
+      if (t > SAY.count - 0.1) {
+        g.lineWidth = 2.4; g.lineCap = 'round'
+        for (const [st, us] of S) {
+          if (st > sweepT) break
+          const age = (sweepT - st) / D.seconds * (SAY.count_end - SAY.count), x = X(st)
+          if (x < CH.x0 - 4 || x > CH.x1 + 4) continue
+          g.strokeStyle = rgba(PAINT, (0.35 + 0.6 * clamp(age * 6)) * (1 - kZ)); g.beginPath(); g.moveTo(x, CH.base - 1); g.lineTo(x, yOf(us)); g.stroke()
+        }
+        if (kSw < 1) {
+          const x = X(sweepT), grd = g.createLinearGradient(0, yDl, 0, CH.base); grd.addColorStop(0, rgba(PAINT, 0)); grd.addColorStop(1, rgba(PAINT, 0.55))
+          g.fillStyle = grd; g.fillRect(x - 1.5, yDl, 3, CH.base - yDl); g.fillStyle = PAINT; g.shadowColor = PAINT; g.shadowBlur = 24; g.beginPath(); g.arc(x, CH.base, 7, 0, 7); g.fill(); g.shadowBlur = 0
+        }
+      }
+      // the slowest answer of all 2,098, as a level: far under the deadline
+      const kMax = out(win(t, SAY.zero + 0.35, SAY.zero + 0.95)) * (1 - kZ), yMax = CH.base - D.max_us / 1000 * CH.msPx
+      if (kMax > 0) { g.strokeStyle = rgba(INK, 0.55 * kMax); g.lineWidth = 1.5; g.setLineDash([3, 6]); g.beginPath(); g.moveTo(CH.x0, yMax); g.lineTo(lerp(CH.x0, CH.x1, kMax), yMax); g.stroke(); g.setLineDash([]) }
+      // the crash: a red hairline at the moment the service was killed, then the zoom
+      const kCr = out(win(t, SAY.crash, SAY.crash + 0.5))
+      if (kCr > 0) {
+        const x = X(F), top = lerp(CH.base, 560, kCr); g.strokeStyle = STOP; g.lineWidth = 3; g.shadowColor = rgba(STOP, 0.6); g.shadowBlur = 14; g.beginPath(); g.moveTo(x, CH.base + 10); g.lineTo(x, top); g.stroke(); g.shadowBlur = 0
+      }
+      // zoomed in: one mark per brake answer (50 a second); the two inside the outage ran the fail-safe
+      const kF = win(t, SAY.crash + 1.4, SAY.crash + 1.9)
+      if (kF > 0) {
+        const backT = F + D.outage_ms / 1000, step = 0.02
+        for (let j = -10; j <= 12; j++) {
+          const ft = F + 0.01 + j * step, x = X(ft); if (x < CH.x0 - 10 || x > CH.x1 + 10) continue
+          if (ft < F) { g.fillStyle = rgba(PAINT, kF); rrect(x - 4, CH.base - 40, 8, 40, 3); g.fill() }
+          else if (ft < backT) { g.strokeStyle = rgba(INK, kF); g.lineWidth = 3; g.beginPath(); g.arc(x, CH.base - 22, 11, 0, 7); g.stroke() }
+          else { const kk = out(win(t, SAY.brake2 + (ft - backT) / step * 0.07, SAY.brake2 + 0.3 + (ft - backT) / step * 0.07)); if (kk > 0) { g.fillStyle = rgba(PAINT, kk); rrect(x - 4, CH.base - 40 * kk, 8, 40 * kk, 3); g.fill() } }
+        }
+        // the lane is down between the kill and the restart
+        g.strokeStyle = '#05080B'; g.lineWidth = 8; g.beginPath(); g.moveTo(X(F) + 3, CH.base); g.lineTo(X(backT) - 3, CH.base); g.stroke()
+        g.strokeStyle = rgba(INK, 0.35 * kF); g.lineWidth = 2; g.setLineDash([6, 8]); g.beginPath(); g.moveTo(X(F) + 3, CH.base); g.lineTo(X(backT) - 3, CH.base); g.stroke(); g.setLineDash([])
+        // the gap, measured
+        const kG = out(win(t, SAY.back - 0.1, SAY.back + 0.5))
+        if (kG > 0) {
+          const xa = X(F), xb = lerp(xa, X(backT), kG), yb = 650
+          g.strokeStyle = PAINT; g.lineWidth = 3; g.beginPath(); g.moveTo(xa, yb - 14); g.lineTo(xa, yb + 14); g.moveTo(xa, yb); g.lineTo(xb, yb); g.moveTo(xb, yb - 14); g.lineTo(xb, yb + 14); g.stroke()
+        }
+      }
+      g.restore()
+      // labels that live in chart space (drawn unclipped so they never cut)
+      if (kMax > 0) text(`slowest of all ${fmt(D.n)}: ${(D.max_us / 1000).toFixed(1)} ms`, CH.x0, yMax - 14, BR(23, 600), INK, kMax)
+      if (kCr > 0) text('crash test: the service is killed', X(F) - 18, 586, BR(24, 600), '#FF8A80', win(t, SAY.crash + 0.2, SAY.crash + 0.7) * (1 - win(t, SAY.crash + 0.8, SAY.crash + 1.1)), { align: 'right' })
+      if (kF > 0) {
+        const backT = F + D.outage_ms / 1000
+        text('killed', X(F) - 16, 586, BR(24, 600), '#FF8A80', win(t, SAY.crash + 1.5, SAY.crash + 1.9), { align: 'right' })
+        text('fail-safe', (X(F + 0.01) + X(F + 0.03)) / 2, CH.base - 56, BR(23, 600), INK, win(t, SAY.crash + 1.75, SAY.crash + 2.2), { align: 'center' })
+        text(`${Math.round(D.outage_ms)} ms`, (X(F) + X(backT)) / 2, 628, BC(52), PAINT, win(t, SAY.back + 0.25, SAY.back + 0.75), { align: 'center' })
+        text('restarted by its supervisor', X(backT) + 22, 586, BR(24, 600), INK, win(t, SAY.back + 0.55, SAY.back + 1.05))
+        text('each mark: one brake answer, 50 a second', CH.x0, 872, BR(22), MUTE, win(t, SAY.crash + 1.9, SAY.crash + 2.4))
+      }
+      // the axis: drive seconds, then (zoomed) the seconds around the crash
+      const kAx = win(t, 10.3, 10.9) * (1 - win(t, SAY.crash + 0.6, SAY.crash + 0.9))
+      if (kAx > 0) for (let s = 0; s <= 40; s += 10) text(`${s} s`, X(s), 838, BR(20), MUTE, kAx, { align: s ? 'center' : 'left', mask: false, dy: 0 })
+      const kAz = win(t, SAY.crash + 1.8, SAY.crash + 2.2)
+      if (kAz > 0) for (const s of [37.9, 38.0, 38.1]) { const x = X(s); if (x > CH.x0 + 30 && x < CH.x1 - 30) text(`${s.toFixed(1)} s`, x, 838, BR(20), MUTE, kAz, { align: 'center', mask: false, dy: 0 }) }
+      // the co-pilot's lane, under the brake's: busy the whole drive
+      const kQ = win(t, SAY.count, SAY.count + 0.5) * (1 - win(t, SAY.crash + 0.6, SAY.crash + 1.0))
+      if (kQ > 0) {
+        g.save(); g.globalAlpha = kQ
+        for (let i = 1; i < S.length; i++) { if (S[i][0] > sweepT) break; const d = S[i][3] - S[i - 1][3], x = X(S[i][0]); g.fillStyle = rgba(INK, 0.5); g.fillRect(x - 1, 902 - d * 2.2, 2.2, d * 2.2) }
+        g.restore()
+        text(`co-pilot, same drive: ${fmt(D.assistant_reqs)} requests`, CH.x0, 872, BR(22), MUTE, win(t, SAY.count_end, SAY.count_end + 0.5) * kQ)
+      }
+      // the three numbers, each the hero when it lands
+      const k1 = win(t, SAY.count - 0.5, SAY.count), k2 = win(t, SAY.zero, SAY.zero + 0.55), k3 = win(t, SAY.back - 0.05, SAY.back + 0.5)
+      const dim1 = 1 - 0.3 * out(k2) - 0.12 * out(k3), dim2 = 1 - 0.3 * out(k3)
+      const n1 = t < SAY.count ? 0 : nAt(sweepT)
+      text(fmt(n1), 210, 330, BC(190), INK, k1, { alpha: dim1 })
+      text('brake answers', 214, 384, BR(34), INK2, win(t, SAY.count - 0.2, SAY.count + 0.3), { alpha: dim1 })
+      g.save(); const s2 = lerp(1.08, 1, out(k2)); g.translate(830, 330); g.scale(s2, s2); g.translate(-830, -330)
+      text(`${D.misses}`, 830, 330, BC(190), PAINT, k2, { alpha: dim2, glow: rgba(PAINT, 0.35 * (1 - out(win(t, SAY.zero + 0.4, SAY.zero + 1.6)))), glowR: 40 }); g.restore()
+      text('late', 834, 384, BR(34), INK2, win(t, SAY.zero + 0.15, SAY.zero + 0.6), { alpha: dim2 })
+      const n3 = Math.round(D.outage_ms * out(win(t, SAY.n49 - 0.5, SAY.n49 + 0.2)))
+      const w49 = text(`${n3}`, 1120, 330, BC(190), INK, k3)
+      text('ms', 1120 + width(`${Math.round(D.outage_ms)}`, BC(190)) + 16, 330, BC(96), INK, k3)
+      text('back after a software crash', 1124, 384, BR(34), INK2, win(t, SAY.back + 0.15, SAY.back + 0.6))
+    }
+  }
+})()
+</script>
+</body></html>

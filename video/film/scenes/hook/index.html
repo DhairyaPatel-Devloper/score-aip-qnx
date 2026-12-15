@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · the moment (path-traced 3D): a car at 61 km/h, a person 31 m ahead, 1.8 s</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<script src="../moment/cues.js"></script>
+<script src="frames/track_h1.js"></script><script src="frames/track_lead.js"></script><script src="frames/track_h3.js"></script>
+<script src="stage.js"></script>
+<style>
+  html, body { margin: 0; background: #05080B; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05080B; font-family: 'Barlow', sans-serif; color: #F3F5F6; }
+  #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 1130px 600px; }
+  canvas, #ov { position: absolute; left: 0; top: 0; }
+  #dim, #flash, #bars { position: absolute; inset: 0; pointer-events: none; }
+  #dim { background: radial-gradient(ellipse 1300px 800px at 68% 62%, rgba(3,5,7,0.25), rgba(3,5,7,0.82)); opacity: 0; }
+  #flash { background: #EAF2FF; opacity: 0; }
+  .lab { position: absolute; white-space: nowrap; }
+  .mono { font-family: 'Barlow', sans-serif; font-weight: 600; letter-spacing: 0.01em; }
+  #when { left: 96px; top: 84px; font-size: 26px; color: #E6EAED; }
+  #when i { display: inline-block; width: 46px; height: 2px; background: #FFD400; vertical-align: middle; margin-right: 16px; }
+  #speed { left: 96px; top: 800px; }
+  #speed b { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 150px; line-height: 0.9; font-variant-numeric: tabular-nums; text-shadow: 0 6px 40px rgba(0,0,0,0.6); }
+  #speed span { margin-left: 14px; font-size: 34px; font-weight: 500; color: #C7CED5; }
+  #gapL { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 92px; line-height: 1; color: #FFD400; text-shadow: 0 4px 30px rgba(0,0,0,0.75); transform: translate(-50%, -120%); font-variant-numeric: tabular-nums; ; text-shadow: 0 2px 4px rgba(5,8,11,0.85), 0 0 26px rgba(5,8,11,0.75); }
+  #pedL { font-size: 24px; color: #FFD400; transform: translate(-50%, -100%); text-shadow: 0 2px 10px rgba(0,0,0,0.9); }
+  #carL { transform: translate(-50%, -100%); padding: 8px 16px 9px; border-radius: 10px; background: rgba(5,8,11,0.72); box-shadow: inset 0 0 0 1.5px rgba(243,245,246,0.5); font-family: 'Barlow Condensed'; font-weight: 600; font-size: 44px; line-height: 1; }
+  #big { left: 110px; top: 470px; }
+  #big b { display: block; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 300px; line-height: 0.86; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+  #big span { display: block; margin-top: 18px; font-size: 40px; font-weight: 500; color: #E6EAED; }
+  #big i { display: block; margin-top: 14px; font-style: normal; font-size: 26px; color: #AEB8C1; }
+  #tag { left: 96px; top: 1036px; font-size: 19px; color: #8A949E; }
+</style></head>
+<body>
+<div id="root">
+  <div id="cam">
+    <canvas id="cv" width="1920" height="1080"></canvas>
+    <svg id="ov" width="1920" height="1080" viewBox="0 0 1920 1080">
+      <defs><filter id="g" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
+      <g id="pedB" fill="none" stroke="#FFD400" stroke-width="3.5" stroke-linecap="round"></g>
+      <g id="gapG" stroke="#FFD400" stroke-width="5" stroke-linecap="round" fill="none" filter="url(#g)"><line id="gapLn" /><line id="gapT0" /><line id="gapT1" /></g>
+      <line id="carLn" stroke="#F3F5F6" stroke-width="2" opacity="0.7" />
+    </svg>
+    <div id="gapL" class="lab">31 m</div>
+    <div id="pedL" class="lab mono">person</div>
+    <div id="carL" class="lab">61 km/h</div>
+  </div>
+  <div id="dim"></div><div id="flash"></div>
+  <div id="when" class="lab mono"><i></i>6:00 PM</div>
+  <div id="speed" class="lab"><b>61</b><span>km/h</span></div>
+  <div id="big" class="lab"><b>1.8 s</b><span>is all the time there is.</span><i class="mono">31 m ÷ 16.9 m/s</i></div>
+  <div id="tag" class="lab mono">3D render · an illustration of the moment</div>
+</div>
+<script>
+(() => {
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k
+  const win = (t, a, b) => clamp((t - a) / (b - a))
+  const out = (x) => 1 - Math.pow(1 - clamp(x), 4)
+  const inout = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
+  const $ = (id) => document.getElementById(id)
+  const C = window.CUES || {}, M2 = (C.moment2 || [6.75])[0]
+  const T1 = 1.9, T2 = 3.4                             // the cuts: tracking shot -> the street, slowing -> frozen
+  const TR = window.TRACK, F = TR.h3['0']
+  const px = Stage3D.px
+  const set = (el, k, dy = 14) => { el.style.opacity = clamp(k * 1.5).toFixed(3); el.style.display = k > 0.002 ? '' : 'none'; return k }
+  const lineAt = (el, a, b) => { el.setAttribute('x1', a[0].toFixed(1)); el.setAttribute('y1', a[1].toFixed(1)); el.setAttribute('x2', b[0].toFixed(1)); el.setAttribute('y2', b[1].toFixed(1)) }
+  const brackets = (g, b, L) => { const [x0, y0, x1, y1] = b; g.innerHTML = [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]].map(([x, y, dx, dy]) => `<path d="M${x} ${y + dy * L} L${x} ${y} L${x + dx * L} ${y}"/>`).join('') }
+  window.__render = async (t) => {
+    const cv = $('cv')
+    let shot, i
+    if (t < T1) { shot = 'h1'; i = clamp(Math.round(t * 30), 0, 57) }
+    else if (t < T2) { shot = 'lead'; i = clamp(Math.round((t - T1) * 30), 0, 44) }
+    else { shot = 'h3'; i = 0 }
+    await Stage3D.draw(cv, shot, i)
+    const tr = TR[shot][String(i)]
+    // the frozen frame pushes in slowly; the colour cools a little
+    const fz = win(t, T2, T2 + 0.5)
+    const s = shot === 'h3' ? 1 + 0.05 * inout(win(t, T2, 10.2)) : 1
+    $('cam').style.transform = `scale(${s.toFixed(4)})`
+    cv.style.filter = shot === 'h3' ? `saturate(${lerp(1, 0.82, out(fz)).toFixed(3)}) contrast(1.04)` : 'none'
+    $('flash').style.opacity = (shot === 'h3' ? 0.5 * Math.exp(-(t - T2) * 16) : 0).toFixed(3)
+    // labels on the tracking shot
+    set($('when'), win(t, 0.25, 0.7) * (1 - win(t, T2 - 0.2, T2)))
+    set($('speed'), win(t, 0.45, 0.9) * (1 - win(t, T1 - 0.12, T1)))
+    // the person: brackets from the moment they step off the kerb
+    const kb = shot === 'h1' ? 0 : shot === 'lead' ? out(win(t, T1 + 0.55, T1 + 0.95)) : 1 - win(t, M2 - 0.3, M2)
+    const b = tr.ped; const bx = [b[0] * 1920 - 14, b[1] * 1080 - 14, b[2] * 1920 + 14, b[3] * 1080 + 14]
+    const grow = lerp(1.5, 1, kb), cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2
+    brackets($('pedB'), [cx + (bx[0] - cx) * grow, cy + (bx[1] - cy) * grow, cx + (bx[2] - cx) * grow, cy + (bx[3] - cy) * grow], 26)
+    $('pedB').style.opacity = clamp(kb * 1.5)
+    $('pedL').style.left = cx + 'px'; $('pedL').style.top = (bx[1] - 14) + 'px'; set($('pedL'), shot === 'lead' ? win(t, T1 + 0.8, T1 + 1.2) : kb)
+    // the gap, measured on the road
+    const A = px(F.nose_g || F.nose), B = px(F.cross_g || F.line_end)
+    const kd = shot === 'h3' ? out(win(t, T2 + 0.25, T2 + 1.15)) : 0
+    const E = [lerp(A[0], B[0], kd), lerp(A[1], B[1], kd)], n = [(B[1] - A[1]), -(B[0] - A[0])], nl = Math.hypot(n[0], n[1]) || 1
+    const tk = (p, L) => [[p[0] - n[0] / nl * L, p[1] - n[1] / nl * L * 0.4], [p[0] + n[0] / nl * L, p[1] + n[1] / nl * L * 0.4]]
+    lineAt($('gapLn'), A, E); lineAt($('gapT0'), ...tk(A, 16)); lineAt($('gapT1'), ...tk(E, 30))
+    const gout = 1 - win(t, M2 - 0.35, M2 + 0.05)
+    $('gapG').style.opacity = (kd > 0 ? gout : 0).toFixed(3)
+    $('gapL').textContent = Math.round(31 * kd) + ' m'; $('gapL').style.left = ((A[0] + B[0]) / 2 - 120) + 'px'; $('gapL').style.top = ((A[1] + B[1]) / 2 + 150) + 'px'; set($('gapL'), win(t, T2 + 0.4, T2 + 0.8) * gout)
+    // the car's speed, said as "a car doing sixty-one"
+    const R = px(F.car_roof), kc = shot === 'h3' ? out(win(t, T2 + 1.5, T2 + 2.0)) * (1 - win(t, M2 - 0.3, M2)) : 0
+    $('carL').style.left = (R[0] - 70) + 'px'; $('carL').style.top = (R[1] - 92) + 'px'; set($('carL'), kc); lineAt($('carLn'), [R[0] - 70, R[1] - 90], [R[0] - 30, R[1] - 24]); $('carLn').style.opacity = 0.7 * kc
+    // "That leaves 1.8 seconds."
+    const k2 = win(t, M2 - 0.05, M2 + 0.5)
+    $('dim').style.opacity = out(k2).toFixed(3)
+    const big = $('big'); set(big, k2); big.style.transform = `translateY(${((1 - out(k2)) * 30).toFixed(1)}px)`
+    big.querySelector('b').style.clipPath = `inset(-10% ${((1 - out(win(t, M2, M2 + 0.7))) * 100).toFixed(1)}% -10% 0)`
+    big.querySelector('span').style.opacity = win(t, M2 + 0.6, M2 + 1.0); big.querySelector('i').style.opacity = win(t, M2 + 0.95, M2 + 1.35)
+    $('tag').style.opacity = 0.85 * win(t, 0.4, 0.9)
+  }
+})()
+</script>
+</body></html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · back on that street (path-traced 3D): the car brakes and stops 10.5 m short</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<script src="../close/cues.js"></script>
+<script src="../hook/frames/track_h3.js"></script><script src="../hook/frames/track_c1.js"></script>
+<script src="../hook/stage.js"></script>
+<style>
+  html, body { margin: 0; background: #05080B; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05080B; font-family: 'Barlow', sans-serif; color: #F3F5F6; }
+  #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 1130px 600px; }
+  canvas, #ov { position: absolute; left: 0; top: 0; }
+  .lab { position: absolute; white-space: nowrap; }
+  .mono { font-family: 'Barlow', sans-serif; font-weight: 600; letter-spacing: 0.01em; }
+  #carL { transform: translate(-50%, -100%); display: flex; align-items: baseline; gap: 10px; padding: 8px 18px 10px; border-radius: 12px; background: rgba(5,8,11,0.74); box-shadow: inset 0 0 0 1.5px rgba(243,245,246,0.5); }
+  #carL b { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 64px; line-height: 0.9; font-variant-numeric: tabular-nums; min-width: 62px; text-align: right; }
+  #carL span { font-size: 24px; color: #C7CED5; }
+  #brk { transform: translate(-50%, -100%); padding: 2px 14px 4px; border-radius: 8px; background: #FF5A4E; color: #05080B; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 34px; letter-spacing: 0.04em; }
+  #spare { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 66px; line-height: 1; color: #31D07C; text-shadow: 0 2px 4px rgba(5,8,11,0.95), 0 0 22px rgba(5,8,11,0.9), 0 6px 40px rgba(5,8,11,0.8); transform: translate(0, -50%); }
+  #spare small { display: block; font-family: 'Barlow', sans-serif; font-size: 26px; font-weight: 600; color: #C7CED5; margin-top: 6px; }
+  #bub { transform: translate(0, -100%); transform-origin: 0 100%; padding: 12px 18px; border-radius: 16px 16px 16px 4px; background: rgba(243,245,246,0.94); color: #05080B; display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; }
+  #bub i { display: block; width: 10px; height: 10px; border-radius: 50%; background: #05080B; }
+  #tag { left: 96px; top: 1036px; font-size: 19px; color: #8A949E; }
+</style></head>
+<body>
+<div id="root">
+  <div id="cam">
+    <canvas id="cv" width="1920" height="1080"></canvas>
+    <svg id="ov" width="1920" height="1080" viewBox="0 0 1920 1080">
+      <defs><filter id="g" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
+      <g id="gapG" stroke="#31D07C" stroke-width="5" stroke-linecap="round" fill="none" filter="url(#g)"><line id="gapLn" /><line id="gapT0" /><line id="gapT1" /></g>
+    </svg>
+    <div id="carL" class="lab"><b id="kmh">61</b><span>km/h</span></div>
+    <div id="brk" class="lab">braking</div>
+    <div id="spare" class="lab">10.5 m to spare<small>stopped in time</small></div>
+    <div id="bub" class="lab">co-pilot<i></i><i></i><i></i></div>
+  </div>
+  <div id="tag" class="lab mono">3D render · an illustration of the moment</div>
+</div>
+<script>
+(() => {
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k
+  const win = (t, a, b) => clamp((t - a) / (b - a))
+  const out = (x) => 1 - Math.pow(1 - clamp(x), 4)
+  const inout = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
+  const land = (x) => { x = clamp(x); const c = 1.56; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
+  const $ = (id) => document.getElementById(id)
+  const TR = window.TRACK, px = Stage3D.px
+  const FIRST = 25, LAST = 150                        // c1 frames rendered; before FIRST the frozen still stands in
+  const set = (el, k) => { el.style.opacity = clamp(k * 1.5).toFixed(3); el.style.display = k > 0.002 ? '' : 'none' }
+  const lineAt = (el, a, b) => { el.setAttribute('x1', a[0].toFixed(1)); el.setAttribute('y1', a[1].toFixed(1)); el.setAttribute('x2', b[0].toFixed(1)); el.setAttribute('y2', b[1].toFixed(1)) }
+  window.__render = async (t) => {
+    const f = clamp(Math.round(t * 30), 0, LAST), still = f <= FIRST
+    await Stage3D.draw($('cv'), still ? 'h3' : 'c1', still ? 0 : f)
+    const tr = still ? TR.h3['0'] : TR.c1[String(f)]
+    $('cam').style.transform = `scale(${(1.05 - 0.05 * inout(win(t, 0, 4.2))).toFixed(4)})`
+    $('cv').style.filter = `saturate(${lerp(0.82, 1, out(win(t, 0.6, 1.4))).toFixed(3)}) contrast(1.04)`
+    // the car's speed follows the car down to zero
+    const R = px(tr.car_roof)
+    $('kmh').textContent = Math.round(tr.kmh)
+    $('carL').style.left = (R[0] - 80) + 'px'; $('carL').style.top = (R[1] - 60) + 'px'; set($('carL'), win(t, 0.2, 0.6))
+    const stopped = tr.kmh < 0.5
+    $('brk').style.left = (R[0] - 80) + 'px'; $('brk').style.top = (R[1] - 150) + 'px'
+    set($('brk'), still ? 0 : out(win(t, 0.86, 1.05)) * (stopped ? 1 - win(t, 3.6, 4.0) : 1))
+    // once it has stopped: what was left over
+    const tS = 0.85 + 0.15 + 61 / 3.6 / 7
+    const A = px(tr.nose_g || tr.nose), B = px(tr.cross_g || tr.line_end), kd = out(win(t, tS + 0.1, tS + 0.8))
+    const E = [lerp(A[0], B[0], kd), lerp(A[1], B[1], kd)], n = [(B[1] - A[1]), -(B[0] - A[0])], nl = Math.hypot(n[0], n[1]) || 1
+    const tk = (p, L) => [[p[0] - n[0] / nl * L, p[1] - n[1] / nl * L * 0.4], [p[0] + n[0] / nl * L, p[1] + n[1] / nl * L * 0.4]]
+    lineAt($('gapLn'), A, E); lineAt($('gapT0'), ...tk(A, 18)); lineAt($('gapT1'), ...tk(E, 26)); $('gapG').style.opacity = kd > 0 ? 1 : 0
+    $('spare').style.left = (Math.max(A[0], B[0]) + 70) + 'px'; $('spare').style.top = (Math.max(A[1], B[1]) + 10) + 'px'; set($('spare'), win(t, tS + 0.35, tS + 0.8))
+    // the co-pilot never stopped talking
+    const kq = land(win(t, tS + 0.5, tS + 0.9)); const bub = $('bub')
+    bub.style.left = (R[0] + 40) + 'px'; bub.style.top = (R[1] - 40) + 'px'; bub.style.display = kq > 0.01 ? 'flex' : 'none'; bub.style.opacity = clamp(kq * 2); bub.style.transform = `translate(0, -100%) scale(${kq.toFixed(3)})`
+    bub.querySelectorAll('i').forEach((e, i) => { e.style.opacity = (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 7 - i * 0.9))).toFixed(2) })
+    $('tag').style.opacity = 0.85
+  }
+})()
+</script>
+</body></html>

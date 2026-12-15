@@ -298,3 +298,7 @@ The co-pilot can keep talking.
 00:02:48,252 --> 00:02:49,945
 The brake never waits.
 
+76
+00:02:50,215 --> 00:02:53,711
+See the whole drive, live, on our site.
+

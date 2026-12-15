@@ -1,5 +1,5 @@
 {
- "seconds": 173.742,
+ "seconds": 176.331,
  "scenes": [
   {
    "id": "moment",
@@ -270,8 +270,8 @@
    "id": "close",
    "template": "custom:street+94:end",
    "start": 162.742,
-   "end": 173.742,
-   "seconds": 11.0,
+   "end": 176.331,
+   "seconds": 13.589,
    "lines": [
     {
      "id": "close1",
@@ -286,6 +286,13 @@
      "text": "The brake never waits.",
      "start": 168.252,
      "end": 169.965
+    },
+    {
+     "id": "close3",
+     "voice": "story",
+     "text": "See the whole drive, live, on our site.",
+     "start": 170.215,
+     "end": 173.731
     }
    ]
   }

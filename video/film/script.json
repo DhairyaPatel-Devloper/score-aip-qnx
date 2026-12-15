@@ -230,7 +230,7 @@
   {
    "id": "close",
    "template": "custom:street+94:end",
-   "min": 11.0,
+   "min": 12.0,
    "lines": [
     {
      "id": "close1",
@@ -241,6 +241,11 @@
      "id": "close2",
      "voice": "story",
      "text": "The brake never waits."
+    },
+    {
+     "id": "close3",
+     "voice": "story",
+     "text": "See the whole drive, live, on our site."
     }
    ]
   }

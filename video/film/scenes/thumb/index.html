@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · YouTube thumbnail</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<style>
+  html, body { margin: 0; background: #05080B; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: 'Barlow', sans-serif; color: #F3F5F6; }
+  #bg { position: absolute; left: 330px; top: -40px; width: 1920px; height: 1080px; object-fit: cover; transform: scale(1.08); transform-origin: 50% 50%; filter: contrast(1.06) brightness(1.08); }
+  #shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,5,7,1) 0%, rgba(3,5,7,0.96) 26%, rgba(3,5,7,0.55) 44%, rgba(3,5,7,0) 60%); }
+  #lock { position: absolute; left: 96px; top: 84px; display: flex; align-items: center; gap: 22px; }
+  #lock svg { width: 86px; height: 86px; } #lock b { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 92px; line-height: 1; }
+  h1 { position: absolute; left: 92px; top: 250px; margin: 0; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 212px; line-height: 0.92; letter-spacing: -0.012em; }
+  h1 em { font-style: normal; color: #FFD400; }
+  #sub { position: absolute; left: 100px; top: 720px; font-size: 54px; font-weight: 500; color: #E6EAED; }
+  #chip { position: absolute; left: 100px; top: 850px; padding: 20px 34px 24px; border-radius: 20px; background: #FFD400; color: #05080B; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 76px; line-height: 1; }
+</style></head>
+<body><div id="root">
+  <img id="bg" src="../hook/frames/h3/0000.jpg" /><div id="shade"></div>
+  <div id="lock"><svg viewBox="0 0 64 64"><path d="M6,58 L29,58 L30.6,6 L22,6 Z" fill="#FFD400"/><path d="M35,58 L58,58 L42,6 L33.4,6 Z" fill="#F3F5F6"/></svg><b>Twinlane</b></div>
+  <h1>The brake<br><em>never waits</em></h1>
+  <div id="sub">A brake AI and an LLM co-pilot on one QNX computer</div>
+  <div id="chip">0 of 2,098 brake answers late</div>
+</div>
+<script>window.__render = async () => { await document.fonts.ready; await document.getElementById('bg').decode() }</script>
+</body></html>
