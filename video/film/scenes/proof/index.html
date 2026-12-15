@@ -3,6 +3,7 @@
 <title>Twinlane · proof: real QNX OS 8.0, one command, 26 of 26 steps</title>
 <link rel="stylesheet" href="../../brand/fonts.css" />
 <script src="cues.js"></script>
+<script src="../../brand/bg.js"></script>
 <style>
   html, body { margin: 0; background: #05080B; }
   #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; color: #F3F5F6; font-family: 'Barlow', sans-serif;
@@ -87,7 +88,10 @@
     const kb = win(t, P0 + 5.4, P0 + 5.9); chip($('big'), kb, t >= P0 + 7.6)
     $('bigv').textContent = `${shown}/26`
   }
-  window.__render = render
+  const __bg = TwinBG.mount(document.getElementById('root'))
+  const __root = document.getElementById('root')
+  const __dur = (window.SCENE && window.SCENE.seconds) || 10
+  window.__render = (t) => { __bg(t); __root.style.transform = `scale(${(1 + 0.03 * Math.min(1, Math.max(0, t / __dur))).toFixed(4)})`; render(t) }
   document.fonts.ready.then(() => render(0))
   render(0)
 })()

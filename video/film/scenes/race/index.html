@@ -6,6 +6,7 @@
      the cards differ only in what we measured: the priority the brake is served at, and the co-pilot's share. -->
 <link rel="stylesheet" href="../../brand/fonts.css" />
 <script src="cues.js"></script>
+<script src="../../brand/bg.js"></script>
 <style>
   :root { --asph: #05080B; --s1: #0B1015; --s2: #10161C; --hair: #1E2730; --hair2: #2B3540; --ink: #F3F5F6; --ink2: #C7CED5; --mute: #8A949E; --paint: #FFD400; --go: #31D07C; --red: #FF5A4E; }
   html, body { margin: 0; background: var(--asph); }
@@ -153,7 +154,10 @@
     reveal(foot, win(t, R3e - 3.6, R3e - 2.9), 8)
     fade(src, win(t, R2 + 2.0, R2 + 2.6) * 0.95)
   }
-  window.__render = render
+  const __bg = TwinBG.mount(document.getElementById('root'))
+  const __root = document.getElementById('root')
+  const __dur = (window.SCENE && window.SCENE.seconds) || 10
+  window.__render = (t) => { __bg(t); __root.style.transform = `scale(${(1 + 0.03 * Math.min(1, Math.max(0, t / __dur))).toFixed(4)})`; render(t) }
   document.fonts.ready.then(() => render(0))
   render(0)
 })()
