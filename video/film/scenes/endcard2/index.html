@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · end card: the name, the results, who built it, where to see more</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<script src="../close/cues.js"></script>
+<style>
+  :root { --asph: #05080B; --s1: #0B1015; --hair: #1E2730; --hair2: #2B3540; --ink: #F3F5F6; --ink2: #C7CED5; --mute: #8A949E; --paint: #FFD400; --go: #31D07C; }
+  html, body { margin: 0; background: var(--asph); }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--asph); color: var(--ink); font-family: 'Barlow', sans-serif; }
+  .abs { position: absolute; }
+  #plate { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 1075px 600px; }
+  #shade { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 42%, rgba(5,8,11,0.42) 0%, rgba(5,8,11,0.72) 62%, rgba(5,8,11,0.9) 100%); }
+  #lock { left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 330px; }
+  #mark { left: 560px; top: 236px; width: 190px; height: 190px; }
+  #word { left: 772px; top: 218px; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 232px; line-height: 1; letter-spacing: -0.012em; white-space: nowrap; }
+  #tagline { left: 0; width: 1920px; top: 486px; text-align: center; font-size: 56px; font-weight: 600; letter-spacing: -0.005em; }
+  #sub { left: 0; width: 1920px; top: 566px; text-align: center; font-size: 28px; color: var(--ink2); }
+  #nums { left: 180px; top: 668px; width: 1560px; height: 150px; }
+  .tile { position: absolute; top: 0; width: 369px; height: 150px; border-radius: 16px; background: linear-gradient(180deg, rgba(20,27,34,0.78), rgba(8,12,16,0.82)); box-shadow: inset 0 0 0 1.5px rgba(243,245,246,0.12), inset 0 1px 0 rgba(243,245,246,0.14), 0 24px 60px rgba(0,0,0,0.35); box-sizing: border-box; padding: 20px 26px; }
+  .tile b { display: block; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 70px; line-height: 0.95; font-variant-numeric: tabular-nums; }
+  .tile span { display: block; margin-top: 10px; font-size: 22px; color: var(--ink2); white-space: nowrap; }
+  #cred { left: 180px; top: 566px; width: 1560px; height: 372px; }
+  .card { position: absolute; top: 0; height: 372px; border-radius: 22px; background: linear-gradient(180deg, rgba(20,27,34,0.82), rgba(8,12,16,0.88)); box-shadow: inset 0 0 0 1.5px rgba(243,245,246,0.13), inset 0 1px 0 rgba(243,245,246,0.16), 0 30px 80px rgba(0,0,0,0.45); box-sizing: border-box; padding: 30px 36px; overflow: hidden; }
+  .eyebrow { font-size: 24px; font-weight: 600; color: var(--ink2); }
+  .person { position: absolute; left: 36px; display: flex; align-items: center; gap: 22px; }
+  .mono { width: 84px; height: 84px; border-radius: 50%; box-shadow: inset 0 0 0 2.5px var(--paint); display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 38px; color: var(--paint); background: rgba(255,212,0,0.07); }
+  .person b { display: block; font-size: 42px; font-weight: 600; line-height: 1.05; white-space: nowrap; }
+  .person span { display: block; margin-top: 4px; font-size: 23px; color: var(--ink2); }
+  #team { position: absolute; left: 36px; bottom: 26px; font-size: 22px; color: var(--mute); white-space: nowrap; }
+  #qr { position: absolute; right: 36px; top: 36px; width: 216px; height: 216px; padding: 16px; border-radius: 16px; background: #F3F5F6; box-sizing: border-box; }
+  #qr img { width: 184px; height: 184px; display: block; }
+  #cta { margin-top: 18px; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 58px; line-height: 1; white-space: nowrap; }
+  #site { margin-top: 16px; display: inline-block; padding: 10px 20px 12px; border-radius: 12px; background: var(--paint); color: #05080B; font-family: 'JetBrains Mono', monospace; font-size: 30px; font-weight: 700; white-space: nowrap; }
+  #repoL { position: absolute; left: 36px; bottom: 64px; font-size: 21px; color: var(--mute); }
+  #repo { position: absolute; left: 36px; bottom: 26px; font-family: 'JetBrains Mono', monospace; font-size: 23px; color: var(--ink); white-space: nowrap; }
+  #scan { position: absolute; right: 36px; top: 266px; width: 216px; text-align: center; font-size: 20px; color: var(--mute); }
+  #honest { left: 0; width: 1920px; top: 1008px; text-align: center; font-size: 20px; color: #8A949E; white-space: nowrap; }
+</style></head>
+<body>
+<div id="root">
+  <img id="plate" src="plate.jpg" /><div id="shade" class="abs"></div>
+  <div id="lock" class="abs">
+    <svg id="mark" class="abs" viewBox="0 0 64 64"><defs><clipPath id="rise"><rect id="riseR" x="0" y="64" width="64" height="64" /></clipPath></defs>
+      <g clip-path="url(#rise)"><path d="M6,58 L29,58 L30.6,6 L22,6 Z" fill="#FFD400" /><path d="M35,58 L58,58 L42,6 L33.4,6 Z" fill="#F3F5F6" /></g></svg>
+    <div id="word" class="abs">Twinlane</div>
+    <div id="tagline" class="abs">The brake never waits.</div>
+    <div id="sub" class="abs">two AI models · one QNX OS 8.0 computer · each in its own lane</div>
+  </div>
+  <div id="nums" class="abs">
+    <div class="tile" style="left:0"><b style="color:var(--go)">0 / 2,098</b><span>brake answers late</span></div>
+    <div class="tile" style="left:397px"><b>0 / 100</b><span>preempted, QNX kernel trace</span></div>
+    <div class="tile" style="left:794px"><b style="color:var(--paint)">49 ms</b><span>back after a software crash</span></div>
+    <div class="tile" style="left:1191px"><b>26 / 26</b><span>steps on real QNX OS 8.0</span></div>
+  </div>
+  <div id="cred" class="abs">
+    <div class="card" id="cardA" style="left:0;width:700px">
+      <div class="eyebrow">Built by</div>
+      <div class="person" id="p1" style="top:74px"><div class="mono">HB</div><div><b>Harsh Bhanushali</b><span>@harshbhx</span></div></div>
+      <div class="person" id="p2" style="top:186px"><div class="mono">DP</div><div><b>Dhairya Patel</b><span>@DhairyaPatel-Devloper</span></div></div>
+      <div id="team">QNX Global Hackathon · Automotive &amp; Mobility</div>
+    </div>
+    <div class="card" id="cardB" style="left:728px;width:832px">
+      <div class="eyebrow">There is more</div>
+      <div id="cta">See the whole drive, live</div>
+      <div id="site">twinlane.dualmindlab.tech</div>
+      <div id="qr"><img src="qr.svg" /></div>
+      <div id="scan">scan to open</div>
+      <div id="repoL">Code and every result</div>
+      <div id="repo">github.com/DhairyaPatel-Devloper/score-aip-qnx</div>
+    </div>
+  </div>
+  <div id="honest" class="abs">Simulated car and sensor · QNX OS 8.0 in QEMU on a laptop · a research prototype, not a certified safety system</div>
+</div>
+<script>
+(() => {
+  const OFF = 4.95                                   // the card starts this many seconds into the close scene
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+  const lerp = (a, b, k) => a + (b - a) * k
+  const win = (t, a, b) => clamp((t - a) / (b - a))
+  const bez = (x1, y1, x2, y2) => (x) => { x = clamp(x); let u = x; for (let i = 0; i < 6; i++) { const cx = 3 * x1 * u * (1 - u) ** 2 + 3 * x2 * u * u * (1 - u) + u ** 3 - x; const d = 3 * x1 * (1 - u) ** 2 + 6 * (x2 - x1) * u * (1 - u) + 3 * (1 - x2) * u * u; u -= cx / (d || 1e-6) } u = clamp(u); return 3 * y1 * u * (1 - u) ** 2 + 3 * y2 * u * u * (1 - u) + u ** 3 }
+  const out = bez(0.16, 1, 0.3, 1), inout = bez(0.65, 0, 0.35, 1)
+  const $ = (id) => document.getElementById(id)
+  const C = window.CUES || {}
+  const L2 = ((C.close2 || [5.51])[0]) - OFF, L3 = ((C.close3 || [7.47])[0]) - OFF
+  const plate = $('plate')
+  const rise = (el, k, dy = 26) => { el.style.opacity = clamp(k * 1.5).toFixed(3); el.style.transform = `translateY(${((1 - out(k)) * dy).toFixed(1)}px)` }
+  const mask = (el, k) => { el.style.clipPath = `inset(-12% ${((1 - out(k)) * 100).toFixed(1)}% -12% -2%)`; el.style.opacity = k > 0.002 ? 1 : 0 }
+  const tiles = [...document.querySelectorAll('.tile')]
+  function render(t) {
+    // the street keeps drifting closer behind the card, so the shot never freezes
+    plate.style.transform = `scale(${(1.06 + 0.035 * win(t, -1, 10)).toFixed(4)})`
+    // the mark's two lanes rise, the name follows, the line lands with the voice
+    $('riseR').setAttribute('y', (64 - 64 * out(win(t, 0.1, 0.9))).toFixed(2))
+    mask($('word'), win(t, 0.3, 1.2))
+    rise($('tagline'), win(t, L2 - 0.05, L2 + 0.6), 18); rise($('sub'), win(t, L2 + 0.5, L2 + 1.1), 10)
+    tiles.forEach((e, i) => rise(e, win(t, 0.9 + i * 0.09, 1.5 + i * 0.09), 22))
+    // then everything makes room: the name moves up, the results give way to who built it and where to see more
+    const k = inout(win(t, L3 - 0.55, L3 + 0.25))
+    $('lock').style.transform = `translateY(${(-128 * k).toFixed(1)}px) scale(${lerp(1, 0.74, k).toFixed(4)})`
+    $('sub').style.opacity = (parseFloat($('sub').style.opacity || 0) * (1 - k)).toFixed(3)
+    $('nums').style.opacity = (1 - win(t, L3 - 0.55, L3 - 0.2)).toFixed(3); $('nums').style.transform = `translateY(${(-40 * k).toFixed(1)}px) scale(${lerp(1, 0.96, k).toFixed(4)})`
+    rise($('cardA'), win(t, L3 - 0.2, L3 + 0.5), 40); rise($('cardB'), win(t, L3 - 0.08, L3 + 0.62), 40)
+    rise($('p1'), win(t, L3 + 0.15, L3 + 0.7), 14); rise($('p2'), win(t, L3 + 0.27, L3 + 0.82), 14); rise($('team'), win(t, L3 + 0.5, L3 + 1.0), 8)
+    mask($('cta'), win(t, L3 + 0.2, L3 + 0.95)); rise($('site'), win(t, L3 + 0.75, L3 + 1.3), 12)
+    const kq = out(win(t, L3 + 0.5, L3 + 1.2)); $('qr').style.opacity = clamp(kq * 1.5); $('qr').style.transform = `scale(${lerp(0.9, 1, kq).toFixed(4)})`
+    rise($('scan'), win(t, L3 + 1.0, L3 + 1.4), 6); rise($('repoL'), win(t, L3 + 1.0, L3 + 1.5), 8); rise($('repo'), win(t, L3 + 1.1, L3 + 1.6), 8)
+    rise($('honest'), win(t, 1.4, 2.0), 6)
+    // the site pill breathes once so the eye lands on it
+    const pulse = Math.sin(Math.PI * win(t, L3 + 2.0, L3 + 2.9)); $('site').style.boxShadow = `0 0 ${(42 * pulse).toFixed(0)}px rgba(255,212,0,${(0.55 * pulse).toFixed(2)})`
+    $('root').style.transform = `scale(${(1 + 0.018 * win(t, 0, 9)).toFixed(4)})`
+  }
+  window.__render = async (t) => { if (!plate.complete) await plate.decode(); await document.fonts.ready; render(t) }
+  document.fonts.ready.then(() => render(0)); render(0)
+})()
+</script>
+</body></html>
