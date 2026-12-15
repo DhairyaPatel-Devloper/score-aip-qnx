@@ -16,7 +16,7 @@ Run it on your own QNX SDP 8.0: ./twinlane qnx
 
 Chapters
 0:00 The moment: 31 m, 61 km/h, 1.8 s
-0:09 Twinlane, and what it did on real QNX
+0:10 Twinlane, and what it did on real QNX
 0:29 Why it matters
 0:53 The problem: one computer, two AI models
 1:17 How it works, on real QNX OS 8.0
@@ -24,9 +24,9 @@ Chapters
 1:56 Why QNX
 2:19 What the QNX kernel enforces
 2:31 The numbers
-2:42 The brake never waits
+2:42 Back on that street, who built it, and where to see more
 
-What is real: QNX OS 8.0 in QEMU on a laptop (x86-64, 2 vCPUs, KVM), built with qcc. The drive and every number come from results/qnx-20261214-2025: 26 of 26 steps, 0 of 2,098 brake answers late, 0 of 100 brake requests preempted in QNX's kernel trace. What is not: the car and its sensor are simulated, and Twinlane is a research prototype, not a certified safety system. The street is a real photograph with an illustrated overlay, and the chalk diagrams are illustrations.
+What is real: QNX OS 8.0 in QEMU on a laptop (x86-64, 2 vCPUs, KVM), built with qcc. The drive and every number come from results/qnx-20261214-2025: 26 of 26 steps, 0 of 2,098 brake answers late, 0 of 100 brake requests preempted in QNX's kernel trace. What is not: the car and its sensor are simulated, and Twinlane is a research prototype, not a certified safety system. The street scenes are a 3D render (an illustration of the moment), and the chalk diagrams are illustrations.
 
 Sources
 - WHO, Global status report on road safety 2023: 1.19 million road deaths a year, 23% of them pedestrians.
@@ -37,5 +37,8 @@ Sources
 - BlackBerry QNX (December 2025): QNX in more than 275 million vehicles.
 - Braking figures are illustrative: 61 km/h, braking at 7 m/s² on a dry road.
 
-Narration: Sarvam AI Bulbul v4 voices (Girish and Simran). Music and sound made in code. Motion design built on getdesign.md video templates.
-Photos: the street from Pexels (photo 3089470, free to use; badges, plates and sign logos blurred). Mars Pathfinder and the Sojourner rover, July 1997: NASA/JPL (public domain).
+Built by Harsh Bhanushali and Dhairya Patel for the QNX Global Hackathon (Automotive & Mobility).
+
+Narration: Sarvam AI Bulbul v4 voices (Girish and Simran). Music and sound made in code. Four scenes built on getdesign.md video templates; the 3D street, the title, the drive and the end card are ours.
+3D street: built and path-traced in Blender. Car model: "Car Concept" from the Khronos glTF Sample Assets (CC BY 4.0, after a public-domain model by Unity Fan), repainted, logos removed. Street lamps, tree, hydrant, textures and night sky: Poly Haven (CC0). Walking figure: the three.js examples' mannequin.
+Photo: Mars Pathfinder and the Sojourner rover, July 1997: NASA/JPL (public domain). Icons: Phosphor Icons (MIT).
