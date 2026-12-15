@@ -5,9 +5,10 @@ keeps every picture on the narration's clock. Skips clips that already exist (re
 import json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 T = {s["id"]: s for s in json.load(open(os.path.join(HERE, "timeline.json")))["scenes"]}
-ORDER = ["moment", "mind", "stakes", "problem", "reveal", "proof", "drive", "race", "dial", "stats", "close"]
+ORDER = ["moment", "title", "stakes", "problem", "how", "proof", "drive", "race", "dial", "stats", "close"]
 D = [0.5, 0.6, 0.5, 0.6, 0.5, 0.5, 0.6, 0.5, 0.5, 0.6]          # transition after each scene
 OUT = os.path.join(HERE, "renders", "final")
+SPLIT = 11.48                     # where the chalk graph hands over to the queue and Mars (problem scene time)
 os.makedirs(OUT, exist_ok=True)
 jobs = []
 for i, sid in enumerate(ORDER):
@@ -15,11 +16,13 @@ for i, sid in enumerate(ORDER):
     a = D[i - 1] / 2 if i > 0 else 0.0
     b = D[i] / 2 if i < len(D) else 0.0
     if sid == "problem":
-        jobs.append(("problem", "problem_a", -a, 11.95 + a + 0.15))
-        jobs.append(("problem_b", "problem_b", -0.15, (S - 11.95) + 0.15 + b))
+        jobs.append(("problem", "problem_a", -a, SPLIT + a + 0.15))
+        jobs.append(("problem_b", "problem_b", -0.15, (S - SPLIT) + 0.15 + b))
     elif sid == "close":
         jobs.append(("close_street", "close_street", -a, 5.4 + a))
         jobs.append(("endcard", "endcard", 0.0, S - 4.95))
+    elif sid == "title":
+        jobs.append(("title63", "title", -a, S + a + b))      # the title is built on getdesign.md website-kit-63
     else:
         jobs.append((sid, sid, -a, S + a + b))
 json.dump({"order": ORDER, "d": D, "jobs": jobs}, open(os.path.join(OUT, "plan.json"), "w"), indent=1)

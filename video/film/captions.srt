@@ -1,292 +1,300 @@
 1
-00:00:00,500 --> 00:00:01,898
+00:00:00,500 --> 00:00:01,905
 Six in the evening.
 
 2
-00:00:01,918 --> 00:00:03,912
+00:00:01,925 --> 00:00:03,930
 Someone steps off the kerb,
 
 3
-00:00:03,932 --> 00:00:06,449
+00:00:03,950 --> 00:00:06,480
 31 metres ahead of a car doing 61.
 
 4
-00:00:06,719 --> 00:00:08,987
+00:00:06,750 --> 00:00:09,166
 That leaves 1.8 seconds.
 
 5
-00:00:09,657 --> 00:00:11,734
-And right now, the car's
+00:00:09,836 --> 00:00:11,457
+This is Twinlane:
 
 6
-00:00:11,754 --> 00:00:13,918
-computer is busy talking.
+00:00:11,477 --> 00:00:15,124
+a brake AI and a chatty AI co-pilot on
 
 7
-00:00:14,188 --> 00:00:16,361
-What if the brake has to wait?
+00:00:15,144 --> 00:00:18,888
+one QNX computer, each in its own lane.
 
 8
-00:00:17,031 --> 00:00:19,017
-Every year, road crashes
+00:00:19,158 --> 00:00:22,872
+In our drive on real QNX, 2,098 brake answers.
 
 9
-00:00:19,037 --> 00:00:21,107
-kill 1.19 million people.
+00:00:22,892 --> 00:00:23,684
+Zero late.
 
 10
-00:00:21,127 --> 00:00:23,280
-Almost 1 in 4 was walking.
+00:00:23,704 --> 00:00:25,875
+And after a software crash,
 
 11
-00:00:23,550 --> 00:00:25,644
-Automatic braking cuts pedestrian
+00:00:25,895 --> 00:00:28,960
+the brake was back in 49 milliseconds.
 
 12
-00:00:25,664 --> 00:00:27,374
-crashes by about a quarter,
+00:00:29,630 --> 00:00:31,322
+Every year, road crashes
 
 13
-00:00:27,394 --> 00:00:29,104
-and it is becoming the law.
+00:00:31,342 --> 00:00:33,105
+kill 1.19 million people.
 
 14
-00:00:29,374 --> 00:00:32,827
-But it only works if the decision is on time.
+00:00:33,125 --> 00:00:34,960
+Almost 1 in 4 was walking.
 
 15
-00:00:32,847 --> 00:00:34,988
-At 61 km/h, a car covers 1.7
+00:00:35,230 --> 00:00:37,028
+Automatic braking cuts pedestrian
 
 16
-00:00:35,008 --> 00:00:37,380
-metres every tenth of a second.
+00:00:37,048 --> 00:00:38,516
+crashes by about a quarter,
 
 17
-00:00:37,650 --> 00:00:38,740
-One second late,
+00:00:38,536 --> 00:00:40,004
+and it is becoming the law.
 
 18
-00:00:38,760 --> 00:00:40,406
-and it is still doing 34
+00:00:40,274 --> 00:00:43,404
+But it only works if the decision is on time.
 
 19
-00:00:40,426 --> 00:00:42,280
-when it reaches the person.
+00:00:43,424 --> 00:00:45,363
+At 61 km/h, a car covers 1.7
 
 20
-00:00:42,950 --> 00:00:45,185
-Now the car itself is changing.
+00:00:45,383 --> 00:00:47,533
+metres every tenth of a second.
 
 21
-00:00:45,205 --> 00:00:46,931
-Over 100 small computers
+00:00:47,803 --> 00:00:48,808
+One second late,
 
 22
-00:00:46,951 --> 00:00:48,968
-are becoming a few big ones.
+00:00:48,828 --> 00:00:50,347
+and it is still doing 34
 
 23
-00:00:49,238 --> 00:00:50,586
-On that one computer,
+00:00:50,367 --> 00:00:52,077
+when it reaches the person.
 
 24
-00:00:50,606 --> 00:00:52,932
-the brake's AI gets a new neighbour:
+00:00:53,630 --> 00:00:55,691
+Now the car itself is changing.
 
 25
-00:00:52,952 --> 00:00:54,496
-a chatty language model.
+00:00:55,711 --> 00:00:57,303
+Over 100 small computers
 
 26
-00:00:54,766 --> 00:00:55,903
-Share the chip fairly,
+00:00:57,323 --> 00:00:59,183
+are becoming a few big ones.
 
 27
-00:00:55,923 --> 00:00:57,165
-and the brake can end up
+00:00:59,453 --> 00:01:00,801
+On that one computer,
 
 28
-00:00:57,185 --> 00:00:58,585
-waiting behind the chatter.
+00:01:00,821 --> 00:01:03,147
+the brake's AI gets a new neighbour:
 
 29
-00:00:58,855 --> 00:01:00,364
-It has happened before.
+00:01:03,167 --> 00:01:04,711
+a chatty language model.
 
 30
-00:01:00,384 --> 00:01:02,092
-In 1997, NASA's Pathfinder
+00:01:04,981 --> 00:01:06,101
+Share the chip fairly,
 
 31
-00:01:02,112 --> 00:01:03,621
-kept rebooting on Mars,
+00:01:06,121 --> 00:01:07,345
+and the brake can end up
 
 32
-00:01:03,641 --> 00:01:05,747
-because an urgent task was stuck
+00:01:07,365 --> 00:01:08,744
+waiting behind the chatter.
 
 33
-00:01:05,767 --> 00:01:07,542
-behind less important ones.
+00:01:09,014 --> 00:01:10,442
+It has happened before.
 
 34
-00:01:08,212 --> 00:01:10,033
-So we built Twinlane.
+00:01:10,462 --> 00:01:12,079
+In 1997, NASA's Pathfinder
 
 35
-00:01:10,303 --> 00:01:12,874
-Two AI models on one QNX computer,
+00:01:12,099 --> 00:01:13,527
+kept rebooting on Mars,
 
 36
-00:01:12,894 --> 00:01:14,474
-each in its own lane.
+00:01:13,547 --> 00:01:15,541
+because an urgent task was stuck
 
 37
-00:01:14,494 --> 00:01:16,760
-The brake's lane has no queue.
+00:01:15,561 --> 00:01:17,241
+behind less important ones.
 
 38
-00:01:16,780 --> 00:01:19,199
-The co-pilot's lane gets a fixed
+00:01:17,911 --> 00:01:19,571
+Here is how it works.
 
 39
-00:01:19,219 --> 00:01:21,485
-slice of one CPU, and no more.
+00:01:19,841 --> 00:01:21,970
+The brake's lane has no queue.
 
 40
-00:01:22,155 --> 00:01:24,452
-This is real QNX OS 8.0,
+00:01:21,990 --> 00:01:24,262
+The co-pilot's lane gets a fixed
 
 41
-00:01:24,472 --> 00:01:26,865
-built with QNX's compiler
+00:01:24,282 --> 00:01:26,411
+slice of one CPU, and no more.
 
 42
-00:01:26,885 --> 00:01:29,664
-and started with one command.
+00:01:27,081 --> 00:01:29,106
+This is real QNX OS 8.0,
 
 43
-00:01:29,684 --> 00:01:31,884
-All 26 test steps pass.
+00:01:29,126 --> 00:01:31,237
+built with QNX's compiler
 
 44
-00:01:32,554 --> 00:01:35,580
-Here is that moment from our drive.
+00:01:31,257 --> 00:01:33,708
+and started with one command.
 
 45
-00:01:35,600 --> 00:01:38,801
-The co-pilot is using 99% of its CPU.
+00:01:33,728 --> 00:01:35,668
+All 26 test steps pass.
 
 46
-00:01:39,071 --> 00:01:39,570
-Brake.
+00:01:36,338 --> 00:01:38,711
+Here is that moment from our drive.
 
 47
-00:01:39,590 --> 00:01:41,558
-Inside 10 milliseconds,
+00:01:38,731 --> 00:01:41,241
+The co-pilot is using 99% of its CPU.
 
 48
-00:01:41,578 --> 00:01:44,757
-like all 2,098 answers in this drive.
+00:01:41,511 --> 00:01:42,035
+Brake.
 
 49
-00:01:45,027 --> 00:01:47,767
-Now we kill the whole AI service.
+00:01:42,055 --> 00:01:44,122
+Inside 10 milliseconds,
 
 50
-00:01:47,787 --> 00:01:49,606
-QNX clears it at once,
+00:01:44,142 --> 00:01:47,478
+like all 2,098 answers in this drive.
 
 51
-00:01:49,626 --> 00:01:53,035
-and the brake is back in 49 milliseconds.
+00:01:47,748 --> 00:01:50,083
+Now we kill the whole AI service.
 
 52
-00:01:53,705 --> 00:01:54,654
-Why QNX?
+00:01:50,103 --> 00:01:51,653
+QNX clears it at once,
 
 53
-00:01:54,674 --> 00:01:58,408
-Same code, on Linux and on QNX.
+00:01:51,673 --> 00:01:54,579
+and the brake is back in 49 milliseconds.
 
 54
-00:01:58,678 --> 00:02:01,077
-On QNX, a request is a message
+00:01:56,338 --> 00:01:57,328
+Why QNX?
 
 55
-00:02:01,097 --> 00:02:03,898
-that carries its sender's priority.
+00:01:57,348 --> 00:02:01,242
+Same code, on Linux and on QNX.
 
 56
-00:02:03,918 --> 00:02:07,688
-So the brake is served at 30, its own priority.
+00:02:01,512 --> 00:02:03,620
+On QNX, a request is a message
 
 57
-00:02:07,708 --> 00:02:08,897
-On Linux, at 0.
+00:02:03,640 --> 00:02:06,102
+that carries its sender's priority.
 
 58
-00:02:09,167 --> 00:02:10,746
-Beside a CPU hog,
+00:02:06,122 --> 00:02:09,436
+So the brake is served at 30, its own priority.
 
 59
-00:02:10,766 --> 00:02:14,602
-QNX keeps the co-pilot at its 20% budget.
+00:02:09,456 --> 00:02:10,500
+On Linux, at 0.
 
 60
-00:02:14,622 --> 00:02:17,611
-On Linux, it was squeezed to 8%.
+00:02:10,770 --> 00:02:12,278
+Beside a CPU hog,
 
 61
-00:02:18,281 --> 00:02:20,723
-Every request carries a kernel deadline.
+00:02:12,298 --> 00:02:15,962
+QNX keeps the co-pilot at its 20% budget.
 
 62
-00:02:20,743 --> 00:02:23,000
-The co-pilot runs on a kernel budget.
+00:02:15,982 --> 00:02:18,837
+On Linux, it was squeezed to 8%.
 
 63
-00:02:23,020 --> 00:02:24,908
-And every model must be signed.
+00:02:19,507 --> 00:02:21,916
+Every request carries a kernel deadline.
 
 64
-00:02:25,178 --> 00:02:26,690
-And when software dies,
+00:02:21,936 --> 00:02:24,163
+The co-pilot runs on a kernel budget.
 
 65
-00:02:26,710 --> 00:02:28,423
-the microkernel cleans up,
+00:02:24,183 --> 00:02:26,045
+And every model must be signed.
 
 66
-00:02:28,443 --> 00:02:30,288
-and a fresh copy takes over.
+00:02:26,315 --> 00:02:27,675
+And when software dies,
 
 67
-00:02:30,958 --> 00:02:33,593
-QNX's own trace confirms it:
+00:02:27,695 --> 00:02:29,234
+the microkernel cleans up,
 
 68
-00:02:33,613 --> 00:02:36,817
-0 of 100 brake requests preempted.
+00:02:29,254 --> 00:02:30,914
+and a fresh copy takes over.
 
 69
-00:02:37,087 --> 00:02:39,682
-And QNX already runs in more
+00:02:31,584 --> 00:02:34,052
+QNX's own trace confirms it:
 
 70
-00:02:39,702 --> 00:02:42,110
-than 275 million vehicles.
+00:02:34,072 --> 00:02:37,074
+0 of 100 brake requests preempted.
 
 71
-00:02:42,780 --> 00:02:45,460
-Back on that street, the car stops in time.
+00:02:37,344 --> 00:02:39,941
+And QNX already runs in more
 
 72
-00:02:45,480 --> 00:02:47,344
-The co-pilot can keep talking.
+00:02:39,961 --> 00:02:42,372
+than 275 million vehicles.
 
 73
-00:02:47,614 --> 00:02:49,127
+00:02:43,042 --> 00:02:45,944
+Back on that street, the car stops in time.
+
+74
+00:02:45,964 --> 00:02:47,982
+The co-pilot can keep talking.
+
+75
+00:02:48,252 --> 00:02:49,945
 The brake never waits.
 

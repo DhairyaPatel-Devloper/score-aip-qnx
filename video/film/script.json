@@ -1,248 +1,248 @@
 {
-  "title": "Twinlane: the brake never waits",
-  "limit_seconds": 175,
-  "voices": {
-    "story": {
-      "speaker": "shubh_enhi_banking",
-      "pace": 0.95,
-      "note": "warm male storyteller: the human moment and the close"
-    },
-    "guide": {
-      "speaker": "aparna_en_edtech",
-      "pace": 1.15,
-      "note": "lively female explainer: the facts, the product and why QNX"
-    }
+ "title": "Twinlane: the brake never waits",
+ "limit_seconds": 178,
+ "voices": {
+  "story": {
+   "speaker": "girish_en_documentary",
+   "pace": 1.0,
+   "note": "documentary male narrator: the human moment, the name, the close",
+   "temperature": 0.3
   },
-  "say": {
-    "QNX": "Q N X",
-    "Linux": "Linux",
-    "km/h": "kilometres an hour"
-  },
-  "scenes": [
+  "guide": {
+   "speaker": "simran_en_automobile",
+   "pace": 1.05,
+   "note": "automobile female explainer: the numbers, the research, the product and why QNX",
+   "temperature": 0.3
+  }
+ },
+ "say": {
+  "km/h": "kilometres an hour"
+ },
+ "scenes": [
+  {
+   "id": "moment",
+   "template": "custom:street",
+   "min": 9.0,
+   "lines": [
     {
-      "id": "moment",
-      "template": "custom:street",
-      "min": 9.0,
-      "lines": [
-        {
-          "id": "moment1",
-          "voice": "story",
-          "text": "Six in the evening. Someone steps off the kerb, thirty-one metres ahead of a car doing sixty-one."
-        },
-        {
-          "id": "moment2",
-          "voice": "story",
-          "text": "That leaves one point eight seconds."
-        }
-      ]
+     "id": "moment1",
+     "voice": "story",
+     "text": "Six in the evening. Someone steps off the kerb, thirty-one metres ahead of a car doing sixty-one."
     },
     {
-      "id": "mind",
-      "template": "website-kit-94:status",
-      "min": 5.0,
-      "lines": [
-        {
-          "id": "mind1",
-          "voice": "story",
-          "text": "And right now, the car's computer is busy talking."
-        },
-        {
-          "id": "mind2",
-          "voice": "guide",
-          "text": "What if the brake has to wait?"
-        }
-      ]
-    },
-    {
-      "id": "stakes",
-      "template": "website-kit-104",
-      "min": 24.0,
-      "sources": [
-        "WHO, Global status report on road safety 2023",
-        "IIHS, Cicchino 2022",
-        "NHTSA FMVSS 127 (2024); EU 2019/2144"
-      ],
-      "lines": [
-        {
-          "id": "stakes1",
-          "voice": "guide",
-          "text": "Every year, road crashes kill one point one nine million people. Almost one in four was walking."
-        },
-        {
-          "id": "stakes2",
-          "voice": "guide",
-          "text": "Automatic braking cuts pedestrian crashes by about a quarter, and it is becoming the law."
-        },
-        {
-          "id": "stakes3",
-          "voice": "guide",
-          "text": "But it only works if the decision is on time. At sixty-one, a car covers one point seven metres every tenth of a second."
-        },
-        {
-          "id": "stakes4",
-          "voice": "guide",
-          "text": "One second late, and it is still doing thirty-four when it reaches the person."
-        }
-      ]
-    },
-    {
-      "id": "problem",
-      "template": "website-kit-124",
-      "min": 24.0,
-      "sources": [
-        "McKinsey and GSA, June 2023",
-        "G. Reeves, JPL, 1997"
-      ],
-      "lines": [
-        {
-          "id": "problem1",
-          "voice": "guide",
-          "text": "Now the car itself is changing. Over a hundred small computers are becoming a few big ones."
-        },
-        {
-          "id": "problem2",
-          "voice": "guide",
-          "text": "On that one computer, the brake's AI gets a new neighbour: a chatty language model."
-        },
-        {
-          "id": "problem3",
-          "voice": "guide",
-          "text": "Share the chip fairly, and the brake can end up waiting behind the chatter."
-        },
-        {
-          "id": "problem4",
-          "voice": "guide",
-          "text": "It has happened before. In 1997, NASA's Pathfinder kept rebooting on Mars, because an urgent task was stuck behind less important ones."
-        }
-      ]
-    },
-    {
-      "id": "reveal",
-      "template": "website-kit-94:lockup",
-      "min": 10.0,
-      "lines": [
-        {
-          "id": "reveal1",
-          "voice": "story",
-          "text": "So we built Twinlane."
-        },
-        {
-          "id": "reveal2",
-          "voice": "guide",
-          "text": "Two AI models on one QNX computer, each in its own lane. The brake's lane has no queue. The co-pilot's lane gets a fixed slice of one CPU, and no more."
-        }
-      ]
-    },
-    {
-      "id": "proof",
-      "template": "custom:terminal",
-      "min": 8.0,
-      "lines": [
-        {
-          "id": "proof1",
-          "voice": "guide",
-          "text": "This is real QNX OS 8.0, built with QNX's compiler and started with one command. All twenty-six test steps pass."
-        }
-      ]
-    },
-    {
-      "id": "drive",
-      "template": "custom:drive",
-      "min": 20.0,
-      "lines": [
-        {
-          "id": "drive1",
-          "voice": "guide",
-          "text": "Here is that moment from our drive. The co-pilot is using ninety-nine percent of its CPU."
-        },
-        {
-          "id": "drive2",
-          "voice": "guide",
-          "text": "Brake. Inside ten milliseconds, like all two thousand and ninety-eight answers in this drive."
-        },
-        {
-          "id": "drive3",
-          "voice": "guide",
-          "text": "Now we kill the whole AI service. QNX clears it at once, and the brake is back in forty-nine milliseconds."
-        }
-      ]
-    },
-    {
-      "id": "race",
-      "template": "website-kit-114",
-      "min": 16.0,
-      "lines": [
-        {
-          "id": "race1",
-          "voice": "guide",
-          "text": "Why QNX? Same code, on Linux and on QNX."
-        },
-        {
-          "id": "race2",
-          "voice": "guide",
-          "text": "On QNX, a request is a message that carries its sender's priority. So the brake is served at thirty, its own priority. On Linux, at zero."
-        },
-        {
-          "id": "race3",
-          "voice": "guide",
-          "text": "Beside a CPU hog, QNX keeps the co-pilot at its twenty percent budget. On Linux, it was squeezed to eight."
-        }
-      ]
-    },
-    {
-      "id": "dial",
-      "template": "website-kit-128",
-      "min": 12.0,
-      "lines": [
-        {
-          "id": "dial1",
-          "voice": "guide",
-          "text": "Every request carries a kernel deadline. The co-pilot runs on a kernel budget. And every model must be signed."
-        },
-        {
-          "id": "dial2",
-          "voice": "guide",
-          "text": "And when software dies, the microkernel cleans up, and a fresh copy takes over."
-        }
-      ]
-    },
-    {
-      "id": "stats",
-      "template": "website-kit-150",
-      "min": 10.0,
-      "sources": [
-        "results/qnx-20261214-2025",
-        "QNX, 16 December 2025"
-      ],
-      "lines": [
-        {
-          "id": "stats1",
-          "voice": "guide",
-          "text": "QNX's own trace confirms it: zero of one hundred brake requests preempted."
-        },
-        {
-          "id": "stats2",
-          "voice": "guide",
-          "text": "And QNX already runs in more than two hundred and seventy-five million vehicles."
-        }
-      ]
-    },
-    {
-      "id": "close",
-      "template": "custom:street+94:end",
-      "min": 11.0,
-      "lines": [
-        {
-          "id": "close1",
-          "voice": "story",
-          "text": "Back on that street, the car stops in time. The co-pilot can keep talking."
-        },
-        {
-          "id": "close2",
-          "voice": "story",
-          "text": "The brake never waits."
-        }
-      ]
+     "id": "moment2",
+     "voice": "story",
+     "text": "That leaves one point eight seconds."
     }
-  ]
+   ]
+  },
+  {
+   "id": "title",
+   "template": "website-kit-94:lockup+custom:numbers",
+   "min": 12.0,
+   "lines": [
+    {
+     "id": "title1",
+     "voice": "story",
+     "text": "This is Twinlane: a brake AI and a chatty AI co-pilot on one QNX computer, each in its own lane."
+    },
+    {
+     "id": "title2",
+     "voice": "guide",
+     "text": "In our drive on real QNX, two thousand and ninety-eight brake answers. Zero late. And after a software crash, the brake was back in forty-nine milliseconds."
+    }
+   ]
+  },
+  {
+   "id": "stakes",
+   "template": "website-kit-104",
+   "min": 24.0,
+   "sources": [
+    "WHO, Global status report on road safety 2023",
+    "IIHS, Cicchino 2022",
+    "NHTSA FMVSS 127 (2024); EU 2019/2144"
+   ],
+   "lines": [
+    {
+     "id": "stakes1",
+     "voice": "guide",
+     "text": "Every year, road crashes kill one point one nine million people. Almost one in four was walking."
+    },
+    {
+     "id": "stakes2",
+     "voice": "guide",
+     "text": "Automatic braking cuts pedestrian crashes by about a quarter, and it is becoming the law."
+    },
+    {
+     "id": "stakes3",
+     "voice": "guide",
+     "text": "But it only works if the decision is on time. At sixty-one, a car covers one point seven metres every tenth of a second."
+    },
+    {
+     "id": "stakes4",
+     "voice": "guide",
+     "text": "One second late, and it is still doing thirty-four when it reaches the person."
+    }
+   ]
+  },
+  {
+   "id": "problem",
+   "template": "website-kit-124",
+   "min": 24.0,
+   "sources": [
+    "McKinsey and GSA, June 2023",
+    "G. Reeves, JPL, 1997"
+   ],
+   "lines": [
+    {
+     "id": "problem1",
+     "voice": "guide",
+     "text": "Now the car itself is changing. Over a hundred small computers are becoming a few big ones."
+    },
+    {
+     "id": "problem2",
+     "voice": "guide",
+     "text": "On that one computer, the brake's AI gets a new neighbour: a chatty language model."
+    },
+    {
+     "id": "problem3",
+     "voice": "guide",
+     "text": "Share the chip fairly, and the brake can end up waiting behind the chatter."
+    },
+    {
+     "id": "problem4",
+     "voice": "guide",
+     "text": "It has happened before. In 1997, NASA's Pathfinder kept rebooting on Mars, because an urgent task was stuck behind less important ones."
+    }
+   ]
+  },
+  {
+   "id": "how",
+   "template": "custom:lanes",
+   "min": 8.0,
+   "lines": [
+    {
+     "id": "how1",
+     "voice": "story",
+     "text": "Here is how it works."
+    },
+    {
+     "id": "how2",
+     "voice": "guide",
+     "text": "The brake's lane has no queue. The co-pilot's lane gets a fixed slice of one CPU, and no more."
+    }
+   ]
+  },
+  {
+   "id": "proof",
+   "template": "custom:terminal",
+   "min": 8.0,
+   "lines": [
+    {
+     "id": "proof1",
+     "voice": "guide",
+     "text": "This is real QNX OS 8.0, built with QNX's compiler and started with one command. All twenty-six test steps pass."
+    }
+   ]
+  },
+  {
+   "id": "drive",
+   "template": "custom:drive",
+   "min": 20.0,
+   "lines": [
+    {
+     "id": "drive1",
+     "voice": "guide",
+     "text": "Here is that moment from our drive. The co-pilot is using ninety-nine percent of its CPU."
+    },
+    {
+     "id": "drive2",
+     "voice": "guide",
+     "text": "Brake. Inside ten milliseconds, like all two thousand and ninety-eight answers in this drive."
+    },
+    {
+     "id": "drive3",
+     "voice": "guide",
+     "text": "Now we kill the whole AI service. QNX clears it at once, and the brake is back in forty-nine milliseconds."
+    }
+   ]
+  },
+  {
+   "id": "race",
+   "template": "website-kit-114",
+   "min": 16.0,
+   "lines": [
+    {
+     "id": "race1",
+     "voice": "guide",
+     "text": "Why QNX? Same code, on Linux and on QNX."
+    },
+    {
+     "id": "race2",
+     "voice": "guide",
+     "text": "On QNX, a request is a message that carries its sender's priority. So the brake is served at thirty, its own priority. On Linux, at zero."
+    },
+    {
+     "id": "race3",
+     "voice": "guide",
+     "text": "Beside a CPU hog, QNX keeps the co-pilot at its twenty percent budget. On Linux, it was squeezed to eight."
+    }
+   ]
+  },
+  {
+   "id": "dial",
+   "template": "website-kit-128",
+   "min": 12.0,
+   "lines": [
+    {
+     "id": "dial1",
+     "voice": "guide",
+     "text": "Every request carries a kernel deadline. The co-pilot runs on a kernel budget. And every model must be signed."
+    },
+    {
+     "id": "dial2",
+     "voice": "guide",
+     "text": "And when software dies, the microkernel cleans up, and a fresh copy takes over."
+    }
+   ]
+  },
+  {
+   "id": "stats",
+   "template": "website-kit-150",
+   "min": 10.0,
+   "sources": [
+    "results/qnx-20261214-2025",
+    "QNX, 16 December 2025"
+   ],
+   "lines": [
+    {
+     "id": "stats1",
+     "voice": "guide",
+     "text": "QNX's own trace confirms it: zero of one hundred brake requests preempted."
+    },
+    {
+     "id": "stats2",
+     "voice": "guide",
+     "text": "And QNX already runs in more than two hundred and seventy-five million vehicles."
+    }
+   ]
+  },
+  {
+   "id": "close",
+   "template": "custom:street+94:end",
+   "min": 11.0,
+   "lines": [
+    {
+     "id": "close1",
+     "voice": "story",
+     "text": "Back on that street, the car stops in time. The co-pilot can keep talking."
+    },
+    {
+     "id": "close2",
+     "voice": "story",
+     "text": "The brake never waits."
+    }
+   ]
+  }
+ ]
 }

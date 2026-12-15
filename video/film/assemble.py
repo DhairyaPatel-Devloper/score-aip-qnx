@@ -6,11 +6,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 F = os.path.join(HERE, "renders", "final")
 plan = json.load(open(os.path.join(F, "plan.json")))
 D = plan["d"]
-KIND = ["fade", "fadeblack", "smoothleft", "fadeblack", "fade", "smoothup", "fadeblack", "smoothleft", "fade", "fadeblack"]
+# every scene change is a diagonal lane-band wipe: a yellow band and a white lane line sweep across, the next
+# scene follows behind them (after getdesign.md website-kit-63's diagonal wipes, in Twinlane's colours)
+def lane_wipe(k=0.42, flip=False):
+    Yc = "if(eq(PLANE,0),193,if(eq(PLANE,1),31,155))"      # #FFD400, limited-range BT.709
+    Wc = "if(eq(PLANE,0),226,128)"                           # #F3F5F6
+    Dk = "if(eq(PLANE,0),22,if(eq(PLANE,1),130,126))"       # #05080B
+    xx = "(W-X)" if flip else "X"
+    D = f"(({xx})+(H-Y)*{k})/(W+H*{k})"
+    S = "((1-P)*(1-P)*(3-2*(1-P))*1.24-0.08)"
+    return (f"if(lt({D},{S}-0.075),B,if(lt({D},{S}-0.022),{Yc},if(lt({D},{S}-0.013),{Dk},"
+            f"if(lt({D},{S}+0.013),{Wc},A))))")
+def wipe(k=0.42, flip=False):
+    return "transition=custom:expr='" + lane_wipe(k, flip) + "'"
+KIND = [wipe(), wipe(0.5), wipe(), wipe(0.5, True), wipe(), wipe(0.36), wipe(0.5), wipe(), wipe(0.36, True), wipe()]
 def dur(p):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", p], capture_output=True, text=True)
     return int(r.stdout.strip()) / 30.0
-names = ["moment", "mind", "stakes", "problem_a", "problem_b", "reveal", "proof", "drive", "race", "dial", "stats", "close_street", "endcard"]
+names = ["moment", "title", "stakes", "problem_a", "problem_b", "how", "proof", "drive", "race", "dial", "stats", "close_street", "endcard"]
 L = {n: dur(os.path.join(F, n + ".mp4")) for n in names}
 inputs = []
 for n in names: inputs += ["-i", os.path.join(F, n + ".mp4")]
@@ -19,14 +32,14 @@ fc = []
 for n in names: fc.append(f"[{idx[n]}:v]settb=AVTB,fps=30,format=yuv420p[{n}]")
 # inner joins: the two halves of the problem (same chalkboard) and the close (street, then the end card)
 fc.append(f"[problem_a][problem_b]xfade=transition=fade:duration=0.3:offset={L['problem_a'] - 0.3:.4f}[problem]")
-fc.append(f"[close_street][endcard]xfade=transition=fade:duration=0.45:offset={L['close_street'] - 0.45:.4f}[close]")
-seq = ["moment", "mind", "stakes", "problem", "reveal", "proof", "drive", "race", "dial", "stats", "close"]
+fc.append(f"[close_street][endcard]xfade={wipe(0.45)}:duration=0.45:offset={L['close_street'] - 0.45:.4f}[close]")
+seq = ["moment", "title", "stakes", "problem", "how", "proof", "drive", "race", "dial", "stats", "close"]
 LL = dict(L); LL["problem"] = L["problem_a"] + L["problem_b"] - 0.3; LL["close"] = L["close_street"] + L["endcard"] - 0.45
 cur, curlen = seq[0], LL[seq[0]]
 for i, n in enumerate(seq[1:]):
     off = curlen - D[i]
     out = f"j{i}"
-    fc.append(f"[{cur}][{n}]xfade=transition={KIND[i]}:duration={D[i]}:offset={off:.4f}[{out}]")
+    fc.append(f"[{cur}][{n}]xfade={KIND[i]}:duration={D[i]}:offset={off:.4f}[{out}]")
     cur, curlen = out, curlen + LL[n] - D[i]
 total = curlen
 ass = os.path.join(HERE, "burn.ass").replace(":", r"\:")

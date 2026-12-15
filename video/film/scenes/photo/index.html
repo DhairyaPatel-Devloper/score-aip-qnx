@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · the street: a real photo with an illustrated perception overlay</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<script src="cues.js"></script>
+<script>window.MODE = (new URLSearchParams(location.search).get('mode')) || (window.SCENE && /close/.test(window.SCENE.id) ? 'close' : 'moment')</script>
+<style>
+  html, body { margin: 0; background: #05080B; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05080B; font-family: 'Barlow', sans-serif; color: #F3F5F6; }
+  #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #plate { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  #world { position: absolute; left: 0; top: 0; overflow: visible; }
+  #tint { position: absolute; inset: 0; background: #0B2233; mix-blend-mode: color; opacity: 0; }
+  #vig { position: absolute; inset: 0; background: radial-gradient(ellipse 1150px 720px at 62% 46%, transparent 52%, rgba(2,4,6,0.78) 100%); }
+  #grain { position: absolute; left: -64px; top: -64px; width: 2048px; height: 1208px; opacity: 0.10; mix-blend-mode: overlay; }
+  .lab { position: absolute; white-space: nowrap; }
+  #clock { left: 70px; top: 64px; font-family: 'JetBrains Mono', monospace; font-size: 28px; color: #E6EAED; padding: 10px 18px; border-radius: 10px; background: rgba(5,8,11,0.62); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.12); }
+  #speed { left: 70px; top: 860px; padding: 14px 24px 16px; border-radius: 16px; background: rgba(5,8,11,0.66); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.12); }
+  #speed b { display: block; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 108px; line-height: 0.9; font-variant-numeric: tabular-nums; }
+  #speed span { font-family: 'JetBrains Mono', monospace; font-size: 20px; color: #AEB8C1; }
+  #ped { transform: translate(0, -100%); padding: 8px 14px 9px; border-radius: 10px; background: rgba(5,8,11,0.78); box-shadow: inset 0 0 0 2px #FFD400; }
+  #ped small { display: block; font-family: 'JetBrains Mono', monospace; font-size: 15px; letter-spacing: 0.12em; color: #FFD400; }
+  #ped b { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 46px; line-height: 1; font-variant-numeric: tabular-nums; }
+  #ttc { left: 1480px; top: 640px; transform: translate(-50%, -50%); text-align: center; }
+  #ttc b { display: block; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 220px; line-height: 0.88; color: #F3F5F6; text-shadow: 0 8px 40px rgba(0,0,0,0.7); font-variant-numeric: tabular-nums; }
+  #ttc span { font-size: 34px; font-weight: 500; color: #E6EAED; text-shadow: 0 2px 14px rgba(0,0,0,0.8); }
+  #math { left: 1480px; top: 828px; transform: translateX(-50%); font-family: 'JetBrains Mono', monospace; font-size: 24px; color: #E6EAED; padding: 8px 16px; border-radius: 8px; background: rgba(5,8,11,0.74); }
+  #brake { left: 70px; top: 760px; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 64px; letter-spacing: 0.02em; color: #05080B; background: #FF5A4E; padding: 2px 24px 4px; border-radius: 10px; }
+  #bubble { left: 1500px; top: 880px; padding: 16px 22px; border-radius: 18px 18px 18px 4px; background: rgba(243,245,246,0.95); color: #05080B; display: flex; align-items: center; gap: 12px; }
+  #bubble b { font-size: 24px; font-weight: 600; }
+  #bubble i { display: block; width: 12px; height: 12px; border-radius: 50%; background: #05080B; }
+  #tag { left: 40px; top: 1040px; font-family: 'JetBrains Mono', monospace; font-size: 17px; color: #AEB8C1; text-shadow: 0 1px 6px rgba(0,0,0,0.9); }
+</style></head>
+<body>
+<div id="root">
+  <div id="cam">
+    <img id="plate" src="../../photos/street/plate_street_clean.jpg" />
+    <div id="tint"></div>
+    <svg id="world" width="1920" height="1080" viewBox="0 0 1920 1080">
+      <defs>
+        <linearGradient id="path" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFD400" stop-opacity="0.0" /><stop offset="0.55" stop-color="#FFD400" stop-opacity="0.16" /><stop offset="1" stop-color="#FFD400" stop-opacity="0.42" /></linearGradient>
+        <linearGradient id="pathR" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF5A4E" stop-opacity="0.0" /><stop offset="0.5" stop-color="#FF5A4E" stop-opacity="0.22" /><stop offset="1" stop-color="#FF5A4E" stop-opacity="0.55" /></linearGradient>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        <clipPath id="pathClip"><polygon id="pathClipPoly" points="" /></clipPath>
+      </defs>
+      <polygon id="egoPath" points="" fill="url(#path)" />
+      <g id="chev" clip-path="url(#pathClip)"></g>
+      <g id="vanBox" stroke="#C7CED5" stroke-width="2.5" fill="none" opacity="0"></g>
+      <g id="pedBox" stroke="#FFD400" stroke-width="4.5" fill="none" filter="url(#glow)"></g>
+    </svg>
+  </div>
+  <div id="vig"></div>
+  <svg id="grain" width="2048" height="1208"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" /><feColorMatrix type="saturate" values="0" /></filter><rect width="2048" height="1208" filter="url(#n)" /></svg>
+  <div id="clock" class="lab">6:00 pm</div>
+  <div id="speed" class="lab"><b id="kmh">61</b><span>km/h</span></div>
+  <div id="ped" class="lab"><small>PEDESTRIAN</small><b id="pedm">31 m</b></div>
+  <div id="ttc" class="lab"><b>1.8 s</b><span>until the car reaches her</span></div>
+  <div id="math" class="lab">31 m ÷ 16.9 m/s = 1.8 s</div>
+  <div id="brake" class="lab">BRAKE</div>
+  <div id="bubble" class="lab"><b>co-pilot</b><i></i><i></i><i></i></div>
+  <div id="tag" class="lab">Real photo · illustrated overlay</div>
+</div>
+<script src="../photo/photo.js"></script>
+</body></html>

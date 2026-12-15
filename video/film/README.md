@@ -5,28 +5,37 @@ in it comes from a primary source or from our own QNX run, and it says so on scr
 
 | Part | Time | What it shows |
 |---|---|---|
-| The moment | 0:00 | A person steps off the kerb 31 m ahead of a car doing 61 km/h: 1.8 s (illustration) |
-| Why it matters | 0:16 | WHO road deaths, what automatic braking does (IIHS), the law (EU, US), what a delay costs |
-| The problem | 0:42 | Many computers become one; the brake's AI gets an LLM neighbour; Mars Pathfinder, 1997 (chalk diagrams) |
-| Twinlane | 1:07 | Two AI models on one QNX computer, each in its own lane |
-| Proof | 1:21 | Real output of the QNX run: QNX OS 8.0, built with qcc, one command, 26 of 26 steps |
-| The drive | 1:32 | The drive recorded on QNX OS 8.0, replayed in the real dashboard: the brake, the kill, back in 49 ms |
-| Why QNX | 1:53 | Same code on Linux and on QNX: priority 30 against 0, the co-pilot at 20% against 8% |
-| Kernel rules | 2:17 | Kernel deadlines, a kernel budget, signed models, the microkernel cleaning up |
-| The numbers | 2:30 | 0 of 100 brake requests preempted in QNX's kernel trace; QNX in 275M+ vehicles |
-| The close | 2:42 | The car stops in time. The brake never waits. |
+| The moment | 0:00 | A real street photo with an illustrated perception overlay: a person 31 m ahead of a car doing 61 km/h, 1.8 s |
+| Twinlane | 0:09 | `./twinlane qnx` types, the manifesto says what it is, then 2,098 brake answers with 0 late and back in 49 ms (with 0/100 preempted, 26/26 steps and priority 30 as pills) |
+| Why it matters | 0:29 | WHO road deaths, what automatic braking does (IIHS), the law (EU, US), what a delay costs |
+| The problem | 0:53 | Many computers become one; the brake's AI gets an LLM neighbour; Mars Pathfinder, 1997 (a real NASA photo, then chalk) |
+| How it works | 1:17 | The two lanes: no queue for the brake, a fixed CPU budget for the co-pilot |
+| Proof | 1:26 | Real output of the QNX run: QNX OS 8.0, built with qcc, one command, 26 of 26 steps |
+| The drive | 1:36 | The drive recorded on QNX OS 8.0, replayed in the real dashboard: the brake, the kill, back in 49 ms |
+| Why QNX | 1:56 | Same code on Linux and on QNX: priority 30 against 0, the co-pilot at 20% against 8% |
+| Kernel rules | 2:19 | Kernel deadlines, a kernel budget, signed models, the microkernel cleaning up |
+| The numbers | 2:31 | 0 of 100 brake requests preempted in QNX's kernel trace; QNX in 275M+ vehicles |
+| The close | 2:42 | The car stops in time; the end card with all our numbers. The brake never waits. |
 
-The voices are Sarvam's Bulbul v4 (`shubh_enhi_banking` for the story, `aparna_en_edtech` for the guide).
-The music and the sound are made in code (`audio/score.py`). Several scenes are built on getdesign.md
-video templates; the rest (the street, the proof, the drive, the race, the Mars diagram) are ours.
+Every scene change is a diagonal lane-band wipe (a yellow band and a white lane line), after the
+wipes of getdesign.md's Day One Reel template. The flat scenes have a moving background (`brand/bg.js`).
+
+The voices are Sarvam's Bulbul v4 Flash: `girish_en_documentary` for the story and `simran_en_automobile`
+for the explainer, at temperature 0.3. QNX is written as "QNX": these pure-English voices say it right, and
+Sarvam's speech-to-text reads every clip back to check it. The music and the sound are made in code
+(`audio/score.py`). The scenes are built on six getdesign.md video templates (website-kit-63, -94, -104,
+-124, -128 and -150); the street, the proof, the drive, the race, how it works and the Mars diagram are
+ours. The photographs: the street from Pexels (photo 3089470, free to use;
+the van's badge and plate and the sign's logos are blurred) and Mars Pathfinder from NASA/JPL (public
+domain); `photos/fetch_photos.py` downloads and prepares them.
 
 ## What is real, and what is not
 
 - Real: QNX OS 8.0 in QEMU on a laptop, the binaries built with qcc, the drive and every measurement,
   all from [results/qnx-20261214-2025](../../results/qnx-20261214-2025/). The Linux figures are from
   [results/linux-20261213](../../results/linux-20261213/), with the same code.
-- Not real: the car and its sensor are simulated; the street scenes and chalk diagrams are illustrations
-  and are labelled so. Twinlane is a research prototype, not a certified safety system. The end card says so.
+- Not real: the car and its sensor are simulated. The street is a real photograph with an illustrated
+  overlay, and the chalk diagrams are illustrations; both are labelled so. Twinlane is a research prototype, not a certified safety system. The end card says so.
 - Both systems met every brake deadline in our test. The film says this on screen and never claims Linux
   missed one; it shows only what we measured as different (the priority the brake is served at, and the
   co-pilot's share beside a CPU hog).
@@ -48,7 +57,7 @@ video templates; the rest (the street, the proof, the drive, the race, the Mars 
 ## Rebuild it
 
 You need Python 3 with Playwright, Chrome, ffmpeg, fontTools, a Sarvam API key, and the getdesign.md
-templates website-kit-94, -104, -124, -128 and -150 in `templates/` (a paid download, not in this repo).
+templates website-kit-63, -94, -104, -124, -128 and -150 in `templates/` (a paid download, not in this repo).
 
 ```sh
 cd video/film && ./setup.sh

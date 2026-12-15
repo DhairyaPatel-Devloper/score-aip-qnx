@@ -31,11 +31,11 @@ for sc in S["scenes"]:
     for ln in sc["lines"]:
         v = S["voices"][ln["voice"]]
         text = spoken(ln["text"])
-        h = hashlib.sha1(json.dumps([text, v["speaker"], v["pace"]]).encode()).hexdigest()[:12]
+        h = hashlib.sha1(json.dumps([text, v["speaker"], v["pace"], v.get("temperature", 0.5)]).encode()).hexdigest()[:12]
         raw = os.path.join(HERE, "raw", ln["id"] + ".wav")
         clip = os.path.join(HERE, "clips", ln["id"] + ".wav")
         if state.get(ln["id"]) != h or not os.path.exists(raw) or (only and ln["id"] in only):
-            tts(text, v["speaker"], raw, v["pace"])
+            tts(text, v["speaker"], raw, v["pace"], temperature=v.get("temperature", 0.5))
             state[ln["id"]] = h
             json.dump(state, open(state_path, "w"), indent=1)
             print("voiced", ln["id"])

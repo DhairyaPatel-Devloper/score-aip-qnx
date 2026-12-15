@@ -2,7 +2,7 @@
    window.__render(vt) takes the film's scene time, maps it to the template's own time and seeks it,
    then draws a chalk note ("a new neighbour") and the co-pilot's chat bubbles on the real scene time. */
 (() => {
-  const MAP = [[0, 0], [6.4, 3.95], [6.401, 18.65], [7.2, 19.9], [7.9, 20.75], [8.6, 21.45], [9.4, 22.2], [11.5, 22.44], [11.95, 23.3], [12.4, 23.45]]
+  const MAP = [[0, 0], [5.95, 3.95], [5.951, 18.65], [6.73, 19.9], [7.43, 20.75], [8.13, 21.45], [8.93, 22.2], [11.03, 22.44], [11.48, 23.3], [11.93, 23.45]]
   const remap = (t) => {
     if (t <= MAP[0][0]) return MAP[0][1]
     for (let i = 1; i < MAP.length; i++) if (t <= MAP[i][0]) { const [a, A] = MAP[i - 1], [b, B] = MAP[i]; return A + (B - A) * (t - a) / (b - a) }
@@ -28,7 +28,7 @@
   note.textContent = 'a new neighbour'
   S4.appendChild(note)
   // three chalk speech bubbles that pop out of the co-pilot while the voice says "a chatty language model"
-  const BUB = [[1150, 702, 10.05], [1238, 648, 10.45], [1128, 598, 10.85]].map(([x, y, t0]) => {
+  const BUB = [[1150, 702, 9.58], [1238, 648, 9.98], [1128, 598, 10.38]].map(([x, y, t0]) => {
     const g = document.createElementNS(NS, 'g')
     const b = document.createElementNS(NS, 'path')
     b.setAttribute('d', 'M-46 -26 Q-46 -40 -32 -40 H32 Q46 -40 46 -26 V2 Q46 16 32 16 H-6 L-22 32 L-18 16 H-32 Q-46 16 -46 2 Z')
@@ -42,11 +42,11 @@
   window.__render = (vt) => {
     const tt = remap(vt)
     window.dispatchEvent(new CustomEvent('hf-seek', { detail: { time: tt } }))
-    const out = 1 - eio(win(vt, 11.45, 11.75))
-    S4.style.transform = `scale(${(1 + 0.022 * eio(win(vt, 7.9, 11.6))).toFixed(4)})`
-    write(note, win(vt, 8.85, 9.45)); note.style.opacity = out
-    arrow.setAttribute('stroke-dashoffset', (1 - clamp(win(vt, 9.2, 9.6))).toFixed(3))
-    arrow.style.display = vt > 9.2 ? '' : 'none'; arrow.style.opacity = out
+    const out = 1 - eio(win(vt, 10.98, 11.28))
+    S4.style.transform = `scale(${(1 + 0.022 * eio(win(vt, 7.43, 11.13))).toFixed(4)})`
+    write(note, win(vt, 8.38, 8.98)); note.style.opacity = out
+    arrow.setAttribute('stroke-dashoffset', (1 - clamp(win(vt, 8.73, 9.13))).toFixed(3))
+    arrow.style.display = vt > 8.73 ? '' : 'none'; arrow.style.opacity = out
     BUB.forEach((b) => {
       const k = eback(win(vt, b.t0, b.t0 + 0.32)) * (1 - eio(win(vt, b.t0 + 0.9, b.t0 + 1.15))) * out
       b.g.setAttribute('transform', `translate(${b.x} ${b.y}) scale(${k.toFixed(3)})`)

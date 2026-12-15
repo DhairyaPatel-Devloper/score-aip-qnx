@@ -82,13 +82,26 @@ for tt in (M2 + 0.55, M2 + 1.55):
     add(sfx, tt, tick(0.30, 2200), -0.2); add(sfx, tt + 0.5, tick(0.22, 1800), 0.2)
 add(mus, M2, pad(hz(26), en("moment") - M2 + 0.8, 0.10, bright=2), 0, 1)
 
-# 2 · mind: the computer is busy talking; a question hangs
-t0 = st("mind")
-add(mus, t0 - 0.2, pad(hz(50), en("mind") - t0 + 0.6, 0.06), -0.3)
-add(mus, t0 - 0.2, pad(hz(57), en("mind") - t0 + 0.6, 0.05), 0.3)
-for i, n in enumerate([69, 72, 69, 76, 74, 72]):
-    add(mus, t0 + 0.4 + i * 0.6, pluck(hz(n), 0.07), (-0.4 + 0.16 * i))
-add(sfx, LN["mind2"]["start"] - 0.05, tick(0.22, 1300))
+# 2 · the title (the Day One Reel): keys while ./twinlane qnx types, a blip per row, a ping for the dot,
+# a boom into the manifesto, a whoosh on the wipe, rolling ticks under each count, pops for the pills
+t0 = st("title"); T1 = LN["title1"]["start"]; T2 = LN["title2"]["start"]
+add(sfx, t0 - 0.6, whoosh(0.9, 0.22, rise=0.9))
+for i in range(9):
+    add(sfx, t0 + 0.25 + i * 0.085, tick(0.10, 2600 + (i % 3) * 180), -0.2 + 0.05 * i)
+for i in range(5):
+    add(sfx, t0 + 1.2 + i * 0.15, tick(0.13, 1500 + i * 90), 0.1)
+add(sfx, t0 + 2.4, bell(hz(93), 0.06, 0.5))
+add(mus, t0 + 2.6, kick(0.75)); add(mus, t0 + 2.6, bell(hz(77), 0.09)); add(mus, t0 + 2.6, bell(hz(84), 0.05))
+add(sfx, T2 - 0.62, whoosh(0.7, 0.22, rise=0.7))
+for i in range(26):
+    add(sfx, T2 + 0.2 + i * 0.1, tick(0.05 + 0.03 * (i / 26), 1800 + i * 25), 0.15)
+add(sfx, T2 + 2.8, bell(hz(88), 0.06, 0.8))
+for i in range(3):
+    add(sfx, T2 + 2.1 + i * 0.2, tick(0.16, 1300 + i * 120), -0.1)
+add(sfx, T2 + 4.8, whoosh(0.45, 0.2, rise=0.4))
+for i in range(18):
+    add(sfx, T2 + 5.4 + i * 0.2, tick(0.04 + 0.04 * (i / 18), 1600 + i * 40), -0.15)
+add(sfx, T2 + 9.0, bell(hz(91), 0.07, 0.9)); add(sfx, T2 + 9.0, kick(0.5))
 
 def progression(t_start, t_end, chords, amp_pad=0.07, amp_pl=0.05, kick_every=None, hats=False, octave=0, accents=()):
     t = t_start; ci = 0
@@ -115,11 +128,12 @@ progression(st("problem"), en("problem"), ["Dm", "Bb", "Gm", "C"], 0.06, 0.04, k
 add(sfx, st("problem") + 16.2 + 4.1, thump(0.6))                       # the Mars reset
 add(sfx, st("stakes") - 0.3, whoosh(0.7, 0.18)); add(sfx, st("problem") - 0.3, whoosh(0.6, 0.16))
 
-# 4 · the reveal: lift into F major
-r0 = st("reveal")
-add(sfx, r0 - 0.9, whoosh(1.1, 0.30, rise=0.92))
-add(mus, r0 + 0.25, kick(0.8)); add(mus, r0 + 0.25, bell(hz(77), 0.10)); add(mus, r0 + 0.25, bell(hz(84), 0.06))
-progression(r0 + 0.25, en("reveal"), ["F", "C", "Dm", "Bb"], 0.07, 0.05, kick_every=4, octave=12)
+# 4 · the title and how it works: a lift into F major, then a calm explanation
+progression(st("title") + 0.35, en("title"), ["F", "C", "Dm", "Bb"], 0.065, 0.045, kick_every=4, octave=12)
+progression(st("how"), en("how"), ["F", "C"], 0.06, 0.04, kick_every=4)
+add(sfx, st("how") - 0.4, whoosh(0.7, 0.2))
+H2 = LN["how2"]["start"]
+add(sfx, H2 + 0.35, tick(0.18, 2000)); add(sfx, H2 + 2.2 + 3.0, tick(0.16, 1300))
 
 # 5 · proof and drive: a driving pulse
 progression(st("proof"), en("drive"), ["Dm", "Bb", "F", "C"], 0.06, 0.045, kick_every=1, hats=True)
