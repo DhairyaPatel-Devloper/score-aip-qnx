@@ -26,7 +26,7 @@ A crash of the AI service must not take the safety function with it. Twinlane pl
   N->>N: open the store, read the dead one's black box,<br/>resmgr_attach(/dev/score/aip), first heartbeat
   B->>L: invoke
   L->>N: reconnect, HELLO, replay every load<br/>(signature and hashes checked again)
-  N-->>B: the decision; the same session handle
+  N-->>B: the decision, on the same session handle
 `} />
 
 - **The supervisor.** `score-aip -W` serves nothing itself. It starts the service as a child and sleeps in `sigtimedwait()` with SIGCHLD blocked, so a death wakes it at once. A service that was serving is restarted immediately. A crash storm is slowed: from the fifth restart within 10 s each start waits 500 ms, so a request that kills the service cannot turn the supervisor into a CPU hog.

@@ -16,7 +16,7 @@ On QNX every request is a message. The app's `devctlv()` on `/dev/score/aip` bec
   participant P as score-aip pool thread
   C->>C: TimerTimeout(SEND | REPLY, 10 ms)
   C->>K: devctlv(AIP_CMD_INVOKE)
-  K->>P: MsgReceive returns; the thread runs at prio 30
+  K->>P: MsgReceive returns, and the thread runs at prio 30
   Note over P: qnx_devctl(): unlock the attribute,<br/>aip_access_check(invoke), resmgr_msgread(input)
   P->>P: aip_core_submit(): the runtime runs here,<br/>polling aip_should_stop()
   P-->>C: MsgReplyv(header, output)
