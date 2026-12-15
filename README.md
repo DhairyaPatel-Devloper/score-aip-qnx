@@ -6,6 +6,7 @@
 
 A car's brake AI and its LLM co-pilot on one QNX OS 8.0 computer, each in its own lane.<br>The brake is served at its own priority, the co-pilot gets a CPU budget, and only signed models run.
 
+[![Watch the film: 2:57 on YouTube](https://img.shields.io/badge/Watch%20the%20film-2%3A57%20on%20YouTube-FFD400?style=for-the-badge&labelColor=05080B)](https://youtu.be/187-FnjKTq4)
 [![Watch the drive recorded on QNX](https://img.shields.io/badge/Watch%20the%20drive-recorded%20on%20QNX%20OS%208.0-FFD400?style=for-the-badge&labelColor=05080B)](https://twinlane.dualmindlab.tech/demo)
 [![Read the docs](https://img.shields.io/badge/Read%20the%20docs-every%20diagram%20and%20endpoint-F3F5F6?style=for-the-badge&labelColor=05080B)](https://twinlane.dualmindlab.tech/docs)
 [![Run it: ./twinlane qnx](https://img.shields.io/badge/Run%20it-.%2Ftwinlane%20qnx-F3F5F6?style=for-the-badge&labelColor=05080B)](#quick-start)
@@ -368,7 +369,7 @@ safety and QM models on score-aip in about 62 minutes.
 
 ## Review it in ten minutes
 
-1. **See it run on QNX:** the video (link in [docs/DEVPOST.md](docs/DEVPOST.md)),
+1. **See it run on QNX:** [the film on YouTube](https://youtu.be/187-FnjKTq4) (2:57),
    or a replay of a recorded run in your browser (`tools/make_replay.py`).
 2. **Check the QNX evidence** in
    [`results/qnx-20261214-2025/`](results/qnx-20261214-2025/):

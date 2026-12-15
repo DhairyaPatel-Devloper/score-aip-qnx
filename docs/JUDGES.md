@@ -26,7 +26,7 @@ evidence. If you only have one minute, read the first section and open the
   its sensor are simulated; the numbers come from QNX OS 8.0 in QEMU on a
   laptop, not a car computer. A research prototype, not certified.
 
-**The film (under 3 minutes):** link in [DEVPOST.md](DEVPOST.md#video).
+**The film (2:57):** [youtu.be/187-FnjKTq4](https://youtu.be/187-FnjKTq4).
 
 **Reading the dashboard for the first time?** Top left is the road and the
 decision; the safety lane shows every brake answer against its deadline and
