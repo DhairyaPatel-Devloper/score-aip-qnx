@@ -1,0 +1,25 @@
+# Everything made from these sources stays out of git: the key, the paid templates, the scenes built
+# from them, voice clips, renders, the mix and the film.
+.sarvam_key
+templates/
+renders/
+out/
+audio/*.wav
+audio/placed.json
+voice/clips/
+voice/state.json
+burn.ass
+scenes/*/cues.js
+scenes/mind/
+scenes/reveal/
+scenes/endcard/
+scenes/stakes/
+scenes/problem/
+scenes/dial/
+scenes/stats/
+scenes/_*/
+scenes/problem_b/fonts/
+scenes/drive/dash.html
+brand/*.woff2
+brand/gsap.min.js
+brand/ttf/
