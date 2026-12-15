@@ -25,7 +25,10 @@ card sit on the same night street, out of focus (`b3d/make_plates.py`, `brand/bg
 
 The street is our own 3D set (`b3d/street.py`), built in code and path-traced with Blender's Cycles: wet
 asphalt, buildings with real window geometry, street lamps, trees, parked cars, the hero car, a walking
-figure. Each frame is rendered to linear EXR and graded (bloom, filmic curve, grain). The opening and the
+figure. Each frame is rendered to linear EXR and graded (bloom, filmic curve, grain). The opening's moving shots and the frozen
+moment are rendered at 1920x1080; the braking shot at the close is rendered at 720p and scaled up.
+The walking figure uses the mannequin's walk cycle, stepped at the rate that keeps its planted foot
+still on the road (measured with `b3d/tools/walk_probe.py`). The opening and the
 close are drawn over those frames with the 3D positions of the car and the person, so the measuring lines
 sit exactly on the road.
 
