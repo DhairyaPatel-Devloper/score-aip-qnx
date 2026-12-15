@@ -1,0 +1,292 @@
+1
+00:00:00,500 --> 00:00:01,898
+Six in the evening.
+
+2
+00:00:01,918 --> 00:00:03,912
+Someone steps off the kerb,
+
+3
+00:00:03,932 --> 00:00:06,449
+31 metres ahead of a car doing 61.
+
+4
+00:00:06,719 --> 00:00:08,987
+That leaves 1.8 seconds.
+
+5
+00:00:09,657 --> 00:00:11,734
+And right now, the car's
+
+6
+00:00:11,754 --> 00:00:13,918
+computer is busy talking.
+
+7
+00:00:14,188 --> 00:00:16,361
+What if the brake has to wait?
+
+8
+00:00:17,031 --> 00:00:19,017
+Every year, road crashes
+
+9
+00:00:19,037 --> 00:00:21,107
+kill 1.19 million people.
+
+10
+00:00:21,127 --> 00:00:23,280
+Almost 1 in 4 was walking.
+
+11
+00:00:23,550 --> 00:00:25,644
+Automatic braking cuts pedestrian
+
+12
+00:00:25,664 --> 00:00:27,374
+crashes by about a quarter,
+
+13
+00:00:27,394 --> 00:00:29,104
+and it is becoming the law.
+
+14
+00:00:29,374 --> 00:00:32,827
+But it only works if the decision is on time.
+
+15
+00:00:32,847 --> 00:00:34,988
+At 61 km/h, a car covers 1.7
+
+16
+00:00:35,008 --> 00:00:37,380
+metres every tenth of a second.
+
+17
+00:00:37,650 --> 00:00:38,740
+One second late,
+
+18
+00:00:38,760 --> 00:00:40,406
+and it is still doing 34
+
+19
+00:00:40,426 --> 00:00:42,280
+when it reaches the person.
+
+20
+00:00:42,950 --> 00:00:45,185
+Now the car itself is changing.
+
+21
+00:00:45,205 --> 00:00:46,931
+Over 100 small computers
+
+22
+00:00:46,951 --> 00:00:48,968
+are becoming a few big ones.
+
+23
+00:00:49,238 --> 00:00:50,586
+On that one computer,
+
+24
+00:00:50,606 --> 00:00:52,932
+the brake's AI gets a new neighbour:
+
+25
+00:00:52,952 --> 00:00:54,496
+a chatty language model.
+
+26
+00:00:54,766 --> 00:00:55,903
+Share the chip fairly,
+
+27
+00:00:55,923 --> 00:00:57,165
+and the brake can end up
+
+28
+00:00:57,185 --> 00:00:58,585
+waiting behind the chatter.
+
+29
+00:00:58,855 --> 00:01:00,364
+It has happened before.
+
+30
+00:01:00,384 --> 00:01:02,092
+In 1997, NASA's Pathfinder
+
+31
+00:01:02,112 --> 00:01:03,621
+kept rebooting on Mars,
+
+32
+00:01:03,641 --> 00:01:05,747
+because an urgent task was stuck
+
+33
+00:01:05,767 --> 00:01:07,542
+behind less important ones.
+
+34
+00:01:08,212 --> 00:01:10,033
+So we built Twinlane.
+
+35
+00:01:10,303 --> 00:01:12,874
+Two AI models on one QNX computer,
+
+36
+00:01:12,894 --> 00:01:14,474
+each in its own lane.
+
+37
+00:01:14,494 --> 00:01:16,760
+The brake's lane has no queue.
+
+38
+00:01:16,780 --> 00:01:19,199
+The co-pilot's lane gets a fixed
+
+39
+00:01:19,219 --> 00:01:21,485
+slice of one CPU, and no more.
+
+40
+00:01:22,155 --> 00:01:24,452
+This is real QNX OS 8.0,
+
+41
+00:01:24,472 --> 00:01:26,865
+built with QNX's compiler
+
+42
+00:01:26,885 --> 00:01:29,664
+and started with one command.
+
+43
+00:01:29,684 --> 00:01:31,884
+All 26 test steps pass.
+
+44
+00:01:32,554 --> 00:01:35,580
+Here is that moment from our drive.
+
+45
+00:01:35,600 --> 00:01:38,801
+The co-pilot is using 99% of its CPU.
+
+46
+00:01:39,071 --> 00:01:39,570
+Brake.
+
+47
+00:01:39,590 --> 00:01:41,558
+Inside 10 milliseconds,
+
+48
+00:01:41,578 --> 00:01:44,757
+like all 2,098 answers in this drive.
+
+49
+00:01:45,027 --> 00:01:47,767
+Now we kill the whole AI service.
+
+50
+00:01:47,787 --> 00:01:49,606
+QNX clears it at once,
+
+51
+00:01:49,626 --> 00:01:53,035
+and the brake is back in 49 milliseconds.
+
+52
+00:01:53,705 --> 00:01:54,654
+Why QNX?
+
+53
+00:01:54,674 --> 00:01:58,408
+Same code, on Linux and on QNX.
+
+54
+00:01:58,678 --> 00:02:01,077
+On QNX, a request is a message
+
+55
+00:02:01,097 --> 00:02:03,898
+that carries its sender's priority.
+
+56
+00:02:03,918 --> 00:02:07,688
+So the brake is served at 30, its own priority.
+
+57
+00:02:07,708 --> 00:02:08,897
+On Linux, at 0.
+
+58
+00:02:09,167 --> 00:02:10,746
+Beside a CPU hog,
+
+59
+00:02:10,766 --> 00:02:14,602
+QNX keeps the co-pilot at its 20% budget.
+
+60
+00:02:14,622 --> 00:02:17,611
+On Linux, it was squeezed to 8%.
+
+61
+00:02:18,281 --> 00:02:20,723
+Every request carries a kernel deadline.
+
+62
+00:02:20,743 --> 00:02:23,000
+The co-pilot runs on a kernel budget.
+
+63
+00:02:23,020 --> 00:02:24,908
+And every model must be signed.
+
+64
+00:02:25,178 --> 00:02:26,690
+And when software dies,
+
+65
+00:02:26,710 --> 00:02:28,423
+the microkernel cleans up,
+
+66
+00:02:28,443 --> 00:02:30,288
+and a fresh copy takes over.
+
+67
+00:02:30,958 --> 00:02:33,593
+QNX's own trace confirms it:
+
+68
+00:02:33,613 --> 00:02:36,817
+0 of 100 brake requests preempted.
+
+69
+00:02:37,087 --> 00:02:39,682
+And QNX already runs in more
+
+70
+00:02:39,702 --> 00:02:42,110
+than 275 million vehicles.
+
+71
+00:02:42,780 --> 00:02:45,460
+Back on that street, the car stops in time.
+
+72
+00:02:45,480 --> 00:02:47,344
+The co-pilot can keep talking.
+
+73
+00:02:47,614 --> 00:02:49,127
+The brake never waits.
+
