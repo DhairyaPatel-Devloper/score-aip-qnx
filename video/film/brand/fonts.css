@@ -1,0 +1,5 @@
+/* Twinlane's type, bundled: Barlow for words, Barlow Condensed for display, JetBrains Mono for data. */
+@font-face { font-family: 'Barlow'; src: url('Barlow-Regular.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'Barlow'; src: url('Barlow-SemiBold.woff2') format('woff2'); font-weight: 500 900; font-display: block; }
+@font-face { font-family: 'Barlow Condensed'; src: url('BarlowCondensed-SemiBold.woff2') format('woff2'); font-weight: 400 900; font-display: block; }
+@font-face { font-family: 'JetBrains Mono'; src: url('JetBrainsMono-Regular.woff2') format('woff2'); font-weight: 100 900; font-display: block; }

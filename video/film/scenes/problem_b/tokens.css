@@ -1,0 +1,13 @@
+@import url('../../brand/fonts.css');
+@font-face { font-family: 'Patrick Hand'; src: url('fonts/patrick-hand-latin.woff2') format('woff2'); font-display: block; }
+:root {
+  --board: #0B1015; --board-deep: #070B0F; --board-lift: #121921;
+  --dust: rgba(255, 255, 255, 0.045); --grid-line: rgba(255, 255, 255, 0.06);
+  --chalk: #F3F5F6; --chalk-dim: #6E7A86; --line: #C7CED5; --key: #AEB8C1; --value: #F3F5F6;
+  --green: #31D07C; --orange: #FF9F1C; --pink: #FF5A4E; --purple: #AEB8C1; --yellow: #FFD400;
+  --edge-a: #3B6E95; --edge-b: #46525E; --chip: #F3F5F6; --chip-edge: rgba(0, 0, 0, 0.12);
+  --paper: #F3F5F6; --ink: #05080B; --end-sub: #46525E;
+  --sans: 'Barlow', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace; --hand: 'Patrick Hand', cursive;
+  --w-title: 500; --w-mark: 600; --fs-title: 128px; --fs-note: 56px; --fs-hand: 38px; --fs-meta: 22px; --fs-svc: 22px;
+  --fs-mark: 132px; --fs-url: 38px;
+}

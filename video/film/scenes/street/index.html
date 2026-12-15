@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · the street (illustration)</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<script src="cues.js"></script>
+<script>window.MODE = (new URLSearchParams(location.search).get('mode')) || (window.SCENE && window.SCENE.id === 'close' ? 'close' : 'moment')</script>
+<style>
+  html, body { margin: 0; background: #05080B; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05080B; font-family: 'Barlow', sans-serif; color: #F3F5F6; }
+  #persp { position: absolute; inset: 0; }
+  #worldWrap { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 50% 100%; perspective: 1500px; perspective-origin: 50% -10%; }
+  #plane { position: absolute; left: 0; bottom: -150px; width: 1920px; height: 3400px; transform-origin: 50% 100%; transform: rotateX(56deg); }
+  #world { position: absolute; left: 0; top: 0; }
+  .anc { position: absolute; width: 1px; height: 1px; }
+  .lab { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+  #lGap { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 84px; color: #FFD400; text-shadow: 0 4px 24px rgba(0,0,0,0.6); transform-origin: 0 50%; }
+  #lSpeed { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 52px; padding: 6px 18px; border-radius: 10px; background: rgba(5,8,11,0.82); }
+  #lTime { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 170px; line-height: 1; color: #F3F5F6; text-shadow: 0 6px 30px rgba(0,0,0,0.7); }
+  #lMath { font-family: 'JetBrains Mono', monospace; font-size: 24px; color: #C7CED5; padding: 8px 14px; border-radius: 8px; background: rgba(5,8,11,0.8); }
+  #lClock { left: 190px; top: 120px; font-family: 'JetBrains Mono', monospace; font-size: 30px; color: #C7CED5; padding: 10px 18px; border-radius: 10px; background: rgba(5,8,11,0.75); box-shadow: inset 0 0 0 1.5px #2B3540; }
+  #lBrake { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 50px; color: #05080B; background: #FF5A4E; padding: 4px 18px; border-radius: 8px; }
+  #bub { padding: 14px 22px; border-radius: 18px; background: #F3F5F6; color: #05080B; font-size: 30px; display: flex; gap: 10px; align-items: center; }
+  #bub i { display: block; width: 14px; height: 14px; border-radius: 50%; background: #05080B; }
+  #bub::after { content: ''; position: absolute; left: 18px; bottom: -14px; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 16px solid #F3F5F6; transform: skewX(20deg); }
+  #dim { position: absolute; inset: 0; background: #000; opacity: 0; }
+  #vig { position: absolute; inset: 0; background: radial-gradient(ellipse 1200px 760px at 50% 62%, transparent 55%, rgba(0,0,0,0.72) 100%); }
+  #fog { position: absolute; left: 0; top: 0; width: 1920px; height: 150px; background: linear-gradient(rgba(5,8,11,0.9), rgba(5,8,11,0)); }
+  #tagI { position: absolute; left: 40px; top: 1040px; font-family: 'JetBrains Mono', monospace; font-size: 17px; color: #6E7A86; }
+</style></head>
+<body>
+<div id="root">
+  <div id="persp"><div id="worldWrap"><div id="plane">
+    <svg id="world" width="1920" height="3400" viewBox="0 0 1920 3400">
+      <defs>
+        <linearGradient id="asph" x1="0" x2="1"><stop offset="0" stop-color="#19212A" /><stop offset="0.5" stop-color="#1F2832" /><stop offset="1" stop-color="#19212A" /></linearGradient>
+        <radialGradient id="verge" cx="0.5" cy="0.9" r="0.9"><stop offset="0" stop-color="#0A1210" /><stop offset="1" stop-color="#05080B" /></radialGradient>
+        <radialGradient id="pool"><stop offset="0" stop-color="#FFD9A0" stop-opacity="0.32" /><stop offset="0.55" stop-color="#FFC060" stop-opacity="0.07" /><stop offset="1" stop-color="#FFC060" stop-opacity="0" /></radialGradient>
+        <linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF4D6" stop-opacity="0.55" /><stop offset="0.6" stop-color="#FFF4D6" stop-opacity="0.16" /><stop offset="1" stop-color="#FFF4D6" stop-opacity="0" /></linearGradient>
+        <radialGradient id="lit"><stop offset="0" stop-color="#FFE9C0" stop-opacity="0.30" /><stop offset="1" stop-color="#FFE9C0" stop-opacity="0" /></radialGradient>
+        <radialGradient id="redglow"><stop offset="0" stop-color="#FF3B30" stop-opacity="0.55" /><stop offset="1" stop-color="#FF3B30" stop-opacity="0" /></radialGradient>
+      </defs>
+    </svg>
+    <div id="aGap" class="anc"></div><div id="aCar" class="anc"></div><div id="aPer" class="anc"></div>
+  </div></div></div>
+  <div id="fog"></div>
+  <div id="dim"></div>
+  <div id="vig"></div>
+  <div id="lClock" class="lab">6:00 pm</div>
+  <div id="lGap" class="lab">31 m</div>
+  <div id="lSpeed" class="lab">61 km/h</div>
+  <div id="lTime" class="lab">1.8 s</div>
+  <div id="lMath" class="lab">31 m ÷ 16.9 m/s = 1.8 s</div>
+  <div id="lBrake" class="lab">BRAKE</div>
+  <div id="bub" class="lab"><i></i><i></i><i></i></div>
+  <div id="tagI">Illustration</div>
+</div>
+<script src="../street/street.js"></script>
+</body></html>

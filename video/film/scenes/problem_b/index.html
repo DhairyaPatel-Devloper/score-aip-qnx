@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · the problem in chalk: one lane, and Mars 1997</title>
+<link rel="stylesheet" href="tokens.css" />
+<style>
+  html, body { margin: 0; background: var(--board); }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; color: var(--chalk); font-family: var(--sans); }
+  .layer { position: absolute; inset: 0; }
+  .board { background: radial-gradient(ellipse 900px 520px at 22% 18%, var(--board-lift), transparent 70%),
+    radial-gradient(ellipse 700px 460px at 78% 82%, var(--board-deep), transparent 70%),
+    radial-gradient(ellipse 600px 380px at 70% 30%, var(--board-deep), transparent 75%),
+    radial-gradient(ellipse 800px 400px at 30% 85%, var(--board-lift), transparent 72%), var(--board); }
+  svg.draw { position: absolute; left: 0; top: 0; overflow: visible; }
+  .chalky { filter: url(#chalk); }
+  .hand { position: absolute; white-space: nowrap; font-family: var(--hand); font-size: 46px; line-height: 1.1; color: var(--chalk); filter: url(#chalk); }
+  .meta { position: absolute; white-space: nowrap; font-family: var(--mono); font-size: 22px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--key); }
+  .src { position: absolute; left: 0; width: 1920px; top: 1040px; text-align: center; font-family: var(--mono); font-size: 18px; letter-spacing: 0.04em; color: #6E7A86; white-space: nowrap; }
+  .scene { position: absolute; inset: 0; }
+</style></head>
+<body>
+<div id="root" class="board">
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <filter id="chalk" filterUnits="userSpaceOnUse" x="-200" y="-200" width="2400" height="1500">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="4" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="d" />
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.4 0 0 0 -0.62" result="m" />
+      <feComposite in="d" in2="m" operator="in" />
+    </filter>
+    <filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080">
+      <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="3" seed="9" />
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.6 -0.85" />
+    </filter></defs></svg>
+  <svg class="layer" width="1920" height="1080" style="opacity:0.35"><rect width="1920" height="1080" filter="url(#grain)" fill="var(--dust)" /></svg>
+  <div id="A" class="scene"></div>
+  <div id="B" class="scene"></div>
+  <div id="src" class="src"></div>
+</div>
+<script src="../../brand/gsap.min.js"></script>
+<script>
+(() => {
+  const NS = 'http://www.w3.org/2000/svg'
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+  const lerp = (a, b, k) => a + (b - a) * k
+  const eo3 = (x) => 1 - Math.pow(1 - clamp(x), 3)
+  const eio = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
+  const eback = (x) => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
+  const win = (t, a, b) => clamp((t - a) / (b - a))
+  const el = (p, cls, css = '', html = '') => { const e = document.createElement('div'); if (cls) e.className = cls; e.style.cssText = css; e.innerHTML = html; p.appendChild(e); return e }
+  const sv = (p, tag, at = {}) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); p.appendChild(e); return e }
+  const layer = (p) => sv(p, 'svg', { class: 'draw', width: 1920, height: 1080, viewBox: '0 0 1920 1080' })
+  const path = (p, d, w = 4, c = 'var(--chalk)', extra = {}) => sv(p, 'path', Object.assign({ d, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, extra))
+  const draw = (e, k) => { e.setAttribute('stroke-dashoffset', (1 - clamp(k)).toFixed(3)); e.style.display = k > 0.001 ? '' : 'none' }
+  const write = (e, k) => { e.style.display = k > 0.001 ? '' : 'none'; e.style.clipPath = `inset(-40px ${((1 - clamp(k)) * 100).toFixed(2)}% -40px -40px)` }
+  const box = (x, y, w, h, r = 14) => `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`
+  const wob = (cx, cy, rx, ry, seed = 3, turn = 1.12) => { const pts = []; for (let i = 0; i <= 64; i++) { const a = -2.4 + (i / 64) * Math.PI * 2 * turn; const w = 1 + 0.035 * Math.sin(a * 2 + seed) + 0.02 * Math.sin(a * 3 + seed * 2) + 0.03 * (i / 64); pts.push(`${(cx + Math.cos(a) * rx * w).toFixed(1)} ${(cy + Math.sin(a) * ry * w).toFixed(1)}`) } return 'M' + pts.join(' L') }
+  const DUR = 13.6, PB = 4.12   // part B (Mars) starts here
+
+  /* ═══ A · one lane: the brake waits behind the chatter ═══ */
+  const A = document.getElementById('A'), ga = layer(A), gac = sv(ga, 'g', { class: 'chalky' })
+  const laneT = path(gac, 'M230 470 C700 466 1100 474 1470 468', 4), laneB = path(gac, 'M230 612 C700 616 1100 608 1470 614', 4)
+  const cpu = path(gac, box(1490, 430, 230, 222, 18), 5)
+  const cpuLab = el(A, 'hand', 'left:1555px;top:510px;font-size:56px', 'CPU')
+  const title = el(A, 'hand', 'left:230px;top:300px;font-size:62px', 'one CPU, shared fairly')
+  const und = path(gac, 'M226 382 C420 376 640 384 860 374', 4)
+  const CH = [0, 1, 2, 3, 4].map((i) => {
+    const g = sv(ga, 'g', { class: 'chalky' })
+    const b = path(g, box(-70, -42, 140, 84, 12), 4)
+    const tx = sv(g, 'text', { x: 0, y: 14, 'text-anchor': 'middle', 'font-family': 'Patrick Hand', 'font-size': 40, fill: 'var(--chalk)' }); tx.textContent = 'chat'
+    return { g, b, tx }
+  })
+  const bk = sv(ga, 'g')
+  const bkBox = sv(bk, 'rect', { x: -95, y: -46, width: 190, height: 92, rx: 14, fill: 'var(--yellow)' })
+  const bkTx = sv(bk, 'text', { x: 0, y: 16, 'text-anchor': 'middle', 'font-family': 'Barlow Condensed', 'font-weight': 600, 'font-size': 46, fill: '#05080B', 'letter-spacing': 1 }); bkTx.textContent = 'BRAKE'
+  const bkRing = path(gac, box(-104, -55, 208, 110, 18), 5, 'var(--pink)')
+  const clk = path(gac, wob(330, 790, 70, 70, 2, 1.04), 4)
+  const hand = sv(ga, 'line', { x1: 330, y1: 790, x2: 330, y2: 735, stroke: 'var(--chalk)', 'stroke-width': 5, 'stroke-linecap': 'round', class: 'chalky' })
+  const clkLab = el(A, 'hand', 'left:430px;top:762px;font-size:44px', 'deadline: 10 ms')
+  const late = el(A, 'hand', 'left:1000px;top:745px;font-size:96px;color:var(--pink)', 'LATE')
+  const lateU = path(gac, 'M990 870 C1080 862 1170 872 1250 860', 6, 'var(--pink)')
+
+  /* ═══ B · Mars, 1997: the urgent task waits, the spacecraft resets ═══ */
+  const B = document.getElementById('B'), gb = layer(B), gbc = sv(gb, 'g', { class: 'chalky' })
+  const mars = path(gbc, wob(1660, 200, 86, 86, 5, 1.05), 5, 'var(--orange)')
+  const crat = [[1628, 176, 16], [1690, 230, 11], [1700, 172, 7]].map(([x, y, r]) => path(gbc, wob(x, y, r, r * 0.8, 7, 1.02), 3, 'var(--orange)'))
+  const marsT = el(B, 'hand', 'left:1430px;top:312px;font-size:54px', 'Mars, 1997')
+  const marsS = el(B, 'meta', 'left:1434px;top:384px', 'NASA Pathfinder')
+  const LANES = [['HIGH', 'bus manager', 300], ['MEDIUM', 'communications', 470], ['LOW', 'weather data', 640]]
+  const LN = LANES.map(([k, v, y]) => ({
+    y, line: path(gbc, `M420 ${y + 50} C900 ${y + 47} 1300 ${y + 53} 1700 ${y + 49}`, 3, '#6E7A86'),
+    lab: el(B, 'meta', `left:150px;top:${y + 6}px;color:var(--chalk)`, k), sub: el(B, 'hand', `left:150px;top:${y + 36}px;font-size:36px;color:var(--key)`, v),
+  }))
+  const bar = (y, c) => sv(gb, 'rect', { x: 0, y: y + 6, height: 40, rx: 7, fill: c, width: 0 })
+  const X0 = 440, PX = 210      // lane x where work starts; pixels per second of task time
+  const lowA = bar(640, 'var(--chalk)')
+  // a chalk padlock: the shared resource the low task holds
+  const lockG = sv(gb, 'g', { class: 'chalky' })
+  sv(lockG, 'rect', { x: -17, y: -6, width: 34, height: 28, rx: 5, fill: 'none', stroke: 'var(--chalk)', 'stroke-width': 4 })
+  sv(lockG, 'path', { d: 'M-10 -6 V-14 A10 10 0 0 1 10 -14 V-6', fill: 'none', stroke: 'var(--chalk)', 'stroke-width': 4, 'stroke-linecap': 'round' })
+  sv(lockG, 'circle', { cx: 0, cy: 8, r: 3.5, fill: 'var(--chalk)' })
+  const hiWait = sv(gb, 'rect', { x: 0, y: 306, height: 40, rx: 7, fill: 'none', stroke: 'var(--yellow)', 'stroke-width': 4, 'stroke-dasharray': '14 10', width: 0, class: 'chalky' })
+  const MED = [0, 1, 2].map(() => bar(470, '#AEB8C1'))
+  const waitT = el(B, 'hand', 'font-size:40px;color:var(--yellow)', 'waiting for the lock...')
+  const reset = el(B, 'hand', 'left:1200px;top:470px;font-size:150px;color:var(--pink);transform-origin:50% 60%', 'RESET')
+  const resetU = path(gbc, 'M1170 650 C1340 640 1510 652 1670 632', 8, 'var(--pink)')
+  const flash = el(B, '', 'position:absolute;inset:0;background:var(--pink);mix-blend-mode:screen;opacity:0')
+  // the cause, in words: urgent work stuck behind less important work
+  const urgRing = path(gbc, 'M0 0', 4, 'var(--yellow)')
+  const urgT = el(B, 'hand', 'font-size:46px;color:var(--yellow)', 'urgent')
+  const lessBrace = path(gbc, 'M0 0', 4, 'var(--chalk)')
+  const lessT = el(B, 'hand', 'font-size:46px;color:var(--chalk)', 'less important')
+  const SRC = document.getElementById('src')
+  const MX = (i) => X0 + 0.95 * PX + i * 0.72 * PX           // where each medium burst starts on its lane
+
+  function renderB(tb) {
+    draw(mars, win(tb, 0.0, 0.7)); crat.forEach((c, i) => draw(c, win(tb, 0.5 + i * 0.1, 0.8 + i * 0.1)))
+    write(marsT, win(tb, 0.3, 1.0)); write(marsS, win(tb, 0.7, 1.1))
+    LN.forEach((l, i) => { draw(l.line, win(tb, 0.6 + i * 0.12, 1.2 + i * 0.12)); write(l.lab, win(tb, 0.7 + i * 0.12, 1.0 + i * 0.12)); write(l.sub, win(tb, 0.85 + i * 0.12, 1.3 + i * 0.12)) })
+    // the low task starts and takes the lock
+    lowA.setAttribute('x', X0); lowA.setAttribute('width', (clamp(tb, 1.3, 2.1) - 1.3) * PX)
+    const lk = eback(win(tb, 1.75, 2.05))
+    lockG.setAttribute('transform', `translate(${X0 + 0.55 * PX} 612) scale(${lk.toFixed(3)})`); lockG.style.display = lk > 0.01 ? '' : 'none'
+    // the high task arrives and needs that lock, so it waits
+    const hx = X0 + 0.9 * PX, hW = Math.max(0, (Math.min(tb, 4.3) - 2.15) * PX)
+    hiWait.setAttribute('x', hx); hiWait.setAttribute('width', hW); hiWait.style.display = tb > 2.15 ? '' : 'none'
+    write(waitT, win(tb, 2.3, 2.9)); waitT.style.left = (hx + 4) + 'px'; waitT.style.top = '244px'
+    // medium work keeps running, so the low task never finishes and never lets go
+    MED.forEach((m, i) => { const s0 = 2.3 + i * 0.7; m.setAttribute('x', MX(i)); m.setAttribute('width', (clamp(tb, s0, s0 + 0.6) - s0) * PX) })
+    // a watchdog sees the bus manager never ran, and resets the spacecraft
+    write(reset, win(tb, 4.1, 4.45)); draw(resetU, win(tb, 4.35, 4.65))
+    const dim = 1 - 0.72 * eio(win(tb, 5.1, 5.5))
+    reset.style.opacity = dim; resetU.style.opacity = dim
+    reset.style.transform = `rotate(-8deg) scale(${(1 + 0.08 * Math.sin(clamp((tb - 4.1) / 0.3) * Math.PI)).toFixed(3)})`
+    flash.style.opacity = (tb > 4.1 ? 0.22 * Math.exp(-(tb - 4.1) * 7) : 0).toFixed(3)
+    // why: urgent work stuck behind less important work
+    const fullW = (4.3 - 2.15) * PX, wx = hx + fullW / 2, wR = fullW / 2 + 40
+    urgRing.setAttribute('d', wob(wx, 326, wR, 50, 9, 1.08)); draw(urgRing, win(tb, 5.3, 5.8))
+    write(urgT, win(tb, 5.5, 5.95)); urgT.style.left = (wx + wR + 24) + 'px'; urgT.style.top = '298px'
+    const bx0 = X0 - 10, bx1 = MX(2) + 0.6 * PX + 10, bm = (bx0 + bx1) / 2
+    lessBrace.setAttribute('d', `M${bx0} 708 Q${bx0} 732 ${bx0 + 24} 732 H${bm - 18} Q${bm} 732 ${bm} 754 Q${bm} 732 ${bm + 18} 732 H${bx1 - 24} Q${bx1} 732 ${bx1} 708`)
+    draw(lessBrace, win(tb, 6.6, 7.1))
+    write(lessT, win(tb, 6.9, 7.45)); lessT.style.left = (bm - 125) + 'px'; lessT.style.top = '768px'
+  }
+
+  function render(t) {
+    t = clamp(t, 0, DUR)
+    /* A */
+    const aOn = t < PB + 0.2
+    A.style.display = aOn ? '' : 'none'
+    if (aOn) {
+      const ko = eio(win(t, PB - 0.25, PB + 0.15))
+      A.style.opacity = 1 - ko; A.style.filter = ko > 0 ? `blur(${ko * 8}px)` : 'none'
+      draw(laneT, win(t, 0.0, 0.55)); draw(laneB, win(t, 0.08, 0.63)); draw(cpu, win(t, 0.3, 0.8)); write(cpuLab, win(t, 0.6, 0.95))
+      write(title, win(t, 0.15, 0.95)); draw(und, win(t, 0.8, 1.15))
+      // five chats queue at the CPU; each is served in turn, the brake waits behind them
+      const served = (t - 1.2) / 0.62
+      CH.forEach((c, i) => {
+        const kin = eback(win(t, 0.35 + i * 0.08, 0.7 + i * 0.08))
+        const slot = Math.max(0, i - Math.max(0, served))
+        const into = clamp(served - i)
+        const x = lerp(1400 - slot * 165, 1605, eio(into)), y = 541
+        c.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y}) scale(${(kin * (1 - 0.5 * eio(into))).toFixed(3)})`)
+        c.g.style.opacity = (1 - eio(win(into, 0.6, 1))).toFixed(3)
+        draw(c.b, kin)
+      })
+      const bslot = Math.max(5 - Math.max(0, served), 1.0)
+      const bx = 1400 - bslot * 165
+      const kb = eback(win(t, 0.8, 1.15))
+      bk.setAttribute('transform', `translate(${bx.toFixed(1)} 541) scale(${kb.toFixed(3)})`)
+      bkRing.setAttribute('transform', `translate(${bx.toFixed(1)} 541)`); draw(bkRing, win(t, 3.0, 3.4))
+      // the deadline clock sweeps once while the brake waits
+      draw(clk, win(t, 0.9, 1.3)); write(clkLab, win(t, 1.1, 1.6))
+      const a = Math.PI * 2 * clamp((t - 1.2) / 1.8) - Math.PI / 2
+      hand.setAttribute('x2', (330 + Math.cos(a) * 55).toFixed(1)); hand.setAttribute('y2', (790 + Math.sin(a) * 55).toFixed(1))
+      hand.style.display = t > 1.0 ? '' : 'none'
+      write(late, win(t, 3.0, 3.45)); draw(lateU, win(t, 3.35, 3.65))
+      late.style.transform = `scale(${1 + 0.06 * Math.sin(clamp((t - 3.0) / 0.25) * Math.PI)})`
+    }
+    /* B */
+    const tb = t - PB
+    B.style.display = tb > -0.1 ? '' : 'none'
+    if (tb > -0.1) { B.style.opacity = eio(win(tb, -0.1, 0.3)); renderB(tb) }
+    SRC.textContent = t > PB ? "Illustration after G. Reeves (JPL), 'What really happened on Mars?', 1997" : 'Illustration'
+    SRC.style.opacity = t > PB ? clamp((t - PB - 0.6) / 0.4) : clamp(t / 0.5) * (1 - clamp((t - PB + 0.3) / 0.3))
+  }
+  window.__render = render
+  window.addEventListener('hf-seek', (e) => render(e.detail.time))
+  document.fonts.ready.then(() => render(0))
+  render(0)
+})()
+</script>
+</body></html>

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · why QNX: same code on Linux and on QNX</title>
+<!-- Layout after getdesign.md website-kit-114 (two race cards side by side, each with its own bar), rebuilt in
+     Twinlane's look. Honest by design: both systems met every deadline in our test, so nothing here "fails";
+     the cards differ only in what we measured: the priority the brake is served at, and the co-pilot's share. -->
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<script src="cues.js"></script>
+<style>
+  :root { --asph: #05080B; --s1: #0B1015; --s2: #10161C; --hair: #1E2730; --hair2: #2B3540; --ink: #F3F5F6; --ink2: #C7CED5; --mute: #8A949E; --paint: #FFD400; --go: #31D07C; --red: #FF5A4E; }
+  html, body { margin: 0; background: var(--asph); }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; color: var(--ink); font-family: 'Barlow', sans-serif;
+    background: radial-gradient(ellipse 1100px 700px at 50% 40%, #0C1218, transparent 70%), var(--asph); }
+  .abs { position: absolute; }
+  .h1 { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 108px; line-height: 1; letter-spacing: 0.005em; white-space: nowrap; }
+  .mono { font-family: 'JetBrains Mono', monospace; letter-spacing: 0.02em; white-space: nowrap; }
+  .card { position: absolute; width: 810px; height: 560px; border-radius: 18px; background: var(--s1); box-shadow: inset 0 0 0 1.5px var(--hair); overflow: hidden; }
+  .card.q { box-shadow: inset 0 0 0 1.5px #3A3410; }
+  .os { position: absolute; left: 44px; top: 34px; font-size: 44px; font-weight: 600; white-space: nowrap; }
+  .chip { position: absolute; top: 40px; right: 40px; padding: 8px 16px; border-radius: 999px; font-family: 'JetBrains Mono', monospace; font-size: 19px; white-space: nowrap; }
+  .same { position: absolute; left: 46px; top: 100px; font-family: 'JetBrains Mono'; font-size: 19px; color: var(--mute); white-space: nowrap; }
+  .rule { position: absolute; left: 0; right: 0; top: 146px; height: 1.5px; background: var(--hair); }
+  .client { position: absolute; left: 46px; top: 236px; width: 190px; height: 70px; border-radius: 12px; background: var(--paint); color: var(--asph);
+    font-family: 'Barlow Condensed'; font-weight: 600; font-size: 36px; display: flex; align-items: center; justify-content: center; letter-spacing: 0.02em; }
+  .csub { position: absolute; left: 46px; top: 320px; font-family: 'JetBrains Mono'; font-size: 18px; color: var(--ink2); white-space: nowrap; }
+  .server { position: absolute; left: 520px; top: 196px; width: 246px; height: 196px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair2); background: var(--s2); }
+  .stitle { position: absolute; left: 0; right: 0; top: 16px; text-align: center; font-size: 25px; font-weight: 500; color: var(--ink2); }
+  .num { position: absolute; left: 0; right: 0; top: 46px; text-align: center; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 104px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .nlab { position: absolute; left: 0; right: 0; top: 156px; text-align: center; font-family: 'JetBrains Mono'; font-size: 16px; color: var(--mute); }
+  .wire { position: absolute; left: 248px; top: 270px; width: 262px; height: 0; border-top: 2px dashed var(--hair2); }
+  .env { position: absolute; top: 254px; width: 50px; height: 34px; border-radius: 5px; background: var(--ink); }
+  .env::after { content: ''; position: absolute; left: 4px; right: 4px; top: 4px; height: 13px; border-left: 21px solid transparent; border-right: 21px solid transparent; border-top: 11px solid #9AA4AE; box-sizing: border-box; }
+  .tag { position: absolute; top: -26px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: var(--paint); color: var(--asph); font-family: 'JetBrains Mono'; font-size: 17px; font-weight: 700; }
+  .res { position: absolute; left: 46px; top: 438px; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 54px; white-space: nowrap; }
+  .rsub { position: absolute; left: 48px; top: 500px; font-family: 'JetBrains Mono'; font-size: 18px; color: var(--mute); white-space: nowrap; }
+  /* part 3: the co-pilot's share beside a CPU hog */
+  .p3lab { position: absolute; left: 46px; top: 186px; font-family: 'JetBrains Mono'; font-size: 20px; color: var(--ink2); white-space: nowrap; }
+  .barbox { position: absolute; left: 46px; top: 300px; width: 718px; height: 64px; border-radius: 10px; background: var(--s2); box-shadow: inset 0 0 0 1.5px var(--hair2); overflow: hidden; }
+  .seg { position: absolute; top: 0; bottom: 0; }
+  .hog { right: 0; background: repeating-linear-gradient(135deg, #2B3540 0 10px, #1E2730 10px 20px); }
+  .hogl { position: absolute; right: 18px; top: 18px; font-family: 'JetBrains Mono'; font-size: 20px; color: var(--ink2); }
+  .budget { position: absolute; top: 284px; width: 0; height: 96px; border-left: 3px dashed var(--paint); }
+  .blab { position: absolute; top: 392px; font-family: 'JetBrains Mono'; font-size: 18px; color: var(--paint); white-space: nowrap; }
+  .big { position: absolute; left: 46px; top: 410px; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 120px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .bigsub { position: absolute; left: 260px; top: 452px; font-size: 30px; font-weight: 500; color: var(--ink2); white-space: nowrap; }
+  .foot { position: absolute; left: 0; width: 1920px; top: 888px; text-align: center; font-family: 'JetBrains Mono'; font-size: 21px; color: var(--ink2); white-space: nowrap; }
+  .src { position: absolute; left: 0; width: 1920px; top: 1040px; text-align: center; font-family: 'JetBrains Mono'; font-size: 17px; color: #6E7A86; white-space: nowrap; }
+</style></head>
+<body>
+<div id="root">
+  <div id="title" class="abs h1" style="left:120px;top:96px">Why QNX?</div>
+  <div id="sub" class="abs mono" style="left:124px;top:214px;font-size:24px;color:var(--mute)">same code &nbsp;·&nbsp; same test drive &nbsp;·&nbsp; two operating systems</div>
+  <div id="cL" class="card" style="left:120px;top:300px"></div>
+  <div id="cQ" class="card q" style="left:990px;top:300px"></div>
+  <div id="foot" class="foot">In our test, both met every brake deadline. On QNX, the priority and the budget are kernel rules.</div>
+  <div id="src" class="src">Measured with the same code: QNX OS 8.0 in QEMU (results/qnx-20261214-2025) and Linux (results/linux-20261213)</div>
+</div>
+<script>
+(() => {
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+  const lerp = (a, b, k) => a + (b - a) * k
+  const win = (t, a, b) => clamp((t - a) / (b - a))
+  const eo = (x) => 1 - Math.pow(1 - clamp(x), 4)              // enter, close to bezier(0.16,1,0.3,1)
+  const eio = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
+  const land = (x) => { x = clamp(x); const c = 1.56; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
+  const C = (window.CUES || {})
+  const cue = (id, i = 0, d = 0) => (C[id] ? C[id][i] : d)
+  const R1 = cue('race1', 0, 0.3), R2 = cue('race2', 0, 5.27), R3 = cue('race3', 0, 15.76), R3e = cue('race3', 1, 24.23)
+  const $ = (id) => document.getElementById(id)
+  const mk = (p, cls, css = '', html = '') => { const e = document.createElement('div'); e.className = cls; e.style.cssText = css; e.innerHTML = html; p.appendChild(e); return e }
+  const reveal = (e, k, dy = 24) => { e.style.opacity = clamp(k * 1.4).toFixed(3); e.style.transform = `translateY(${((1 - eo(k)) * dy).toFixed(1)}px)`; e.style.clipPath = `inset(-20px ${((1 - eo(k)) * 100).toFixed(1)}% -20px -20px)` }
+  const fade = (e, k) => { e.style.opacity = clamp(k).toFixed(3); e.style.display = k > 0.002 ? '' : 'none' }
+
+  function build(card, q) {
+    const o = {}
+    o.os = mk(card, 'os', '', q ? 'QNX OS 8.0' : 'Linux')
+    o.chip = mk(card, 'chip', q ? 'color:var(--paint);box-shadow:inset 0 0 0 1.5px var(--paint)' : 'color:var(--ink2);box-shadow:inset 0 0 0 1.5px var(--hair2)', q ? 'request = message' : 'request = socket')
+    o.same = mk(card, 'same', '', q ? "same C code, built with QNX's compiler" : 'same C code, built for Linux')
+    o.rule = mk(card, 'rule')
+    o.p2 = mk(card, 'abs', 'inset:0')
+    o.client = mk(o.p2, 'client', '', 'BRAKE AI')
+    o.csub = mk(o.p2, 'csub', '', 'asks at priority 30')
+    o.wire = mk(o.p2, 'wire')
+    o.server = mk(o.p2, 'server')
+    o.stitle = mk(o.server, 'stitle', '', 'AI service')
+    o.num = mk(o.server, 'num', '', '0')
+    o.nlab = mk(o.server, 'nlab', '', 'runs it at priority')
+    o.env = mk(o.p2, 'env', '')
+    if (q) o.tag = mk(o.env, 'tag', '', '30')
+    o.res = mk(o.p2, 'res', q ? 'color:var(--paint)' : 'color:var(--ink)', q ? 'Served at 30' : 'Served at 0')
+    o.rsub = mk(o.p2, 'rsub', '', q ? "the brake's own priority travels with the message" : 'a socket carries no priority')
+    o.p3 = mk(card, 'abs', 'inset:0')
+    o.p3lab = mk(o.p3, 'p3lab', '', "co-pilot's share of a CPU, beside a CPU hog")
+    o.bar = mk(o.p3, 'barbox')
+    o.hog = mk(o.bar, 'seg hog')
+    o.hogl = mk(o.bar, 'hogl', '', 'hog')
+    o.cp = mk(o.bar, 'seg', `left:0;background:${q ? 'var(--paint)' : 'var(--ink2)'}`)
+    if (q) { o.budget = mk(o.p3, 'budget', `left:${46 + 718 * 0.2}px`); o.blab = mk(o.p3, 'blab', `left:${46 + 718 * 0.2 - 54}px`, 'budget 20%') }
+    o.big = mk(o.p3, 'big', q ? 'color:var(--paint)' : 'color:var(--ink)', '0%')
+    o.bigsub = mk(o.p3, 'bigsub', '', q ? 'kept: its budget, held by the kernel' : 'squeezed: Linux has no CPU budget')
+    return o
+  }
+  const L = build($('cL'), false), Q = build($('cQ'), true)
+  const title = $('title'), sub = $('sub'), foot = $('foot'), src = $('src')
+
+  function render(t) {
+    reveal(title, win(t, 0.05, 0.75)); reveal(sub, win(t, 0.45, 1.1), 12)
+    ;[[$('cL'), L, 0], [$('cQ'), Q, 0.14]].forEach(([card, o, d]) => {
+      const k = eo(win(t, 0.7 + d, 1.45 + d))
+      card.style.opacity = clamp(k * 1.3).toFixed(3); card.style.transform = `translateY(${((1 - k) * 60).toFixed(1)}px)`
+      reveal(o.os, win(t, 1.2 + d, 1.8 + d), 14); reveal(o.chip, win(t, 1.6 + d, 2.1 + d), 8); reveal(o.same, win(t, 2.4 + d, 3.0 + d), 8)
+      o.rule.style.transform = `scaleX(${eo(win(t, 1.4 + d, 2.2 + d)).toFixed(3)})`; o.rule.style.transformOrigin = '0 0'
+    })
+    // part 2: the same request, as a message (QNX) and through a socket (Linux)
+    const p2out = 1 - eio(win(t, R3 - 0.45, R3 - 0.05))
+    ;[[L, false], [Q, true]].forEach(([o, q]) => {
+      fade(o.p2, p2out)
+      const kc = land(win(t, R2 + 0.1, R2 + 0.5)); o.client.style.transform = `scale(${kc.toFixed(3)})`; o.client.style.opacity = clamp(kc * 2)
+      reveal(o.csub, win(t, R2 + 0.4, R2 + 0.9), 8)
+      o.wire.style.transform = `scaleX(${eo(win(t, R2 + 0.3, R2 + 0.9)).toFixed(3)})`; o.wire.style.transformOrigin = '0 0'
+      const ks = eo(win(t, R2 + 0.35, R2 + 0.85)); o.server.style.opacity = ks; o.server.style.transform = `translateY(${((1 - ks) * 18).toFixed(1)}px)`
+      // the request travels
+      const kt = eio(win(t, R2 + 1.3, R2 + 2.5))
+      o.env.style.left = lerp(214, 552, kt).toFixed(1) + 'px'
+      o.env.style.opacity = (win(t, R2 + 1.1, R2 + 1.3) * (1 - win(t, R2 + 2.45, R2 + 2.7))).toFixed(3)
+      // what the service runs it at
+      const kn = eio(win(t, R2 + 2.65, R2 + 3.45))
+      const n = q ? Math.round(30 * kn) : 0
+      o.num.textContent = String(n)
+      o.num.style.color = q ? (n > 0 ? 'var(--paint)' : 'var(--ink2)') : 'var(--ink2)'
+      o.server.style.boxShadow = q && kn > 0 ? `inset 0 0 0 ${lerp(1.5, 2.5, kn)}px rgba(255,212,0,${(0.25 + 0.75 * kn).toFixed(2)})` : 'inset 0 0 0 1.5px #2B3540'
+      reveal(o.nlab, win(t, R2 + 2.7, R2 + 3.2), 6)
+      const kr = q ? win(t, R2 + 4.3, R2 + 4.9) : win(t, R2 + 7.6, R2 + 8.2)
+      reveal(o.res, kr, 16); reveal(o.rsub, kr - 0.25, 8)
+      if (!q) { const pulse = Math.sin(clamp((t - (R2 + 7.6)) / 0.5) * Math.PI); o.num.style.transform = `scale(${(1 + 0.08 * pulse).toFixed(3)})`; o.num.style.color = pulse > 0.05 ? 'var(--ink)' : 'var(--ink2)' }
+    })
+    // part 3: the co-pilot's CPU share beside a hog: QNX keeps its 20% budget; Linux squeezes it to 8%
+    ;[[L, false], [Q, true]].forEach(([o, q]) => {
+      const k3 = eo(win(t, R3 - 0.1, R3 + 0.45))
+      fade(o.p3, k3); o.p3.style.transform = `translateY(${((1 - k3) * 20).toFixed(1)}px)`
+      reveal(o.p3lab, win(t, R3 + 0.0, R3 + 0.6), 8)
+      const kh = eio(win(t, R3 + 0.6, R3 + 1.6))
+      const share = q ? 0.2 : 0.08
+      const t0 = q ? R3 + 1.4 : R3 + 5.2
+      const kf = eio(win(t, t0, t0 + 1.0))
+      o.cp.style.width = (718 * share * kf).toFixed(1) + 'px'
+      o.hog.style.width = (718 * (1 - share * kf) * kh).toFixed(1) + 'px'
+      fade(o.hogl, win(t, R3 + 1.2, R3 + 1.6))
+      if (q) { o.budget.style.transform = `scaleY(${eo(win(t, R3 + 0.9, R3 + 1.4)).toFixed(3)})`; o.budget.style.transformOrigin = '0 50%'; reveal(o.blab, win(t, R3 + 1.0, R3 + 1.5), 6) }
+      o.big.textContent = Math.round(share * 100 * kf) + '%'
+      fade(o.big, win(t, t0, t0 + 0.25)); reveal(o.bigsub, win(t, t0 + 0.6, t0 + 1.2), 8)
+    })
+    reveal(foot, win(t, R3e - 3.6, R3e - 2.9), 8)
+    fade(src, win(t, R2 + 2.0, R2 + 2.6) * 0.95)
+  }
+  window.__render = render
+  document.fonts.ready.then(() => render(0))
+  render(0)
+})()
+</script>
+</body></html>

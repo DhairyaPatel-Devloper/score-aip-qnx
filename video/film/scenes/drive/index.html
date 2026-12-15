@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · the drive, recorded on QNX OS 8.0, replayed in the real dashboard</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<script src="cues.js"></script>
+<style>
+  html, body { margin: 0; background: #05080B; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05080B; font-family: 'Barlow', sans-serif; color: #F3F5F6; }
+  #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; }
+  #ov { position: absolute; inset: 0; pointer-events: none; }
+  svg#lines { position: absolute; left: 0; top: 0; overflow: visible; }
+  .pill { position: absolute; padding: 12px 22px 13px; border-radius: 12px; background: rgba(5, 8, 11, 0.92); white-space: nowrap; font-size: 32px; font-weight: 600; line-height: 1.05; }
+  .pill small { display: block; margin-top: 6px; font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 400; color: #AEB8C1; }
+  .chipL { position: absolute; left: 36px; top: 1020px; padding: 9px 16px; border-radius: 10px; background: rgba(5,8,11,0.86); box-shadow: inset 0 0 0 1.5px #2B3540; font-family: 'JetBrains Mono', monospace; font-size: 18px; color: #C7CED5; white-space: nowrap; }
+  .jump { position: absolute; left: 50%; top: 470px; transform: translateX(-50%); padding: 18px 34px; border-radius: 14px; background: rgba(5,8,11,0.9); box-shadow: inset 0 0 0 1.5px #2B3540; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 64px; white-space: nowrap; }
+  .total { position: absolute; padding: 22px 30px; border-radius: 16px; background: rgba(5,8,11,0.94); box-shadow: inset 0 0 0 2px #FFD400; white-space: nowrap; }
+  .total b { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 92px; line-height: 0.95; color: #FFD400; font-variant-numeric: tabular-nums; }
+  .total span { display: block; font-size: 30px; font-weight: 500; color: #F3F5F6; margin-top: 6px; }
+  .total i { display: block; font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 17px; color: #8A949E; margin-top: 8px; }
+</style></head>
+<body>
+<div id="root">
+  <div id="cam"><iframe id="dash" src="dash.html?still&embed&t=0"></iframe></div>
+  <div id="ov">
+    <svg id="lines" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+  </div>
+  <div id="chip" class="chipL">Recorded on QNX OS 8.0 in QEMU on a laptop · replayed in the real dashboard</div>
+</div>
+<script>
+(() => {
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+  const lerp = (a, b, k) => a + (b - a) * k
+  const win = (t, a, b) => clamp((t - a) / (b - a))
+  const eo = (x) => 1 - Math.pow(1 - clamp(x), 4)
+  const eio = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
+  const land = (x) => { x = clamp(x); const c = 1.56; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
+  const C = window.CUES || {}
+  const D1 = (C.drive1 || [0.3])[0], D2 = (C.drive2 || [6.82])[0], D3 = (C.drive3 || [12.77])[0], D3e = (C.drive3 || [0, 20.8])[1]
+  // scene time -> dashboard time: hold the start, play the run-up to the brake in real time so BRAKE lands on "Brake.",
+  // play on, then jump to 37 s, hold the kill frame while the voice explains, and play the recovery.
+  const DMAP = [[0, 0.1], [D2 - 2.42, 0.1], [D2, 2.52], [D3 - 0.25, 2.52 + (D3 - 0.25 - D2)], [D3 - 0.249, 36.9], [D3 + 1.25, 37.995], [D3 + 5.45, 37.999], [D3 + 5.5, 38.1], [D3 + 9.2, 41.8]]
+  const dmap = (t) => { if (t <= DMAP[0][0]) return DMAP[0][1]; for (let i = 1; i < DMAP.length; i++) if (t <= DMAP[i][0]) { const [a, A] = DMAP[i - 1], [b, B] = DMAP[i]; return A + (B - A) * (t - a) / (b - a) } return DMAP[DMAP.length - 1][1] }
+  // camera keyframes [t, scale, centre x, centre y] in dashboard pixels
+  const CAM = [[0, 1.0, 960, 540], [D2 + 0.6, 1.0, 960, 540], [D2 + 2.2, 1.25, 1152, 432], [D3 - 0.25, 1.29, 1152, 420], [D3 - 0.249, 1.0, 960, 540], [D3 + 5.5, 1.0, 960, 540], [D3 + 6.6, 1.2, 1120, 630], [D3 + 10, 1.24, 1120, 640]]
+  const camAt = (t) => {
+    let k = CAM.length - 1
+    for (let i = 1; i < CAM.length; i++) if (t <= CAM[i][0]) { k = i; break }
+    const [ta, sa, xa, ya] = CAM[Math.max(0, k - 1)], [tb, sb, xb, yb] = CAM[k]
+    const u = tb > ta ? eio(clamp((t - ta) / (tb - ta))) : 1
+    let s = lerp(sa, sb, u), cx = lerp(xa, xb, u), cy = lerp(ya, yb, u)
+    const hw = 960 / s, hh = 540 / s
+    cx = clamp(cx, hw, 1920 - hw); cy = clamp(cy, hh, 1080 - hh)
+    return { s, cx, cy }
+  }
+  const NS = 'http://www.w3.org/2000/svg'
+  const lines = document.getElementById('lines'), ov = document.getElementById('ov'), root = document.getElementById('root')
+  const mk = (p, cls, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; p.appendChild(e); return e }
+  const svgEl = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); lines.appendChild(e); return e }
+  // a callout: a drawn ring around a dashboard element and a label joined to it
+  function callout(color, side) {
+    const ring = svgEl('rect', { fill: 'none', stroke: color, 'stroke-width': 4, rx: 12, pathLength: 1, 'stroke-dasharray': '1 1' })
+    const lead = svgEl('line', { stroke: color, 'stroke-width': 3 })
+    const pill = mk(ov, 'pill'); pill.style.boxShadow = `inset 0 0 0 2px ${color}`
+    return { ring, lead, pill, side, color }
+  }
+  function place(c, r, k, kl, text, cam) {
+    // r: element rect in dashboard px; to screen
+    const pad = 10
+    const x = (r.left - pad - cam.cx) * cam.s + 960, y = (r.top - pad - cam.cy) * cam.s + 540
+    const w = (r.width + 2 * pad) * cam.s, h = (r.height + 2 * pad) * cam.s
+    c.ring.setAttribute('x', x.toFixed(1)); c.ring.setAttribute('y', y.toFixed(1)); c.ring.setAttribute('width', Math.max(1, w).toFixed(1)); c.ring.setAttribute('height', Math.max(1, h).toFixed(1))
+    c.ring.setAttribute('stroke-dashoffset', (1 - eo(k)).toFixed(3)); c.ring.style.display = k > 0.001 ? '' : 'none'
+    if (text !== undefined && c.pill.dataset.t !== text) { c.pill.innerHTML = text; c.pill.dataset.t = text }
+    c.pill.style.display = ''
+    const pw = c.pill.offsetWidth, ph = c.pill.offsetHeight
+    let px, py, ax, ay
+    if (c.side === 'left') { px = x - pw - 70; py = y + h / 2 - ph / 2; ax = x; ay = y + h / 2 }
+    else if (c.side === 'above') { px = x + w / 2 - pw / 2; py = y - ph - 60; ax = x + w / 2; ay = y }
+    else if (c.side === 'below') { px = x + w / 2 - pw / 2; py = y + h + 60; ax = x + w / 2; ay = y + h }
+    else { px = x + w + 70; py = y + h / 2 - ph / 2; ax = x + w; ay = y + h / 2 }
+    px = clamp(px, 30, 1890 - pw); py = clamp(py, 30, 930 - ph)
+    const lx = c.side === 'left' ? px + pw : c.side === 'right' ? px : px + pw / 2
+    const ly = c.side === 'above' ? py + ph : c.side === 'below' ? py : py + ph / 2
+    c.lead.setAttribute('x1', ax.toFixed(1)); c.lead.setAttribute('y1', ay.toFixed(1)); c.lead.setAttribute('x2', lerp(ax, lx, eo(kl)).toFixed(1)); c.lead.setAttribute('y2', lerp(ay, ly, eo(kl)).toFixed(1))
+    c.lead.style.display = kl > 0.001 ? '' : 'none'
+    c.pill.style.left = px.toFixed(1) + 'px'; c.pill.style.top = py.toFixed(1) + 'px'
+    c.pill.style.opacity = clamp(kl * 1.6).toFixed(3); c.pill.style.transform = `translateY(${((1 - eo(kl)) * 14).toFixed(1)}px)`
+    c.pill.style.display = kl > 0.001 ? '' : 'none'
+  }
+  const cCpu = callout('#F3F5F6', 'below'), cBrake = callout('#FFD400', 'above'), cLat = callout('#FFD400', 'below'),
+        cKill = callout('#FF5A4E', 'below'), cBack = callout('#FFD400', 'above')
+  const jump = mk(root, 'jump', '37 seconds later: we kill the AI service')
+  const total = mk(root, 'total', '')
+  const chip = document.getElementById('chip')
+  const frameAt = (fr, t) => { const i = fr.findIndex((f) => f.t >= t); return fr[i < 0 ? fr.length - 1 : i] }
+  const fmt = (n) => n.toLocaleString('en-US')
+
+  window.__render = (t) => {
+    const f = document.getElementById('dash').contentWindow
+    if (!f || !f.__seek || !f.AIP_TRACE) return
+    const dt = dmap(t); f.__seek(dt)
+    const fr = frameAt(f.AIP_TRACE, dt), last = f.AIP_TRACE[f.AIP_TRACE.length - 1]
+    const cam = camAt(t)
+    const camEl = document.getElementById('cam')
+    const dip = Math.max(Math.sin(Math.PI * win(t, D3 - 0.55, D3 + 0.05)), 0)
+    camEl.style.transform = `translate(${(960 - cam.cx * cam.s).toFixed(2)}px, ${(540 - cam.cy * cam.s).toFixed(2)}px) scale(${cam.s.toFixed(4)})`
+    camEl.style.filter = dip > 0.01 ? `blur(${(dip * 14).toFixed(1)}px) brightness(${(1 - 0.6 * dip).toFixed(2)})` : 'none'
+    const R = (id) => f.document.getElementById(id).getBoundingClientRect()
+    // 1 · the co-pilot's CPU, from the trace (the dashboard keeps it in a tooltip)
+    const k1 = win(t, D1 + 2.5, D1 + 3.1) * (1 - win(t, D2 - 0.45, D2 - 0.1))
+    const atBrake = frameAt(f.AIP_TRACE, 2.52)
+    place(cCpu, R('planchips'), k1, k1, `Co-pilot LLM: ${Math.round(atBrake.load.qm_cpu_pct)}% of its CPU<small>all language-model work on CPU 1, at the brake</small>`, cam)
+    // 2 · the brake decision, and how long that answer took
+    const k2 = win(t, D2, D2 + 0.35) * (1 - win(t, D2 + 1.7, D2 + 2.0))
+    place(cBrake, R('mode'), k2, k2, `Brake: answered in ${(atBrake.perc.last_us / 1000).toFixed(3)} ms<small>deadline 10 ms</small>`, cam)
+    // 3 · every answer under the 10 ms line
+    const k3 = win(t, D2 + 2.3, D2 + 2.9) * (1 - win(t, D3 - 0.6, D3 - 0.3))
+    place(cLat, R('lat'), k3, k3, `Every answer under the 10 ms line<small>served at priority ${fr.perc.served_prio}, ${fr.perc.misses} misses so far</small>`, cam)
+    // 4 · the whole drive, from the trace's last frame
+    const k4 = win(t, D2 + 3.6, D2 + 4.1) * (1 - win(t, D3 - 0.6, D3 - 0.3))
+    total.innerHTML = `<b>${fmt(last.perc.n)}</b><span>answers in this drive, ${last.perc.misses} late</span><i>the whole ${Math.round(last.t)} s drive</i>`
+    total.style.left = '120px'; total.style.top = '600px'; total.style.opacity = clamp(k4 * 1.5).toFixed(3); total.style.transform = `translateY(${((1 - eo(k4)) * 18).toFixed(1)}px)`
+    total.style.display = k4 > 0.001 ? '' : 'none'
+    // 5 · the jump, then the kill
+    const kj = win(t, D3 - 0.35, D3 + 0.1) * (1 - win(t, D3 + 1.1, D3 + 1.4))
+    jump.style.opacity = kj.toFixed(3); jump.style.display = kj > 0.001 ? '' : 'none'
+    const killed = dt >= 37.995
+    const k5 = (killed ? win(t, D3 + 1.25, D3 + 1.6) : 0) * (1 - win(t, D3 + 5.6, D3 + 5.9))
+    place(cKill, R('plan'), k5, k5, `AI service killed<small>${killed ? 'SIGKILL at 38.0 s; QNX frees what it held' : ''}</small>`, cam)
+    // 6 · back in 49 ms (the decision list's newest line)
+    const back = dt >= 38.1
+    const k6 = back ? win(t, D3 + 5.6, D3 + 6.1) : 0
+    const evs = [...f.document.querySelectorAll('#events li')]; const hit = evs.find((li) => /service back/.test(li.textContent)) || evs[0]; const target = hit ? hit.getBoundingClientRect() : R('events')
+    place(cBack, target, k6, win(t, D3 + 6.6, D3 + 7.1), `Back in ${fr.svc.outage_ms.toFixed(0)} ms<small>restarted by its supervisor, model reloaded from the verified store</small>`, cam)
+    chip.style.opacity = (0.95 * win(t, 0.2, 0.8)).toFixed(3)
+  }
+})()
+</script>
+</body></html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>Twinlane · proof: real QNX OS 8.0, one command, 26 of 26 steps</title>
+<link rel="stylesheet" href="../../brand/fonts.css" />
+<script src="cues.js"></script>
+<style>
+  html, body { margin: 0; background: #05080B; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; color: #F3F5F6; font-family: 'Barlow', sans-serif;
+    background: radial-gradient(ellipse 1000px 700px at 35% 45%, #0C1218, transparent 70%), #05080B; }
+  #term { position: absolute; left: 110px; top: 120px; width: 1100px; height: 800px; border-radius: 16px; background: #080C10; box-shadow: inset 0 0 0 1.5px #1E2730, 0 30px 80px rgba(0,0,0,0.5); overflow: hidden; }
+  #bar { height: 52px; background: #0E141A; box-shadow: inset 0 -1.5px 0 #1E2730; display: flex; align-items: center; gap: 10px; padding: 0 20px; }
+  #bar i { width: 13px; height: 13px; border-radius: 50%; background: #2B3540; display: block; }
+  #bar span { margin-left: 14px; font-family: 'JetBrains Mono'; font-size: 18px; color: #8A949E; }
+  #lines { position: absolute; left: 0; right: 0; top: 52px; bottom: 0; padding: 22px 30px; font-family: 'JetBrains Mono', monospace; font-size: 21px; line-height: 1.62; }
+  .ln { position: relative; white-space: pre; color: #C7CED5; padding-left: 14px; border-radius: 6px; }
+  .ln.dim { color: #6E7A86; }
+  .ln.cmd { color: #F3F5F6; }
+  .ln.cmd b { color: #FFD400; font-weight: 400; }
+  .ln.ok { color: #C7CED5; }
+  .ln.ok em { font-style: normal; color: #31D07C; }
+  .ln.big { color: #FFD400; font-size: 30px; margin-top: 10px; }
+  .hl { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: rgba(255,212,0,0.10); box-shadow: inset 4px 0 0 #FFD400; }
+  #steps { position: relative; overflow: hidden; height: 300px; }
+  #stepsIn { position: absolute; left: 0; right: 0; top: 0; }
+  .chip { position: absolute; left: 1290px; width: 540px; padding: 22px 28px; border-radius: 16px; background: #0B1015; box-shadow: inset 0 0 0 1.5px #1E2730; }
+  .chip .k { font-family: 'JetBrains Mono'; font-size: 18px; color: #8A949E; }
+  .chip .v { margin-top: 6px; font-size: 40px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+  .chip.on { box-shadow: inset 0 0 0 2px #FFD400; }
+  #big { left: 1290px; top: 700px; width: 540px; padding: 26px 28px; }
+  #big .v { font-family: 'Barlow Condensed'; font-size: 120px; line-height: 0.95; color: #FFD400; font-variant-numeric: tabular-nums; }
+  .src { position: absolute; left: 0; width: 1920px; top: 1040px; text-align: center; font-family: 'JetBrains Mono'; font-size: 17px; color: #6E7A86; white-space: nowrap; }
+</style></head>
+<body>
+<div id="root">
+  <div id="term">
+    <div id="bar"><i></i><i></i><i></i><span>QNX OS 8.0 in QEMU · x86-64, 2 vCPUs, KVM</span></div>
+    <div id="lines">
+      <div class="ln cmd" id="l0"><b>$</b> ./twinlane test</div>
+      <div class="ln dim" id="l1"># QNX build of score-aip, commit 5da57a5</div>
+      <div class="ln" id="l2"># qcc: 12.2.0, gcc_ntox86_64 (default)</div>
+      <div class="ln" id="l3">score-aip: ELF 64-bit pie executable, x86-64,</div>
+      <div class="ln" id="l3b">           interpreter /usr/lib/ldqnx-64.so.2</div>
+      <div class="ln dim" id="l4">Startup complete</div>
+      <div class="ln" id="l5">QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64</div>
+      <div id="steps"><div id="stepsIn"></div></div>
+      <div class="ln big" id="l6">26 of 26 steps pass</div>
+    </div>
+  </div>
+  <div class="chip" id="c1" style="top:150px"><div class="k">operating system</div><div class="v">Real QNX OS 8.0</div></div>
+  <div class="chip" id="c2" style="top:290px"><div class="k">compiler</div><div class="v">Built with qcc</div></div>
+  <div class="chip" id="c3" style="top:430px"><div class="k">start</div><div class="v">One command</div></div>
+  <div class="chip" id="big"><div class="k">test steps, return code 0</div><div class="v" id="bigv">0/26</div></div>
+  <div class="src">Real output: results/qnx-20261214-2025 (console.log, build.log, file.txt, summary.txt)</div>
+</div>
+<script>
+(() => {
+  const STEPS = ["status", "lifecycle", "install", "admission", "deadline", "priority", "shm", "stress", "fuzz", "mixed", "mixed_idle", "budget", "drive", "status_after", "models", "status_file", "blackbox_live", "slog2", "secpol", "nocode", "async", "safety_gate", "restart", "status_restarted", "death", "odd"]
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+  const win = (t, a, b) => clamp((t - a) / (b - a))
+  const eo = (x) => 1 - Math.pow(1 - clamp(x), 4)
+  const $ = (id) => document.getElementById(id)
+  const C = window.CUES || {}, P0 = (C.proof1 || [0.3])[0]
+  const box = $('stepsIn')
+  STEPS.forEach((s) => { const d = document.createElement('div'); d.className = 'ln ok'; d.innerHTML = `== ${s.padEnd(18)} rc=0  <em>✓</em>`; box.appendChild(d) })
+  const rows = [...box.children]
+  const hl = {}
+  for (const id of ['l0', 'l2', 'l3', 'l5']) { const h = document.createElement('div'); h.className = 'hl'; $(id).prepend(h); hl[id] = h }
+  const typeLine = (e, k) => { e.style.clipPath = `inset(-6px ${((1 - clamp(k)) * 100).toFixed(1)}% -6px -6px)`; e.style.opacity = k > 0.001 ? 1 : 0 }
+  const chip = (e, k, on) => { e.style.opacity = clamp(k * 1.5).toFixed(3); e.style.transform = `translateX(${((1 - eo(k)) * 40).toFixed(1)}px)`; e.classList.toggle('on', on) }
+  const hlk = (id, a, b) => { const k = win(t_, a, a + 0.25) * (1 - win(t_, b, b + 0.3)); hl[id].style.width = (eo(k) * 100).toFixed(1) + '%'; hl[id].style.opacity = k.toFixed(3) }
+  let t_ = 0
+  function render(t) {
+    t_ = t
+    const term = $('term'), kt = eo(win(t, 0, 0.5)); term.style.opacity = kt; term.style.transform = `translateY(${((1 - kt) * 30).toFixed(1)}px)`
+    typeLine($('l0'), win(t, 0.25, 0.75)); typeLine($('l1'), win(t, 0.75, 0.95)); typeLine($('l2'), win(t, 0.9, 1.1))
+    typeLine($('l3'), win(t, 1.05, 1.25)); typeLine($('l3b'), win(t, 1.2, 1.35)); typeLine($('l4'), win(t, 1.35, 1.45)); typeLine($('l5'), win(t, 1.45, 1.75))
+    // highlights follow the voice: QNX OS 8.0, the compiler, the one command
+    hlk('l5', P0 + 0.2, P0 + 2.0); hlk('l2', P0 + 2.0, P0 + 3.5); hlk('l3', P0 + 2.3, P0 + 3.5); hlk('l0', P0 + 3.6, P0 + 5.6)
+    chip($('c1'), win(t, P0 + 0.3, P0 + 0.8), t < P0 + 2.1); chip($('c2'), win(t, P0 + 2.0, P0 + 2.5), t >= P0 + 2.0 && t < P0 + 3.7); chip($('c3'), win(t, P0 + 3.6, P0 + 4.1), t >= P0 + 3.6 && t < P0 + 5.8)
+    // the 26 steps run past, then the verdict
+    const ks = win(t, P0 + 5.4, P0 + 7.6)
+    const shown = Math.floor(ks * 26 + 0.0001)
+    rows.forEach((r, i) => { r.style.opacity = i < shown ? 1 : 0 })
+    const rowH = rows[0] ? rows[0].offsetHeight : 34
+    box.style.top = (-Math.max(0, shown - 8) * rowH) + 'px'
+    typeLine($('l6'), win(t, P0 + 7.65, P0 + 8.0))
+    const kb = win(t, P0 + 5.4, P0 + 5.9); chip($('big'), kb, t >= P0 + 7.6)
+    $('bigv').textContent = `${shown}/26`
+  }
+  window.__render = render
+  document.fonts.ready.then(() => render(0))
+  render(0)
+})()
+</script>
+</body></html>
