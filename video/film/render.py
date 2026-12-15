@@ -59,7 +59,7 @@ with sync_playwright() as p:
     pg.goto(url, wait_until="load")
     pg.evaluate("document.fonts.ready")
     pg.wait_for_timeout(400)
-    seek = """t => { if (window.__render) window.__render(t); else window.dispatchEvent(new CustomEvent('hf-seek', {detail: {time: t}})); }"""
+    seek = """t => { if (window.__render) return window.__render(t); else window.dispatchEvent(new CustomEvent('hf-seek', {detail: {time: t}})); }"""
     if a.still:
         for st in a.still:
             pg.evaluate(seek, tmap(st))
