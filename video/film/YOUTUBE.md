@@ -16,17 +16,17 @@ Run it on your own QNX SDP 8.0: ./twinlane qnx
 
 Chapters
 0:00 The moment: 31 m, 61 km/h, 1.8 s
-0:16 Why it matters
-0:42 The problem: one computer, two AI models
-1:07 Twinlane
-1:21 Real QNX OS 8.0, one command
-1:32 The drive, recorded on QNX
-1:53 Why QNX
-2:17 What the QNX kernel enforces
-2:30 The numbers
+0:09 Twinlane, and what it did on real QNX
+0:29 Why it matters
+0:53 The problem: one computer, two AI models
+1:17 How it works, on real QNX OS 8.0
+1:36 The drive, recorded on QNX
+1:56 Why QNX
+2:19 What the QNX kernel enforces
+2:31 The numbers
 2:42 The brake never waits
 
-What is real: QNX OS 8.0 in QEMU on a laptop (x86-64, 2 vCPUs, KVM), built with qcc. The drive and every number come from results/qnx-20261214-2025: 26 of 26 steps, 0 of 2,098 brake answers late, 0 of 100 brake requests preempted in QNX's kernel trace. What is not: the car and its sensor are simulated, and Twinlane is a research prototype, not a certified safety system. The street scenes and the chalk diagrams are illustrations.
+What is real: QNX OS 8.0 in QEMU on a laptop (x86-64, 2 vCPUs, KVM), built with qcc. The drive and every number come from results/qnx-20261214-2025: 26 of 26 steps, 0 of 2,098 brake answers late, 0 of 100 brake requests preempted in QNX's kernel trace. What is not: the car and its sensor are simulated, and Twinlane is a research prototype, not a certified safety system. The street is a real photograph with an illustrated overlay, and the chalk diagrams are illustrations.
 
 Sources
 - WHO, Global status report on road safety 2023: 1.19 million road deaths a year, 23% of them pedestrians.
@@ -37,4 +37,5 @@ Sources
 - BlackBerry QNX (December 2025): QNX in more than 275 million vehicles.
 - Braking figures are illustrative: 61 km/h, braking at 7 m/s² on a dry road.
 
-Narration: Sarvam AI Bulbul v4 voices. Music and sound made in code. Motion design built on getdesign.md video templates.
+Narration: Sarvam AI Bulbul v4 voices (Girish and Simran). Music and sound made in code. Motion design built on getdesign.md video templates.
+Photos: the street from Pexels (photo 3089470, free to use; badges, plates and sign logos blurred). Mars Pathfinder and the Sojourner rover, July 1997: NASA/JPL (public domain).
