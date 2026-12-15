@@ -16,7 +16,7 @@
   #carL b { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 64px; line-height: 0.9; font-variant-numeric: tabular-nums; min-width: 62px; text-align: right; }
   #carL span { font-size: 24px; color: #C7CED5; }
   #brk { transform: translate(-50%, -100%); padding: 2px 14px 4px; border-radius: 8px; background: #FF5A4E; color: #05080B; font-family: 'Barlow Condensed'; font-weight: 600; font-size: 34px; letter-spacing: 0.04em; }
-  #spare { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 66px; line-height: 1; color: #31D07C; text-shadow: 0 4px 26px rgba(0,0,0,0.8); transform: translate(0, -50%); }
+  #spare { font-family: 'Barlow Condensed'; font-weight: 600; font-size: 66px; line-height: 1; color: #31D07C; text-shadow: 0 2px 4px rgba(5,8,11,0.95), 0 0 22px rgba(5,8,11,0.9), 0 6px 40px rgba(5,8,11,0.8); transform: translate(0, -50%); }
   #spare small { display: block; font-family: 'Barlow', sans-serif; font-size: 26px; font-weight: 600; color: #C7CED5; margin-top: 6px; }
   #bub { transform: translate(0, -100%); transform-origin: 0 100%; padding: 12px 18px; border-radius: 16px 16px 16px 4px; background: rgba(243,245,246,0.94); color: #05080B; display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; }
   #bub i { display: block; width: 10px; height: 10px; border-radius: 50%; background: #05080B; }
@@ -68,7 +68,7 @@
     const E = [lerp(A[0], B[0], kd), lerp(A[1], B[1], kd)], n = [(B[1] - A[1]), -(B[0] - A[0])], nl = Math.hypot(n[0], n[1]) || 1
     const tk = (p, L) => [[p[0] - n[0] / nl * L, p[1] - n[1] / nl * L * 0.4], [p[0] + n[0] / nl * L, p[1] + n[1] / nl * L * 0.4]]
     lineAt($('gapLn'), A, E); lineAt($('gapT0'), ...tk(A, 18)); lineAt($('gapT1'), ...tk(E, 26)); $('gapG').style.opacity = kd > 0 ? 1 : 0
-    $('spare').style.left = (Math.max(A[0], B[0]) + 60) + 'px'; $('spare').style.top = ((A[1] + B[1]) / 2 + 40) + 'px'; set($('spare'), win(t, tS + 0.35, tS + 0.8))
+    $('spare').style.left = (Math.max(A[0], B[0]) + 70) + 'px'; $('spare').style.top = (Math.max(A[1], B[1]) + 10) + 'px'; set($('spare'), win(t, tS + 0.35, tS + 0.8))
     // the co-pilot never stopped talking
     const kq = land(win(t, tS + 0.5, tS + 0.9)); const bub = $('bub')
     bub.style.left = (R[0] + 40) + 'px'; bub.style.top = (R[1] - 40) + 'px'; bub.style.display = kq > 0.01 ? 'flex' : 'none'; bub.style.opacity = clamp(kq * 2); bub.style.transform = `translate(0, -100%) scale(${kq.toFixed(3)})`
