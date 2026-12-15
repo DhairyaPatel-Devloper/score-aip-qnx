@@ -1,6 +1,6 @@
 #!/bin/sh
 # Render the 3D shots the film needs, in the order it needs them. Re-running resumes: finished frames are
-# kept. Blender's memory grows a little with every frame here, so a watchdog stops a run before the machine
+# kept. The opening shots render at 1920x1080 (about a minute a frame on two CPU cores), the close at 720p. Blender's memory grows a little with every frame here, so a watchdog stops a run before the machine
 # runs out, and each shot is re-run until all its frames exist.
 cd "$(dirname "$0")"
 P=".venv-bpy/bin/python -I street.py --fog 0"
@@ -19,7 +19,7 @@ shot() {  # name, frames wanted, flags
   done; echo "$1: $(count $1) of $2"
 }
 shot h3 1 "--res 1920x1080 --spp 40"                  # the frozen moment, the still everything is measured on
-shot lead 45 "--res 1280x720 --spp 8"                 # the wide shot that slows to the freeze
-shot c1 126 "--res 1280x720 --spp 8 --frames 25:151"  # the close: time resumes, the car brakes and stops
-shot h1 58 "--res 1280x720 --spp 8"                   # the opening track beside the car
+shot lead 45 "--res 1920x1080 --spp 8"                # the wide shot that slows to the freeze
+shot c1 126 "--res 1280x720 --spp 8 --frames 25:151"  # the close (720p, upscaled: saves an hour): the car brakes and stops
+shot h1 58 "--res 1920x1080 --spp 8"                  # the opening track beside the car
 kill $WD; echo ALL3D
