@@ -48,7 +48,7 @@ these captions. The first five tell the story; the rest are the details.
 
 ## Video
 
-YouTube, public, under 3 minutes: (link). The storyboard with every number
+YouTube, public, under 3 minutes: https://youtu.be/187-FnjKTq4 The storyboard with every number
 and its source is [`docs/VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md).
 
 ---
@@ -280,4 +280,4 @@ submitted to QNX's codelabs as https://github.com/qnx/codelabs/pull/146.
 - The codelab, submitted to QNX's official codelabs: https://github.com/qnx/codelabs/pull/146
 - Our review on the S-CORE package draft: https://github.com/eclipse-score/ai_platform/pull/19#issuecomment-7667372559
 - Our fixes for the S-CORE package draft: https://github.com/eclipse-score/ai_platform/pull/34
-- Video: (YouTube link)
+- Video: https://youtu.be/187-FnjKTq4
