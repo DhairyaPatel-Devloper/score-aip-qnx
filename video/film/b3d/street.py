@@ -274,12 +274,15 @@ if False and spine and head:
 ped = bpy.data.objects.new("Ped", None); scene.collection.objects.link(ped); arm.parent = ped
 ped.rotation_euler = (0, 0, math.radians(90)); ped.scale = (0.97,) * 3
 walk = bpy.data.actions["walk"]; ad = arm.animation_data or arm.animation_data_create(); ad.action = None
-tr = ad.nla_tracks.new(); strip = tr.strips.new("walk", 0, walk)
+tr = ad.nla_tracks.new(); strip = tr.strips.new("walk", -60, walk)
+strip.repeat = 40.0                     # the strip spans frames -60 to ~870: past its end Blender would hold a single pose
 try:
     if strip.action_slot is None and len(walk.slots): strip.action_slot = walk.slots[0]
 except Exception as ex: print("slot:", ex)
 strip.use_animated_time = True; strip.use_animated_time_cyclic = True
 CYC = walk.frame_range[1] - walk.frame_range[0]
+WALK_PHASE0 = 40.0 * 24.0 * 0.86 + 5.0  # the pose at the frozen moment (kept: the 1080p still is drawn with it)
+WALK_RATE = PED_V / (0.071 * 0.97)      # action frames per second so the planted foot does not slide
 
 # air: a thin haze so lamps bloom and the headlights draw beams
 if FOG > 0:
@@ -345,7 +348,7 @@ for f in range(-1, N + 2):
     for wh in WHEELS:
         wh.rotation_mode = 'XYZ'; wh.rotation_euler = (ang, 0, 0); wh.keyframe_insert("rotation_euler", frame=f)
     px = ped_x(w); ped.location = (px, 0.0, ped_z(px)); ped.keyframe_insert("location", frame=f)
-    strip.strip_time = (w + 40.0) * 24.0 * 0.86 + 5.0; strip.keyframe_insert("strip_time", frame=f)
+    strip.strip_time = WALK_PHASE0 + WALK_RATE * w; strip.keyframe_insert("strip_time", frame=f)
     if BRAKE:
         BRAKE.inputs['Emission Strength'].default_value = 40.0 if 0 < w else 3.0
         BRAKE.inputs['Emission Strength'].keyframe_insert("default_value", frame=f)
@@ -371,18 +374,19 @@ try: r.image_settings.media_type = 'IMAGE'
 except Exception: pass
 r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_depth = '16'; r.image_settings.color_mode = 'RGB'
 
+HI_CAP, BLOOM_K = (60.0, 0.55) if SHOT == "h1" else (10.0, 0.4)   # h1 has no figure and keeps its first grade
 def aces(x):
     return np.clip(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0, 1)
 def grade(lin, exposure, seed):
     x = lin * exposure
     h, w = x.shape[:2]
     # bloom and halation from the highlights, blurred at quarter size: wide levels fainter and redder
-    hi = np.clip(x - 1.2, 0, 60.0); q = cv2.resize(hi, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+    hi = np.clip(x - 1.2, 0, HI_CAP); q = cv2.resize(hi, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
     bloom = np.zeros_like(q)
     for k, (sig, wt) in enumerate(((2.5, 0.55), (7, 0.32), (20, 0.2), (52, 0.12))):
         b = cv2.GaussianBlur(q, (0, 0), sig * w / 1920 * 1.0 + 0.5); bloom += b * wt * np.array([1.0, 1.0 - 0.08 * k, 1.0 - 0.15 * k], np.float32)
     streak = cv2.GaussianBlur(q, (0, 0), sigmaX=90 * w / 1920, sigmaY=1.2) * np.array([0.55, 0.75, 1.0], np.float32) * 0.05
-    x = x + cv2.resize(bloom + streak, (w, h), interpolation=cv2.INTER_LINEAR) * 0.55
+    x = x + cv2.resize(bloom + streak, (w, h), interpolation=cv2.INTER_LINEAR) * BLOOM_K
     # a cool lift in the shadows, warm highlights
     x = x * np.array([1.02, 1.0, 0.98], np.float32) + np.array([0.0015, 0.0028, 0.0052], np.float32)
     y = aces(x) ** (1 / 2.2)
